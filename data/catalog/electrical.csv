@@ -1,0 +1,258 @@
+﻿code,type,voltage_v,phase,current_kind,available,rated_current_a,current_basis,source,note
+NA006,,12,DC,DC,OPT,7.3,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA006,,24,DC,DC,OPT,3.0,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA006,,110,1,AC,Y,0.85,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA006,,220,1,AC,Y,0.42,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA006,,230,1,AC,Y,0.42,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA006,,380,3,AC,Y,0.15,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA006,,440,3,AC,Y,0.15,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA006,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+NA009,,12,DC,DC,OPT,8.2,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA009,,24,DC,DC,OPT,4.3,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA009,,110,1,AC,Y,1.35,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA009,,220,1,AC,Y,0.55,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA009,,230,1,AC,Y,0.55,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA009,,380,3,AC,Y,0.19,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA009,,440,3,AC,Y,0.19,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA009,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+NA015,,12,DC,DC,OPT,10.2,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA015,,24,DC,DC,OPT,4.3,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA015,,110,1,AC,Y,1.75,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA015,,220,1,AC,Y,1.0,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA015,,230,1,AC,Y,1.0,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA015,,380,3,AC,Y,0.3,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA015,,440,3,AC,Y,0.33,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA015,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+NA019,,12,DC,DC,OPT,12,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA019,,24,DC,DC,OPT,5.0,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA019,,110,1,AC,Y,1.9,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA019,,220,1,AC,Y,1.05,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA019,,230,1,AC,Y,1.05,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA019,,380,3,AC,Y,0.31,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA019,,440,3,AC,Y,0.33,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA019,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+NA028,,12,DC,DC,OPT,14,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA028,,24,DC,DC,OPT,7.0,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA028,,110,1,AC,Y,2.0,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA028,,220,1,AC,Y,1.05,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA028,,230,1,AC,Y,1.05,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA028,,380,3,AC,Y,0.35,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA028,,440,3,AC,Y,0.32,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA028,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+NA038,,12,DC,DC,OPT,19.8,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA038,,24,DC,DC,OPT,13.5,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA038,,110,1,AC,Y,2.1,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA038,,220,1,AC,Y,1.3,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA038,,230,1,AC,Y,1.3,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA038,,380,3,AC,Y,0.4,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA038,,440,3,AC,Y,0.37,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA038,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+NA050,,12,DC,DC,OPT,24.5,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA050,,24,DC,DC,OPT,14.5,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA050,,110,1,AC,Y,3.8,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA050,,220,1,AC,Y,1.45,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA050,,230,1,AC,Y,1.45,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA050,,380,3,AC,Y,0.51,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA050,,440,3,AC,Y,0.5,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA050,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+NA060,,12,DC,DC,OPT,24.7,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA060,,24,DC,DC,OPT,15.0,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA060,,110,1,AC,Y,2.4,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA060,,220,1,AC,Y,1.6,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA060,,230,1,AC,Y,1.6,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA060,,380,3,AC,Y,0.47,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA060,,440,3,AC,Y,0.48,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA060,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+NA080,,12,DC,DC,N,,,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,카탈로그 '–'
+NA080,,24,DC,DC,OPT,16.0,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,DCM 옵션
+NA080,,110,1,AC,Y,3.15,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA080,,220,1,AC,Y,2.0,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA080,,230,1,AC,Y,2.0,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA080,,380,3,AC,Y,0.62,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA080,,440,3,AC,Y,0.62,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA080,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+NA100,,12,DC,DC,N,,,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,카탈로그 '–'
+NA100,,24,DC,DC,N,,,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,카탈로그 '–'
+NA100,,110,1,AC,Y,3.5,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA100,,220,1,AC,Y,2.1,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA100,,230,1,AC,Y,2.1,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA100,,380,3,AC,Y,0.7,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA100,,440,3,AC,Y,0.7,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA100,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+NA120,,12,DC,DC,N,,,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,카탈로그 '–'
+NA120,,24,DC,DC,N,,,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,카탈로그 '–'
+NA120,,110,1,AC,Y,4.0,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA120,,220,1,AC,Y,2.4,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA120,,230,1,AC,Y,2.4,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA120,,380,3,AC,Y,0.9,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA120,,440,3,AC,Y,0.75,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA120,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+NA150,,12,DC,DC,N,,,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,카탈로그 '–'
+NA150,,24,DC,DC,N,,,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,카탈로그 '–'
+NA150,,110,1,AC,Y,2.4,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA150,,220,1,AC,Y,1.6,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA150,,230,1,AC,Y,1.6,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA150,,380,3,AC,Y,0.47,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA150,,440,3,AC,Y,0.48,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA150,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+NA200,,12,DC,DC,N,,,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,카탈로그 '–'
+NA200,,24,DC,DC,N,,,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,카탈로그 '–'
+NA200,,110,1,AC,Y,3.15,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA200,,220,1,AC,Y,2.1,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA200,,230,1,AC,Y,2.1,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA200,,380,3,AC,Y,0.62,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA200,,440,3,AC,Y,0.62,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA200,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+NA250,,12,DC,DC,N,,,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,카탈로그 '–'
+NA250,,24,DC,DC,N,,,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,카탈로그 '–'
+NA250,,110,1,AC,Y,3.5,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA250,,220,1,AC,Y,2.2,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA250,,230,1,AC,Y,2.2,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA250,,380,3,AC,Y,0.7,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA250,,440,3,AC,Y,0.7,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA250,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+NA300,,12,DC,DC,N,,,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,카탈로그 '–'
+NA300,,24,DC,DC,N,,,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,카탈로그 '–'
+NA300,,110,1,AC,Y,3.15,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA300,,220,1,AC,Y,2.1,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA300,,230,1,AC,Y,2.1,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA300,,380,3,AC,Y,0.62,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA300,,440,3,AC,Y,0.62,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA300,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+NA350,,12,DC,DC,N,,,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,카탈로그 '–'
+NA350,,24,DC,DC,N,,,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,카탈로그 '–'
+NA350,,110,1,AC,Y,3.5,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA350,,220,1,AC,Y,2.2,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA350,,230,1,AC,Y,2.2,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA350,,380,3,AC,Y,0.7,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA350,,440,3,AC,Y,0.7,60Hz,GECK-Ver.A p.18 제원 정격 전류 (60Hz); 표준 사양 전원,
+NA350,,24,1,AC,,,,GECK-Ver.A p.18 표준 사양 (옵션: AC24V),시리즈 옵션으로만 적혀 있어 모델별 가능 여부 미확인
+SA003,ON-OFF,24,1,AC,Y,1.0,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA003,ON-OFF,110,1,AC,Y,0.4,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA003,ON-OFF,220,1,AC,Y,0.16,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA003,ON-OFF,24,DC,DC,Y,1.4,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA003,ON-OFF,230,1,AC,Y,,,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",특징의 사용 범위(110~230V)에 든다. 230V 전류는 표에 없다
+SA005,ON-OFF,24,1,AC,Y,1.8,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA005,ON-OFF,110,1,AC,Y,0.35,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA005,ON-OFF,220,1,AC,Y,0.23,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA005,ON-OFF,24,DC,DC,Y,1.8,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA005,ON-OFF,230,1,AC,Y,,,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",특징의 사용 범위(110~230V)에 든다. 230V 전류는 표에 없다
+SA005L,PCU,24,1,AC,Y,1.8,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA005L,PCU,110,1,AC,Y,0.35,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA005L,PCU,220,1,AC,Y,0.23,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA005L,PCU,24,DC,DC,Y,1.8,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA005L,PCU,230,1,AC,Y,,,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",특징의 사용 범위(110~230V)에 든다. 230V 전류는 표에 없다
+SA005L,SCP,24,1,AC,N,,,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",카탈로그 '–'
+SA005L,SCP,110,1,AC,Y,0.8,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA005L,SCP,220,1,AC,Y,0.51,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA005L,SCP,24,DC,DC,Y,2.25,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA005L,SCP,230,1,AC,Y,,,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",특징의 사용 범위(110~230V)에 든다. 230V 전류는 표에 없다
+SA005X,EXP,24,1,AC,Y,1.8,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA005X,EXP,110,1,AC,Y,0.35,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA005X,EXP,220,1,AC,Y,0.23,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA005X,EXP,24,DC,DC,Y,1.8,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA005X,EXP,230,1,AC,Y,,,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",특징의 사용 범위(110~230V)에 든다. 230V 전류는 표에 없다
+SA009S,ON-OFF,24,1,AC,Y,2.1,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA009S,ON-OFF,110,1,AC,Y,0.35,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA009S,ON-OFF,220,1,AC,Y,0.25,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA009S,ON-OFF,24,DC,DC,Y,2.1,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA009S,ON-OFF,230,1,AC,Y,,,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",특징의 사용 범위(110~230V)에 든다. 230V 전류는 표에 없다
+SA009L,PCU,24,1,AC,Y,2.1,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA009L,PCU,110,1,AC,Y,0.35,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA009L,PCU,220,1,AC,Y,0.25,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA009L,PCU,24,DC,DC,Y,2.1,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA009L,PCU,230,1,AC,Y,,,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",특징의 사용 범위(110~230V)에 든다. 230V 전류는 표에 없다
+SA009L,SCP,24,1,AC,N,,,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",카탈로그 '–'
+SA009L,SCP,110,1,AC,Y,0.8,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA009L,SCP,220,1,AC,Y,0.51,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA009L,SCP,24,DC,DC,Y,2.25,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA009L,SCP,230,1,AC,Y,,,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",특징의 사용 범위(110~230V)에 든다. 230V 전류는 표에 없다
+SA009X,EXP,24,1,AC,Y,2.1,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA009X,EXP,110,1,AC,Y,0.35,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA009X,EXP,220,1,AC,Y,0.25,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA009X,EXP,24,DC,DC,Y,2.1,60Hz,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",
+SA009X,EXP,230,1,AC,Y,,,"GECK-Ver.A p.13 제원 정격 전류; 특징(AC·DC 24V / AC 110~230V 단상, 삼상 없음)",특징의 사용 범위(110~230V)에 든다. 230V 전류는 표에 없다
+MA01,,220,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA01,,230,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA01,,240,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA01,,380,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA01,,400,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA01,,415,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA01,,440,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA01,,460,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA01,,480,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA01,,500,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA01,,525,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA01,,550,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA01,,575,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA01,,600,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA02,,220,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA02,,230,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA02,,240,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA02,,380,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA02,,400,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA02,,415,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA02,,440,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA02,,460,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA02,,480,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA02,,500,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA02,,525,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA02,,550,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA02,,575,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA02,,600,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA03,,220,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA03,,230,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA03,,240,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA03,,380,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA03,,400,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA03,,415,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA03,,440,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA03,,460,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA03,,480,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA03,,500,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA03,,525,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA03,,550,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA03,,575,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA03,,600,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA04,,220,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA04,,230,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA04,,240,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA04,,380,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA04,,400,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA04,,415,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA04,,440,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA04,,460,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA04,,480,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA04,,500,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA04,,525,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA04,,550,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA04,,575,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA04,,600,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA05,,220,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA05,,230,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA05,,240,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA05,,380,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA05,,400,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA05,,415,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA05,,440,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA05,,460,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA05,,480,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA05,,500,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA05,,525,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA05,,550,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA05,,575,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA05,,600,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA06,,220,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA06,,230,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA06,,240,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA06,,380,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA06,,400,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA06,,415,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA06,,440,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA06,,460,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA06,,480,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA06,,500,3,AC,Y,,,GECK-Ver.A p.6 표준 사양 전원 사양,
+MA06,,525,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA06,,550,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA06,,575,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압
+MA06,,600,3,AC,OPT,,,GECK-Ver.A p.6 표준 사양 전원 사양,옵션 전압

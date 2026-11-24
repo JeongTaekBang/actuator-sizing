@@ -1,0 +1,17 @@
+﻿code,torque_nm,torque_kgm,op_time_50hz_s,op_time_60hz_s,s4_pct,motor_w_dc,motor_w_ac,insulation_class,stem_key_max_mm,handwheel_turns,weight_kg,perf_source,flange_std,flange_alt,flange_opt,stem_square_max_mm,mount_source,note
+NA006,60,6,18,16,50,15,15,F,22,8.5,11,GECK-Ver.A p.18 제원,F07,,PCD 82,20,볼트 Noah NA.md 플랜지·스템 최대치 (NA 브로셔 PUB195-001 p.7),작동시간은 볼트 Noah NA.md의 Version 2 값과 같다
+NA009,90,9,20,17,50,25,25,F,22,8.5,11,GECK-Ver.A p.18 제원,F07,,PCD 82,20,볼트 Noah NA.md 플랜지·스템 최대치 (NA 브로셔 PUB195-001 p.7),
+NA015,150,15,23,20,50,40,40,F,22,10,14,GECK-Ver.A p.18 제원,F07,F10,PCD 82,20,볼트 Noah NA.md 플랜지·스템 최대치 (NA 브로셔 PUB195-001 p.7),
+NA019,190,19,23,20,50,40,40,F,22,10,14,GECK-Ver.A p.18 제원,F07,F10,PCD 82,20,볼트 Noah NA.md 플랜지·스템 최대치 (NA 브로셔 PUB195-001 p.7),
+NA028,280,28,29,25,50,40,40,F,32,13.3,17,GECK-Ver.A p.18 제원,F10,F12,,26,볼트 Noah NA.md 플랜지·스템 최대치 (NA 브로셔 PUB195-001 p.7),
+NA038,380,38,29,25,30,120,60,F,32,13.3,17,GECK-Ver.A p.18 제원,F10,F12,,26,볼트 Noah NA.md 플랜지·스템 최대치 (NA 브로셔 PUB195-001 p.7),
+NA050,500,50,29,25,25,120,90,F,32,13.3,17,GECK-Ver.A p.18 제원,F10,F12,,26,볼트 Noah NA.md 플랜지·스템 최대치 (NA 브로셔 PUB195-001 p.7),
+NA060,600,60,38,31,25,120,90,F,42,15,24,GECK-Ver.A p.18 제원,F12,F14,F10 (PCD 102),34,볼트 Noah NA.md 플랜지·스템 최대치 (NA 브로셔 PUB195-001 p.7),
+NA080,800,80,38,31,25,120,180,F,42,15,25,GECK-Ver.A p.18 제원,F12,F14,F10 (PCD 102),34,볼트 Noah NA.md 플랜지·스템 최대치 (NA 브로셔 PUB195-001 p.7),
+NA100,1000,100,38,31,25,N/A,180,F,42,15,25,GECK-Ver.A p.18 제원,F12,F14,F10 (PCD 102),34,볼트 Noah NA.md 플랜지·스템 최대치 (NA 브로셔 PUB195-001 p.7),
+NA120,1200,120,36,30,25,N/A,180,F,42,15,25,GECK-Ver.A p.18 제원,,,,,,Version 2 전용 모델. 브로셔 p.7 치수표(V1)에 없어 플랜지·square 최대치 미확인
+NA150,1500,150,111,93,25,N/A,90,F,75,45,65,GECK-Ver.A p.18 제원,F12,F14|F16,,65,볼트 Noah NA.md 플랜지·스템 최대치 (NA 브로셔 PUB195-001 p.7),플랜지는 문서끼리 다르다(브로셔 F12 + F14 또는 F16 / 카탈로그 F16·F14). 브로셔(더 새 문서) 값을 넣고 conflicts.csv에 적었다
+NA200,2000,200,114,93,25,N/A,180,F,75,45,65,GECK-Ver.A p.18 제원,F12,F14|F16,,65,볼트 Noah NA.md 플랜지·스템 최대치 (NA 브로셔 PUB195-001 p.7),플랜지는 문서끼리 다르다(브로셔 F12 + F14 또는 F16 / 카탈로그 F16·F14). 브로셔(더 새 문서) 값을 넣고 conflicts.csv에 적었다
+NA250,2500,250,114,93,25,N/A,180,F,75,45,65,GECK-Ver.A p.18 제원,F12,F14|F16,,65,볼트 Noah NA.md 플랜지·스템 최대치 (NA 브로셔 PUB195-001 p.7),플랜지는 문서끼리 다르다(브로셔 F12 + F14 또는 F16 / 카탈로그 F16·F14). 브로셔(더 새 문서) 값을 넣고 conflicts.csv에 적었다
+NA300,3000,300,144,120,25,N/A,180,F,75,60,65,GECK-Ver.A p.18 제원,F12,F14|F16,,65,볼트 Noah NA.md 플랜지·스템 최대치 (NA 브로셔 PUB195-001 p.7),플랜지는 문서끼리 다르다(브로셔 F12 + F14 또는 F16 / 카탈로그 F16·F14). 브로셔(더 새 문서) 값을 넣고 conflicts.csv에 적었다
+NA350,3500,350,144,120,25,N/A,180,F,75,60,65,GECK-Ver.A p.18 제원,,,,,,Version 2 전용 모델. 브로셔 p.7 치수표(V1)에 없어 플랜지·square 최대치 미확인

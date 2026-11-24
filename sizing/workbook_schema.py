@@ -1,0 +1,67 @@
+"""프로젝트 워크북의 시트·열 정의 — 입력 양식, 저장소, 결과 시트가 이 한 곳을 쓴다.
+
+Multi-turn 시트의 앞 18열은 견적서 양식-2(NOAH 25-2633) Quotation 시트 11~12행의 입력 열과
+이름·순서·단위가 같다(Thrust kgf, Torque kg·m). 양식-2에 없는 열은 그 뒤에 덧붙였다.
+'[결정]' 열은 사용자가 결과를 보고 채운다. 도구가 다시 읽는 사용자 결정은 이 열뿐이다.
+"""
+from __future__ import annotations
+
+SHEET_PROJECT = "Project"
+SHEET_MT = "Multi-turn"
+SHEET_PT = "Part-turn"
+RESULT_SHEETS = ("선정", "검증", "대안", "빈 칸")   # 도구가 매번 새로 쓴다
+
+# (머리글, 내부 이름)
+MT_COLUMNS = [
+    ("Ser. No.", "ser"), ("Tag No", "tag"), ("Pattern", "pattern"), ("Type", "type"), ("Class", "class"),
+    ("Size (DN)", "size"), ("Lift (mm)", "lift"), ("Diff. Press. (kg/cm2g)", "dp"), ("Temp (℃)", "temp"),
+    ("Stem Dia (mm)", "stem_dia"), ("Threads/Hand", "threads"), ("PITCH (mm)", "pitch"), ("Start", "start"),
+    ("Rising/Rotating", "rising"), ("Thrust (kgf)", "thrust_kgf"), ("Torque (kg.m)", "torque_kgm"),
+    ("Required Operating time (sec)", "op_time"), ("MODE", "mode"),
+    # --- 양식-2에 없는 열
+    ("Q'ty", "qty"), ("Turns (직접 입력)", "turns"), ("Valve Flange (ISO 5210)", "flange"),
+    ("전원 (공통과 다를 때)", "power"), ("방폭 (공통과 다를 때)", "ex"), ("제어 옵션", "control"),
+    ("MAST (kg.m)", "mast_kgm"), ("Remark", "remark"),
+    ("[결정] Selected Model", "selected"), ("[결정] Final Unit Price (KRW)", "final_price"),
+]
+MT_FORM2_COUNT = 18   # 앞 18열이 양식-2와 같다
+
+PT_COLUMNS = [
+    ("Ser. No.", "ser"), ("Tag No", "tag"), ("Type", "type"), ("Class", "class"), ("Size (DN)", "size"),
+    ("Torque (N.m)", "torque_nm"), ("Torque (kg.m)", "torque_kgm"), ("Required Operating time (sec)", "op_time"),
+    ("MODE", "mode"), ("Valve Flange (ISO 5211)", "flange"), ("Stem Type", "stem_type"),
+    ("Stem Size (mm)", "stem_mm"), ("Angle (°)", "angle"), ("Fail Action", "fail"), ("Q'ty", "qty"),
+    ("전원 (공통과 다를 때)", "power"), ("방폭 (공통과 다를 때)", "ex"), ("IP", "ip"), ("제어 옵션", "control"),
+    ("MAST (N.m)", "mast_nm"), ("Remark", "remark"),
+    ("[결정] Selected Model", "selected"), ("[결정] Final Unit Price (KRW)", "final_price"),
+]
+
+# Project 시트: (항목, 내부 이름, 기본값, 설명)
+PROJECT_FIELDS = [
+    ("고객", "customer", "", "견적서 TO"),
+    ("ATTN", "attn", "", ""),
+    ("제목 (SUBJECT)", "subject", "", ""),
+    ("견적번호 (REF NO.)", "quote_ref", "", ""),
+    ("날짜", "date", "", "YYYY-MM-DD"),
+    ("주파수 (Hz)", "hz", 60, "50 또는 60. 국내는 60"),
+    ("공통 전원", "power", "", "예: 380V 3상 60Hz / 220V 1상 / 24VDC"),
+    ("공통 방폭", "ex", "", "비우면 비방폭. 예: Ex d IIB T4 (가스), Zone 21 (분진)"),
+    ("공통 IP", "ip", "", "예: IP67, IP68"),
+    ("최저 주위온도 (°C)", "ambient_min", "", ""),
+    ("최고 주위온도 (°C)", "ambient_max", "", ""),
+    ("Multi-turn 사이징 상수", "mt_preset", "미지정", "미지정 / NOAH MOV 관행 / 직접 입력"),
+    ("Multi-turn SF", "mt_sf", "", "직접 입력일 때. 비우면 SF를 더하지 않는다"),
+    ("Multi-turn 토크 마진 (%)", "mt_margin", "", "직접 입력일 때. 예: 10 (= ÷0.9)"),
+    ("Multi-turn 설정 토크 단위 (%)", "mt_step", "", "직접 입력일 때. 예: 5"),
+    ("Multi-turn 작동시간 여유 (%)", "mt_time_margin", "", "직접 입력일 때. '< N' 요구를 N × (1 − 여유)로 본다"),
+    ("Part-turn 사이징 상수", "pt_preset", "미지정", "미지정 / 직접 입력 (part-turn은 NOAH 관행 미확인)"),
+    ("Part-turn SF", "pt_sf", "", "직접 입력일 때"),
+    ("Part-turn 토크 마진 (%)", "pt_margin", "", "직접 입력일 때"),
+    ("작동시간 허용범위 (± %)", "time_tol", 20, "요구 작동시간을 숫자 하나로 적었을 때 (전동 가이드 p.60)"),
+]
+
+MODE_CHOICES = ["ON-OFF", "INCHING", "MODULATING"]
+STEM_TYPES = ["SQUARE", "KEY", "STAR"]
+FAIL_CHOICES = ["", "LAST", "F/C", "F/O"]
+PRESETS_MT = ["미지정", "NOAH MOV 관행", "직접 입력"]
+PRESETS_PT = ["미지정", "직접 입력"]
