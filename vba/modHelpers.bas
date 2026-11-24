@@ -139,11 +139,12 @@ Public Const COL_OUTFLANGE As Integer = 17
 Public Const COL_CALCTORQUE As Integer = 18
 Public Const COL_CALCTHRUST As Integer = 19   ' Multi-turn only (추력)
 Public Const COL_CALCOPTIME As Integer = 20
-Public Const COL_ACTUALSF As Integer = 21     ' 실제 안전율 (CalcTorque / ReqTorque)
-Public Const COL_MAXSTEMDIM As Integer = 22   ' 최대 스템 직경 (mm)
-Public Const COL_KW As Integer = 23           ' 모터 출력 (kW)
-Public Const COL_PRICE As Integer = 24
-Public Const COL_STATUS As Integer = 25
+Public Const COL_TURNS As Integer = 21        ' Turns (Multi-turn: Lift/Pitch, Part-turn: 0.25)
+Public Const COL_ACTUALSF As Integer = 22     ' 실제 안전율 (CalcTorque / ReqTorque)
+Public Const COL_MAXSTEMDIM As Integer = 23   ' 최대 스템 직경 (mm)
+Public Const COL_KW As Integer = 24           ' 모터 출력 (kW)
+Public Const COL_PRICE As Integer = 25
+Public Const COL_STATUS As Integer = 26
 
 ' Configuration column indices
 Public Const CFG_COL_LINE As Integer = 1

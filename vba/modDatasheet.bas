@@ -179,21 +179,11 @@ Private Sub FillDatasheetLine(wsNew As Worksheet, wsValve As Worksheet, _
     ' Coupling Dimension
     wsNew.Cells(R + 13, col).value = wsValve.Cells(valveRow, COL_COUPLINGDIM).value
 
-    ' Turns (calculated from Lift / Pitch, or 0.25 for Part-turn)
-    Dim reqLift As Double, reqPitch As Double, calcTurns As Double
-    Dim valveType As String
-    valveType = CStr(wsValve.Cells(valveRow, COL_VALVETYPE).value)
-
-    reqLift = GetCellDouble(wsValve.Cells(valveRow, COL_LIFT))
-    reqPitch = GetCellDouble(wsValve.Cells(valveRow, COL_PITCH))
-
-    If reqPitch > 0 Then
-        ' Multi-turn: calculate from Lift / Pitch
-        calcTurns = reqLift / reqPitch
+    ' Turns (from ValveList result column - calculated during Sizing)
+    Dim calcTurns As Double
+    calcTurns = GetCellDouble(wsValve.Cells(valveRow, COL_TURNS))
+    If calcTurns > 0 Then
         wsNew.Cells(R + 14, col).value = Round(calcTurns, 2)
-    ElseIf GetActuatorTypeFromValve(valveType) = "Part-turn" Then
-        ' Part-turn: 90 degrees = 0.25 turns
-        wsNew.Cells(R + 14, col).value = 0.25
     End If
 
     ' Operating Time (required)

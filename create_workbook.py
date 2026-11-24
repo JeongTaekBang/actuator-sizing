@@ -159,9 +159,9 @@ def setup_valvelist_sheet(ws, header_font, header_fill, border):
     input_headers = ["Line No.", "Tag", "ValveType", "Size", "Class", "Torque", "Thrust",
                      "CouplingType", "CouplingDim", "Lift(mm)", "Pitch(mm)", "Op.Time(sec)"]
 
-    # Result columns (ActualSF, MaxStemDim, kW added)
+    # Result columns (Turns added after CalcOpTime)
     result_headers = ["Model", "Gearbox", "RPM", "Ratio", "OutputFlange", "CalcTorque",
-                      "CalcThrust", "CalcOpTime", "ActualSF", "MaxStemDim", "kW", "Price", "Status"]
+                      "CalcThrust", "CalcOpTime", "Turns", "ActualSF", "MaxStemDim", "kW", "Price", "Status"]
 
     all_headers = input_headers + result_headers
     input_count = len(input_headers)
@@ -178,8 +178,8 @@ def setup_valvelist_sheet(ws, header_font, header_fill, border):
 
     # Set column widths
     # Cols: LineNo, Tag, ValveType, Size, Class, Torque, Thrust, CouplingType, CouplingDim, Lift, Pitch, OpTime,
-    #       Model, Gearbox, RPM, Ratio, OutputFlange, CalcTorque, CalcThrust, CalcOpTime, ActualSF, MaxStemDim, kW, Price, Status
-    widths = [8, 12, 12, 8, 8, 10, 10, 22, 12, 10, 10, 12, 15, 12, 8, 8, 12, 12, 12, 12, 10, 12, 8, 10, 15]
+    #       Model, Gearbox, RPM, Ratio, OutputFlange, CalcTorque, CalcThrust, CalcOpTime, Turns, ActualSF, MaxStemDim, kW, Price, Status
+    widths = [8, 12, 12, 8, 8, 10, 10, 22, 12, 10, 10, 12, 15, 12, 8, 8, 12, 12, 12, 12, 8, 10, 12, 8, 10, 15]
     for i, width in enumerate(widths, 1):
         ws.column_dimensions[get_column_letter(i)].width = width
 

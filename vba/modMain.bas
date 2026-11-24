@@ -247,6 +247,7 @@ Private Sub ClearAllResults()
         ws.Cells(i, COL_CALCTORQUE).value = ""
         ws.Cells(i, COL_CALCTHRUST).value = ""
         ws.Cells(i, COL_CALCOPTIME).value = ""
+        ws.Cells(i, COL_TURNS).value = ""
         ws.Cells(i, COL_ACTUALSF).value = ""
         ws.Cells(i, COL_MAXSTEMDIM).value = ""
         ws.Cells(i, COL_KW).value = ""
@@ -367,8 +368,8 @@ Public Sub ShowAlternatives()
         Exit Sub
     End If
 
-    ' Show alternatives using UserForm (pass reqTorque and SafetyFactor for ActualSF calculation)
-    ShowAlternativesForm alternatives, selectedRow, ws, reqTorque, s.SafetyFactor
+    ' Show alternatives using UserForm (pass reqTorque, SafetyFactor, reqTurns, ActuatorType for result calculation)
+    ShowAlternativesForm alternatives, selectedRow, ws, reqTorque, s.SafetyFactor, reqTurns, s.ActuatorType
     Exit Sub
     
 ErrorHandler:
@@ -380,12 +381,14 @@ End Sub
 ' ============================================
 
 Private Sub ShowAlternativesForm(alternatives As Collection, selectedRow As Long, ws As Worksheet, _
-    Optional reqTorqueWithSF As Double = 0, Optional safetyFactor As Double = 1)
+    Optional reqTorqueWithSF As Double = 0, Optional safetyFactor As Double = 1, _
+    Optional reqTurns As Double = 0, Optional actType As String = "")
     Dim selectedIdx As Long
     Dim alt As AlternativeRecord
-    Dim arr(1 To 13) As Variant
+    Dim arr(1 To 14) As Variant
     Dim rng As Range
     Dim actualSF As Double
+    Dim turns As Double
 
     On Error GoTo ErrorHandler
 
@@ -417,6 +420,18 @@ Private Sub ShowAlternativesForm(alternatives As Collection, selectedRow As Long
         actualSF = 0
     End If
 
+    ' Calculate Turns based on actuator type
+    Select Case actType
+        Case "Multi-turn"
+            turns = reqTurns
+        Case "Part-turn"
+            turns = 0.25
+        Case "Linear"
+            turns = 0
+        Case Else
+            turns = reqTurns
+    End Select
+
     ' Write to sheet using array (batch write for performance)
     Set rng = ws.Range(ws.Cells(selectedRow, COL_MODEL), ws.Cells(selectedRow, COL_STATUS))
 
@@ -431,11 +446,12 @@ Private Sub ShowAlternativesForm(alternatives As Collection, selectedRow As Long
     arr(6) = alt.Torque                                                 ' COL_CALCTORQUE
     arr(7) = IIf(alt.Thrust > 0, alt.Thrust, "")                       ' COL_CALCTHRUST
     arr(8) = alt.OpTime                                                 ' COL_CALCOPTIME
-    arr(9) = IIf(actualSF > 0, Round(actualSF, 2), "")                 ' COL_ACTUALSF
-    arr(10) = IIf(alt.MaxStemDim > 0, alt.MaxStemDim, "")              ' COL_MAXSTEMDIM
-    arr(11) = IIf(alt.MotorPower_kW > 0, alt.MotorPower_kW, "")        ' COL_KW
-    arr(12) = alt.Price                                                 ' COL_PRICE
-    arr(13) = "OK (Alternative)"                                        ' COL_STATUS
+    arr(9) = IIf(turns > 0, Round(turns, 2), "")                       ' COL_TURNS
+    arr(10) = IIf(actualSF > 0, Round(actualSF, 2), "")                ' COL_ACTUALSF
+    arr(11) = IIf(alt.MaxStemDim > 0, alt.MaxStemDim, "")              ' COL_MAXSTEMDIM
+    arr(12) = IIf(alt.MotorPower_kW > 0, alt.MotorPower_kW, "")        ' COL_KW
+    arr(13) = alt.Price                                                 ' COL_PRICE
+    arr(14) = "OK (Alternative)"                                        ' COL_STATUS
 
     rng.value = arr
 

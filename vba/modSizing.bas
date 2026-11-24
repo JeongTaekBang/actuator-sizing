@@ -16,6 +16,7 @@ Public Type SizingResult
     CalcTorque As Double
     CalcThrust As Double      ' Multi-turn only (추력)
     CalcOpTime As Double
+    Turns As Double           ' Multi-turn: Lift/Pitch, Part-turn: 0.25, Linear: 0
     ActualSF As Double        ' 실제 안전율 (CalcTorque / ReqTorque)
     MaxStemDim As Double      ' 최대 스템 직경 (mm)
     MotorPower_kW As Double   ' 모터 출력 (kW)
@@ -260,6 +261,21 @@ Public Function SizeLine(rowNum As Long, s As SizingSettings) As Boolean
 
     ' Perform sizing (pass couplingDim for MaxStemDim check)
     result = FindBestActuator(reqTorque, reqThrust, reqOpTime, reqTurns, couplingDim, s)
+
+    ' Set Turns based on actuator type
+    ' Multi-turn: Lift / Pitch (reqTurns calculated above)
+    ' Part-turn: 0.25 (90 degrees = 1/4 turn)
+    ' Linear: 0 (not applicable)
+    If result.Success Then
+        Select Case s.ActuatorType
+            Case "Multi-turn"
+                result.Turns = reqTurns
+            Case "Part-turn"
+                result.Turns = 0.25
+            Case "Linear"
+                result.Turns = 0
+        End Select
+    End If
 
     ' Write result to sheet (pass reqTorque and SafetyFactor for ActualSF calculation)
     WriteResult ws, rowNum, result, "", reqTorque, s.SafetyFactor
@@ -580,8 +596,8 @@ End Function
 
 Private Sub WriteResult(ws As Worksheet, rowNum As Long, result As SizingResult, errMsg As String, _
     Optional reqTorqueWithSF As Double = 0, Optional safetyFactor As Double = 1)
-    ' Use array for batch write (13 columns: COL_MODEL to COL_STATUS)
-    Dim arr(1 To 13) As Variant
+    ' Use array for batch write (14 columns: COL_MODEL to COL_STATUS)
+    Dim arr(1 To 14) As Variant
     Dim rng As Range
     Dim actualSF As Double
 
@@ -607,11 +623,12 @@ Private Sub WriteResult(ws As Worksheet, rowNum As Long, result As SizingResult,
         arr(6) = Round(result.CalcTorque, 2)                               ' COL_CALCTORQUE
         arr(7) = IIf(result.CalcThrust > 0, Round(result.CalcThrust, 2), "") ' COL_CALCTHRUST
         arr(8) = Round(result.CalcOpTime, 2)                               ' COL_CALCOPTIME
-        arr(9) = IIf(actualSF > 0, Round(actualSF, 2), "")                 ' COL_ACTUALSF
-        arr(10) = IIf(result.MaxStemDim > 0, result.MaxStemDim, "")        ' COL_MAXSTEMDIM
-        arr(11) = IIf(result.MotorPower_kW > 0, result.MotorPower_kW, "")  ' COL_KW
-        arr(12) = result.TotalPrice                                         ' COL_PRICE
-        arr(13) = result.Status                                             ' COL_STATUS
+        arr(9) = IIf(result.Turns > 0, Round(result.Turns, 2), "")         ' COL_TURNS
+        arr(10) = IIf(actualSF > 0, Round(actualSF, 2), "")                ' COL_ACTUALSF
+        arr(11) = IIf(result.MaxStemDim > 0, result.MaxStemDim, "")        ' COL_MAXSTEMDIM
+        arr(12) = IIf(result.MotorPower_kW > 0, result.MotorPower_kW, "")  ' COL_KW
+        arr(13) = result.TotalPrice                                         ' COL_PRICE
+        arr(14) = result.Status                                             ' COL_STATUS
     Else
         arr(1) = ""
         arr(2) = ""
@@ -625,7 +642,8 @@ Private Sub WriteResult(ws As Worksheet, rowNum As Long, result As SizingResult,
         arr(10) = ""
         arr(11) = ""
         arr(12) = ""
-        arr(13) = IIf(errMsg <> "", errMsg, result.Status)
+        arr(13) = ""
+        arr(14) = IIf(errMsg <> "", errMsg, result.Status)
     End If
 
     rng.Value = arr

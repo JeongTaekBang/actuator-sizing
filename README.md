@@ -213,14 +213,15 @@ actuatorSizing/
 
 액추에이터 DB는 **플랫 구조**를 사용합니다. 각 Model × Freq × kW/RPM 조합이 별도 행으로 등록되며, 전원/Enclosure 옵션은 별도 테이블에서 관리됩니다.
 
-### DB_Models (기본 사양 - 플랫 구조, 17컬럼)
-| Model | Series | ActType | MotorPower_kW | ControlType | Freq | RPM | Torque_Nm | Thrust_kN | OpTime_sec | DutyCycle | OutputFlange | MaxStemDim_mm | Weight_kg | BasePrice | Speed_mm_sec | Stroke_mm |
+### DB_Models (기본 사양 - 플랫 구조, 18컬럼)
+| Model | Series | ActType | MotorPower_kW | ControlType | Phase | Freq | RPM | Torque_Nm | Thrust_kN | OpTime_sec | DutyCycle | OutputFlange | MaxStemDim_mm | Weight_kg | BasePrice | Speed_mm_sec | Stroke_mm |
 
 > **참고**:
 > - **플랫 구조**: 각 Model × Freq × kW/RPM 조합이 별도 행으로 등록
 > - Multi-turn: RPM 사용, Torque + Thrust
 > - Part-turn: OpTime_sec 사용 (90° 동작시간), Torque만
 > - Linear: Speed_mm_sec + Stroke_mm 사용, Thrust만
+> - **Phase**: MS 시리즈만 1 또는 3 사용, 다른 시리즈는 0
 > - `MaxStemDim_mm`은 액추에이터가 수용 가능한 최대 밸브 스템 직경(mm)
 
 ### DB_PowerOptions (전원 옵션)
@@ -366,7 +367,7 @@ Turns = Lift (mm) / Pitch (mm)
   - **Linear 액추에이터 지원**: NL 시리즈 (직선 운동, Thrust 기반)
   - **Spring Return 지원**: SR 시리즈 (Fail-safe 옵션)
   - **삼보 기어박스 통합**: Bevel (SB-V), Spur (SB-SR), Worm (SBWG)
-  - **DB_Models 17컬럼 확장**: MotorPower_kW, ControlType, Freq, OpTime_sec, Speed_mm_sec, Stroke_mm 추가
+  - **DB_Models 18컬럼 확장**: MotorPower_kW, ControlType, Phase, Freq, OpTime_sec, Speed_mm_sec, Stroke_mm 추가
   - **Part-turn OpTime**: DB에서 직접 읽기 (계산 대신)
   - **Operation Mode 확장**: Modulating (High-Speed) 추가
   - **필터 추가**: Fail-safe, Duty Cycle
