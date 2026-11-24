@@ -2,15 +2,26 @@
 ~$*.xls*
 *.tmp
 
-# Excel workbooks (binary, regeneratable)
+# Excel workbooks: legacy and generated files are ignored.
+# Templates and test fixtures are tracked on purpose.
 *.xlsm
 *.xlsx
+!templates/*.xlsx
+!tests/fixtures/*.xlsx
+
+# Generated output (results, quotations, gap reports)
+output/
+generated_*/
+
+# Local settings (data file paths on this PC)
+config/user_settings.py
 
 # Python
 __pycache__/
 *.py[cod]
 *.egg-info/
 .eggs/
+.pytest_cache/
 
 # IDE
 .vscode/
@@ -19,6 +30,3 @@ __pycache__/
 # OS
 .DS_Store
 Thumbs.db
-
-# Output files (regeneratable)
-NoahSizing.xlsx
