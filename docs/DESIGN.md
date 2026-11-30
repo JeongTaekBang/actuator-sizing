@@ -310,7 +310,7 @@ sizing/output/              content.py(시트·화면이 같이 쓰는 내용) �
 - `price_import.py`, `PriceRepository`, `ico_supplement`, `customer_terms`, `HistoryRepository`, `PriceProposal`
 - `SizingSession`, Streamlit 탭 1·2·3·5
 - **멈춤 지점**: 화면을 같이 클릭해 본다.
-- **코드 끝 (2026-11-30)**: 시험 381개, 내장 브라우저에서 part-turn·ma72 워크북으로 끝까지 돌렸다. 사용자와 같이 클릭해 보기가 남았다(docs/PROGRESS.md).
+- **끝 (2026-11-30)**: 시험 412개. 내장 브라우저에서 part-turn·ma72 워크북으로 끝까지 돌렸고, 사용자와 화면을 같이 보며 과거가를 옵션까지 맞추기로 정했다(docs/PROGRESS.md).
 
 **3단계 — 견적서**
 - 상업 조건 확인 → 양식 초안 확정 → `QuotationContent`·렌더러·`quote.py` → 탭 4 → 실제 PDF 확인
