@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..domain.pricing import PriceProposal, PriceSummary
+from ..domain.pricing import PriceProposal, PriceSummary, config_text
 from ..domain.project import Motion
 from ..domain.status import Status
 from ..domain.verifier import VerifyResult
@@ -95,10 +95,12 @@ def selection_values(rr: ResultRow) -> list:
 
 
 # ---------------------------------------------------------------- 가격
+# 과거가는 같은 모델·같은 구성(값이 붙는 옵션이 같은 것) 판매만 요약한다 (2026-11-30 사용자 결정 "옵션까지 맞추기")
 PRICE_COLUMNS = [
-    "시트", "행", "Tag No", "Model", "Q'ty", "ICO 원가 (KRW)", "배수", "제안가 (KRW)", "최근 판매가 (KRW)", "최근 판매",
-    "같은 고객 최근가 (KRW)", "과거 단품 판매 (최저~최고, 중앙값, 건수)", "최종 단가 (KRW)", "금액 (KRW)", "최종/ICO",
-    "마진율", "확인 사항",
+    "시트", "행", "Tag No", "Model", "Q'ty", "ICO 원가 (KRW)", "배수", "제안가 (KRW)", "구성 (값이 붙는 옵션)",
+    "같은 구성 최근가 (KRW)", "같은 구성 최근 판매", "같은 고객 같은 구성 최근가 (KRW)",
+    "같은 구성 판매 (최저~최고, 중앙값, 건수)", "같은 모델 판매 (같은 구성·다른 구성·구성 모름·기어·밸브)",
+    "최종 단가 (KRW)", "금액 (KRW)", "최종/ICO", "마진율", "확인 사항",
 ]
 
 
@@ -118,11 +120,18 @@ def range_text(p: PriceProposal) -> str | None:
     return f"{r[0]:,.0f}~{r[1]:,.0f} (중앙 {p.history_median:,.0f}, {r[2]}건)" if r else None
 
 
+def counts_text(p: PriceProposal) -> str | None:
+    """같은 모델 판매 건수: 같은 구성 · 다른 구성 · 구성 모름 · 기어·밸브·부속."""
+    return " · ".join(str(n) for n in p.history_counts) if p.model and p.history else None
+
+
 def price_values(p: PriceProposal) -> list:
     last, same = p.last_sale, p.same_customer_last
     return [
         p.sheet, p.line, p.tag, p.model, p.qty, p.ico_unit, p.terms.multiplier, p.proposed_unit,
+        config_text(p.config) if p.model else None,
         last.unit_price if last else None, _sale_text(last), same.unit_price if same else None, range_text(p),
+        counts_text(p),
         p.final_unit, p.amount, (round(p.ratio, 3) if p.ratio is not None else None),
         (round(p.margin, 4) if p.margin is not None else None), "\n".join(p.notes),
     ]

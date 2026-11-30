@@ -211,3 +211,84 @@ def test_history_median():
     assert _proposal(history=hist).history_median == 400000
     assert _proposal(history=hist[:2]).history_median == 750000
     assert _proposal().history_median is None
+
+
+# ---------------------------------------------------------------- 같은 구성만 요약 (2026-11-30 사용자 결정 "옵션까지 맞추기")
+from sizing.domain.pricing import config_text, sale_options, sale_suffix_unknown  # noqa: E402
+
+
+@pytest.mark.parametrize("item, options", [
+    ("NA015 PCU LCU", {"PCU+PIU", "LCU"}), ("NA015 PCU+LCU", {"PCU+PIU", "LCU"}), ("NA015-PCU 17*17", {"PCU+PIU"}),
+    ("NA015 ALS INT PCU EXP", {"ALS", "INTEGRAL", "PCU+PIU", "EXP"}), ("NA028, 비례제어", {"PCU+PIU"}),
+    ("NA028 (BLDC TYPE)", {"BLDC"}), ("NA015 ALS PIU", {"ALS", "PIU"}), ("SA05L SCP", {"SCP"}),
+    ("SA-05X(DC 24V,ON/OFF TYPE)_SCP", {"DC24V", "SCP"}), ("NA080 Integral", {"INTEGRAL"}), ("NA015 ver2", set()),
+    ("NA-028 (17*17mm)", set()), ("SA09X-DF 4-20ma", set()),            # 4-20mA는 PCU인지 CPT인지 갈리지 않아 읽지 않는다
+])
+def test_sale_options(item, options):
+    assert sale_options(item) == frozenset(options)
+
+
+@pytest.mark.parametrize("item, unknown", [
+    ("SA09X-DF", True), ("SA05X-DA (ST-12000-A)", True), ("NA015-MA", True), ("NA028_SMI", True), ("SA009-IO", True),
+    ("SA09X-DF-I", True), ("SA05L-PCU 220V", False), ("NA015-PCU 17*17", False), ("NA-028 (17*17mm)", False),
+    ("NA050.Ver2", False), ("SA05X", False), ("MA01_0.2kW_34RPM", False),
+])
+def test_unknown_suffix_means_unknown_config(item, unknown):
+    # 볼트 Noah SA.md: SA09X-MA 같은 접미는 구성 코드인데 뜻을 확인하지 않았다 → 기본형으로 셈하지 않는다
+    assert sale_suffix_unknown(item) is unknown
+
+
+PRICED = frozenset({"PCU+PIU", "LCU", "ALS", "EXP", "DC24V", "SCP", "Bush-SQ"})
+
+
+def _configured(options=(), history=(), priced=PRICED, customer="(주)삼신"):
+    lines = (CostLine("NA015", 300000.0, "BASE"),) + tuple(CostLine(o, 100000.0, "PRICE") for o in options)
+    return PriceProposal("pt-2", "T-1", "Part-turn", 2, 1, "NA015", CostBreakdown("NA015", lines, "book"),
+                         CustomerTerms("*", 1.25), tuple(history), customer, None, priced)
+
+
+def test_same_config_only():
+    hist = (_sale("2026-09-01", 1100000, "NA015 PCU LCU"), _sale("2026-08-01", 1900000, "NA015-MA"),
+            _sale("2026-07-01", 850000, "NA015 PCU", customer="다른 곳"), _sale("2026-06-01", 900000, "NA015 + BFV"),
+            _sale("2026-05-01", 540000, "NA015"), _sale("2026-04-01", 830000, "NA015-PCU 17*17"))
+    p = _configured(("PCU+PIU",), hist)
+    assert p.config == {"PCU+PIU"} and config_text(p.config) == "PCU+PIU"
+    assert [s.unit_price for s in p.same_config] == [850000, 830000]
+    assert p.last_sale.unit_price == 850000 and p.same_customer_last.unit_price == 830000     # (주)삼신
+    assert p.history_range == (830000, 850000, 2) and p.history_median == 840000
+    assert p.history_counts == (2, 2, 1, 1)            # 같은 구성 · 다른 구성(PCU LCU, 기본) · 모름(-MA) · 밸브 포함
+    assert p.sale_config(hist[1]) is None and config_text(None) == "모름"
+
+
+def test_free_or_unpriced_words_do_not_split_configs():
+    # 값이 붙지 않는 옵션(이 모델에서 FREE·N/A인 낱말)은 구성 비교에서 뺀다 — 'SA005 ALS'(ALS FREE)는 기본형과 같다
+    p = _configured((), (_sale("2026-01-01", 155000, "SA005 ALS"),), priced=frozenset({"EXT"}))
+    assert p.config == frozenset() and len(p.same_config) == 1
+
+
+def test_bushing_is_not_compared():
+    p = _configured(("Bush-SQ",), (_sale("2026-01-01", 540000, "NA015"),))
+    assert p.config == frozenset() and len(p.same_config) == 1
+
+
+def test_type_options_must_be_stated():
+    # SA L 모델은 PCU·SCP 타입이 원가에 붙는다. 품명에 타입이 없는 'SA005L'은 어느 타입과도 같은 구성으로 보지 않는다
+    lines = (CostLine("SA005L", 400000.0, "BASE"), CostLine("PCU+PIU", 100000.0, "PRICE"))
+    hist = (_sale("2026-02-01", 530000, "SA005L"), _sale("2026-01-01", 520000, "SA05L-PCU 220V"),
+            _sale("2025-12-01", 670000, "SA05L SCP"))
+    p = PriceProposal("pt-2", "T", "Part-turn", 2, 1, "SA005L PCU", CostBreakdown("SA005L", lines, "b"),
+                      CustomerTerms("*", 1.25), hist, "", None, frozenset({"PCU+PIU", "SCP"}))
+    assert [s.unit_price for s in p.same_config] == [520000]
+
+
+def test_no_same_config_sale_is_noted():
+    p = _configured(("DC24V",), (_sale("2026-01-01", 540000, "NA015"),))
+    assert p.last_sale is None and p.history_range is None
+    assert any("같은 구성(DC24V)의 과거 판매 없음" in n for n in p.notes)
+    assert not any("같은 구성" in n for n in _configured().notes)          # 과거 판매가 아예 없으면 적지 않는다
+
+
+def test_priced_options_come_from_the_book(catalog):
+    priced = catalog.price_book.priced_options("NA015")
+    assert {"PCU+PIU", "LCU", "EXP", "DC24V"} <= priced and "NA015" not in priced
+    assert "ALS" not in catalog.price_book.priced_options("SA005")       # SA005의 ALS는 FREE

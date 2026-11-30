@@ -11,10 +11,10 @@ import streamlit as st
 from app import state
 
 FINAL = "최종 단가 (KRW)"
-SHOW = ["Tag No", "Model", "Q'ty", "ICO 원가 (KRW)", "배수", "제안가 (KRW)", "최근 판매가 (KRW)", "최근 판매",
-        "같은 고객 최근가 (KRW)", "과거 단품 판매 (최저~최고, 중앙값, 건수)", FINAL, "금액 (KRW)", "최종/ICO", "마진율",
-        "확인 사항"]
-MONEY = ["ICO 원가 (KRW)", "제안가 (KRW)", "최근 판매가 (KRW)", "같은 고객 최근가 (KRW)", "금액 (KRW)"]
+SHOW = ["Tag No", "Model", "Q'ty", "ICO 원가 (KRW)", "배수", "제안가 (KRW)", "구성 (값이 붙는 옵션)", "같은 구성 최근가 (KRW)",
+        "같은 구성 최근 판매", "같은 고객 같은 구성 최근가 (KRW)", "같은 구성 판매 (최저~최고, 중앙값, 건수)",
+        "같은 모델 판매 (같은 구성·다른 구성·구성 모름·기어·밸브)", FINAL, "금액 (KRW)", "최종/ICO", "마진율", "확인 사항"]
+MONEY = ["ICO 원가 (KRW)", "제안가 (KRW)", "같은 구성 최근가 (KRW)", "같은 고객 같은 구성 최근가 (KRW)", "금액 (KRW)"]
 
 
 def render(sess) -> None:
@@ -54,7 +54,7 @@ def render(sess) -> None:
         c2.number_input("최종 단가 (KRW)", min_value=0, step=1000, value=None, key="price_in", format="%d")
         c3.button("단가 적용", key="btn_price_one", disabled=sess.stale, width="stretch", on_click=_apply_one,
                   args=(sess,))
-    with st.expander("태그별 과거 판매 (so_domestic, 같은 모델 키)"):
+    with st.expander("태그별 과거 판매 (so_domestic, 같은 모델 — ✓ = 같은 구성)"):
         tid = st.selectbox("태그", ids, key="hist_tag", format_func=label.get)
         hist = sess.sales_history(tid)
         if hist:

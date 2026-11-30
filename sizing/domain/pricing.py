@@ -4,8 +4,10 @@
   1단계부터 part-turn 순위(조건을 맞춘 후보 가운데 싼 쪽)에 쓴다.
 - 제안가 = ICO 원가 × 고객 배수(data/pricing/customer_terms.csv. 기본 1.25는 2026-11-24 사용자 결정)를
   소수점 첫째 자리에서 반올림한 원 단위다(2026-11-30 사용자 결정, .5는 올린다).
-- 과거 판매가 = noah_data.db so_domestic의 같은 모델 판매. 품명이 자유 표기라 모델 키로만 맞추고,
-  옵션은 맞추지 않으며 품명 원문을 그대로 보인다. 기어·밸브가 함께 든 판매는 요약에서 뺀다.
+- 과거 판매가 = noah_data.db so_domestic의 같은 모델 판매 가운데 같은 구성(값이 붙는 옵션이 같은 것)만 요약한다
+  (2026-11-30 사용자 결정 "옵션까지 맞추기"). 품명이 자유 표기라 옵션은 품명의 낱말(PCU, LCU, ALS, EXP …)로 읽고,
+  그 모델에서 값이 붙는 ICO 옵션만 비교한다. 구성을 알 수 없는 접미(SA09X-DF, NA015-MA)와 기어·밸브·부속이 든 줄은
+  요약에서 빼고, 품명 원문은 그대로 보인다.
 - 최종 단가는 사용자가 정한다(입력 시트 `[결정] Final Unit Price` 열). 이 모듈은 값을 정하지 않는다.
 """
 from __future__ import annotations
@@ -168,6 +170,16 @@ class PastSale:
         """액추에이터 단품 판매로 볼 수 있는가 (요약에 쓴다)."""
         return not (self.geared or self.bundled)
 
+    @property
+    def options(self) -> frozenset[str]:
+        """품명에 적힌 옵션 (ICO 옵션 코드)."""
+        return sale_options(self.item_name)
+
+    @property
+    def config_unknown(self) -> bool:
+        """모델 코드 뒤에 뜻을 모르는 접미가 붙었다 (SA09X-DF, NA015-MA) — 구성을 알 수 없다."""
+        return sale_suffix_unknown(self.item_name)
+
 
 # 품명 → 모델 키. 표기 예(so_domestic 2026): NA-028 (17*17mm), NA015 ver2, VR42323 NA015, AC220V…,
 # SA05X-DA, SA-09 (11*11mm), SA05L-PCU 220V, MA01_0.2kW_34RPM, MA01_0.75_19RPM_SBWG-35-1SM, MA003/SBWG-07-1SM
@@ -213,6 +225,56 @@ def sale_model_key(item_name: str, aliases: Mapping[str, str] | None = None,
     return model
 
 
+# 품명의 옵션 낱말 → ICO 옵션 코드. so_domestic 2026 표기에서 모았다: 'NA015 PCU LCU', 'NA015 ALS INT PCU EXP',
+# 'NA028, 비례제어', 'NA028 (BLDC TYPE)', 'SA05L-PCU 220V', 'SA05L SCP', 'NA015 ALS PIU', 'DC24V_NA015_PCU'.
+# '4-20mA'는 PCU(비례 입력)인지 CPT(위치 출력)인지 갈리지 않아 읽지 않는다.
+_OPTION_WORDS = (
+    (re.compile(r"PCU|비례"), "PCU+PIU"),
+    (re.compile(r"CPT"), "CPT+PIU"),
+    (re.compile(r"(?<!PCU\+)(?<!PCU )PIU"), "PIU"),
+    (re.compile(r"LCU"), "LCU"),
+    (re.compile(r"ALS"), "ALS"),
+    (re.compile(r"EXP|방폭"), "EXP"),
+    (re.compile(r"EXT"), "EXT"),
+    (re.compile(r"INTEGRAL|(?<![A-Z])INT(?![A-Z])"), "INTEGRAL"),
+    (re.compile(r"SCP"), "SCP"),
+    (re.compile(r"BLDC"), "BLDC"),
+    (re.compile(r"IMS"), "IMS"),
+    (re.compile(r"ATS"), "ATS"),
+    (re.compile(r"DC\s?24\s?V|24\s?VDC|24V\s?DC"), "DC24V"),
+    (re.compile(r"MODBUS|PROFIBUS"), "Modbus, Profibus"),
+    (re.compile(r"HART|FOUNDATION"), "HART, Foundation Fieldbus"),
+)
+_SUFFIX = re.compile(r"[-_]([A-Z]{2,4})(?![A-Z])")
+_OPTION_SUFFIXES = {"PCU", "LCU", "ALS", "EXP", "EXT", "INT", "SCP", "CPT", "PIU", "BLDC", "IMS", "ATS"}
+# 부싱은 값이 작고 품명에 적는 방식이 제각각(17*17mm, 부싱 가공)이라 구성 비교에서 뺀다
+_NOT_COMPARED = frozenset({"Bush", "Bush-SQ", "Bush-STAR"})
+
+
+def sale_options(item_name) -> frozenset[str]:
+    """판매 품명에 적힌 옵션 (ICO 옵션 코드)."""
+    s = " ".join(str(item_name or "").upper().split())
+    return frozenset(code for pattern, code in _OPTION_WORDS if pattern.search(s))
+
+
+def sale_suffix_unknown(item_name) -> bool:
+    """part-turn 모델 코드 바로 뒤의 '-XX'·'_XXX' 접미가 옵션 낱말이 아니면 구성을 모른다(SA09X-DF, NA015-MA, NA028_SMI,
+    SA009-IO). 볼트 Noah SA.md 모델 표기: SA09X-MA = DC24V·방폭·NPT·정역제어보드로 쓰지만 코드 뜻은 확인하지 않았다."""
+    s = " ".join(str(item_name or "").upper().split())
+    for pattern, _fmt in _PART_TURN:
+        m = pattern.search(s)
+        if m:
+            suffix = _SUFFIX.match(s[m.end():])
+            return bool(suffix) and suffix.group(1) not in _OPTION_SUFFIXES
+    return False
+
+
+def config_text(config: frozenset[str] | None) -> str:
+    if config is None:
+        return "모름"
+    return " · ".join(sorted(config)) or "기본"
+
+
 @dataclass(frozen=True)
 class SalesHistory:
     """과거 판매 전체와 출처. 읽지 못했으면 error에 이유가 있고 sales는 비어 있다."""
@@ -252,6 +314,7 @@ class PriceProposal:
     history: tuple[PastSale, ...] = ()   # 같은 모델 키의 판매, 최근 순
     customer: str = ""                   # 프로젝트 고객 (같은 고객 과거가)
     final_unit: float | None = None
+    priced_options: frozenset[str] = frozenset()   # 이 모델에서 값이 붙는 ICO 옵션 (PriceBook.priced_options)
 
     @property
     def ico_unit(self) -> float | None:
@@ -264,29 +327,56 @@ class PriceProposal:
             return None
         return won(Decimal(str(self.ico_unit)) * Decimal(str(self.terms.multiplier)))
 
+    # ---------------------------------------------------------- 과거 판매: 같은 구성만 요약한다
+    @property
+    def config(self) -> frozenset[str]:
+        """선정의 구성 = 원가에 값으로 붙은 옵션(SA L 모델의 PCU·SCP처럼 타입에 딸린 옵션 포함, 부싱 제외)."""
+        if self.cost is None:
+            return frozenset()
+        return frozenset(l.item for l in self.cost.lines[1:] if l.status == "PRICE") - _NOT_COMPARED
+
+    def sale_config(self, sale: PastSale) -> frozenset[str] | None:
+        """판매의 구성 = 품명에 적힌 옵션 가운데 이 모델에서 값이 붙는 것. 뜻을 모르는 접미가 있으면 None(모름)."""
+        if sale.config_unknown:
+            return None
+        return sale.options & (self.priced_options - _NOT_COMPARED)
+
     @property
     def comparable(self) -> tuple[PastSale, ...]:
+        """단품 판매 (기어·밸브·부속이 든 줄 제외)."""
         return tuple(s for s in self.history if s.comparable)
 
     @property
+    def same_config(self) -> tuple[PastSale, ...]:
+        """같은 구성의 단품 판매, 최근 순."""
+        return tuple(s for s in self.comparable if self.sale_config(s) == self.config)
+
+    @property
+    def history_counts(self) -> tuple[int, int, int, int]:
+        """같은 모델 판매: (같은 구성, 다른 구성, 구성 모름, 기어·밸브·부속)."""
+        same = len(self.same_config)
+        unknown = sum(1 for s in self.comparable if s.config_unknown)
+        return same, len(self.comparable) - same - unknown, unknown, len(self.history) - len(self.comparable)
+
+    @property
     def last_sale(self) -> PastSale | None:
-        return self.comparable[0] if self.comparable else None
+        return self.same_config[0] if self.same_config else None
 
     @property
     def same_customer_last(self) -> PastSale | None:
         key = company_key(self.customer)
-        return next((s for s in self.comparable if key and company_key(s.customer) == key), None)
+        return next((s for s in self.same_config if key and company_key(s.customer) == key), None)
 
     @property
     def history_range(self) -> tuple[float, float, int] | None:
-        """단품 판매의 (최저, 최고, 건수)."""
-        prices = [s.unit_price for s in self.comparable]
+        """같은 구성 판매의 (최저, 최고, 건수)."""
+        prices = [s.unit_price for s in self.same_config]
         return (min(prices), max(prices), len(prices)) if prices else None
 
     @property
     def history_median(self) -> float | None:
-        """단품 판매가의 중앙값. 같은 모델이라도 옵션(PCU·LCU 등)이 섞여 있어 범위가 넓다 — 품명을 함께 본다."""
-        prices = sorted(s.unit_price for s in self.comparable)
+        """같은 구성 판매가의 중앙값. 품명에 적지 않은 구성(패키지 등)이 섞일 수 있어 범위와 함께 본다."""
+        prices = sorted(s.unit_price for s in self.same_config)
         if not prices:
             return None
         mid = len(prices) // 2
@@ -321,6 +411,8 @@ class PriceProposal:
             out += [f"ICO 미확인: {r}" for r in self.cost.unknown_reasons]
         if self.terms.multiplier is None:
             out.append(f"고객 배수 미확인 — {self.terms.note or 'customer_terms.csv'}")
+        if self.comparable and not self.same_config:
+            out.append(f"같은 구성({config_text(self.config)})의 과거 판매 없음 — 같은 모델 판매는 태그별 과거 판매에서 본다")
         if self.final_unit is None:
             out.append("최종 단가 미입력")
         elif self.final_unit == 0:

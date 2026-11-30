@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from . import workbook_schema as W
-from .domain.pricing import PriceProposal, PriceSummary, SalesHistory, terms_for
+from .domain.pricing import PriceProposal, PriceSummary, SalesHistory, config_text, terms_for
 from .domain.project import Motion, ValveTag, motion_for
 from .domain.status import Status
 from .domain.verifier import VerifyResult, verify
@@ -450,8 +450,10 @@ class SizingSession:
     def _propose(self, s: Selection) -> PriceProposal:
         t, b = s.tag, s.best
         hist = self._sales_by_key.get(b.drive.actuator.price_key, ()) if b else ()
+        book = self._engine.catalog.price_book if self._engine else None
+        priced = book.priced_options(b.drive.actuator.code) if (book and b) else frozenset()
         return PriceProposal(tag_id(t), t.tag, t.sheet, t.line, t.qty, b.label if b else None, b.cost if b else None,
-                             self._terms, hist, self.loaded.project.customer, t.decision.final_unit_price)
+                             self._terms, hist, self.loaded.project.customer, t.decision.final_unit_price, priced)
 
     def errors_for(self, tag: ValveTag) -> list[str]:
         key = f"{tag.sheet} {tag.line}행"
@@ -582,17 +584,21 @@ class SizingSession:
         lines.append(f"고객: {customer or '(빈 칸)'} → {terms}")
         lines.append("제안가 = ICO 원가 × 배수, 원 단위 반올림(.5 올림). 최종 단가는 사용자가 정한다"
                      "(입력 시트 [결정] Final Unit Price 열)")
-        lines.append(f"과거 판매가: {self._sales} — 같은 모델 키로만 맞췄다(옵션은 품명을 본다). "
-                     "스페어·서비스 줄은 읽지 않고, 기어·밸브·부속·가공이 든 줄은 요약(최근가·범위·중앙값)에서 뺐다")
+        lines.append(f"과거 판매가: {self._sales} — 같은 모델·같은 구성(그 모델에서 값이 붙는 옵션: 품명의 PCU·LCU·ALS·"
+                     "EXP… 낱말, 부싱 제외)만 요약한다. 뜻을 모르는 접미(SA09X-DF, NA015-MA)·기어·밸브·부속·가공 줄은 "
+                     "요약에서 빼고, 스페어·서비스 줄은 읽지 않는다")
         return lines
 
     def sales_history(self, tid: str) -> list[dict]:
         i = self._index.get(tid)
         if i is None:
             return []
-        return [{"날짜": s.date, "고객": s.customer, "품명": s.item_name, "수량": s.qty, "단가 (KRW)": s.unit_price,
+        p = self._proposals[i]
+        same = set(map(id, p.same_config))
+        return [{"같은 구성": "✓" if id(s) in same else "", "날짜": s.date, "고객": s.customer, "품명": s.item_name,
+                 "구성": config_text(p.sale_config(s)), "수량": s.qty, "단가 (KRW)": s.unit_price,
                  "단품": "" if s.comparable else ("기어 포함" if s.geared else "밸브·부속 포함"), "SO": f"{s.so_id}-{s.line}"}
-                for s in self._proposals[i].history]
+                for s in p.history]
 
     def set_price(self, tid: str, price) -> PriceProposal:
         """최종 단가를 정한다(사용자 결정). 사이징은 다시 돌리지 않는다."""

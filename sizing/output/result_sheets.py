@@ -169,8 +169,9 @@ def _sheet_missing(wb, rows):
         ws.column_dimensions[col].width = w
 
 
-PRICE_WIDTHS = [10, 5, 18, 22, 6, 13, 6, 13, 13, 24, 13, 26, 13, 15, 8, 8, 60]
-_MONEY = {"ICO 원가 (KRW)", "제안가 (KRW)", "최근 판매가 (KRW)", "같은 고객 최근가 (KRW)", "최종 단가 (KRW)", "금액 (KRW)"}
+PRICE_WIDTHS = [10, 5, 18, 22, 6, 13, 6, 13, 18, 13, 24, 13, 28, 18, 13, 15, 8, 8, 60]
+_MONEY = {"ICO 원가 (KRW)", "제안가 (KRW)", "같은 구성 최근가 (KRW)", "같은 고객 같은 구성 최근가 (KRW)", "최종 단가 (KRW)",
+          "금액 (KRW)"}
 
 
 def _sheet_price(wb, prices: PriceSheet | None):

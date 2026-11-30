@@ -296,6 +296,10 @@ class PriceBook:
     def option(self, code: str, option: str) -> PriceEntry | None:
         return self.entries.get((code, option))
 
+    def priced_options(self, code: str) -> frozenset[str]:
+        """이 모델에서 값이 붙는 옵션(ICO status PRICE). 과거 판매의 구성을 비교할 때 쓴다."""
+        return frozenset(o for (m, o), e in self.entries.items() if m == code and o != code and e.status == "PRICE")
+
 
 @dataclass(frozen=True)
 class Catalog:

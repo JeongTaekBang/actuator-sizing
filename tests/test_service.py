@@ -172,7 +172,10 @@ def test_history_and_price_rows(pt):
     rows = s.price_rows()
     assert len(rows) == 10 and rows[0]["tag_id"] == "pt-2"
     assert any("sales.db so_domestic" in line for line in s.price_header())
-    assert s.sales_history(na028.tag_id)[0]["단품"] == "밸브·부속 포함"
+    hist = s.sales_history(na028.tag_id)
+    assert hist[0]["단품"] == "밸브·부속 포함" and hist[0]["같은 구성"] == ""
+    assert [(h["같은 구성"], h["구성"]) for h in hist[1:]] == [("✓", "기본"), ("✓", "기본")]    # 같은 모델·같은 구성
+    assert na028.config == frozenset() and na028.history_counts == (2, 0, 0, 1)
 
 
 # ---------------------------------------------------------------- 저장 범위
