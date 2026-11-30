@@ -293,9 +293,19 @@ class SizingSession:
         self.autosave_error = ""
         self.source_name = self.path.name if self.path else ""
 
+    SHEETS = (W.SHEET_PT, W.SHEET_MT)        # 입력 시트 (화면 하위 탭 순서)
+    DEPARTMENTS = tuple(catalog_status.DEPTS)
+
     @classmethod
     def for_screen(cls, autosave_dir: Path | None = None, **kw) -> "SizingSession":
         return cls(autosave_dir=Path(autosave_dir) if autosave_dir else autosave_root(), **kw)
+
+    @staticmethod
+    def constant_fields() -> list[dict]:
+        """사이드바 상수 폼의 칸: key, label, help, choices(프리셋이면). 순서는 Project 시트와 같다."""
+        presets = {"mt_preset": W.PRESETS_MT, "pt_preset": W.PRESETS_PT}
+        return [{"key": key, "label": label, "help": help_, "choices": presets.get(key)}
+                for label, key, _d, help_ in W.PROJECT_FIELDS if key in W.CONSTANT_KEYS]
 
     # ------------------------------------------------------------------ 열기
     @property

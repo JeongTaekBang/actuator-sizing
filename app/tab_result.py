@@ -1,0 +1,84 @@
+"""탭 2 결과 — 판정 개수, 태그 표, 태그 상세(점검 행·계산 근거·독립 검증·탈락 이유), 대안 고르기.
+
+대안을 고르면 세션이 그 태그만 다시 고르고 독립 검증을 다시 돌린다. 불가 후보도 고를 수 있다(판정 ❌, 검증 불충족).
+태그 표의 행을 누르거나 태그 selectbox로 상세를 연다(selectbox는 자동 조작·키보드용 길이다).
+"""
+from __future__ import annotations
+
+import pandas as pd
+import streamlit as st
+
+from app import state
+
+SHOW = ["Tag No", "판정", "Model", "Motor Power (kW)", "RPM", "Operating Time (sec)", "Torque (kg.m)",
+        "OUTPUT SETTING TORQUE (%)", "실제 SF", "필요 옵션", "ICO 원가 (KRW)", "독립 검증", "사용자 선택", "대안 수",
+        "문제·확인 사항"]
+
+
+def render(sess) -> None:
+    if not sess.has_workbook:
+        st.info("**1 입력** 탭에서 워크북을 연다.")
+        return
+    if sess.stale:
+        st.warning("결과가 없거나 입력이 바뀌었다 — 사이드바 [사이징 실행]을 누른다. 그 전에는 고르기를 할 수 없다.")
+    if not sess.selections:
+        return
+    st.markdown("**판정** " + " · ".join(f"{s} {n}" for s, n in sess.status_counts()))
+    rows = sess.result_rows()
+    ids = [r["tag_id"] for r in rows]
+    # 라벨은 바뀌지 않는 글자로 둔다. 판정·모델을 넣으면 고를 때마다 글자가 바뀌고, 1.67 selectbox는 보이는 글자로
+    # 값을 맞추므로 상세가 첫 태그로 돌아간다(2026-11-30 브라우저에서 확인)
+    label = {r["tag_id"]: f"{r['Tag No']} ({r['시트']} {r['행']}행)" for r in rows}
+    df = pd.DataFrame(rows)[SHOW]
+    ev = st.dataframe(df, key="res_table", on_select="rerun", selection_mode="single-row", hide_index=True,
+                      width="stretch", placeholder="",
+                      column_config={"ICO 원가 (KRW)": st.column_config.NumberColumn(format="localized"),
+                                     "문제·확인 사항": st.column_config.TextColumn(width="large")})
+    picked = list(ev.selection.rows) if ev is not None and ev.selection else []
+    if picked and st.session_state.get("_res_seen") != picked:     # 표에서 누른 행 → 상세 태그 (위젯을 만들기 전)
+        st.session_state["_res_seen"] = picked
+        st.session_state["detail_tag"] = ids[picked[0]]
+    if st.session_state.get("detail_tag") not in ids:
+        st.session_state["detail_tag"] = ids[0]
+    tid = st.selectbox("상세를 볼 태그", ids, key="detail_tag", format_func=label.get)
+    _detail(sess, tid)
+
+
+def _detail(sess, tid: str) -> None:
+    d = sess.detail(tid)
+    who = " (사용자 선택)" if d.chosen_by_user else ""
+    st.markdown(f"#### {d.tag} · {d.sheet} {d.line}행  \n{d.status} **{d.model or '선정 없음'}**{who} · "
+                f"독립 검증: **{d.verify_text or '—'}**")
+    if d.problems:
+        st.markdown("\n".join(f"- {p}" for p in d.problems))
+    labels = [c for c, _s in d.choices]
+    status_of = dict(d.choices)
+    if labels:
+        c1, c2, c3 = st.columns([4, 1, 1], vertical_alignment="bottom")
+        c1.selectbox("후보 (최적안 → 대안 → 불가 → 평가 불가)", labels, key=f"pick_{tid}",
+                     index=labels.index(d.model) if d.model in labels else 0,
+                     format_func=lambda l: f"{l} — {status_of[l]}")
+        c2.button("이 모델로", key=f"btn_choose_{tid}", disabled=sess.stale, width="stretch",
+                  on_click=_choose, args=(sess, tid))
+        c3.button("1순위로", key=f"btn_auto_{tid}", disabled=sess.stale or not d.chosen_by_user,
+                  width="stretch", on_click=state.act, args=(sess.choose, tid, None),
+                  kwargs={"ok": "1순위로 되돌렸다 — 독립 검증을 다시 돌렸다"})
+    if d.checks:
+        st.table(pd.DataFrame(d.checks))
+    if d.trace:
+        with st.expander("계산 근거 (손으로 따라 계산할 수 있다)"):
+            st.table(pd.DataFrame(d.trace))
+            if d.cost:
+                st.caption(f"ICO 원가: {d.cost}")
+    if d.verify:
+        with st.expander(f"독립 검증 — {d.verify_text}"):
+            st.table(pd.DataFrame(d.verify))
+    if d.nearest:
+        st.markdown("**가까운 탈락 후보**\n" + "\n".join(f"- {x}" for x in d.nearest))
+    if d.not_evaluable:
+        st.markdown("**평가 불가 (모델 표 빈 칸)**\n" + "\n".join(f"- {x}" for x in d.not_evaluable))
+
+
+def _choose(sess, tid: str) -> None:
+    label = st.session_state.get(f"pick_{tid}")
+    state.act(sess.choose, tid, label, ok=f"{label}을(를) 골랐다 — 그 태그만 다시 고르고 독립 검증을 다시 돌렸다")

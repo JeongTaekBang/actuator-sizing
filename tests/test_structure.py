@@ -64,3 +64,25 @@ def test_content_is_pure():
 def test_sizing_does_not_import_streamlit():
     bad = [(p.name, m) for p in SIZING.rglob("*.py") for m, _lvl in _imports(p) if m.split(".")[0] == "streamlit"]
     assert bad == []
+
+
+def test_app_calls_only_the_service():
+    """화면(app/)은 SizingSession만 부른다: 표준 라이브러리(sqlite3 제외), streamlit, pandas, sizing.service, app 자신."""
+    import sys
+    std = set(sys.stdlib_module_names) - {"sqlite3"}
+    files = sorted((ROOT / "app").rglob("*.py"))
+    assert files
+    bad = []
+    for path in files:
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                mods = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom) and not node.level:
+                mods = [f"{node.module}.{a.name}" for a in node.names] if node.module == "sizing" else [node.module]
+            else:
+                continue
+            for m in mods:
+                top = m.split(".")[0]
+                if not (top in std or top in ("streamlit", "pandas", "app") or m == "sizing.service"):
+                    bad.append((path.name, m))
+    assert bad == []

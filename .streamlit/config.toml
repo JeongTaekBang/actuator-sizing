@@ -1,0 +1,11 @@
+# 포트 8501은 이 PC에서 Windows(System, http.sys)가 잡고 있어 8510을 쓴다 (2026-11-30)
+# 화면 설정 (run_app.bat, 내장 브라우저 미리보기). 회사 PC 안에서만 돈다 — ICO 원가가 들어 있다.
+[server]
+address = "localhost"
+port = 8510
+# OneDrive 폴더를 감시하면 동기화 때마다 다시 그린다
+fileWatcherType = "none"
+runOnSave = false
+
+[browser]
+gatherUsageStats = false
