@@ -3,6 +3,8 @@
 - ④ 판단(sizing/domain, sizing/engine.py)은 openpyxl·xlwings·sqlite3·pandas를 import하지 않는다.
 - domain은 domain 밖의 sizing 모듈(저장소·출력)을 모른다.
 - kgf 환산 9.8은 sizing/domain/quantity.py 한 곳에만 둔다.
+- 파일 형식(openpyxl·sqlite3)은 저장소만 안다: sizing/service.py는 openpyxl·sqlite3·pandas·streamlit을 import하지 않는다.
+- 출력 내용(sizing/output/content.py)은 엑셀을 모른다. sizing 아래 어디도 streamlit을 import하지 않는다.
 """
 import ast
 from pathlib import Path
@@ -47,3 +49,18 @@ def test_kgf_constant_lives_only_in_quantity():
             if isinstance(node, ast.Constant) and node.value in (9.8, 9.80665):
                 found.append(path.relative_to(ROOT).as_posix())
     assert found == ["sizing/domain/quantity.py"]
+
+
+def test_service_knows_no_file_formats():
+    bad = [m for m, _lvl in _imports(SIZING / "service.py")
+           if m.split(".")[0] in {"openpyxl", "sqlite3", "pandas", "streamlit", "xlwings"}]
+    assert bad == []
+
+
+def test_content_is_pure():
+    assert [m for m, _lvl in _imports(SIZING / "output" / "content.py") if m.split(".")[0] in FORBIDDEN] == []
+
+
+def test_sizing_does_not_import_streamlit():
+    bad = [(p.name, m) for p in SIZING.rglob("*.py") for m, _lvl in _imports(p) if m.split(".")[0] == "streamlit"]
+    assert bad == []

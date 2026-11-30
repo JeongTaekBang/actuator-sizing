@@ -1,41 +1,36 @@
-"""⑤ 결과 시트 — 프로젝트 워크북에 `선정`·`검증`·`대안`·`빈 칸` 시트를 새로 쓴다.
+"""⑤ 결과 시트 — 프로젝트 워크북에 `선정`·`검증`·`대안`·`빈 칸`·`가격` 시트를 새로 쓴다.
 
 입력 시트는 건드리지 않는다. 결과 시트는 매번 지우고 다시 쓰며, 도구가 다시 읽지 않는다.
-결과에는 ICO 원가가 들어가므로 맨 위에 "내부용 — 고객 송부 금지"를 적는다.
+결과에는 ICO 원가·고객 배수·과거 판매가가 들어가므로 맨 위에 "내부용"을 적는다.
+값과 문장은 content.py가 만들고(화면과 같다), 여기서는 엑셀에 그리기만 한다.
 """
 from __future__ import annotations
-
-from dataclasses import dataclass
 
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from .. import palette
 from .. import workbook_schema as W
-from ..domain.checklist import ChecklistRow
-from ..domain.project import Motion
 from ..domain.status import Status
-from ..domain.verifier import VerifyResult
+from .content import (PRICE_COLUMNS, SELECTION_COLUMNS, PriceSheet, ResultRow, fmt, nearest_rejected, price_values,
+                      selection_values, summary_text)
 
 BANNER = "내부용 — ICO 원가가 들어 있다. 고객에게 보내지 않는다."
+PRICE_BANNER = "내부용 — ICO 원가·고객 배수·과거 판매가가 들어 있다. 고객에게 보내지 않는다."
+
+__all__ = ["BANNER", "PRICE_BANNER", "ResultRow", "write_results"]
 
 
 def _fill(hex_):
     return PatternFill("solid", fgColor=hex_)
 
 
-@dataclass
-class ResultRow:
-    selection: object          # engine.Selection
-    verify: VerifyResult | None
-    errors: list[str]
+def _banner(ws, text=BANNER):
+    ws["A1"] = text
+    ws["A1"].font = Font(bold=True, color="C00000")
 
 
-def _fmt(x, nd=1):
-    return None if x is None else round(x, nd)
-
-
-def write_results(wb, rows: list[ResultRow], project, catalog_note: str = "") -> None:
+def write_results(wb, rows: list[ResultRow], project, catalog_note: str = "", prices: PriceSheet | None = None) -> None:
     for name in W.RESULT_SHEETS:
         if name in wb.sheetnames:
             del wb[name]
@@ -43,21 +38,15 @@ def write_results(wb, rows: list[ResultRow], project, catalog_note: str = "") ->
     _sheet_trace(wb, rows)
     _sheet_alternatives(wb, rows)
     _sheet_missing(wb, rows)
+    _sheet_price(wb, prices)
 
 
-SEL_COLS = [
-    ("시트", 10), ("행", 5), ("Tag No", 18), ("Type", 12), ("판정", 14),
-    ("Model", 22), ("Motor Power (kW)", 9), ("RPM", 7), ("Number of Turn", 9), ("Operating Time (sec)", 10),
-    ("Torque (kg.m)", 10), ("OUTPUT SETTING TORQUE (%)", 10), ("OUTPUT SETTING TORQUE (kg.m)", 11),
-    ("출력 플랜지", 9), ("실제 SF", 7), ("필요 옵션", 24), ("ICO 원가 (KRW)", 13), ("독립 검증", 12),
-    ("문제·확인 사항", 70), ("대안 수", 6),
-]
+SEL_WIDTHS = [10, 5, 18, 12, 14, 22, 9, 7, 9, 10, 10, 10, 11, 9, 7, 24, 13, 12, 70, 6]
 
 
 def _sheet_selection(wb, rows, project, catalog_note):
     ws = wb.create_sheet("선정")
-    ws["A1"] = BANNER
-    ws["A1"].font = Font(bold=True, color="C00000")
+    _banner(ws)
     pol_mt, pol_pt = project.policy_multi, project.policy_part
 
     def tol(p):
@@ -67,73 +56,30 @@ def _sheet_selection(wb, rows, project, catalog_note):
                 f"작동시간 여유 {pol_mt.op_time_margin:.0%}{tol(pol_mt)}) / "
                 f"Part-turn: {pol_pt.name} (SF {pol_pt.sf or '미지정'}{tol(pol_pt)}). " + catalog_note)
     hdr = 4
-    for i, (h, w) in enumerate(SEL_COLS, 1):
+    for i, (h, w) in enumerate(zip(SELECTION_COLUMNS, SEL_WIDTHS), 1):
         c = ws.cell(hdr, i, h)
         c.font = Font(bold=True)
         c.fill = _fill(palette.HEADER_RESULT)
         c.alignment = Alignment(wrap_text=True, vertical="center")
         ws.column_dimensions[get_column_letter(i)].width = w
+    problems_col = SELECTION_COLUMNS.index("문제·확인 사항") + 1
+    cost_col = SELECTION_COLUMNS.index("ICO 원가 (KRW)") + 1
     r = hdr + 1
     for rr in rows:
-        s = rr.selection
-        t = s.tag
-        b = s.best
-        a = b.drive.actuator if b else None
-        mt = t.motion is Motion.MULTI_TURN
-        cap = b.data("capacity") if b else None
-        ratio = b.data("setting_ratio") if b else None
-        st = s.status
-        probs = []
-        if rr.errors:
-            probs += rr.errors
-        probs += list(s.input_errors) + list(s.notes)
-        if b:
-            probs += [f"{v.status.icon} {v.row.item}: {v.message}" for v in b.problems]
-        if b is None and not s.input_errors:
-            reasons = {}
-            for c in s.rejected:
-                for v in c.verdicts:
-                    if v.status is Status.FAIL:
-                        reasons[v.row.item] = reasons.get(v.row.item, 0) + 1
-            probs.append("맞는 모델 없음 — 탈락 사유: " + ", ".join(f"{k} {n}개" for k, n in reasons.items()))
-            for c, why in _nearest_rejected(s, 1):
-                probs.append(f"가장 가까운 후보 {c.label}: " + (f"{why.row.item} — {why.message}" if why else "불가"))
-        vtxt = ""
-        if rr.verify is not None:
-            vtxt = "통과" if rr.verify.passed and not rr.verify.unknown else (
-                "불충족" if not rr.verify.passed else "통과(미확인 있음)")
-            if not rr.verify.passed:
-                probs += [f"❌ 검증 {c.name}: {c.detail}" for c in rr.verify.failed]
-        values = [
-            t.sheet, t.line, t.tag, t.valve.kind, str(st),
-            b.label if b else None,
-            (a.motor_kw if mt and a else None), (a.rpm if mt and a else None),
-            _fmt(t.valve.turns, 2) if mt else None, _fmt(b.data("op_time_s")) if b else None,
-            _fmt(cap.kgm, 2) if cap else None,
-            (round(ratio * 100) if ratio is not None else None),
-            (_fmt(b.data("setting_torque").kgm, 2) if b and b.data("setting_torque") else None),
-            ("/".join(b.drive.output_flanges(t.valve) or ()) if b else None),
-            (_fmt(b.data("actual_sf"), 2) if b else None),
-            (", ".join(b.needs_options) if b else None),
-            (b.cost.total if b and b.cost else None),
-            vtxt,
-            "\n".join(probs),
-            len(s.alternatives),
-        ]
+        values = selection_values(rr)
         for i, v in enumerate(values, 1):
             c = ws.cell(r, i, v)
-            c.alignment = Alignment(wrap_text=(i == 19), vertical="top")
-        ws.cell(r, 5).fill = _fill(palette.STATUS[st])
-        if values[16] is not None:
-            ws.cell(r, 17).number_format = "#,##0"
+            c.alignment = Alignment(wrap_text=(i == problems_col), vertical="top")
+        ws.cell(r, 5).fill = _fill(palette.STATUS[rr.selection.status])
+        if values[cost_col - 1] is not None:
+            ws.cell(r, cost_col).number_format = "#,##0"
         r += 1
     ws.freeze_panes = ws.cell(hdr + 1, 4)
 
 
 def _sheet_trace(wb, rows):
     ws = wb.create_sheet("검증")
-    ws["A1"] = BANNER
-    ws["A1"].font = Font(bold=True, color="C00000")
+    _banner(ws)
     ws["A2"] = "태그마다 선정에 쓴 숫자를 공식·입력·출처와 함께 적는다. 손으로 따라 계산할 수 있다."
     for col, w in zip("ABCDEF", (18, 26, 14, 60, 22, 60)):
         ws.column_dimensions[col].width = w
@@ -166,26 +112,16 @@ def _sheet_trace(wb, rows):
             ws.cell(r, 2, "독립 검증")
             ws.cell(r, 4, "; ".join(f"{c.name} {c.result} ({c.detail})" for c in rr.verify.checks))
             r += 1
-        for c, why in _nearest_rejected(s, 3):
+        for c, why in nearest_rejected(s, 3):
             ws.cell(r, 2, "탈락 후보")
             ws.cell(r, 4, f"{c.label}: {why.row.item} — {why.message}" if why else c.label)
             r += 1
         r += 1
 
 
-def _nearest_rejected(s, n: int):
-    """탈락한 후보 가운데 출력 토크가 가장 가까운(최적안보다 작은) n개와 그 첫 불가 사유."""
-    best_cap = s.best.data("capacity") if s.best else None
-    near = [c for c in s.rejected if c.data("capacity") is not None
-            and (best_cap is None or c.data("capacity").nm <= best_cap.nm)]
-    near.sort(key=lambda c: -c.data("capacity").nm)
-    return [(c, next((v for v in c.verdicts if v.status is Status.FAIL), None)) for c in near[:n]]
-
-
 def _sheet_alternatives(wb, rows):
     ws = wb.create_sheet("대안")
-    ws["A1"] = BANNER
-    ws["A1"].font = Font(bold=True, color="C00000")
+    _banner(ws)
     hdr = ["Tag No", "순위", "후보", "판정", "출력 토크 (kg.m)", "작동시간 (s)", "필요 옵션", "ICO 원가 (KRW)", "문제·확인 사항"]
     for i, h in enumerate(hdr, 1):
         c = ws.cell(3, i, h)
@@ -199,8 +135,8 @@ def _sheet_alternatives(wb, rows):
         cands = ([s.best] if s.best else []) + list(s.alternatives[:9])
         for n, c in enumerate(cands, 1):
             cap = c.data("capacity")
-            vals = [s.tag.tag, n, c.label, str(c.status), _fmt(cap.kgm, 2) if cap else None,
-                    _fmt(c.data("op_time_s")), ", ".join(c.needs_options),
+            vals = [s.tag.tag, n, c.label, str(c.status), fmt(cap.kgm, 2) if cap else None,
+                    fmt(c.data("op_time_s")), ", ".join(c.needs_options),
                     c.cost.total if c.cost else None,
                     "; ".join(f"{v.status.icon} {v.row.item}: {v.message}" for v in c.problems)]
             for i, v in enumerate(vals, 1):
@@ -225,9 +161,54 @@ def _sheet_missing(wb, rows):
     r = 4
     for (prov, table, key, col), n in sorted(agg.items()):
         for i, v in enumerate((prov or "—", table, key, col, n), 1):
-            c = ws.cell(r, i, v)
+            ws.cell(r, i, v)
         if prov in palette.PROVIDER:
             ws.cell(r, 1).fill = _fill(palette.PROVIDER[prov])
         r += 1
     for col, w in zip("ABCDE", (12, 16, 28, 22, 10)):
         ws.column_dimensions[col].width = w
+
+
+PRICE_WIDTHS = [10, 5, 18, 22, 6, 13, 6, 13, 13, 24, 13, 26, 13, 15, 8, 8, 60]
+_MONEY = {"ICO 원가 (KRW)", "제안가 (KRW)", "최근 판매가 (KRW)", "같은 고객 최근가 (KRW)", "최종 단가 (KRW)", "금액 (KRW)"}
+
+
+def _sheet_price(wb, prices: PriceSheet | None):
+    """가격 시트 — ICO 원가, 고객 배수, 제안가, 과거 판매가, 사용자가 정한 최종 단가, 합계·마진."""
+    ws = wb.create_sheet("가격")
+    _banner(ws, PRICE_BANNER)
+    header = prices.header if prices else ["가격 정보 없음"]
+    for i, line in enumerate(header, 2):
+        ws.cell(i, 1, line)
+    hdr = len(header) + 3
+    for i, (h, w) in enumerate(zip(PRICE_COLUMNS, PRICE_WIDTHS), 1):
+        c = ws.cell(hdr, i, h)
+        c.font = Font(bold=True)
+        c.fill = _fill(palette.HEADER_DECISION if h == "최종 단가 (KRW)" else palette.HEADER_RESULT)
+        c.alignment = Alignment(wrap_text=True, vertical="center")
+        ws.column_dimensions[get_column_letter(i)].width = w
+    if prices is None:
+        return
+    money_cols = [i for i, h in enumerate(PRICE_COLUMNS, 1) if h in _MONEY]
+    pct_col = PRICE_COLUMNS.index("마진율") + 1
+    notes_col = PRICE_COLUMNS.index("확인 사항") + 1
+    r = hdr + 1
+    for p in prices.summary.lines:
+        for i, v in enumerate(price_values(p), 1):
+            c = ws.cell(r, i, v)
+            c.alignment = Alignment(wrap_text=(i == notes_col), vertical="top")
+        for i in money_cols:
+            ws.cell(r, i).number_format = "#,##0"
+        ws.cell(r, pct_col).number_format = "0.0%"
+        r += 1
+    sm = prices.summary
+    total = {"Tag No": "합계", "Q'ty": sm.qty, "금액 (KRW)": sm.amount_total,
+             "최종/ICO": (round(sm.ratio, 3) if sm.ratio is not None else None),
+             "마진율": (round(sm.margin, 4) if sm.margin is not None else None), "확인 사항": summary_text(sm)}
+    for i, h in enumerate(PRICE_COLUMNS, 1):
+        if h in total:
+            c = ws.cell(r, i, total[h])
+            c.font = Font(bold=True)
+    ws.cell(r, PRICE_COLUMNS.index("금액 (KRW)") + 1).number_format = "#,##0"
+    ws.cell(r, pct_col).number_format = "0.0%"
+    ws.freeze_panes = ws.cell(hdr + 1, 4)

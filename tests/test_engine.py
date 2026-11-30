@@ -66,3 +66,17 @@ def test_candidate_status_is_worst_verdict(catalog):
     s = _select(catalog, pt_tag(217, valve="BUTTERFLY", flange="F12", power="460V 3상 60Hz"), SF13)
     for c in (s.best, *s.alternatives, *s.rejected):
         assert c.status is worst(v.status for v in c.verdicts)
+
+
+def test_user_decision_by_code_takes_the_best_ranked_row(catalog):
+    # 결정 열에 코드만 적으면(SA005L) 표 순서의 첫 행(SA005L PCU)이 아니라 그 코드 후보 가운데 순위가 가장 높은 것
+    tag = pt_tag(40, flange="F05", power="220V 1상", fail="F/C", selected="SA005L")
+    s = _select(catalog, tag)
+    assert [a.label for a in catalog.part_turn if a.code == "SA005L"][0] == "SA005L PCU"
+    assert s.chosen_by_user and s.best.label == "SA005L SCP"      # fail-safe(F/C)는 SCP 타입이 맞는다
+
+
+def test_user_decision_full_label_wins_over_code(catalog):
+    tag = pt_tag(40, flange="F05", power="220V 1상", fail="F/C", selected="sa005l  pcu")
+    s = _select(catalog, tag)
+    assert s.best.label == "SA005L PCU"                           # 전체 라벨(대소문자·공백 무시)이 먼저

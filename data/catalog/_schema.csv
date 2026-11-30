@@ -107,3 +107,14 @@ conflicts,source_b,출처 B,str,,,meta,—
 conflicts,decide_by,결정할 부서,str,,,meta,—
 conflicts,status,상태,enum,,open|resolved,meta,—
 conflicts,note,비고,str,,,meta,—
+ico_supplement,key,가격 키 (MA는 모델 × kW / MS·기어박스는 모델),str,,,key,—
+ico_supplement,family,계열,enum,,MA|MS|GEARBOX,meta,—
+ico_supplement,model,모델 코드,str,,,meta,—
+ico_supplement,motor_kw,모터 출력,float,kW,,meta,—
+ico_supplement,price_krw,ICO 단가 (보충),float,KRW,,price,NOAH 영업
+ico_supplement,source,출처 (회신 문서·날짜),str,,,meta,—
+ico_supplement,note,비고 (키를 만든 근거),str,,,meta,—
+customer_terms,customer,고객 (* = 기본),str,,,key,—
+customer_terms,multiplier,고객 배수 (제안가 = ICO × 배수),float,,,price,RCK 내부
+customer_terms,source,출처,str,,,meta,—
+customer_terms,note,비고,str,,,meta,—

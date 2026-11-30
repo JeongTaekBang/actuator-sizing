@@ -51,3 +51,42 @@ def mt_tag(torque_kgm, *, valve="GATE", thrust_kgf=None, lift_mm=None, pitch_mm=
 
 def context(catalog, tag: ValveTag, actuator, policy=POLICY_UNSPECIFIED, hz: int = 60) -> CheckContext:
     return CheckContext(tag, DirectDrive(actuator), policy, hz, catalog, tag.req.power)
+
+
+# ---------------------------------------------------------------- 시험용 판매 DB (noah_data.db so_domestic의 일부 열)
+SO_COLUMNS = ["SO_ID", "Line item", "PO receipt date", "Customer name", "Item name", "Item qty", "Sales Unit Price",
+              "Status", "Order type", "Currency", "OS name"]
+SALES = [
+    ("SOD-2026-0001", "1", "2026-03-02 00:00:00", "주식회사 삼신", "NA028", "2", "470000", "출고 완료", "Product Sales", "KRW", "Noah NA"),
+    ("SOD-2026-0002", "1", "2026-06-10 00:00:00", "(주)다른회사", "NA-028 (17*17mm)", "5", "455000", "출고 완료",
+     "Product Sales", "KRW", "Noah NA"),
+    ("SOD-2026-0003", "2", "2026-07-01 00:00:00", "지콘(주)", "NA028 + BFV 100A", "1", "900000", "미출고",
+     "Product Sales", "KRW", "Noah NA"),                                                    # 밸브 포함 → 요약에서 뺀다
+    ("SOD-2026-0004", "1", "2026-08-01 00:00:00", "취소한 곳", "NA028", "1", "300000", "Cancelled", "Product Sales", "KRW", "Noah NA"),
+    ("SOD-2026-0005", "1", "2026-08-02 00:00:00", "보류한 곳", "NA028", "1", "300000", "Hold", "Product Sales", "KRW", "Noah NA"),
+    ("SOD-2026-0006", "1", "2026-08-03 00:00:00", "서비스", "NA028", "1", "300000", "출고 완료", "Service", "KRW", "Noah NA"),
+    ("SOD-2026-0007", "1", "2026-08-04 00:00:00", "잘못 적은 통화", "NA028", "1", "300000", "출고 완료", "Product Sales", "SA", "Noah NA"),
+    ("SOD-2026-0008", "1", "2026-08-05 00:00:00", "단가 없음", "NA028", "1", "", "출고 완료", "Product Sales", "KRW", "Noah NA"),
+    ("SOD-2026-0009", "1", "2026-09-01 00:00:00", "우리금속", "SA05X-DA", "3", "600000", "출고 완료", "Product Sales", "KRW", "SA"),
+    ("SOD-2026-0010", "1", "2026-09-02 00:00:00", "우리금속", "MA01_0.2kW_34RPM", "4", "1500000", "출고 완료",
+     "Product Sales", "KRW", "MA"),
+    ("SOD-2026-0011", "1", "2026-09-03 00:00:00", "우리금속", "MA02/0.75kW/43RPM/ON-OFF/SBWG-04-1SM", "1", "2600000",
+     "출고 완료", "Product Sales", "KRW", "MA"),                                         # 기어 포함
+    ("SOD-2026-0012", "1", "2026-10-01 00:00:00", "  주식회사   삼신 ", "NA015", "1", "390000", "미출고", "Product Sales",
+     "KRW", "Noah NA"),
+    ("SOD-2026-0013", "1", "2026-10-02 00:00:00", "부품 고객", "부싱 별각 17*17 (NA015용)", "1", "20000", "출고 완료",
+     "Product Sales", "KRW", "Electric Spares"),                                  # 스페어 → 뺀다
+]
+
+
+def make_sales_db(path: Path, rows=SALES, synced: str = "2026-11-30T08:00:44.876582") -> Path:
+    """so_domestic·_sync_meta만 든 작은 SQLite (시험이 실제 noah_data.db에 기대지 않게)."""
+    import sqlite3
+    from contextlib import closing
+    with closing(sqlite3.connect(path)) as con:
+        con.execute("CREATE TABLE so_domestic (" + ", ".join(f'"{c}" TEXT' for c in SO_COLUMNS) + ")")
+        con.executemany(f"INSERT INTO so_domestic VALUES ({', '.join('?' * len(SO_COLUMNS))})", rows)
+        con.execute("CREATE TABLE _sync_meta (table_name TEXT, last_sync TEXT, row_count INTEGER)")
+        con.execute("INSERT INTO _sync_meta VALUES ('so_domestic', ?, ?)", (synced, len(rows)))
+        con.commit()
+    return Path(path)

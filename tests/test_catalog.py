@@ -78,7 +78,8 @@ def test_column_set_must_match_schema(repo):
 # ---------------------------------------------------------------- 키
 @pytest.mark.parametrize("table, keys", [*gaps.TABLE_KEYS.items(), ("aliases", ["alias"])])
 def test_keys_are_unique(repo, table, keys):
-    c = Counter(tuple(r[k] for k in keys) for r in repo.raw_tables()[table])
+    raw = {**repo.raw_tables(), **repo.prices.raw_tables()}       # 가격 표(보충표·고객 배수)도 같은 규칙
+    c = Counter(tuple(r[k] for k in keys) for r in raw[table])
     assert [k for k, n in c.items() if n > 1] == []
 
 
@@ -176,7 +177,7 @@ def test_every_column_has_a_provider(repo):
         for name, c in cols.items():
             assert c.provider, (table, name)
             assert c.provider == "—" or c.provider in palette.PROVIDER, (table, name, c.provider)
-            if c.use in ("calc", "check", "display") and table not in ("flanges",):
+            if c.use in ("calc", "check", "display", "price") and table not in ("flanges",):
                 assert c.provider in palette.PROVIDER, (table, name)     # 빈 칸을 채울 부서가 정해져 있다
 
 
@@ -211,6 +212,6 @@ def test_priced_option_is_available_in_catalog(repo):
 
 
 def test_price_book_snapshot_meta(repo):
-    book = repo.price_book()
+    book = repo.prices.price_book()
     assert book.currency == "KRW" and len(book.source_sha256) == 64
     assert book.base("NA028").status == "BASE" and book.base("NA028").price > 0

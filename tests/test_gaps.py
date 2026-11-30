@@ -41,3 +41,12 @@ def test_conflict_sheet_lists_open_conflicts(built, catalog):
     wb, stats = built
     open_ = [c for c in catalog.conflicts if c.status == "open"]
     assert stats["conflicts"] == len(open_) == wb["출처 충돌"].max_row - 1
+
+
+def test_price_requests_are_in_noah_sales_sheet(built):
+    # ICO 보충표의 MA·MS·기어박스 단가 빈 칸 → NOAH 영업 요청 시트 (가격은 계산 필수가 아니라 테두리가 없다)
+    wb, _ = built
+    rows = [[c.value for c in r] for r in wb["NOAH 영업 요청"].iter_rows(min_row=2)]
+    assert ["ico_supplement", "MA01 0.2kW", "price_krw", "ICO 단가 (보충)", "KRW", "가격"] in [r[:6] for r in rows]
+    cell = _cell(wb["ico_supplement"], "key", "MA01 0.2kW", "price_krw")
+    assert cell.fill.fgColor.rgb.endswith(palette.PROVIDER["NOAH 영업"]) and cell.border.left.style is None

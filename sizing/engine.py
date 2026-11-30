@@ -117,8 +117,12 @@ class SizingEngine:
         not_eval = tuple(c for c in cands if c.status is Status.NOT_EVALUABLE)
         best, chosen, notes = (ok[0] if ok else None), False, []
         if tag.decision.selected:
-            pick = [c for c in cands if c.label.upper() == " ".join(tag.decision.selected.upper().split())
-                    or c.drive.actuator.code.upper() == tag.decision.selected.strip().upper()]
+            want = " ".join(tag.decision.selected.upper().split())
+            pick = [c for c in cands if c.label.upper() == want]
+            if not pick:
+                # 코드만 적었으면(SA005L, MA02) 그 코드의 후보 가운데 순위가 가장 높은 것. 표 순서로 고르지 않는다
+                pick = sorted((c for c in cands if c.drive.actuator.code.upper() == want),
+                              key=lambda c: (not c.status.selectable, self.ranking.key(c, need)))
             if pick:
                 best, chosen = pick[0], True
                 notes.append(f"사용자 선택: {pick[0].label}")

@@ -9,7 +9,8 @@ from __future__ import annotations
 SHEET_PROJECT = "Project"
 SHEET_MT = "Multi-turn"
 SHEET_PT = "Part-turn"
-RESULT_SHEETS = ("선정", "검증", "대안", "빈 칸")   # 도구가 매번 새로 쓴다
+INPUT_SHEETS = (SHEET_PROJECT, SHEET_MT, SHEET_PT)        # 도구가 읽는 시트
+RESULT_SHEETS = ("선정", "검증", "대안", "빈 칸", "가격")   # 도구가 매번 새로 쓴다
 
 # (머리글, 내부 이름)
 MT_COLUMNS = [
@@ -67,6 +68,16 @@ PROJECT_FIELDS = [
     ("Part-turn 부족 허용오차 (%)", "pt_shortfall_tol", 0, SHORTFALL_HELP),
     ("작동시간 허용범위 (± %)", "time_tol", 20, "요구 작동시간을 숫자 하나로 적었을 때 (전동 가이드 p.60)"),
 ]
+
+# 화면이 되쓰는 칸 (sizing/service.py)
+DECISION_KEYS = ("selected", "final_price")   # 결정 열: 화면은 결과·가격 탭에서만 바꾼다(입력 편집기에 넣지 않는다)
+# 숫자 칸: 편집기의 글자가 숫자로 읽히면 숫자로 쓴다. 그 밖의 칸은 글자 그대로 쓴다(원래 숫자였던 칸은 숫자로).
+NUMERIC_KEYS = frozenset({"lift", "dp", "temp", "stem_dia", "pitch", "start", "thrust_kgf", "torque_kgm", "qty",
+                          "turns", "mast_kgm", "torque_nm", "stem_mm", "angle", "mast_nm", "final_price"})
+NUMBER_OR_TEXT_KEYS = frozenset({"op_time"})   # '< 15'는 글자, '30'은 숫자
+# 사이징 상수: 화면 사이드바가 Project 시트에 다시 쓰는 칸 (원본은 Project 시트다, docs/DESIGN.md)
+CONSTANT_KEYS = ("mt_preset", "mt_sf", "mt_margin", "mt_step", "mt_time_margin", "mt_shortfall_tol",
+                 "pt_preset", "pt_sf", "pt_margin", "pt_shortfall_tol", "time_tol")
 
 MODE_CHOICES = ["ON-OFF", "INCHING", "MODULATING"]
 STEM_TYPES = ["SQUARE", "KEY", "STAR"]

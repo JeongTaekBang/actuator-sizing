@@ -111,6 +111,11 @@ class Actuator(ABC):
     @abstractmethod
     def capacity(self, mode: str) -> Capacity: ...
 
+    @property
+    def price_key(self) -> str:
+        """가격표(ICO·보충표)의 열쇠. part-turn은 모델 코드다."""
+        return self.code
+
     def missing(self, column: str) -> MissingField:
         return MissingField(self.table, self.key, column, self.providers.get(column, ""))
 
@@ -222,6 +227,12 @@ class MultiTurnActuator(Actuator):
     def label(self) -> str:
         return f"{self.model} {self.motor_kw:g}kW {self.rpm:g}rpm"
 
+    @property
+    def price_key(self) -> str:
+        """MA·MS 단가는 모델 × 모터 kW로 받는다(data/pricing/ico_supplement.csv, 2026-11-30 사용자 결정).
+        ICO에는 MA03 모델 한 행(0원, Temporary)만 있다."""
+        return f"{self.model} {self.motor_kw:g}kW"
+
     def capacity(self, mode: str) -> Capacity:
         if not known(self.max_torque_nm):
             return Capacity(None)
@@ -271,11 +282,13 @@ class PriceEntry:
 
 @dataclass(frozen=True)
 class PriceBook:
+    """ICO 스냅샷 + 보충표(ICO에 없는 MA·MS·기어박스 키, 가격은 NOAH 영업 회신으로 채운다)."""
     name: str
     currency: str
     valid_to: str
     source_sha256: str
     entries: Mapping[tuple[str, str], PriceEntry]
+    supplement_sha256: str = ""
 
     def base(self, code: str) -> PriceEntry | None:
         return self.entries.get((code, code))

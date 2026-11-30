@@ -6,7 +6,7 @@ import pytest
 
 from size import main
 from sizing import workbook_schema as W
-from sizing.output.result_sheets import BANNER
+from sizing.output.result_sheets import BANNER, PRICE_BANNER
 from tests.benchmark.bench import run_part_turn
 from tests.helpers import FIX
 
@@ -99,3 +99,47 @@ def test_ma72_cli_has_every_tag_and_setting_column(tmp_path, capsys):
     row14 = sel["10LBA01-AA101"]
     assert (row14["Model"], row14["OUTPUT SETTING TORQUE (%)"]) == ("MA02 1.5kW 19rpm", 70)
     assert all(r["ICO 원가 (KRW)"] is None for r in sel.values())      # MA는 ICO 가격이 없다 (MA03 0원 행은 임시)
+
+
+def _price(path) -> tuple:
+    ws = openpyxl.load_workbook(path)["가격"]
+    rows = list(ws.iter_rows(values_only=True))
+    at = next(i for i, r in enumerate(rows) if r[0] == "시트")
+    body = [dict(zip(rows[at], r)) for r in rows[at + 1:] if any(v is not None for v in r)]
+    return ws, [ws.cell(r, 1).value for r in range(2, at + 1)], body
+
+
+def test_price_sheet(run):
+    # 가격 시트: 내부용 머리말, 가격표 버전·고객 배수·과거가 출처, 태그마다 한 줄 + 합계 행
+    src, out, code, _ = run
+    ws, header, body = _price(out)
+    assert ws["A1"].value == PRICE_BANNER
+    assert any("NOAH ICO 2026" in (h or "") and "ico_supplement.csv" in (h or "") for h in header)
+    assert any("배수 1.25" in (h or "") for h in header) and any("so_domestic" in (h or "") for h in header)
+    *lines, total = body
+    assert total["Tag No"] == "합계" and total["Q'ty"] == sum(l["Q'ty"] for l in lines if l["Model"])
+    assert len(lines) == len(_selection(out))
+
+
+def test_part_turn_price_lines(tmp_path, capsys):
+    src = tmp_path / "pt.xlsx"
+    shutil.copy(FIX / "part_turn_project.xlsx", src)
+    out = tmp_path / "pt_result.xlsx"
+    assert main([str(src), "--out", str(out)]) == 0
+    _ws, _h, body = _price(out)
+    na038 = next(l for l in body if l["Model"] == "NA038")
+    assert na038["ICO 원가 (KRW)"] > 0 and na038["배수"] == 1.25
+    assert na038["제안가 (KRW)"] == int(__import__("decimal").Decimal(str(na038["ICO 원가 (KRW)"])) * 125 / 100 + __import__("decimal").Decimal("0.5"))
+    assert "최종 단가 미입력" in na038["확인 사항"]
+    assert any(l["Model"] is None and "선정 없음" in l["확인 사항"] for l in body)
+
+
+def test_ma72_has_no_proposal_until_noah_sales_replies(tmp_path, capsys):
+    src = tmp_path / "ma72.xlsx"
+    shutil.copy(FIX / "ma72_project.xlsx", src)
+    out = tmp_path / "ma72_result.xlsx"
+    assert main([str(src), "--out", str(out)]) == 0
+    *lines, total = _price(out)[2]
+    assert len(lines) == 72 and all(l["제안가 (KRW)"] is None for l in lines)
+    assert all("NOAH 영업 요청 중" in l["확인 사항"] for l in lines)
+    assert "ICO 합계 미확인 (72줄 모름" in total["확인 사항"]
