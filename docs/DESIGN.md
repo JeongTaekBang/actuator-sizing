@@ -72,7 +72,8 @@ sizing/domain/project.py    Project(고객·ATTN·제목·견적번호, policy, 
                             Valve(kind, motion, size, class, flange, stem(형태, 크기), lift·pitch·start 또는 turns)
                             Requirement(torque·thrust 원값, op_time 표기, duty, power, ip, ex, ambient, control, fail_action,
                                         mast(선택), 그 밖 점검표 행은 텍스트)
-                            SizingPolicy(sf, torque_margin, setting_step) — 아래 "사이징 상수"
+                            SizingPolicy(sf, torque_margin, setting_step, op_time_margin, min_design_kgm,
+                                         shortfall_tol) — 아래 "사이징 상수"
 sizing/domain/actuator.py   Actuator(abstract: code, family, flanges, weight, provenance)
                              ├ PartTurnActuator(torque, op_time(hz), stem_max key·square)
                              │   ├ NA  modulating은 최대 토크의 50%로 본다(확인필요), V1·V2 방폭 차이
@@ -83,8 +84,9 @@ sizing/domain/gearbox.py    Gearbox(abstract) → WormGearbox · MultiTurnGearbo
 sizing/domain/drive.py      Drive(abstract): output_torque · operating_time · output_flanges · max_stem · max_thrust · parts
                              ├ DirectDrive
                              └ GearedDrive  (액추에이터 최대 토크 ≤ 기어박스 최대 입력, 플랜지 일치, 웜은 multi-turn만)
-sizing/domain/checks.py     선정에 영향을 주는 7개 점검: Motion · TorqueThrust · OpTime · Mounting · Power ·
-                            Enclosure(IP·방폭·주위온도) · FailSafe. 나머지 점검표 행은 요구가 있으면 Clarification으로 넘긴다
+sizing/domain/checks.py     선정에 영향을 주는 8개 점검: Motion · TorqueThrust · OpTime · Mounting · Power ·
+                            Enclosure(IP·방폭·주위온도) · Control(Duty·제어 옵션) · FailSafe.
+                            나머지 점검표 행(결선·도장·문서·상업)은 사이징과 무관해 판정하지 않는다
 sizing/domain/ranking.py    RankingPolicy (아래)
 sizing/domain/trace.py      CalcTrace (계산 근거 줄)
 sizing/domain/verifier.py   SizingVerifier — 하드 제약 5개만 엔진과 다른 코드로 다시 계산한다
@@ -116,18 +118,25 @@ sizing/output/              result_sheets.py(openpyxl) · quotation.py(Quotation
 - `N/A`(해당 없음, 불가)와 빈 칸(미확인)과 0은 다른 상태다.
 
 **순위 (`RankingPolicy`) — 가설로 시작해 벤치마크로 맞춘다**
-- 작은 모델 → 작은 kW → rpm 규칙 → ICO 원가(있으면) → 직결 우선.
-- NOAH는 같은 MA01 0.2 kW에서도 43 rpm(26개)과 24.5 rpm(11개)을 나눠 골랐다. 그래서 rpm 규칙은 미리 단정하지 않고 72개 태그로 맞춘다.
-- MA·MS·기어박스 ICO는 비어 있어 가격만으로 순위를 정할 수 없다.
+- 판정 수준이 언제나 먼저다(충족 > 확인필요 > Clarification > Deviation). 판정은 순위용 상태(`rank_status`)를 쓴다. part-turn 스템 Deviation은 순위에 쓰지 않는다. 스템 때문에 액추에이터를 키우지 않기 때문이다(bracket·coupling은 조립 쪽 scope, 볼트 견적.md).
+- part-turn: ICO 원가가 낮은 쪽 → 토크가 작은 쪽 → 필요 없는 기능(PCU·SCP·방폭형)이 적은 쪽 → 직결.
+- multi-turn: 필요 없는 기능 → 작은 모델 → 작은 kW → 느린 rpm → 직결. "느린 rpm"은 작동시간 여유를 둔 허용 구간 안에서 고른다.
+- NOAH는 같은 MA01 0.2 kW에서도 43 rpm(26개)과 24.5 rpm(11개)을 나눠 골랐다. 72개 태그로 맞춰 보니 "작동시간 ≤ 상한 × 0.9 가운데 가장 느린 것"이었다. 작동시간 ÷ 상한은 NOAH가 고른 rpm에서 최대 87.9%(행 57–62)였다. 같은 모델·kW에서 토크가 맞는 더 느린 rpm(NOAH가 버린 쪽)에서는 최소 92.6%였다(2026-11-30 재계산).
+- MA·MS·기어박스 ICO는 비어 있어 가격만으로 순위를 정할 수 없다. ICO의 MA03 행(0원, 비고 Temporary)은 가격으로 보지 않는다.
 
 ## 사이징 상수 (`SizingPolicy`)
 
 - **기본값은 "미지정"이다.** 전동 가이드 p.55는 SF를 지정될 때만 더하라고 하고, 볼트 `토크.md`도 SF 이중 적용을 경고한다.
 - 사용자가 Project 시트에서 직접 넣거나 프리셋을 고른다:
-  - **NOAH MOV 관행** (multi-turn): SF 1.5, 토크 마진 10%(÷0.9), 출력 설정 토크 5% 단위 올림.
+  - **NOAH MOV 관행** (multi-turn): SF 1.5, 토크 마진 10%(÷0.9), 출력 설정 토크 5% 단위 올림, 작동시간 여유 10%('< N'을 N × 0.9로 본다), 설계 토크 최소 2 kg·m. 뒤의 둘은 1단계에서 72개 태그로 새로 찾았다. 14줄이 2 kg·m로 손 덮어쓰기였다.
 - 규칙:
   - 선정 조건: `최대 토크 ≥ 요구 토크 × SF ÷ (1 − 마진)`.
   - 추력은 `요구 추력 × SF ≤ 최대 추력`이고 마진은 넣지 않는다. 양식-2에는 Thrust ×1.5 열만 있고 마진 열이 없기 때문이다. 확인필요로 시작한다.
+- **부족 허용오차** (`shortfall_tol`, 2026-11-30 사용자 결정):
+  - 기본은 0%(엄격)다. Project 시트의 `Multi-turn 부족 허용오차 (%)`·`Part-turn 부족 허용오차 (%)` 칸으로 건마다 켠다. 범위는 0~5%다.
+  - 켜면 출력이 기준보다 그 비율 안으로 모자라거나 추력이 그만큼 넘쳐도 불가가 아니라 확인필요가 된다. 독립 검증기도 같은 값을 쓴다.
+  - 근거: NOAH는 1% 안쪽 부족을 받아 준 적이 있다(볼트 Flomatic 견적: NA028 실제 SF 1.29, NA350 1.298을 SF 1.3으로). 같은 NOAH가 MOV에서는 0.08% 부족한 MA02 0.75 kW를 버리고 1.5 kW를 골랐다(행 14). 그래서 기본값으로 켜지 않는다.
+  - 불가 사유에는 몇 % 모자란지를 적는다. 맞는 모델이 없으면 가장 가까운 후보도 적는다. 허용오차를 켤지 사람이 정하게 하기 위해서다.
 - 출력 설정 토크 %는 multi-turn에만 계산한다(MA·MS 토크 스위치).
 - 근거: 양식-2 72개 태그 재계산(2026-11-24).
   - 72개 모두 선정 조건을 만족한다.
@@ -150,7 +159,7 @@ sizing/output/              result_sheets.py(openpyxl) · quotation.py(Quotation
     - 오른쪽 끝에 수량, 밸브 플랜지, 공통과 다른 전원·방폭, MAST, 비고를 덧붙인다.
   - `Part-turn`: 같은 틀에 행정 열 대신 밸브 플랜지(ISO 5211), 스템 형태·크기, 회전각, fail action을 둔다. **초안을 보여 드리고 확정한다.**
   - **결정 열**(입력 시트 오른쪽 끝): 선택 모델(대안으로 바꿀 때), 최종 단가. 도구가 다시 읽는 것은 이 열뿐이다.
-- **결과 시트**(도구가 매번 새로 쓰고 다시 읽지 않는다): `선정`(양식-2 오른쪽 Actuator 열 + 기어박스·실제 SF·판정), `검증`(계산 근거), `가격`.
+- **결과 시트**(도구가 매번 새로 쓰고 다시 읽지 않는다): `선정`(양식-2 오른쪽 Actuator 열 + 실제 SF·필요 옵션·ICO 원가·판정·독립 검증), `검증`(계산 근거, 가까운 탈락 후보), `대안`(후보 순위), `빈 칸`(선정에 걸린 모델 표 빈 칸). `가격` 시트는 2단계에 더한다.
   - 결과 시트에는 ICO와 배수가 들어가므로 "내부용 — 고객 송부 금지"를 적는다.
 - 파일이 엑셀에 열려 있으면 덮어쓰지 않고 알린다.
 - 화면의 자동 저장은 `%LOCALAPPDATA%\actuator-sizing\autosave\`에 한다(OneDrive 동기화 잠금을 피한다).
@@ -205,8 +214,8 @@ sizing/output/              result_sheets.py(openpyxl) · quotation.py(Quotation
 
 ## 가격 테이블 (③ `data/pricing/`)
 
-- **ICO 스냅샷**
-  - `price_import.py`가 `<NOAH>\NOAH_SO_PO_DN.xlsx` ICO 시트를 `ico_2026.csv`로 뽑는다.
+- **ICO 스냅샷** (계획보다 앞당겨 1단계에 넣었다. part-turn 순위가 "조건을 맞춘 후보 가운데 ICO 원가가 낮은 쪽"을 쓰기 때문이다)
+  - `tools/import_ico_prices.py`가 `<NOAH>\NOAH_SO_PO_DN.xlsx` ICO 시트를 `ico_2026.csv`로 뽑는다. 원본 그대로 옮기고, 해석(모델 기본가 0원 = 미확인 등)은 `sizing/domain/pricing.py`에서 한다.
   - 원본 경로, sha256, 가져온 날, 유효기간을 메타 파일에 남긴다.
   - 견적에는 쓴 가격표 버전을 기록한다. 2027 가격표가 나와도 옛 견적을 다시 만들 수 있다.
 - `ico_supplement.csv`: MA·MS·기어박스의 키만 두고 가격은 비워 둔다(NOAH 영업 요청).
@@ -226,7 +235,11 @@ sizing/output/              result_sheets.py(openpyxl) · quotation.py(Quotation
    - 작동시간 = 5.93 ÷ 19 × 60 = 18.7초 (요구 < 30)
    - 설정 35.85 ÷ 55.10 = 65.06% → 올림 규칙으로는 70%, NOAH 실선정은 65% (예외 표시)
    - 탈락 후보는 이유를 한 줄씩 적는다.
-2. **독립 검증기**: 최종 선택(사용자가 바꾼 것 포함)을 하드 제약 5개로 엔진과 다른 코드로 다시 계산한다. 5개는 토크·추력, 작동시간, 플랜지, 스템, 기어 입력 한도다. 견적서를 만들기 전에 반드시 통과해야 한다.
+2. **독립 검증기**: 최종 선택(사용자가 바꾼 것 포함)을 하드 제약 5개로 엔진과 다른 코드로 다시 계산한다. 견적서를 만들기 전에 반드시 통과해야 한다.
+   - 5개는 토크, 추력, 작동시간, 플랜지, 스템이다.
+   - 스템은 multi-turn만 본다. part-turn 스템 초과는 bracket으로 풀 수 있어 Deviation이다.
+   - 기어 입력 한도는 4단계(GearedDrive)에서 더한다.
+   - 플랜지 불일치는 엔진에서도 불가다(볼트 MRC Global (UK) 견적: 토크가 맞아도 플랜지로 NA019를 뺐다).
 3. **모델 테이블 점검** (옮겨 적기 오류는 검증기로는 잡히지 않는다): 인코딩, 열 집합, 자료형, 키 중복, 크기가 커질수록 토크도 커지는지, 같은 모델에서 rpm이 올라갈수록 토크가 줄거나 같은지.
 4. **벤치마크** (`tests/benchmark/`, 입력과 정답은 `tests/fixtures/`에 CSV 스냅샷으로 둔다)
    - **MA 직결 72개 태그**(양식-2, NOAH 25-2633): 이 벤치마크가 검증하는 범위는 MA 직결뿐이다.
@@ -276,6 +289,7 @@ sizing/output/              result_sheets.py(openpyxl) · quotation.py(Quotation
 - `gaps.py`로 1단계 표의 색칠 워크북과 부서별 요청 시트를 낸다(NOAH 요청을 일찍 보낼 수 있다).
 - 벤치마크: MA 72개 태그, part-turn 정답 CSV
 - **멈춤 지점**: 벤치마크 보고서와 요청 워크북을 보여 드리고, NOAH 선정과 다른 줄을 함께 검토한다. `RankingPolicy`를 맞춘다.
+- **끝 (2026-11-30)**: 시험 264개, part-turn 시험 워크북, 결과 시트 확인. NOAH와 다른 줄은 도구 규칙을 그대로 두고 NOAH에 묻기로 했다(docs/PROGRESS.md).
 
 **2단계 — 가격과 화면**
 - `price_import.py`, `PriceRepository`, `ico_supplement`, `customer_terms`, `HistoryRepository`, `PriceProposal`
@@ -317,6 +331,22 @@ sizing/output/              result_sheets.py(openpyxl) · quotation.py(Quotation
 - noahAutomation `po_generator/excel_helpers.py`의 `prepare_template`, `xlwings_app_context`, `cleanup_temp_file`, `insert_copied_rows`, `delete_rows_range`, `batch_write_rows`. config 의존을 빼고 `excel_com.py`로 옮기며 출처를 주석으로 단다.
 - `mailer.py`의 `export_pdf`, `coo_generator.py`의 구조, `services/result.py`의 결과 객체 패턴
 - legacy VBA는 입력 열과 실패 메시지의 참고로만 본다.
+
+## 1단계에서 계획과 달라진 점 (2026-11-30)
+- ICO 스냅샷을 2단계에서 1단계로 당겼다(part-turn 순위에 원가를 쓴다).
+- SizingPolicy에 세 값이 늘었다.
+  - 작동시간 여유: NOAH MOV 10%
+  - 설계 토크 최솟값: NOAH MOV 2 kg·m
+  - 부족 허용오차: 기본 0%, Project 칸
+- 점검은 7개가 아니라 8개다. Control(Duty·제어 옵션)이 늘었다.
+- 판정
+  - 플랜지 불일치는 불가다.
+  - part-turn 스템 초과는 Deviation이고 순위에는 쓰지 않는다.
+  - multi-turn 스템이 베이스 보어를 넘으면 불가다.
+- 검증기 하드 제약 5개에서 기어 입력 한도를 빼고 4단계로 미뤘다. 대신 토크와 추력을 따로 센다.
+- 결과 시트는 `선정`·`검증`·`대안`·`빈 칸`이다. `가격` 시트는 2단계에 더한다.
+- 양식-2의 Rising/Rotating 칸은 한 칸에 `Y / N`(rising) 또는 `N / Y`(rotating)으로 적는다. 저장소가 이 표기를 읽는다.
+- 정답 CSV에 SA 실선정 사례가 아직 없다. SA 규칙은 단위 시험(`tests/test_checks.py`)으로만 덮는다.
 
 ## 검증 (테스트와 확인)
 - **도메인 단위 시험**: 환산(9.8), turns, 작동시간 세 가지 표기, `SizingPolicy`(72개 재현), Drive, 점검마다 상태별 예, `CostBreakdown`. 예상값에는 볼트 노트·쪽수를 단다.
