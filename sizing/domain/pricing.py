@@ -40,7 +40,8 @@ def cost_for(actuator: Actuator, options: tuple[str, ...], book: PriceBook | Non
     code = actuator.code
     lines = []
     base = book.base(code)
-    lines.append(CostLine(code, base.price if base else None, base.status if base else "없음"))
+    # 모델 기본가 0원은 가격이 아니다 — ICO의 MA03 행은 0원·비고 'Temporary'다. 0으로 더하지 않고 미확인으로 둔다.
+    lines.append(CostLine(code, base.price if base and base.price else None, base.status if base else "없음"))
     for opt in dict.fromkeys(actuator.implied_options() + tuple(options)):
         e = book.option(code, opt)
         if e is None:

@@ -269,6 +269,20 @@ def _txt(v) -> str:
     return "" if v is None else " ".join(str(v).split())
 
 
+# Rising/Rotating 칸. 양식-2는 두 칸을 한 칸에 'Y / N'(rising Y, rotating N)으로 적는다. 'N / Y'는 rotating stem이다.
+_RISING = {"Y": True, "N": False, "RISING": True, "ROTATING": False, "Y/N": True, "N/Y": False}
+
+
+def _rising(v, errs, where) -> bool | None:
+    s = _txt(v).upper().replace(" ", "")
+    if s == "":
+        return None
+    if s not in _RISING:
+        errs.append(f"[오류] {where}: Rising/Rotating '{_txt(v)}'를 해석할 수 없다 (Y / N = rising, N / Y = rotating)")
+        return None
+    return _RISING[s]
+
+
 class ProjectWorkbook:
     """프로젝트 워크북 읽기. 입력 시트(Project, Multi-turn, Part-turn)와 결정 열만 읽는다."""
 
@@ -324,6 +338,19 @@ class ProjectWorkbook:
 
     @staticmethod
     def _policy(kv, prefix, tol, errs) -> SizingPolicy:
+        """프리셋으로 정한 상수에 부족 허용오차를 얹는다. 허용오차는 프리셋과 상관없이 Project 칸에서만 온다."""
+        pol = ProjectWorkbook._preset(kv, prefix, tol, errs)
+        what = ("Multi-turn" if prefix == "mt" else "Part-turn") + " 부족 허용오차"
+        short = _num(kv.get(f"{prefix}_shortfall_tol"), what, errs, "Project")
+        if not short:
+            return pol
+        if not 0 < short <= W.SHORTFALL_TOL_MAX_PCT:
+            errs.append(f"[오류] Project: {what} {short:g}%는 0~{W.SHORTFALL_TOL_MAX_PCT:g}% 밖이다")
+            return pol
+        return replace(pol, shortfall_tol=short / 100)
+
+    @staticmethod
+    def _preset(kv, prefix, tol, errs) -> SizingPolicy:
         preset = _txt(kv.get(f"{prefix}_preset")) or "미지정"
         if preset == "미지정":
             return SizingPolicy(op_time_tol=tol)
@@ -381,11 +408,10 @@ class ProjectWorkbook:
         if kind == "MT":
             tq = _num(get("torque_kgm"), "Torque", errs, where)
             thr = _num(get("thrust_kgf"), "Thrust", errs, where)
-            rising = _txt(get("rising")).upper().replace(" ", "")
             stem = Stem(drive="THREAD", size_mm=_num(get("stem_dia"), "Stem Dia", errs, where),
                         threads=_txt(get("threads")) or None, pitch_mm=_num(get("pitch"), "PITCH", errs, where),
                         starts=int(_num(get("start"), "Start", errs, where) or 1),
-                        rising={"Y": True, "N": False, "RISING": True, "ROTATING": False}.get(rising))
+                        rising=_rising(get("rising"), errs, where))
             valve = Valve(vtype, motion, _txt(get("size")), _txt(get("class")), _txt(get("flange")) or None, stem,
                           _num(get("lift"), "Lift", errs, where), _num(get("turns"), "Turns", errs, where))
             mast = _num(get("mast_kgm"), "MAST", errs, where)

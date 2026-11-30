@@ -113,7 +113,8 @@ class TorqueThrustCheck(Check):
         if cap.torque.nm + EPS < need.nm:
             short = 1 - cap.torque.nm / need.nm
             if short > pol.shortfall_tol + EPS:
-                return self.v(Status.FAIL, f"토크 부족 {cap.torque.kgm:.2f} < {need.kgm:.2f} kg·m",
+                # 몇 % 모자란지 적는다: 프로젝트의 부족 허용오차를 켤지 사람이 정할 수 있게
+                return self.v(Status.FAIL, f"토크 부족 {cap.torque.kgm:.2f} < {need.kgm:.2f} kg·m ({short:.1%} 부족)",
                               trace=tuple(trace), data=data)
             status = Status.UNVERIFIED
             notes.append(f"기준보다 {short:.1%} 부족 — 허용오차 {pol.shortfall_tol:.0%} 안")
@@ -149,11 +150,12 @@ class TorqueThrustCheck(Check):
             if design.kn > mx.kn + EPS:
                 over = design.kn / mx.kn - 1
                 if over > pol.shortfall_tol + EPS:
-                    return self.v(Status.FAIL, f"추력 부족 {design.kn:.1f} > {mx.kn:g} kN", trace=tuple(trace),
-                                  data=data)
+                    return self.v(Status.FAIL, f"추력 부족 {design.kn:.1f} > {mx.kn:g} kN ({over:.1%} 초과)",
+                                  trace=tuple(trace), data=data)
                 status = Status.UNVERIFIED
                 notes.append(f"추력이 최대보다 {over:.1%} 많다 — 허용오차 {pol.shortfall_tol:.0%} 안")
-        msg = f"출력 {cap.torque.kgm:.2f} ≥ {need.kgm:.2f} kg·m, 실제 SF {data['actual_sf']:.2f}"
+        cmp = "≥" if cap.torque.nm + EPS >= need.nm else "<"     # 허용오차 안으로 모자라면 '<'
+        msg = f"출력 {cap.torque.kgm:.2f} {cmp} {need.kgm:.2f} kg·m, 실제 SF {data['actual_sf']:.2f}"
         if notes:
             msg += " — " + "; ".join(notes)
         return self.v(status, msg, trace=tuple(trace), data=data)

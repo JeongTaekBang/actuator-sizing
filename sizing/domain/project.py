@@ -296,7 +296,8 @@ POLICY_UNSPECIFIED = SizingPolicy()
 # NOAH MOV 관행: 양식-2(NOAH 25-2633) 72개 태그를 Rev G로 재계산해 얻었다(2026-11-24).
 # - 72개 모두 최대 토크 ≥ 토크 × 1.5 ÷ 0.9
 # - 출력 설정 %는 올림(토크 × 1.5 ÷ 최대 토크, 5%)과 71/72 일치 (예외: MA02 1.5 kW 19 rpm 65.06% → 65%)
-# - rpm은 작동시간 ≤ 상한 × 0.9 인 것 가운데 가장 느린 것 (받은 쪽 최대 86.5%, 버린 쪽 최소 92.7%)
+# - rpm은 작동시간 ≤ 상한 × 0.9 인 것 가운데 가장 느린 것. 작동시간 ÷ 상한: NOAH 선택 최대 87.9%(행 57–62),
+#   같은 모델·kW에서 토크가 맞는 더 느린 rpm(버린 쪽) 최소 92.6% (2026-11-30 재계산)
 # - 토크 × 1.5가 2 kg·m보다 작은 14줄은 모두 2 kg·m로 덮어썼다(나머지 58줄은 수식 그대로, 최솟값 3)
 POLICY_NOAH_MOV = SizingPolicy(name="NOAH MOV 관행", sf=1.5, torque_margin=0.10, setting_step=0.05,
                                op_time_margin=0.10, min_design_kgm=2.0, confidence="확인필요")

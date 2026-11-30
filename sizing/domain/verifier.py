@@ -8,10 +8,10 @@
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
-KGF = 9.8
+# 상수는 quantity.py 한 곳에만 둔다(CLAUDE.md). 계산 코드는 엔진과 따로 쓴다.
+from .quantity import KGF_N as KGF
 
 
 @dataclass(frozen=True)
@@ -124,7 +124,8 @@ def verify(tag_input: dict, identity: dict, tables: dict[str, list[dict]], polic
         out.append(VCheck("작동시간", "SKIP", f"{t:.1f}초, 요구 없음"))
     else:
         ok = (hi is None or t <= hi + 1e-9) and (lo is None or t >= lo - 1e-9)
-        out.append(VCheck("작동시간", "PASS" if ok else "FAIL", f"{t:.1f}초, 허용 {lo}~{hi}"))
+        rng = f"{'' if lo is None else f'{lo:.1f}'}~{'' if hi is None else f'{hi:.1f}'}초"
+        out.append(VCheck("작동시간", "PASS" if ok else "FAIL", f"{t:.1f}초, 허용 {rng}"))
 
     # ④ 플랜지
     fl = tag_input.get("flange")

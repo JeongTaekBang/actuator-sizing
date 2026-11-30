@@ -36,6 +36,12 @@ PT_COLUMNS = [
     ("[결정] Selected Model", "selected"), ("[결정] Final Unit Price (KRW)", "final_price"),
 ]
 
+# 부족 허용오차: 기본 0(엄격). 사용자가 건마다 켠다(2026-11-30 결정). NOAH는 1% 안쪽 부족을 받아 준 적이 있다
+# (볼트 Flomatic 견적: NA028 실제 SF 1.29·NA350 1.298을 SF 1.3으로).
+SHORTFALL_TOL_MAX_PCT = 5.0
+SHORTFALL_HELP = ("기본 0(엄격). 출력이 기준보다 이 비율 안으로 모자라거나 추력이 이만큼 넘쳐도 ⚠ 확인필요로 받는다. "
+                  f"0~{SHORTFALL_TOL_MAX_PCT:g}%. NOAH가 받아 준 예: 1% 안쪽")
+
 # Project 시트: (항목, 내부 이름, 기본값, 설명)
 PROJECT_FIELDS = [
     ("고객", "customer", "", "견적서 TO"),
@@ -54,9 +60,11 @@ PROJECT_FIELDS = [
     ("Multi-turn 토크 마진 (%)", "mt_margin", "", "직접 입력일 때. 예: 10 (= ÷0.9)"),
     ("Multi-turn 설정 토크 단위 (%)", "mt_step", "", "직접 입력일 때. 예: 5"),
     ("Multi-turn 작동시간 여유 (%)", "mt_time_margin", "", "직접 입력일 때. '< N' 요구를 N × (1 − 여유)로 본다"),
+    ("Multi-turn 부족 허용오차 (%)", "mt_shortfall_tol", 0, SHORTFALL_HELP),
     ("Part-turn 사이징 상수", "pt_preset", "미지정", "미지정 / 직접 입력 (part-turn은 NOAH 관행 미확인)"),
     ("Part-turn SF", "pt_sf", "", "직접 입력일 때"),
     ("Part-turn 토크 마진 (%)", "pt_margin", "", "직접 입력일 때"),
+    ("Part-turn 부족 허용오차 (%)", "pt_shortfall_tol", 0, SHORTFALL_HELP),
     ("작동시간 허용범위 (± %)", "time_tol", 20, "요구 작동시간을 숫자 하나로 적었을 때 (전동 가이드 p.60)"),
 ]
 

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import csv
 from collections import Counter
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from sizing.domain.project import (POLICY_NOAH_MOV, ExReq, Motion, OpTimeReq, PowerSupply, Project, Requirement,
@@ -41,6 +41,8 @@ class MA72Result:
     verify_pass: int
     diffs: list[str]
     setting_diffs: list[str]
+    diff_rows: list[int] = field(default_factory=list)          # 모델이 다른 줄 (양식-2 행 번호)
+    setting_diff_rows: list[int] = field(default_factory=list)  # 모델은 같고 설정 %가 다른 줄
 
 
 def run_ma72(repo: CatalogRepository | None = None, tol: float = 0.0) -> MA72Result:
@@ -55,14 +57,17 @@ def run_ma72(repo: CatalogRepository | None = None, tol: float = 0.0) -> MA72Res
     tables = repo.raw_tables()
     pol = proj.policy_multi
     model_ok = set_ok = ver_ok = 0
-    diffs, sdiffs = [], []
+    diffs, sdiffs, diff_rows, sdiff_rows = [], [], [], []
     for s, e in zip(sels, exp_list):
+        if s.tag.tag != e["Tag No"]:
+            raise ValueError(f"입력과 정답의 순서가 다르다: {s.tag.tag} / {e['Tag No']} (행 {e['row']})")
         b = s.best
         got = (b.drive.actuator.model, b.drive.actuator.motor_kw, b.drive.actuator.rpm) if b else None
         want = (e["model"], float(e["motor_kw"]), float(e["rpm"]))
         if got == want:
             model_ok += 1
         else:
+            diff_rows.append(int(e["row"]))
             diffs.append(f"| {s.tag.tag} (행 {e['row']}) | {' '.join(map(str, want))} | "
                          f"{' '.join(map(str, got)) if got else '선정 없음'} | "
                          f"{'; '.join(v.message for v in b.problems) if b else s.input_errors} |")
@@ -74,10 +79,11 @@ def run_ma72(repo: CatalogRepository | None = None, tol: float = 0.0) -> MA72Res
             if ratio is not None and round(ratio * 100) == int(e["setting_pct"]):
                 set_ok += 1
             elif got == want:
+                sdiff_rows.append(int(e["row"]))
                 sdiffs.append(f"| {s.tag.tag} (행 {e['row']}) | {e['setting_pct']}% | "
                               f"{round(ratio * 100) if ratio is not None else '-'}% | "
                               f"{pol.design(s.tag.req.torque).kgm / b.data('capacity').kgm:.4f} |")
-    return MA72Result(len(sels), model_ok, set_ok, ver_ok, diffs, sdiffs)
+    return MA72Result(len(sels), model_ok, set_ok, ver_ok, diffs, sdiffs, diff_rows, sdiff_rows)
 
 
 # ----------------------------------------------------------------------
