@@ -9,8 +9,9 @@
 !templates/*.xlsx
 !tests/fixtures/*.xlsx
 
-# Generated output (results, quotations, gap reports)
-output/
+# Generated output (results, quotations, gap reports). Anchored to the root so the
+# sizing/output/ package (result sheet code) stays tracked.
+/output/
 generated_*/
 
 # Local settings (data file paths on this PC)
