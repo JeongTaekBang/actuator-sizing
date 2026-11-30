@@ -90,11 +90,14 @@ sizing/domain/checks.py     선정에 영향을 주는 8개 점검: Motion · To
 sizing/domain/ranking.py    RankingPolicy (아래)
 sizing/domain/trace.py      CalcTrace (계산 근거 줄)
 sizing/domain/verifier.py   SizingVerifier — 하드 제약 5개만 엔진과 다른 코드로 다시 계산한다
-sizing/domain/pricing.py    PriceBook(버전) · CostBreakdown · CustomerTerms · PriceProposal
+sizing/domain/pricing.py    CostBreakdown · CustomerTerms · PastSale · SalesHistory · PriceProposal · PriceSummary
+                            (PriceBook은 actuator.py에 있다)
 sizing/engine.py            SizingEngine.select(tag) → Selection(best, alternatives, rejected, not_evaluable)
-sizing/repository.py        CatalogRepository · PriceRepository · ProjectWorkbook · HistoryRepository
-sizing/service.py           SizingSession: load · run · choose · set_price · verify · save
-sizing/output/              result_sheets.py(openpyxl) · quotation.py(QuotationContent + xlwings 렌더러) · excel_com.py
+sizing/repository.py        CatalogRepository · PriceRepository · ProjectWorkbook(read_grid + parse) · HistoryRepository
+                            · WorkbookWriter(원본 바이트 + 바뀐 칸 + 결과 시트)
+sizing/service.py           SizingSession: open · load · run · choose · set_price · apply_edits · set_project_values · save
+sizing/output/              content.py(시트·화면이 같이 쓰는 내용) · result_sheets.py(openpyxl) · catalog_status.py(빈 칸 상태)
+                            · quotation.py(QuotationContent + xlwings 렌더러, 3단계) · excel_com.py
 ```
 
 **판정 상태 (`status.py` 한 곳)**
@@ -219,8 +222,16 @@ sizing/output/              result_sheets.py(openpyxl) · quotation.py(Quotation
   - 원본 경로, sha256, 가져온 날, 유효기간을 메타 파일에 남긴다.
   - 견적에는 쓴 가격표 버전을 기록한다. 2027 가격표가 나와도 옛 견적을 다시 만들 수 있다.
 - `ico_supplement.csv`: MA·MS·기어박스의 키만 두고 가격은 비워 둔다(NOAH 영업 요청).
-- `customer_terms.csv`: 고객별 배수. 기본 1.25.
+  - MA는 모델 × kW 22행(`MA01 0.2kW`, 2026-11-30 사용자 결정), MS는 모델 행(MS01·MS02, MS 표는 4단계), 기어박스는 po_domestic 주문 실적의 삼보 표기 그대로 18행.
+  - `tools/make_ico_supplement.py`가 키를 만든다. 채운 행은 그대로 두고 없는 키만 더한다.
+  - 가격 빈 칸은 빈 칸 보고서의 "NOAH 영업 요청" 시트에 들어간다. 회신이 오면 `price_krw`·`source`를 채운다.
+- `customer_terms.csv`: 고객별 배수. 기본(`*` 행) 1.25. 1.25는 이 파일에만 둔다(코드에 두지 않는다, 시험이 막는다). 회사명은 (주)·주식회사·㈜·공백을 빼고 맞춘다.
+- 제안가 = ICO 원가 × 배수를 소수점 첫째 자리에서 반올림한 원 단위다(.5는 올림, 2026-11-30 사용자 결정). 최종 단가는 사용자가 정한다.
 - 과거 판매가: `noah_data.db` so_domestic을 읽기 전용으로 연다.
+  - 부를 때마다 열고, 한 번에 읽고, 바로 닫는다. 연결을 오래 잡으면 OneDrive가 충돌된 사본을 만든다(noahAutomation `dashboard.py`).
+  - KRW·Product Sales만 읽고 Cancelled·Hold(noahAutomation과 같다)와 스페어·서비스 제품군(OS name)은 뺀다.
+  - 품명이 자유 표기라 모델 키(MA는 모델 × kW)로만 맞춘다. 옵션은 맞추지 않고 품명 원문을 보인다. 기어·밸브·부속·가공이 든 줄은 요약(최근가·범위·중앙값)에서 뺀다.
+  - 환경 변수 `ACTUATOR_SIZING_DB`로 다른 DB를 가리킨다(시험). DB를 못 읽어도 사이징은 끝까지 가고 "과거가 없음"을 적는다.
 - 정합성 검사: "가격이 있는 옵션은 ②에서 가능이어야 한다"만 오류로 둔다. 반대 방향은 경고로 둔다. `options.csv`를 처음에 ICO로 만들기 때문이다.
 - **저장소 공개 여부**: `actuator-sizing`은 처음에 public이었다. 사용자가 2026-11-24에 private으로 바꿨고, 로그인 없이 조회하면 404가 나와 비공개임을 확인했다.
   - 그래서 가격·고객 배수·벤치마크 fixture(실제 견적 데이터)를 커밋한다. 볼트 저장소 정책(2026-10-15)과 같다.
@@ -252,7 +263,8 @@ sizing/output/              result_sheets.py(openpyxl) · quotation.py(Quotation
 
 ## 화면 (⑥ Streamlit)
 
-- `run_app.bat` → `http://localhost:8501`. 회사 PC 안에서만 돈다.
+- `run_app.bat` → `http://localhost:8510`. 회사 PC 안에서만 돈다(`.streamlit/config.toml`: localhost). 8501은 이 PC에서 Windows(System, http.sys)가 잡고 있다.
+- 화면은 사본에서 작업한다(2026-11-30 사용자 결정): 경로 입력이나 업로드로 연 워크북을 자동 저장 폴더에 복사하고, 바뀔 때마다 그 사본에 입력·결정을 쓴다. 원본은 [원래 파일에 저장]을 눌러야 바뀐다. 연 뒤 원본이 바뀌었거나 엑셀에 열려 있으면 쓰지 않고 알린다. 새로고침 뒤에는 "최근 자동 저장 사본"에서 이어서 연다.
 - **사이드바**: 프로젝트, 사이징 상수(프리셋 선택), 공통 사양, 데이터 상태(빈 칸 수를 부서별로, ICO 버전, DB 동기화일), [사이징 실행]
 - **탭**
   1. 입력: 워크북 불러오기·빈 양식 받기, Part-turn / Multi-turn 하위 탭(`st.data_editor`). 밸브 종류로 자동 분류하고 맞지 않는 줄을 표시한다.
@@ -295,6 +307,7 @@ sizing/output/              result_sheets.py(openpyxl) · quotation.py(Quotation
 - `price_import.py`, `PriceRepository`, `ico_supplement`, `customer_terms`, `HistoryRepository`, `PriceProposal`
 - `SizingSession`, Streamlit 탭 1·2·3·5
 - **멈춤 지점**: 화면을 같이 클릭해 본다.
+- **코드 끝 (2026-11-30)**: 시험 381개, 내장 브라우저에서 part-turn·ma72 워크북으로 끝까지 돌렸다. 사용자와 같이 클릭해 보기가 남았다(docs/PROGRESS.md).
 
 **3단계 — 견적서**
 - 상업 조건 확인 → 양식 초안 확정 → `QuotationContent`·렌더러·`quote.py` → 탭 4 → 실제 PDF 확인
@@ -347,6 +360,25 @@ sizing/output/              result_sheets.py(openpyxl) · quotation.py(Quotation
 - 결과 시트는 `선정`·`검증`·`대안`·`빈 칸`이다. `가격` 시트는 2단계에 더한다.
 - 양식-2의 Rising/Rotating 칸은 한 칸에 `Y / N`(rising) 또는 `N / Y`(rotating)으로 적는다. 저장소가 이 표기를 읽는다.
 - 정답 CSV에 SA 실선정 사례가 아직 없다. SA 규칙은 단위 시험(`tests/test_checks.py`)으로만 덮는다.
+
+## 2단계에서 계획과 달라진 점 (2026-11-30)
+- **사용자가 정한 것** (2단계 계획 때)
+  - 보충표 MA 키는 모델 × kW다. MS는 표가 생길 때(4단계)까지 모델 행만 둔다.
+  - 제안가는 소수점 첫째 자리에서 반올림한 원 단위다(.5 올림). Python `round`는 은행가 반올림이라 쓰지 않는다.
+  - 화면은 사본에서 작업한다. 원본은 [원래 파일에 저장]에서만 바뀐다.
+- `price_import.py`는 따로 두지 않았다. ICO 가져오기는 1단계 `tools/import_ico_prices.py`로 끝났고, 보충표 키는 `tools/make_ico_supplement.py`가 만든다.
+- 가격 표 두 개도 `data/catalog/_schema.csv`에 적고 같은 Schema로 형을 바꾼다. 용도(use)에 `price`를 새로 뒀다. `calc`로 두면 빈 칸 보고서가 "비면 사이징할 수 없다"는 굵은 테두리를 그리기 때문이다.
+- 가격 키: `Actuator.price_key`(part-turn은 코드, MA는 `MA01 0.2kW`). 기본가는 price_key → 모델 코드 순으로 찾는다. ICO 모델 단위 MA03 0원 행은 계속 미확인이다.
+- **세션 = 연 순간의 원본 바이트 + 입력 칸 격자 + 바뀐 칸(patch)**
+  - openpyxl로 다시 저장하면 수식 칸의 계산값이 사라진다. 그래서 세션은 자기가 쓴 파일을 다시 읽어 값을 얻지 않는다. 편집은 격자를 고치고 다시 해석한다.
+  - 쓰기(`WorkbookWriter`)는 원본 바이트에 바뀐 칸만 쓰고 결과 시트를 새로 쓴다. 같은 폴더 임시 파일 → 바꿔치기라 실패해도 원본이 남는다.
+  - `ProjectWorkbook.load()`는 `read_grid` + `parse`로 나뉘었다. API와 오류 문구는 같다.
+  - 명령줄은 바뀐 칸이 0개라 입력 시트를 건드리지 않는다(1단계 시험 그대로 통과).
+- 출력 내용과 렌더러를 나눴다: `sizing/output/content.py`(선정 행·문제 목록·가까운 탈락 후보·가격 행)를 결과 시트와 화면이 같이 쓴다. `gaps.build`는 `sizing/output/catalog_status.py`로 옮겼고 `gaps.py`는 명령줄만 남았다. 탭 5가 같은 칸 상태를 쓴다.
+- 결과 시트는 `선정`·`검증`·`대안`·`빈 칸`·`가격` 다섯이다. `가격` 시트 맨 위에 "내부용 — ICO 원가·고객 배수·과거 판매가"를 적는다.
+- 결정 열 찾기: 전체 라벨이 먼저다. 코드만 적으면(`SA005L`, `MA02`) 표 순서의 첫 행이 아니라 그 코드 후보 가운데 순위가 가장 높은 것을 고른다(1단계는 표 순서였다).
+- 화면 포트는 8510이다(8501은 이 PC에서 Windows가 잡고 있다).
+- 커밋은 계획의 넷 대신 셋이다. 가격·이력과 세션이 같은 파일(`repository.py`·`service.py`)을 고쳐 따로 나누면 중간 커밋이 깨진다.
 
 ## 검증 (테스트와 확인)
 - **도메인 단위 시험**: 환산(9.8), turns, 작동시간 세 가지 표기, `SizingPolicy`(72개 재현), Drive, 점검마다 상태별 예, `CostBreakdown`. 예상값에는 볼트 노트·쪽수를 단다.
