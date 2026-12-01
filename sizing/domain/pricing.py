@@ -91,6 +91,18 @@ def cost_for(actuator: Actuator, options: tuple[str, ...], book: PriceBook | Non
     return CostBreakdown(code, tuple(lines), book.name)
 
 
+def cost_for_drive(drive, options: tuple[str, ...], book: PriceBook | None) -> CostBreakdown | None:
+    """구동 조합의 원가: 액추에이터 본품 + 옵션 (+ 기어박스 한 줄). 기어박스 가격은 보충표(ico_supplement.csv)의
+    삼보 키로 찾는다(NOAH 발주 표기 = gearbox_worm.code). 값이 비면 합계를 내지 않는다."""
+    base = cost_for(drive.actuator, options, book)
+    gearbox = getattr(drive, "gearbox", None)
+    if base is None or gearbox is None:
+        return base
+    e = book.base(gearbox.price_key)
+    line = CostLine(gearbox.price_key, e.price if e and e.price else None, e.status if e else "없음")
+    return CostBreakdown(base.code, base.lines + (line,), base.book)
+
+
 def won(x) -> int:
     """원 단위 — 소수점 첫째 자리에서 반올림, .5는 올린다(2026-11-30 사용자 결정).
     Python round()는 은행가 반올림(2.5 → 2)이라 쓰지 않는다."""

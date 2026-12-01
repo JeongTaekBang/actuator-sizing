@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from .actuator import Catalog, MissingField, MultiTurnActuator, PartTurnActuator, SAActuator, known
 from .checklist import ChecklistRow as Row
-from .drive import Drive
+from .drive import Drive, geared_numbers
 from .project import POLICY_NOAH_MOV, Motion, PowerSupply, SizingPolicy, ValveTag
 from .quantity import Thrust, Torque
 from .status import Status, worst
@@ -149,6 +149,8 @@ class TorqueThrustCheck(Check):
     source = "전동 가이드 p.55–57, 볼트 견적.md 절차 2, SizingPolicy"
 
     def evaluate(self, ctx):
+        if not ctx.drive.is_direct:
+            return self._geared(ctx)
         tag, d, pol, a = ctx.tag, ctx.drive, ctx.policy, ctx.actuator
         raw = tag.req.torque
         cap = d.capacity(tag.req.mode)
@@ -249,6 +251,92 @@ class TorqueThrustCheck(Check):
         return self.v(status, msg, trace=tuple(trace), data=data)
 
 
+    def _geared(self, ctx):
+        """기어 조합 (MA + 웜기어): 밸브 쪽 출력 = min(액추에이터 출력, 기어 최대 입력) × MA, 기어 최대 출력 이하.
+        설정 % = 올림(설계 ÷ MA ÷ 액추에이터 최대 토크, 단위) — 토크 스위치는 액추에이터에 있다
+        (볼트 기어박스.md part-turn 사이징 순서, 전동 가이드 p.80, 86). 입력 한도·설정 출력은 GearboxCheck가 본다."""
+        tag, d, pol = ctx.tag, ctx.drive, ctx.policy
+        a, g = d.actuator, d.gearbox
+        raw = tag.req.torque
+        n = geared_numbers(d, tag, pol)
+        cap = d.capacity(tag.req.mode)
+        if n is None:
+            miss = cap.missing or (a.missing("max_torque_nm"),)
+            return self.v(Status.NOT_EVALUABLE, "기어 조합 출력 미확인 (" + ", ".join(f"{m.key} {m.column}" for m in miss)
+                          + ")", missing=miss)
+        gsrc = g.sources.get("torque", "")
+        sf_txt = f"SF {pol.sf:g}" if pol.sf else "SF 미지정(적용 안 함)"
+        trace = [TraceLine("설계 토크", f"{_nm(raw.nm)} N·m × {pol.sf_value:g} ({sf_txt})", tq_both(tag, n.design),
+                           key="design", vars=(valve_torque_var(tag), setting_var("sf", pol, tag.motion, pol.sf)))]
+        if pol.torque_margin:
+            trace.append(TraceLine("선정 기준", f"{_nm(n.design.nm)} ÷ (1 − {pol.torque_margin:g})", tq_both(tag, n.need),
+                                   pol.name, key="need",
+                                   vars=(setting_var("torque_margin", pol, tag.motion, pol.torque_margin * 100, "%"),)))
+        gear_ok = g.max_output_nm + EPS >= n.need.nm
+        trace.append(TraceLine("기어 최대 출력", f"{g.code} {g.max_output_nm:,.0f} N·m ≥ 기준 {_nm(n.need.nm)} N·m",
+                               "", gsrc, key="gear_out",
+                               vars=(TraceVar("gear_max_output", g.max_output_nm, "N·m", "model",
+                                              f"gearbox_worm|{g.code}|max_output_nm", gsrc),), ok=gear_ok))
+        trace.append(TraceLine("필요 입력 토크", f"{_nm(n.need.nm)} ÷ MA {g.mech_advantage:g}", f"{_nm(n.need_in.nm)} N·m",
+                               gsrc, key="need_in",
+                               vars=(TraceVar("mech_advantage", g.mech_advantage, "", "model",
+                                              f"gearbox_worm|{g.code}|mech_advantage", gsrc),)))
+        act_vars = (model_var("act_max_torque", a, "max_torque_nm", a.max_torque_nm, "N·m"),)
+        if cap.factor != 1:
+            enc = a.enclosure
+            act_vars += (TraceVar("modulating_factor", cap.factor, "", "model",
+                                  f"enclosure|{enc.group if enc else a.code}|modulating_torque_factor",
+                                  enc.source if enc else ""),)
+        act_ok = n.act_cap.nm + EPS >= n.need_in.nm
+        trace.append(TraceLine("액추에이터 토크", a.label + (f" × {cap.factor:g}" if cap.factor != 1 else ""),
+                               f"{_nm(n.act_cap.nm)} N·m (필요 입력 {_nm(n.need_in.nm)} N·m)", a.sources.get("torque", ""),
+                               key="act_torque", vars=act_vars, ok=act_ok))
+        enough = cap.torque.nm + EPS >= n.need.nm
+        expr = f"min({_nm(n.act_cap.nm)}, 기어 최대 입력 {g.max_input_nm:g}) × {g.mech_advantage:g}" + \
+            (f", 기어 최대 출력 {g.max_output_nm:,.0f}까지" if cap.binding == "기어 최대 출력" else "")
+        trace.append(TraceLine("밸브 쪽 최대 출력", expr, tq_both(tag, cap.torque), cap.note, key="gear_capacity",
+                               vars=(TraceVar("gear_max_input", g.max_input_nm, "N·m", "model",
+                                              f"gearbox_worm|{g.code}|max_input_nm", gsrc),), ok=enough))
+        data = {"capacity": cap.torque, "need": n.need, "actual_sf": cap.torque.nm / raw.nm if raw.nm else None,
+                "setting_ratio": n.setting_ratio, "setting_torque": n.setting_in, "setting_out": n.setting_out, "gear": n}
+        trace.append(TraceLine("실제 SF", f"{_nm(cap.torque.nm)} ÷ {_nm(raw.nm)} N·m", f"{data['actual_sf']:.2f}",
+                               key="actual_sf"))
+        step = f"{pol.setting_step:.0%}" if pol.setting_step else "단위 미지정 — 올림 없이"
+        trace.append(TraceLine("출력 설정 토크", f"올림({_nm(n.design.nm)} ÷ {g.mech_advantage:g} ÷ {_nm(n.act_full.nm)}, {step})",
+                               f"{n.setting_ratio:.0%} = {_nm(n.setting_in.nm)} N·m → 밸브 쪽 {_nm(n.setting_out.nm)} N·m",
+                               key="gear_setting",
+                               vars=(setting_var("setting_step", pol, tag.motion,
+                                                 pol.setting_step * 100 if pol.setting_step else None, "%"),)))
+        status, notes = Status.OK, []
+        if not enough:
+            short = 1 - cap.torque.nm / n.need.nm
+            why = {"기어 최대 출력": "기어 최대 출력", "기어 최대 입력": "기어 최대 입력 × MA",
+                   "액추에이터": "액추에이터 토크 × MA"}.get(cap.binding, cap.binding)
+            if short > pol.shortfall_tol + EPS:
+                return self.v(Status.FAIL, f"토크 부족 {_nm(cap.torque.nm)} < {_nm(n.need.nm)} N·m ({short:.1%} 부족, "
+                                           f"{why}에 묶임)", trace=tuple(trace), data=data)
+            status = Status.UNVERIFIED
+            notes.append(f"기준보다 {short:.1%} 부족 — 허용오차 {pol.shortfall_tol:.0%} 안")
+        if cap.confidence != "확인":
+            status = Status.UNVERIFIED
+            notes.append(cap.note)
+        if "max_torque_nm" in a.conflicted or {"mech_advantage", "max_input_nm", "max_output_nm"} & g.conflicted:
+            status = Status.UNVERIFIED
+            notes.append("토크·기어 표 출처 충돌 (conflicts.csv)")
+        if tag.req.mast is not None:
+            over = n.setting_out.nm > tag.req.mast.nm + EPS
+            trace.append(TraceLine("MAST", f"설정에서 밸브 쪽 {_nm(n.setting_out.nm)} ≤ {_nm(tag.req.mast.nm)} N·m",
+                                   key="mast", vars=(torque_var("mast", tag, tag.req.mast, "input", "mast_nm"),),
+                                   ok=not over))
+            if over:
+                return self.v(Status.FAIL, "MAST 초과", trace=tuple(trace), data=data)
+        cmp = "≥" if enough else "<"
+        msg = (f"출력 {_nm(cap.torque.nm)} {cmp} {_nm(n.need.nm)} N·m ({a.label} × {g.code} MA {g.mech_advantage:g}), "
+               f"실제 SF {data['actual_sf']:.2f}")
+        if notes:
+            msg += " — " + "; ".join(notes)
+        return self.v(status, msg, trace=tuple(trace), data=data)
+
 # ---------------------------------------------------------------- 작동: 작동시간
 class OpTimeCheck(Check):
     """요구 작동시간 안에 드는가. 표기: '< N'(상한, 정책의 작동시간 여유를 둔다), '목표 ± 허용범위', '범위'.
@@ -272,6 +360,11 @@ class OpTimeCheck(Check):
     @staticmethod
     def _time_vars(tag, d, hz) -> tuple[TraceVar, ...]:
         a = d.actuator
+        if not d.is_direct:
+            g = d.gearbox
+            return (TraceVar("turns_to_close", g.turns_to_close, "turns", "model",
+                             f"gearbox_worm|{g.code}|turns_to_close", g.sources.get("torque", "")),
+                    model_var("rpm", a, "rpm", a.rpm, "rpm"))
         if isinstance(a, PartTurnActuator):
             col = f"op_time_{hz}hz_s"
             return (model_var("op_time_catalog", a, col, a.op_time_s(hz), "초"),)
@@ -290,7 +383,8 @@ class OpTimeCheck(Check):
         trace = self._time_lines(tag, d)
         data = {"op_time_s": op.seconds}
         req = tag.req.op_time
-        line = TraceLine("작동시간", op.formula, f"{op.seconds:.1f}초", key="op_time", vars=self._time_vars(tag, d, ctx.hz))
+        line = TraceLine("작동시간", op.formula, f"{op.seconds:.1f}초", key="op_time" if d.is_direct else "gear_op_time",
+                         vars=self._time_vars(tag, d, ctx.hz))
         if req.kind == "none":
             return self.v(Status.OK, f"{op.seconds:.1f}초 (요구 없음)", trace=tuple(trace + [line]), data=data)
         lo, hi = pol.op_time_window(req)
@@ -328,16 +422,17 @@ class MountingCheck(Check):
         neutral: list[Status] = []   # 순위에 쓰지 않는 상태 (스템 Deviation)
         flanges = d.output_flanges(v)
         flange_cols = {"flange_std", "flange_alt", "flanges"}
+        part = getattr(d, "gearbox", None) or a           # 기어 조합이면 기어박스 출력 플랜지·보어
         fl_vars = (TraceVar("valve_flange", v.flange, "", "input", "flange"),
                    TraceVar("act_flanges", "/".join(flanges) if flanges else None, "", "model",
-                            f"{a.table}|{a.key}|flanges", a.sources.get("mount", "")))
+                            f"{part.table}|{part.key}|flanges", part.sources.get("mount", "")))
         if not v.flange:
             statuses.append(Status.CLARIFY)
             msgs.append("밸브 플랜지 미입력" + (f" (액추에이터: {'/'.join(flanges)})" if flanges else ""))
         elif flanges is None:
             statuses.append(Status.UNVERIFIED)
             msgs.append(f"{v.flange}: 액추에이터 플랜지 미확인")
-            missing.append(a.missing("flange_std" if isinstance(a, PartTurnActuator) else "flange"))
+            missing.append(part.missing("flange_std" if part is not a or isinstance(a, PartTurnActuator) else "flange"))
         elif v.flange not in flanges:
             trace.append(TraceLine("플랜지", f"밸브 {v.flange} ∈ {'/'.join(flanges)}", "없다", key="flange",
                                    vars=fl_vars, ok=False))
@@ -372,7 +467,7 @@ class MountingCheck(Check):
                                        vars=(TraceVar("stem_size", s.size_mm, "mm", "input",
                                                       "stem_dia" if tag.motion is Motion.MULTI_TURN else "stem_mm"),
                                              TraceVar("stem_limit", lim.limit_mm, "mm", "model", lim.basis,
-                                                      a.sources.get("mount", ""))),
+                                                      part.sources.get("mount", ""))),
                                        ok=not over))
                 if over:
                     if d.motion is Motion.MULTI_TURN or not d.is_direct:
@@ -401,6 +496,76 @@ class MountingCheck(Check):
         # 그래서 스템 Deviation은 결과에는 보이되 순위에는 쓰지 않는다.
         return self.v(worst(statuses + neutral), "; ".join(m for m in msgs if m), needs_options=tuple(needs),
                       trace=tuple(trace), missing=tuple(missing), rank_status=worst(statuses))
+
+
+# ---------------------------------------------------------------- 기계: 기어박스 (기어 조합에만)
+class GearboxCheck(Check):
+    """기어 조합의 기어박스 점검 (볼트 기어박스.md 선정 포인트·제약).
+    - 입력 토크 한도 (IW Mk2 p.7, 전동 가이드 p.81 — "액추에이터 토크가 이 값을 넘지 않게 고른다"):
+      액추에이터 카탈로그 최대 토크 ≤ 기어 최대 입력 → 충족. 넘지만 토크 스위치 설정이 최대 입력 안이면 ⚠ 확인필요
+      (토크 스위치로 기어를 보호하는 NOAH 관행 — 에스제이브이 수원 EPC 견적의 MA01 0.75 kW + SBWG-35-1SM. NOAH 확인 중).
+      설정 토크가 최대 입력을 넘으면 불가.
+    - 설정에서 밸브 쪽 출력(설정 토크 × MA) ≤ 기어 최대 출력 — 넘으면 불가.
+    - 작동시간 5초 미만 → 확인필요 (전동 가이드 p.61: 끝점에서 회전 관성이 stop bolt를 때린다).
+    - 회전각이 90° ± 5° 밖 → 확인필요 (웜기어 스톱 조정 범위는 IW Mk2 datasheet 기준 — 삼보 확인).
+    - IP·방폭 요구가 있는데 기어박스 값이 비었으면 확인필요 (삼보 요청). 모든 조합이 같아 순위에는 쓰지 않는다."""
+    row = Row.GEARBOX
+    source = "볼트 기어박스.md 선정 포인트·제약 (전동 가이드 p.61, 81, 86; IW Mk2 p.7)"
+
+    def applies(self, ctx):
+        return not ctx.drive.is_direct
+
+    def evaluate(self, ctx):
+        tag, d, pol = ctx.tag, ctx.drive, ctx.policy
+        a, g = d.actuator, d.gearbox
+        n = geared_numbers(d, tag, pol)
+        if n is None:
+            cap = d.capacity(tag.req.mode)
+            return self.v(Status.NOT_EVALUABLE, "기어 조합 계산값 미확인", missing=cap.missing)
+        gsrc = g.sources.get("torque", "")
+        statuses, neutral, msgs, trace, missing = [], [], [], [], []
+        gin, gout = g.max_input_nm, g.max_output_nm
+        in_vars = (model_var("act_max_torque", a, "max_torque_nm", a.max_torque_nm, "N·m"),
+                   TraceVar("gear_max_input", gin, "N·m", "model", f"gearbox_worm|{g.code}|max_input_nm", gsrc))
+        full, s_in = n.act_full.nm, n.setting_in.nm
+        if full <= gin + EPS:
+            statuses.append(Status.OK)
+            msgs.append(f"입력 한도: 액추에이터 최대 {_nm(full)} ≤ 기어 최대 입력 {gin:g} N·m")
+            trace.append(TraceLine("기어 입력 한도", f"액추에이터 최대 {_nm(full)} ≤ 기어 최대 입력 {gin:g} N·m", "충족",
+                                   key="gear_input", vars=in_vars, ok=True))
+        elif s_in <= gin + EPS:
+            statuses.append(Status.UNVERIFIED)
+            msgs.append(f"입력 한도: 액추에이터 최대 {_nm(full)} > 기어 최대 입력 {gin:g} N·m — 토크 스위치 "
+                        f"{n.setting_ratio:.0%}({_nm(s_in)} N·m)로 보호 (NOAH 확인)")
+            trace.append(TraceLine("기어 입력 한도", f"액추에이터 최대 {_nm(full)} > {gin:g} N·m, 설정 {_nm(s_in)} ≤ {gin:g} N·m",
+                                   "토크 스위치로 보호 (확인필요)", key="gear_input", vars=in_vars, ok=True))
+        else:
+            trace.append(TraceLine("기어 입력 한도", f"설정 {_nm(s_in)} > 기어 최대 입력 {gin:g} N·m", "초과",
+                                   key="gear_input", vars=in_vars, ok=False))
+            return self.v(Status.FAIL, f"설정 토크 {_nm(s_in)} > 기어 최대 입력 {gin:g} N·m", trace=tuple(trace),
+                          data={"gear": n})
+        out_ok = n.setting_out.nm <= gout + EPS
+        trace.append(TraceLine("설정에서 밸브 쪽 출력", f"{_nm(s_in)} × {g.mech_advantage:g} = {_nm(n.setting_out.nm)} ≤ "
+                                                   f"기어 최대 출력 {gout:,.0f} N·m", "", gsrc, key="setting_out",
+                               ok=out_ok))
+        if not out_ok:
+            return self.v(Status.FAIL, f"설정에서 밸브 쪽 출력 {_nm(n.setting_out.nm)} > 기어 최대 출력 {gout:,.0f} N·m",
+                          trace=tuple(trace), data={"gear": n})
+        if n.op_time_s is not None and n.op_time_s < 5 - EPS:
+            statuses.append(Status.UNVERIFIED)
+            msgs.append(f"작동시간 {n.op_time_s:.1f}초 < 5초 — 끝점 stop bolt 충격 (전동 가이드 p.61)")
+        if abs(tag.valve.angle_deg - 90) > 5 + EPS:
+            statuses.append(Status.UNVERIFIED)
+            msgs.append(f"회전각 {tag.valve.angle_deg:g}° — 웜기어 스톱은 90° ± 5° (삼보 확인)")
+        if tag.req.ip and not g.ip_std:
+            neutral.append(Status.UNVERIFIED)
+            msgs.append(f"기어박스 IP 미확인 (요구 {tag.req.ip}) — 삼보 확인")
+            missing.append(g.missing("ip_std"))
+        if tag.req.ex.required:
+            neutral.append(Status.UNVERIFIED)
+            msgs.append("기어박스 방폭(기계부) 미확인 — 삼보 확인")
+        return self.v(worst(statuses + neutral), "; ".join(msgs), trace=tuple(trace), missing=tuple(missing),
+                      data={"gear": n}, rank_status=worst(statuses))
 
 
 # ---------------------------------------------------------------- 전원
@@ -591,6 +756,6 @@ class FailSafeCheck(Check):
 
 
 DEFAULT_CHECKS: tuple[Check, ...] = (
-    MotionCheck(), TorqueThrustCheck(), OpTimeCheck(), MountingCheck(),
+    MotionCheck(), TorqueThrustCheck(), OpTimeCheck(), MountingCheck(), GearboxCheck(),
     PowerCheck(), EnclosureCheck(), ControlCheck(), FailSafeCheck(),
 )

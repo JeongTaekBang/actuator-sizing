@@ -63,7 +63,7 @@ FAIL_CHOICES = ["", "LAST", "F/C", "F/O"]
 
 # ---------------------------------------------------------------- 일반 설정 (AX General 탭)
 # 제품 계열 (AX 'Actuator selection'): 고른 계열만 후보가 된다. 기본 NA·SA = 지금까지의 결과 그대로
-PT_FAMILIES = {"NA": "NA 직결", "SA": "SA 직결"}
+PT_FAMILIES = {"NA": "NA 직결", "SA": "SA 직결", "MA+WORM": "MA + 웜기어 (삼보 SBWG)"}
 DEFAULT_PT_FAMILIES = ("NA", "SA")
 PRESETS_MT = ["미지정", "NOAH MOV 관행", "직접 입력"]
 

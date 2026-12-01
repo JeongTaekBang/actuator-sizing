@@ -54,7 +54,8 @@ class StaleResults(SessionError):
 
 def policy_dict(pol) -> dict:
     return {"sf": pol.sf, "torque_margin": pol.torque_margin, "op_time_margin": pol.op_time_margin,
-            "min_design_kgm": pol.min_design_kgm, "shortfall_tol": pol.shortfall_tol, "op_time_tol": pol.op_time_tol}
+            "min_design_kgm": pol.min_design_kgm, "shortfall_tol": pol.shortfall_tol, "op_time_tol": pol.op_time_tol,
+            "setting_step": pol.setting_step}
 
 
 def verifier_input(tag: ValveTag, hz: int) -> dict:
@@ -67,7 +68,8 @@ def verifier_input(tag: ValveTag, hz: int) -> dict:
         lo, hi = r.op_time.lo, r.op_time.hi
     target = r.op_time.lo if r.op_time.kind == "target" else None
     return {
-        "tag": tag.tag, "torque_kgm": r.torque.kgm if r.torque else None,
+        "tag": tag.tag, "torque_kgm": r.torque.kgm if r.torque else None, "torque_nm": r.torque.nm if r.torque else None,
+        "angle": v.angle_deg,
         "thrust_kgf": r.thrust.kgf if r.thrust else None, "lift_mm": v.lift_mm, "pitch_mm": v.stem.pitch_mm,
         "starts": v.stem.starts, "turns": v.turns_given, "op_time_kind": r.op_time.kind,
         "op_time_max_s": hi, "op_time_lo_s": lo, "op_time_target_s": target, "flange": v.flange, "stem_mm": v.stem.size_mm,
@@ -731,8 +733,13 @@ class SizingSession:
                 labels = {c.label for c in ([s.best] if s.best else []) + list(s.alternatives) + list(s.rejected)
                           + list(s.not_evaluable)}
                 match = next((l for l in labels if l.upper() == want), None)
-                if match is None:
-                    raise SessionError(f"'{label}'은(는) {s.tag.tag}의 후보가 아니다")
+                if match is None:                      # 평가 전에 거른 기어 조합도 이름으로 고를 수 있다
+                    pw = self.loaded.power_for(s.tag)
+                    built = self._engine.drive_for_label(want, (pw.hz if pw and pw.hz else None)
+                                                         or self.loaded.project.hz)
+                    if built is None or built.motion is not s.tag.motion:
+                        raise SessionError(f"'{label}'은(는) {s.tag.tag}의 후보가 아니다")
+                    match = built.label
                 label = match
             new_tag = replace(s.tag, decision=replace(s.tag.decision, selected=label))
             self._replace_tag(i, new_tag)

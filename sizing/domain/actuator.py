@@ -55,11 +55,13 @@ class MissingField:
 
 @dataclass(frozen=True)
 class Capacity:
-    """판정에 쓰는 출력 토크와 그 근거 (modulating이면 줄어든다)."""
+    """판정에 쓰는 출력 토크와 그 근거 (modulating이면 줄어든다). 기어 조합이면 밸브 쪽 출력이다."""
     torque: Torque | None
     factor: float = 1.0
     note: str = ""
     confidence: str = "확인"
+    missing: tuple["MissingField", ...] = ()     # torque가 None인 까닭 (모델 표 빈 칸)
+    binding: str = ""                            # 기어 조합: 밸브 쪽 출력을 묶는 한도 (액추에이터·기어 최대 입력·최대 출력)
 
 
 @dataclass(frozen=True)

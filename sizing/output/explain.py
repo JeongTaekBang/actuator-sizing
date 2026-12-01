@@ -44,23 +44,41 @@ VARS: dict[str, tuple[str, str]] = {
     "valve_flange": ("밸브 플랜지", "밸브 위 장착면 (part-turn ISO 5211, multi-turn ISO 5210)"),
     "act_flanges": ("출력 플랜지", "그 모델(기어 조합이면 기어박스)이 낼 수 있는 플랜지"),
     "stem_size": ("스템 크기", "밸브 스템(축)의 지름·대변"),
-    "stem_limit": ("스템 한도", "그 모델의 커플링·보어가 받는 최대 스템"),
+    "stem_limit": ("스템 한도", "그 모델의 커플링·보어(기어 조합이면 기어 출력 보어)가 받는 최대 스템"),
+    # 기어 조합 (MA + 삼보 웜기어)
+    "gear_max_output": ("기어 최대 출력", "기어박스가 밸브에 낼 수 있는 최대 토크 (카탈로그: 안전율 포함). 기어 크기를 정한다"),
+    "mech_advantage": ("기계적 이득 MA", "출력 토크 ÷ 입력 토크 (= 기어비 × 효율, 카탈로그 ±10%). 밸브 토크 ÷ MA = 액추에이터가 낼 토크"),
+    "gear_max_input": ("기어 최대 입력", "기어박스 입력축이 받는 최대 토크. 액추에이터 토크가 이 안이어야 한다(IW Mk2 p.7)"),
+    "turns_to_close": ("Turns to Close", "밸브 90°에 필요한 기어 입력 회전수 (= 기어비 ÷ 4)"),
 }
 
 # 단계: 열쇠 → (이름, 기호 식, 역할)
 STEPS: dict[str, tuple[str, str, str]] = {
     "design": ("설계 토크", "T × SF", "밸브 토크에 안전율을 곱한다. 출력 설정 토크의 기준이 된다"),
     "need": ("선정 기준", "설계 ÷ (1 − m)", "액추에이터 출력이 이 값 이상이어야 고른다"),
-    "capacity": ("출력 토크", "Tmax (× 비례제어 비율)", "그 모델이 밸브에 낼 수 있는 토크. 선정 기준 이상이면 통과"),
+    "capacity": ("출력 토크", "Tmax (× 비례제어 비율) — 기어 조합: min(액추에이터, 기어 최대 입력) × MA",
+                 "그 모델(조합)이 밸브에 낼 수 있는 토크. 선정 기준 이상이면 통과"),
     "actual_sf": ("실제 SF", "출력 ÷ T", "고른 모델이 밸브 토크의 몇 배를 내는지 (견적서에 적는 값)"),
     "setting": ("출력 설정 토크", "올림(설계 ÷ Tmax, 단위)", "토크 스위치를 몇 %에 둘지 — 설계 토크를 넘는 가장 작은 눈금"),
     "mast": ("MAST", "설정 토크 ≤ MAST", "밸브 스템을 보호한다"),
     "thrust": ("추력", "F × SF ≤ 최대 추력", "베이스가 밸브 추력을 받을 수 있는지"),
     "turns": ("회전수", "L ÷ (P × n)", "multi-turn 밸브가 끝까지 가는 데 필요한 출력축 회전수"),
     "op_window": ("허용 구간", "요구 × (1 − 여유) 또는 ± 허용범위", "작동시간이 들어가야 하는 범위"),
-    "op_time": ("작동시간", "N ÷ rpm × 60 (part-turn 직결은 카탈로그 90° 시간)", "허용 구간 안이면 통과"),
+    "op_time": ("작동시간", "N ÷ rpm × 60 (part-turn 직결은 카탈로그 90° 시간, 기어 조합은 Turns to Close)",
+                "허용 구간 안이면 통과"),
     "flange": ("플랜지", "밸브 플랜지 ∈ 출력 플랜지", "맞지 않으면 불가 (볼트 MRC Global (UK) 견적)"),
     "stem": ("스템", "스템 ≤ 한도", "part-turn 직결은 넘어도 bracket으로 풀 수 있어 Deviation, 그 밖은 불가"),
+    # 기어 조합 (볼트 기어박스.md part-turn 사이징 순서, 전동 가이드 p.80–81, 86)
+    "gear_out": ("기어 최대 출력", "기어 최대 출력 ≥ 선정 기준", "밸브 토크로 기어 크기를 고른다 — 작은 크기부터"),
+    "need_in": ("필요 입력 토크", "선정 기준 ÷ MA", "액추에이터가 기어 입력축에 내야 하는 토크"),
+    "act_torque": ("액추에이터 토크", "Tmax (× 비례제어 비율) ≥ 필요 입력", "액추에이터가 필요 입력 토크를 내는지"),
+    "gear_setting": ("출력 설정 토크", "올림(설계 ÷ MA ÷ Tmax, 단위)", "토크 스위치 눈금 — 밸브 쪽 출력이 설계 토크를 넘는 가장 작은 눈금"),
+    "gear_input": ("기어 입력 한도", "Tmax ≤ 기어 최대 입력 (넘으면 설정 토크 ≤ 최대 입력)",
+                   "기어박스를 지킨다. 액추에이터가 더 세면 토크 스위치로만 보호된다(확인필요)"),
+    "setting_out": ("설정에서 밸브 쪽 출력", "설정 토크 × MA ≤ 기어 최대 출력", "토크 스위치가 끊는 순간에도 기어가 견디는지"),
+    "gear_capacity": ("밸브 쪽 최대 출력", "min(액추에이터 토크, 기어 최대 입력) × MA (기어 최대 출력까지)",
+                      "이 조합이 밸브에 낼 수 있는 토크. 선정 기준 이상이면 통과"),
+    "gear_op_time": ("작동시간", "Turns to Close × 회전각/90 ÷ rpm × 60", "허용 구간 안이면 통과 (기어 입력 회전수 = 기어비 ÷ 4)"),
 }
 
 # 순위 규칙 (ranking.py와 같은 순서를 말로)
@@ -68,6 +86,8 @@ RULES = {
     "PT": "판정 → 직결 먼저 → ICO 원가가 낮은 쪽 → 토크가 작은 쪽 → 필요 없는 기능(PCU·SCP·방폭형)이 적은 쪽",
     "MT": ("판정 → 필요 없는 기능이 적은 쪽 → 작은 모델 → 작은 kW → 허용 구간 안에서 느린 rpm "
            "(NOAH MOV 관행 — 견적서 양식-2 72개 태그에서 찾은 가설)"),
+    "GEAR": ("판정 → 직결 먼저 → 기어 최대 출력이 작은 쪽(밸브 토크로 기어 크기) → 작은 MA 모델 → 작은 kW → 느린 rpm → "
+             "긴 작동시간 (볼트 기어박스.md part-turn 순서; 에스제이브이 수원 EPC로 맞추는 가설)"),
 }
 _STATUS_NAME = {0: "충족", 1: "확인필요", 2: "Clarification", 3: "Deviation", 9: "불가"}
 
@@ -164,9 +184,10 @@ def _config(best) -> tuple[str, ...]:
     out = [f"본품: {a.label}" + (f" (가격 키 {a.price_key})" if a.price_key not in (a.label, a.code) else "")]
     for part in getattr(d, "parts", ())[1:]:
         out.append(f"기어박스: {part.label}")
+    names = {Row.EX: "외함 (IP·방폭·주위온도)"}
     for v in best.verdicts:
         if v.row in _CONFIG_ROWS and v.message:
-            out.append(f"{v.row.item}: {v.message}")
+            out.append(f"{names.get(v.row, v.row.item)}: {v.message}")
     out.append("필요 옵션: " + (", ".join(best.needs_options) or "없음 (기본형)"))
     if best.cost:
         lines = ", ".join(f"{l.item} {'미확인' if l.price is None else f'{l.price:,.0f}'}" for l in best.cost.lines)
@@ -187,6 +208,10 @@ def _fmt_component(name: str, v) -> str:
         return "미확인" if v == float("inf") else f"{v:,.0f} N·m"
     if name == "kW":
         return f"{v:g} kW"
+    if name == "기어 최대 출력":
+        return f"{v:,.0f} N·m"
+    if name.startswith("작동시간"):
+        return f"{abs(v):.1f}초"
     if name.startswith("rpm"):
         return f"{abs(v):g} rpm"
     return str(v)
@@ -194,7 +219,7 @@ def _fmt_component(name: str, v) -> str:
 
 def _why(sel, best) -> tuple[str, ...]:
     tag = sel.tag
-    kind = "MT" if tag.motion.value == "multi-turn" else "PT"
+    kind = "MT" if tag.motion.value == "multi-turn" else ("PT" if best.drive.is_direct else "GEAR")
     out = []
     if sel.chosen_by_user:
         out.append("사용자가 고른 모델이다 (결과 탭 [이 모델로] — 프로젝트 파일에 남는다). 1순위로 되돌리면 순위 규칙대로 고른다.")
@@ -210,10 +235,33 @@ def _why(sel, best) -> tuple[str, ...]:
                 break
     if others:
         out.append(f"조건을 통과한 다른 후보 {len(others)}개는 아래 '후보'·결과 워크북 '대안' 시트에 있다.")
-    for c, why in nearest_rejected(sel, 3):
-        out.append(f"더 작은 후보 {c.label}: " + (f"{why.row.item} — {why.message}" if why else "불가"))
+    if kind == "GEAR":
+        out += _why_geared(sel, best)
+    else:
+        for c, why in nearest_rejected(sel, 3):
+            out.append(f"더 작은 후보 {c.label}: " + (f"{why.row.item} — {why.message}" if why else "불가"))
     out += [n for n in sel.notes if not n.startswith("사용자 선택")]
     return tuple(out)
+
+
+def _why_geared(sel, best) -> list[str]:
+    """기어 조합: 기어 크기와 액추에이터를 따로 — 한 크기 아래 기어, 같은 기어에서 더 작은 액추에이터 (평가한 탈락 후보에서)."""
+    g, need = best.drive.gearbox, best.data("need")
+    out = []
+    geared = [c for c in sel.rejected if not c.drive.is_direct]
+    if need is not None:
+        smaller = [c for c in geared if (c.drive.gearbox.max_output_nm or 0) < need.nm]
+        if smaller:
+            c = max(smaller, key=lambda c: c.drive.gearbox.max_output_nm)
+            out.append(f"기어 크기: {g.code} 최대 출력 {g.max_output_nm:,.0f} N·m ≥ 기준 {need.nm:,.0f} N·m. 한 크기 아래 "
+                       f"{c.drive.gearbox.code}는 {c.drive.gearbox.max_output_nm:,.0f} N·m라 모자라다")
+    same = [c for c in geared if c.drive.gearbox.code == g.code and c.data("capacity") is not None
+            and need is not None and c.data("capacity").nm < need.nm]
+    if same:
+        c = max(same, key=lambda c: c.data("capacity").nm)
+        why = next((v for v in c.verdicts if v.status.name == "FAIL"), None)
+        out.append(f"같은 기어에서 토크가 모자란 가장 가까운 액추에이터 {c.drive.actuator.label}: " + (why.message if why else "불가"))
+    return out
 
 
 def build_explanation(sel) -> Explanation | None:
