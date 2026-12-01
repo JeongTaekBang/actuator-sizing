@@ -124,7 +124,7 @@ HANDWHEEL_TYPES = ("top", "side")
 COUPLING_TYPES = ("thrust", "non-thrust")
 SUPPLY_AVAILABILITY = ("표준", "옵션", "N")
 OPTION_GROUPS = ("control", "signal", "fieldbus", "enclosure", "indicator", "power", "mechanical", "coating", "other")
-SOURCE_KINDS = ("catalogue", "table", "quote", "web", "letter", "sst")
+SOURCE_KINDS = ("catalogue", "table", "quote", "guide", "web", "letter", "sst")
 CONFLICT_STATUS = ("open", "decided")
 
 
@@ -149,10 +149,8 @@ ACTUATORS = Sheet(
     (
         key("size", "크기 (예: MA01)"),
         text("range", "계열 (ActuatorRanges.range)"),
-        text("flange", "출력 플랜지 (ISO 5210, Flanges.flange)"),
-        num("base_pcd_mm", "베이스 P.C.D", "mm", "display"),
-        text("base_tap", "베이스 탭 (예: 4-M10)", "display"),
-        source("mount_source", "플랜지·베이스"),
+        listed("flanges", "출력 플랜지 (ISO 5210, Flanges.flange)"),
+        source("mount_source", "플랜지"),
         text("duty_rating", "듀티 정격 (예: S2-30분)"),
         text("enclosure_std", "표준 외함 (예: IP68)"),
         num("ambient_min_c", "주위온도 최저", "°C"),
@@ -290,8 +288,9 @@ COUPLINGS = Sheet(
     "Couplings", "참조", "커플링·베이스 (SST Coupling)",
     ("coupling",),
     (
-        key("coupling", "커플링 이름 (예: MA01 THRUST)"),
+        key("coupling", "커플링 이름 (예: MA01 F10 THRUST)"),
         text("owner", "붙는 곳 (Actuators.size 또는 Gearboxes.gearbox)"),
+        text("flange", "플랜지 (Flanges.flange)"),
         enum("coupling_type", "형식 (thrust = rising stem, non-thrust = bore & key)", COUPLING_TYPES),
         num("max_dim_mm", "최대 치수 (스템·보어)", "mm"),
         num("min_dim_mm", "최소 치수", "mm"),
