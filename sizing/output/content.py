@@ -30,9 +30,11 @@ def verify_text(v: VerifyResult | None) -> str:
 
 
 def nearest_rejected(s, n: int):
-    """탈락한 후보 가운데 출력 토크가 가장 가까운(최적안보다 작은) n개와 그 첫 불가 사유."""
+    """탈락한 후보 가운데 출력 토크가 가장 가까운(최적안보다 작은) n개와 그 첫 불가 사유.
+    사용자가 불가 후보를 골랐으면 그 후보 자신은 빼고 센다."""
     best_cap = s.best.data("capacity") if s.best else None
-    near = [c for c in s.rejected if c.data("capacity") is not None
+    best_label = s.best.label if s.best else None
+    near = [c for c in s.rejected if c.data("capacity") is not None and c.label != best_label
             and (best_cap is None or c.data("capacity").nm <= best_cap.nm)]
     near.sort(key=lambda c: -c.data("capacity").nm)
     return [(c, next((v for v in c.verdicts if v.status is Status.FAIL), None)) for c in near[:n]]

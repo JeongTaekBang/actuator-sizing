@@ -245,18 +245,30 @@ def _why(sel, best) -> tuple[str, ...]:
 
 
 def _why_geared(sel, best) -> list[str]:
-    """기어 조합: 기어 크기와 액추에이터를 따로 — 한 크기 아래 기어, 같은 기어에서 더 작은 액추에이터 (평가한 탈락 후보에서)."""
+    """기어 조합: 기어 크기와 액추에이터를 따로 — 한 크기 아래 기어, 같은 기어에서 더 작은 액추에이터 (평가한 탈락 후보에서).
+    사용자가 고른 기어가 기준보다 작으면 그렇게 적고, 통과한 후보 가운데 가장 작은 기어를 알린다."""
     g, need = best.drive.gearbox, best.data("need")
     out = []
-    geared = [c for c in sel.rejected if not c.drive.is_direct]
-    if need is not None:
-        smaller = [c for c in geared if (c.drive.gearbox.max_output_nm or 0) < need.nm]
-        if smaller:
-            c = max(smaller, key=lambda c: c.drive.gearbox.max_output_nm)
-            out.append(f"기어 크기: {g.code} 최대 출력 {g.max_output_nm:,.0f} N·m ≥ 기준 {need.nm:,.0f} N·m. 한 크기 아래 "
-                       f"{c.drive.gearbox.code}는 {c.drive.gearbox.max_output_nm:,.0f} N·m라 모자라다")
+    if need is None or g.max_output_nm is None:          # 기어 최대 출력이 빈 칸이면 크기 비교를 적지 않는다
+        return out
+    if g.max_output_nm < need.nm:
+        ok = [c for c in sel.alternatives if not c.drive.is_direct and c.drive.gearbox.max_output_nm is not None]
+        tip = ""
+        if ok:
+            c = min(ok, key=lambda c: c.drive.gearbox.max_output_nm)
+            tip = (f" 통과한 후보 가운데 가장 작은 기어는 {c.drive.gearbox.code}"
+                   f"({c.drive.gearbox.max_output_nm:,.0f} N·m, 예: {c.label})다")
+        out.append(f"기어 크기: {g.code} 최대 출력 {g.max_output_nm:,.0f} N·m < 기준 {need.nm:,.0f} N·m — 기어가 작다."
+                   + tip)
+        return out
+    geared = [c for c in sel.rejected if not c.drive.is_direct and c.label != best.label]
+    smaller = [c for c in geared if c.drive.gearbox.max_output_nm is not None and c.drive.gearbox.max_output_nm < need.nm]
+    if smaller:
+        c = max(smaller, key=lambda c: c.drive.gearbox.max_output_nm)
+        out.append(f"기어 크기: {g.code} 최대 출력 {g.max_output_nm:,.0f} N·m ≥ 기준 {need.nm:,.0f} N·m. 한 크기 아래 "
+                   f"{c.drive.gearbox.code}는 {c.drive.gearbox.max_output_nm:,.0f} N·m라 모자라다")
     same = [c for c in geared if c.drive.gearbox.code == g.code and c.data("capacity") is not None
-            and need is not None and c.data("capacity").nm < need.nm]
+            and c.data("capacity").nm < need.nm]
     if same:
         c = max(same, key=lambda c: c.data("capacity").nm)
         why = next((v for v in c.verdicts if v.status.name == "FAIL"), None)

@@ -223,6 +223,14 @@ def test_choosing_the_noah_combination_for_fcv26001_by_name():
     assert d.model == sel.best.label and d.verify_text == "불충족"
     assert {r["항목"] for r in d.verify if r["결과"] != "통과"} >= {"토크", "기어 입력 한도", "설정 출력"}
     assert any(st.verdict == "❌" for st in d.explanation.steps)
+    assert "SBWG-35-1SM 6,100 N·m < 기준 6,733 N·m" in [st.calc for st in d.explanation.steps]
+    # '왜'는 고른 기어가 작다고 적고 통과한 가장 작은 기어를 알린다. 고른 후보 자신은 가까운 탈락에 넣지 않는다
+    # (2026-12-01 브라우저 확인에서 "6,100 ≥ 기준 6,733", "한 크기 아래 SBWG-35-1SM"으로 나와 고쳤다)
+    why = d.explanation.why
+    assert any(x.startswith("기어 크기: SBWG-35-1SM 최대 출력 6,100 N·m < 기준 6,733 N·m") and "SBWG-04-1SM" in x
+               for x in why)
+    assert not any("≥ 기준 6,733" in x or "한 크기 아래 SBWG-35-1SM" in x for x in why)
+    assert not any(x.startswith(sel.best.label) for x in d.nearest)
     assert s.state["decisions"][tid]["selected"] == sel.best.label           # 프로젝트 파일에 남는다
     back = s.choose(tid, None)
     assert back.best.label == PICKS["FCV-26001"][0] and not back.chosen_by_user and tid not in s.state["decisions"]

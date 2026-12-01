@@ -187,6 +187,20 @@ def test_multi_turn_stem_over_bore_fails(catalog):
     assert v.status is Status.FAIL and "45 > 40" in v.message
 
 
+def test_trace_relation_follows_the_result(catalog, ma72_tags):
+    # 계산 근거 줄의 부등호는 결과를 따른다 (2026-12-01: 불가인데 '≤'로 적히던 것을 고쳤다 — 화면 산출 근거에 그대로 나온다)
+    def line(v, key):
+        return next(tl for tl in v.trace if tl.key == key)
+    mast = line(run(TorqueThrustCheck(), catalog, pt_tag(150, mast_nm=250), "NA028"), "mast")
+    assert mast.ok is False and " > " in mast.expr and "≤" not in mast.expr
+    v = run(TorqueThrustCheck(), catalog, ma72_tags["11LAB02-AA002"], "MA05 22kW 72.5rpm", POLICY_NOAH_MOV)
+    assert line(v, "thrust").ok is False and "> 670 kN" in line(v, "thrust").expr
+    v = run(MountingCheck(), catalog, mt_tag(5, lift_mm=30, pitch_mm=5, stem_mm=45, flange="F10"), "MA01 0.2kW 19rpm")
+    assert "45 mm > 40 mm" in line(v, "stem").expr
+    ok = line(run(TorqueThrustCheck(), catalog, pt_tag(150, mast_nm=300), "NA028"), "mast")
+    assert ok.ok is True and " ≤ " in ok.expr
+
+
 # ---------------------------------------------------------------- 전원 (electrical.csv, 볼트 Noah NA.md·SA.md)
 def test_power_missing_is_clarification(catalog):
     assert run(PowerCheck(), catalog, pt_tag(100), "NA028").status is Status.CLARIFY

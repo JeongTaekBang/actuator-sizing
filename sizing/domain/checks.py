@@ -214,7 +214,7 @@ class TorqueThrustCheck(Check):
         if tag.req.mast is not None:
             lim = data.get("setting_torque") or cap.torque
             over = lim.nm > tag.req.mast.nm + EPS
-            trace.append(TraceLine("MAST", f"{tq(tag, lim)} ≤ {tq(tag, tag.req.mast)} {unit}", key="mast",
+            trace.append(TraceLine("MAST", f"{tq(tag, lim)} {'>' if over else '≤'} {tq(tag, tag.req.mast)} {unit}", key="mast",
                                    vars=(torque_var("mast", tag, tag.req.mast, "input",
                                                     "mast_kgm" if tag.motion is Motion.MULTI_TURN else "mast_nm"),),
                                    ok=not over))
@@ -230,7 +230,7 @@ class TorqueThrustCheck(Check):
                 return self.v(Status.NOT_EVALUABLE, "최대 추력 미확인", missing=miss, trace=tuple(trace), data=data)
             over = design_t.kn > mx.kn + EPS
             base = a.base_for(tag.valve.flange)
-            trace.append(TraceLine("추력", f"{design_t.kgf:,.0f} kgf ({design_t.kn:.1f} kN) ≤ {mx.kn:g} kN", "",
+            trace.append(TraceLine("추력", f"{design_t.kgf:,.0f} kgf ({design_t.kn:.1f} kN) {'>' if over else '≤'} {mx.kn:g} kN", "",
                                    "GECK-Ver.A p.7 최대 추력", key="thrust",
                                    vars=(TraceVar("thrust", round(tag.req.thrust.kgf, 1), "kgf", "input", "thrust_kgf"),
                                          TraceVar("max_thrust", mx.kn, "kN", "model",
@@ -273,7 +273,8 @@ class TorqueThrustCheck(Check):
                                    pol.name, key="need",
                                    vars=(setting_var("torque_margin", pol, tag.motion, pol.torque_margin * 100, "%"),)))
         gear_ok = g.max_output_nm + EPS >= n.need.nm
-        trace.append(TraceLine("기어 최대 출력", f"{g.code} {g.max_output_nm:,.0f} N·m ≥ 기준 {_nm(n.need.nm)} N·m",
+        trace.append(TraceLine("기어 최대 출력", f"{g.code} {g.max_output_nm:,.0f} N·m {'≥' if gear_ok else '<'} 기준 "
+                                               f"{_nm(n.need.nm)} N·m",
                                "", gsrc, key="gear_out",
                                vars=(TraceVar("gear_max_output", g.max_output_nm, "N·m", "model",
                                               f"gearbox_worm|{g.code}|max_output_nm", gsrc),), ok=gear_ok))
@@ -325,7 +326,8 @@ class TorqueThrustCheck(Check):
             notes.append("토크·기어 표 출처 충돌 (conflicts.csv)")
         if tag.req.mast is not None:
             over = n.setting_out.nm > tag.req.mast.nm + EPS
-            trace.append(TraceLine("MAST", f"설정에서 밸브 쪽 {_nm(n.setting_out.nm)} ≤ {_nm(tag.req.mast.nm)} N·m",
+            trace.append(TraceLine("MAST", f"설정에서 밸브 쪽 {_nm(n.setting_out.nm)} {'>' if over else '≤'} "
+                                           f"{_nm(tag.req.mast.nm)} N·m",
                                    key="mast", vars=(torque_var("mast", tag, tag.req.mast, "input", "mast_nm"),),
                                    ok=not over))
             if over:
@@ -463,7 +465,8 @@ class MountingCheck(Check):
                     msgs.append(f"스템 {lim.basis}")
             else:
                 over = s.size_mm > lim.limit_mm + EPS
-                trace.append(TraceLine("스템", f"{s.size_mm:g} mm ≤ {lim.limit_mm:g} mm ({lim.basis})", key="stem",
+                trace.append(TraceLine("스템", f"{s.size_mm:g} mm {'>' if over else '≤'} {lim.limit_mm:g} mm ({lim.basis})",
+                                       key="stem",
                                        vars=(TraceVar("stem_size", s.size_mm, "mm", "input",
                                                       "stem_dia" if tag.motion is Motion.MULTI_TURN else "stem_mm"),
                                              TraceVar("stem_limit", lim.limit_mm, "mm", "model", lim.basis,
@@ -545,8 +548,9 @@ class GearboxCheck(Check):
             return self.v(Status.FAIL, f"설정 토크 {_nm(s_in)} > 기어 최대 입력 {gin:g} N·m", trace=tuple(trace),
                           data={"gear": n})
         out_ok = n.setting_out.nm <= gout + EPS
-        trace.append(TraceLine("설정에서 밸브 쪽 출력", f"{_nm(s_in)} × {g.mech_advantage:g} = {_nm(n.setting_out.nm)} ≤ "
-                                                   f"기어 최대 출력 {gout:,.0f} N·m", "", gsrc, key="setting_out",
+        trace.append(TraceLine("설정에서 밸브 쪽 출력", f"{_nm(s_in)} × {g.mech_advantage:g} = {_nm(n.setting_out.nm)} "
+                                                   f"{'≤' if out_ok else '>'} 기어 최대 출력 {gout:,.0f} N·m", "", gsrc,
+                               key="setting_out",
                                ok=out_ok))
         if not out_ok:
             return self.v(Status.FAIL, f"설정에서 밸브 쪽 출력 {_nm(n.setting_out.nm)} > 기어 최대 출력 {gout:,.0f} N·m",

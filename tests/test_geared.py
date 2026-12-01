@@ -91,6 +91,7 @@ def test_gear_too_small_for_fcv26001(catalog):
     d = drive(catalog, "MA01 0.75kW 19rpm", "SBWG-35-1SM")
     v = TorqueThrustCheck().evaluate(ctx(catalog, pt_tag(6060, valve="BUTTERFLY"), d))
     assert v.status is Status.FAIL and "6,100 < 6,733 N·m" in v.message and "기어 최대 출력에 묶임" in v.message
+    assert next(tl.expr for tl in v.trace if tl.key == "gear_out") == "SBWG-35-1SM 6,100 N·m < 기준 6,733 N·m"
     # 실제 FCV-26001은 MODULATING이라 액추에이터 토크 90 N·m × 40.6이 먼저 묶는다 (GECK-Ver.A p.6 주석)
     v = TorqueThrustCheck().evaluate(ctx(catalog, pt_tag(6060, valve="BUTTERFLY", mode="MODULATING"), d))
     assert v.status is Status.FAIL and "3,654 < 6,733 N·m" in v.message and "액추에이터 토크 × MA에 묶임" in v.message
@@ -118,6 +119,7 @@ def test_setting_output_above_the_gear_rating_fails(catalog):
     v = GearboxCheck().evaluate(ctx(catalog, pt_tag(6102, valve="BUTTERFLY"),
                                     drive(catalog, "MA01 0.75kW 19rpm", "SBWG-35-1SM"), pol))
     assert v.status is Status.FAIL and "기어 최대 출력" in v.message
+    assert "> 기어 최대 출력 6,100 N·m" in next(tl.expr for tl in v.trace if tl.key == "setting_out")
 
 
 def test_fast_stroke_odd_angle_and_unknown_gear_ip(catalog):
