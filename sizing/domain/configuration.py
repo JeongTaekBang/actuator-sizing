@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from sizing.domain.catalog import Catalog, fmt
-from sizing.domain.matching import Match
+from sizing.domain.matching import MODULATING_TORQUE_FACTOR, Match
 from sizing.domain.pricing import CostBreakdown, PriceBook
 from sizing.domain.requirement import Requirement
 
@@ -93,6 +93,12 @@ class Configurator:
         for code, why in self.blocked(options).items():
             if code in options:
                 problems.append(f"{code}: 함께 쓸 수 없다 — {why}")
+        if "PCU" in options and not req.modulating_duty:
+            rated = match.values.get("CbRatedTorque")
+            need = req.required_seating_torque_nm
+            if rated is not None and need is not None and rated * MODULATING_TORQUE_FACTOR < need:
+                problems.append(f"PCU(비례제어)는 최대 토크의 50%로 선정한다: {rated * MODULATING_TORQUE_FACTOR:.0f} < {need:.0f} N·m — "
+                                "1단계 Valve duty를 Modulating으로 바꿔 다시 계산한다 (MA-KR-2025 p.4)")
         mode = next((MODE_OPTIONS[o] for o in ("PCU", "INCHING") if o in options), "ON-OFF")
         extra = [o for o in sorted(options) if o not in MODE_OPTIONS]
         parts = [size, f"{fmt(kw)}kW", f"{fmt(match.speed.rpm)}RPM", mode, *extra]

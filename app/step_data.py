@@ -1,0 +1,65 @@
+"""0 데이터 — SST Data Admin처럼 원본 엑셀 두 개를 카드(시트)마다 보인다: ✓ · ⚠ 바뀜 · ✗ 오류, 변경 기록."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from nicegui import ui
+
+from sizing.service import SizingSession
+
+ICON = {"✓": "check_circle", "⚠": "warning", "✗": "error"}
+COLOR = {"✓": "positive", "⚠": "warning", "✗": "negative"}
+STATE_KO = {"same": "같음", "changed": "바뀜", "new": "처음"}
+
+
+def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
+    @ui.refreshable
+    def cards() -> None:
+        for wb in session.master_status():
+            with ui.card().classes("w-full q-mb-md"):
+                with ui.row().classes("items-center"):
+                    ui.icon(ICON[wb["state"]], color=COLOR[wb["state"]], size="md")
+                    ui.label(f"{wb['workbook']} — {wb['title']}").classes("text-h6")
+                ui.label(wb["path"]).classes("text-caption text-grey-7")
+                if wb.get("accepted_at"):
+                    ui.label(f"불러온 때 {wb['accepted_at']} · sha256 {wb.get('sha256', '')}").classes("text-caption")
+                elif wb["state"] != "✗":
+                    ui.label("아직 불러오지 않았다 — 내용을 보고 [불러오기]를 누른다").classes("text-caption text-warning")
+                for err in wb["errors"][:20]:
+                    ui.label(err).classes("text-negative text-caption")
+                if wb["sheets"]:
+                    rows = [{"card": s["card"], "sheet": s["name"], "rows": s["rows"], "state": STATE_KO[s["state"]],
+                             "new": s["New"], "modified": s["Modified"], "deleted": s["Deleted"]} for s in wb["sheets"]]
+                    cols = [{"name": k, "label": l, "field": k, "align": "left"} for k, l in
+                            (("card", "SST 카드"), ("sheet", "시트"), ("rows", "행"), ("state", "지난번과"), ("new", "New"),
+                             ("modified", "Modified"), ("deleted", "Deleted"))]
+                    ui.table(columns=cols, rows=rows, row_key="sheet").props("dense flat").classes("w-full")
+                    changes = [dict(c, sheet=s["name"]) for s in wb["sheets"] for c in s["changes"]]
+                    if changes:
+                        with ui.expansion(f"변경 기록 {len(changes)}건").classes("w-full"):
+                            ccols = [{"name": k, "label": l, "field": k, "align": "left"} for k, l in
+                                     (("sheet", "시트"), ("kind", "종류"), ("key", "키"), ("cells", "바뀐 칸"))]
+                            ui.table(columns=ccols, rows=changes[:500]).props("dense flat").classes("w-full")
+
+    def reload() -> None:
+        session.reload_master()
+        cards.refresh()
+        refresh_steps()
+
+    def accept() -> None:
+        try:
+            session.accept_master()
+        except ValueError as err:
+            ui.notify(str(err), type="negative")
+            return
+        ui.notify("불러왔다 — 다음 실행 때 원본이 같으면 자동으로 ✓", type="positive")
+        reload()
+
+    ui.label("원본(source of truth)은 저장소 master 폴더의 엑셀 두 개다. 엑셀에서 고친 뒤 [다시 읽기] → 바뀐 칸을 보고 [불러오기].")\
+        .classes("text-body2 q-mb-sm")
+    with ui.row():
+        ui.button("다시 읽기", icon="refresh", on_click=reload).props("outline")
+        ui.button("불러오기", icon="done_all", on_click=accept)
+        ui.button("다음: 기본 설정", icon="arrow_forward", on_click=lambda: ui.navigate.to("/settings")).props("flat")
+    cards()

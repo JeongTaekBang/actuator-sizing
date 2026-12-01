@@ -24,11 +24,11 @@ TABLES = {
                        speed("MA02", 0.75, 19, 390)],
     "Couplings": [
         {"coupling": "MA01 F10 THRUST", "owner": "MA01", "flange": "F10", "coupling_type": "thrust", "max_dim_mm": 40,
-         "max_torque_nm": 138, "max_thrust_kn": 67, "source": "B"},
+         "max_torque_nm": None, "max_thrust_kn": 67, "source": "B"},
         {"coupling": "MA01 F10 NON-THRUST", "owner": "MA01", "flange": "F10", "coupling_type": "non-thrust",
          "max_dim_mm": 30, "max_torque_nm": 138, "max_thrust_kn": NA, "source": "B"},
         {"coupling": "MA02 F14 THRUST", "owner": "MA02", "flange": "F14", "coupling_type": "thrust", "max_dim_mm": 58,
-         "max_torque_nm": 415, "max_thrust_kn": 125, "source": "B"},
+         "max_torque_nm": None, "max_thrust_kn": 125, "source": "B"},
     ],
     "PowerSupplies": [{"range": "MA", "voltage_v": 380.0, "phase": "3", "frequency_hz": "60", "availability": "표준"}],
     "Options": [{"option": "PCU", "group": "control"}, {"option": "EXP", "group": "enclosure"},
@@ -71,16 +71,22 @@ def test_required_torque_and_time_window() -> None:
     assert r.stroke_time_window == (40.0, 120.0)
 
 
-def test_torque_time_and_base_cap(catalog) -> None:
-    res = Matcher(catalog).match(req())
+def test_torque_time_and_non_thrust_cap(catalog) -> None:
+    res = Matcher(catalog).match(req())                                                 # 추력 없음 → non-thrust 베이스
     assert by_label(res, "MA01 0.2kW 19rpm").status is Status.FAIL                    # 75 < 120
     capped = by_label(res, "MA01 0.4kW 19rpm")
-    assert capped.values["CbRatedTorque"] == 138                                        # min(150, base 138)
-    assert capped.status is Status.CHECK                                                # 베이스로 자름 → 확인필요
+    assert capped.values["CbRatedTorque"] == 138                                        # min(모터 150, Non-Thrust 최대 138)
+    assert capped.status is Status.OK
     assert capped.values["StrokeTimeResult"] == pytest.approx(30 / 19 * 60)
-    assert by_label(res, "MA01 0.4kW 43rpm").status is Status.FAIL                     # 101 < 120
+    assert by_label(res, "MA01 0.4kW 43rpm").status is Status.FAIL                     # min(101, 138) < 120
     assert by_label(res, "MA02 0.75kW 19rpm").status is Status.OK
-    assert res.best.label == "MA02 0.75kW 19rpm", "판정 수준이 가격보다 먼저다"
+    assert res.best.label == "MA01 0.4kW 19rpm", "가격이 없으면 정격 토크가 작은 쪽이 먼저다"
+
+
+def test_thrust_base_torque_limit_unknown_is_check(catalog) -> None:
+    m = by_label(Matcher(catalog).match(req(seating_thrust_kn=10.0)), "MA01 0.4kW 19rpm")
+    assert m.values["CbRatedTorque"] == 150                                             # Thrust 베이스는 토크로 자르지 않는다
+    assert any(c.status is Status.CHECK and "최대 토크 미확인" in c.message for c in m.checks)
 
 
 def test_percent_of_seating_uses_valve_torque_before_sf(catalog) -> None:
@@ -131,8 +137,8 @@ def test_rank_price_and_ties(catalog) -> None:
     matcher = Matcher(catalog, lambda m: prices.actuator(m.speed.size, m.speed.motor_kw).price_krw)
     res = matcher.match(req(stroke_time_s=None))
     ranks = {m.label: m.rank for m in res.matches}
-    assert ranks["MA02 0.75kW 19rpm"] == "1"                                           # 충족이 확인필요보다 먼저
-    assert res.matches[0].rank_price == 2175000
+    assert ranks == {"MA01 0.4kW 19rpm": "1", "MA02 0.75kW 19rpm": "2"}               # SST: 순위 가격 오름차순
+    assert res.matches[0].rank_price == 1883000
 
 
 def test_configuration_defaults_exclusions_and_price(catalog) -> None:

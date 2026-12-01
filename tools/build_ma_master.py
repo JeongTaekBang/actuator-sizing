@@ -109,6 +109,127 @@ def read_revg(path: Path = REVG) -> list[dict]:
     return rows
 
 
+SRC = ROOT / "master" / "sources" / "ma_2025"
+MA_SPEC = "MA-KR-2025 p.4"
+MA_BASE = "MA-KR-2025 p.9 (= GECK-A p.7)"
+
+
+def _csv(name: str) -> list[dict]:
+    import csv
+    with open(SRC / name, encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def actuators() -> list[dict]:
+    flanges: dict[str, list[str]] = {}
+    for r in _csv("ma_base_catalogue.csv"):
+        flanges.setdefault(r["model"], []).append(r["flange_iso5210"])
+    return [{"size": size, "range": "MA", "flanges": tuple(fl), "mount_source": MA_BASE,
+             "duty_rating": "S2-15분 (ON-OFF), S4-35% 최대토크 대비 50% (MODULATING)", "enclosure_std": "IP68",
+             "ambient_min_c": -20, "ambient_max_c": 70, "weight_kg": None, "spec_source": MA_SPEC,
+             "note": "무게는 MA 카탈로그·GECK에 없다 (NOAH 기술)"} for size, fl in flanges.items()]
+
+
+def couplings() -> list[dict]:
+    rows = []
+    # 표 열 순서: Non-Thrust 최대사이즈(Key) | 최대토크 | 트러스트 최대사이즈(Screw) | 최대 추력 → 최대토크는 Non-Thrust,
+    # 최대 추력은 Thrust 베이스의 값으로 읽는다. Thrust 베이스의 토크 한도는 문서에 없다(빈 칸 = 미확인).
+    for r in _csv("ma_base_catalogue.csv"):
+        common = {"owner": r["model"], "flange": r["flange_iso5210"], "source": MA_BASE}
+        rows.append({"coupling": f"{r['model']} {r['flange_iso5210']} THRUST", "coupling_type": "thrust",
+                     "max_dim_mm": float(r["thrust_max_size_screw"]), "min_dim_mm": None, "key_or_thread": "Screw",
+                     "max_torque_nm": None, "max_thrust_kn": float(r["max_thrust_kn"]),
+                     "note": "Thrust 베이스 최대 토크는 문서에 없다 (NOAH 기술). 표의 최대토크 열은 Non-Thrust(Key) 옆 값이다. "
+                             "단서: 양식-2(NOAH 25-2633)는 MA01 0.4kW 150 N·m·MA02 2.2kW 540 N·m를 Thrust 베이스로 골랐다",
+                     **common})
+        rows.append({"coupling": f"{r['model']} {r['flange_iso5210']} NON-THRUST", "coupling_type": "non-thrust",
+                     "max_dim_mm": float(r["nonthrust_max_size_key"]), "min_dim_mm": None, "key_or_thread": "Key",
+                     "max_torque_nm": float(r["max_torque_nm"]), "max_thrust_kn": "N/A",
+                     "note": "최대토크는 표에서 Non-Thrust(Key) 바로 옆 열이다", **common})
+    return rows
+
+
+def handwheels() -> list[dict]:
+    rows = []
+    for r in _csv("ma_base_geck_handle.csv"):
+        rows.append({"size": r["model"], "hw_type": "side", "standard": "Y", "ratio": float(r["side_handle_ratio"].split(":")[0]),
+                     "diameter_mm": None, "source": "GECK-A p.7", "note": "사이드 핸들 = 표준(⊛). 지름은 문서에 없다"})
+        if r["top_handle_ratio"] != "-":
+            rows.append({"size": r["model"], "hw_type": "top", "standard": "N", "ratio": float(r["top_handle_ratio"].split(":")[0]),
+                         "diameter_mm": None, "source": "GECK-A p.7; MA-KR-2025 p.4", "note": "MA01·02만 탑 핸들"})
+    return rows
+
+
+OPTIONS = [
+    ("EXP", "enclosure", "내압방폭", "Ex d IIC T4 — S2 15분 정격", "GECK-A p.6"),
+    ("PCU", "control", "비례제어 (PCU)", "입력 DC 4–20 mA 등에 비례해 위치 제어, 출력 4–20 mA. 최대 토크의 50% 미만으로 선정",
+     "MA-KR-2025 p.6; GECK-A p.6"),
+    ("CPT", "signal", "개도 발신 (CPT)", "현재 위치를 DC 4–20 mA로 출력", "MA-KR-2025 p.6; GECK-A p.6"),
+    ("MODBUS", "fieldbus", "Modbus RTU", "Redundant line 옵션", "MA-KR-2025 p.7"),
+    ("PROFIBUS", "fieldbus", "Profibus DP-V0", "Redundant line 옵션", "MA-KR-2025 p.7"),
+    ("FF", "fieldbus", "Foundation Fieldbus", None, "MA-KR-2025 p.7"),
+    ("HART", "fieldbus", "HART", None, "MA-KR-2025 p.7"),
+    ("INCHING", "control", "인칭 (INCHING)", "가격표에만 있다 — 기능 설명은 문서에 없다", "NOAH-BACK-2024 가격 BACK DATA"),
+    ("MECH-IND", "indicator", "기계식 개도계 (Mechanical Indicator)", None, "NOAH-BACK-2024 가격 BACK DATA"),
+    ("TCB", "mechanical", "완충 베이스 (Thrust Compensation Base)",
+     "스프링으로 축방향 하중을 상쇄. 권장: Globe 300 mm/min 이상, Gate 600 mm/min 이상", "MA-KR-2025 p.9"),
+    ("LOW-40", "enclosure", "저온 −40 ℃", None, MA_SPEC),
+    ("LOW-60", "enclosure", "저온 −60 ℃", None, MA_SPEC),
+    ("HV600", "power", "고전압 500–600 VAC", None, MA_SPEC),
+    ("EPOXY", "coating", "에폭시 도장", None, MA_SPEC),
+    ("ENTRY-4", "other", "전선 인입구 4-PF1\" · 1-PF1 1/2\" (또는 NPT·M25 같은 꼴)", None, MA_SPEC + "; GECK-A p.7"),
+]
+CONDITIONS = {"EXP": "S2-15분 정격", "PCU": "최대 토크의 50% 미만으로 선정", "HV600": "500~600VAC",
+              "TCB": "Globe 300 mm/min 이상, Gate 600 mm/min 이상 권장"}
+
+
+def options() -> list[dict]:
+    return [{"option": c, "group": g, "name_ko": n, "description": d, "source": s} for c, g, n, d, s in OPTIONS]
+
+
+def availability(sizes: list[str]) -> list[dict]:
+    return [{"size": size, "option": c, "available": "Y", "condition": CONDITIONS.get(c), "source": s,
+             "note": "계열 전체에 적힌 옵션 — 크기별 제한은 문서에 없다"} for size in sizes for c, _g, _n, _d, s in OPTIONS]
+
+
+def supplies() -> list[dict]:
+    rows = []
+    for v in (220, 230, 240, 380, 400, 415, 440, 460, 480):
+        for hz in ("50", "60"):
+            rows.append({"range": "MA", "voltage_v": v, "phase": "3", "frequency_hz": hz, "availability": "표준", "source": MA_SPEC})
+    for v in (500, 525, 550, 575, 600):
+        for hz in ("50", "60"):
+            rows.append({"range": "MA", "voltage_v": v, "phase": "3", "frequency_hz": hz, "availability": "옵션", "source": MA_SPEC,
+                         "note": "카탈로그는 '500 ~ 600VAC' 범위로 적었다 — 사이 값을 행으로 나눴다 (HV600 옵션)"})
+    return rows
+
+
+ISO5210 = [("F05", 20, 10), ("F07", 40, 20), ("F10", 100, 40), ("F12", 250, 70), ("F14", 400, 100), ("F16", 700, 150),
+           ("F25", 1200, 200), ("F30", 2500, 325), ("F35", 5000, 700), ("F40", 10000, 1100), ("F48", 20000, 2000),
+           ("F60", 40000, 4000)]
+
+
+def flanges() -> list[dict]:
+    pcd = {r["flange_iso5210"]: (float(r["pcd"].lstrip("Ø")), r["tap"]) for r in _csv("ma_base_catalogue.csv")}
+    return [{"standard": "ISO5210", "flange": f, "max_torque_nm": t, "max_thrust_kn": k,
+             "pcd_mm": pcd.get(f, (None, None))[0], "bolts": pcd.get(f, (None, None))[1],
+             "source": "ISG-2026 p.88" + ("; P.C.D·볼트 " + MA_BASE if f in pcd else "")} for f, t, k in ISO5210]
+
+
+CONFLICTS = [
+    {"sheet": "ActuatorSpeeds", "row_key": "*", "column": "max_torque_nm",
+     "value_a": "Rev G 2024-08-19 = MA 카탈로그 2025 p.4 (189칸 같음)", "source_a": "REVG-2024; MA-KR-2025 p.4",
+     "value_b": "회전수 격자(16.0/19.2 …)와 값이 다른 이전 판", "source_b": "GECK-A p.6", "status": "decided",
+     "decided": "현행 문서(MA 카탈로그 2025-02-28 · Rev G)를 쓴다 — 2026-12-01 문서 날짜 기준, 사용자 확인 대기"},
+    {"sheet": "Actuators", "row_key": "*", "column": "duty_rating",
+     "value_a": "S2-15분 (ON-OFF), S4-35% (MODULATING)", "source_a": MA_SPEC, "value_b": "S2 30분", "source_b": "GECK-A p.6",
+     "status": "decided", "decided": "MA 카탈로그 2025를 쓴다 — 2026-12-01 문서 날짜 기준, 사용자 확인 대기"},
+    {"sheet": "PowerSupplies", "row_key": "MA|500|3|*", "column": "availability",
+     "value_a": "옵션 (500~600VAC)", "source_a": MA_SPEC, "value_b": "표준 (220~500VAC), 옵션 525~600VAC", "source_b": "GECK-A p.6",
+     "status": "decided", "decided": "MA 카탈로그 2025를 쓴다 — 2026-12-01 문서 날짜 기준, 사용자 확인 대기"},
+]
+
+
 def _write(sheet: schema.Sheet, rows: list[dict], force: bool) -> None:
     current = read_workbook(MASTER, schema.CONFIGURATION).table(sheet.name)
     if current.rows and not force:
@@ -122,9 +243,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
+    acts = actuators()
     _write(schema.SOURCES, SOURCES, args.force)
     _write(schema.ACTUATOR_RANGES, RANGES, args.force)
     _write(schema.ACTUATOR_SPEEDS, read_revg(), args.force)
+    _write(schema.ACTUATORS, acts, args.force)
+    _write(schema.COUPLINGS, couplings(), args.force)
+    _write(schema.MANUAL_HANDWHEELS, handwheels(), args.force)
+    _write(schema.OPTIONS, options(), args.force)
+    _write(schema.OPTION_AVAILABILITY, availability([a["size"] for a in acts]), args.force)
+    _write(schema.POWER_SUPPLIES, supplies(), args.force)
+    _write(schema.FLANGES, flanges(), args.force)
+    _write(schema.CONFLICTS, CONFLICTS, args.force)
     return 0
 
 

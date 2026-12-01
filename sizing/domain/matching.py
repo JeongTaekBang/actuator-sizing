@@ -2,7 +2,7 @@
 
 - 후보 = 조합(SST Combination). 이 단계는 MA·MS 직결(multi-turn)이다. 기어 조합은 3·4단계에서 더한다.
 - 조합 값은 SST `Cb*` 이름으로 계산한다. 표에 저장하지 않는다(CLAUDE.md).
-- 순위: 판정 수준 → 순위 가격(CbRankPrice) 오름차순, 같으면 동순위 "=n"(SST). 가격이 없으면 정격 토크 → kW → rpm.
+- 순위: 순위 가격(CbRankPrice) 오름차순, 같으면 동순위 "=n"(SST). 가격이 없으면 정격 토크 → kW. ⚠는 순위를 바꾸지 않는다.
 """
 
 from __future__ import annotations
@@ -145,12 +145,10 @@ class Matcher:
         rated = min(motor_t, base_t) if base_t is not None else motor_t
         v["CbRatedTorque"] = rated
         trace(TraceLine("정격 토크 (CbRatedTorque)",
-                        f"모터 최대 {fmt(motor_t)}" + (f", 베이스 최대 {fmt(base_t)} 중 작은 값" if base_t is not None else ""),
+                        f"모터 최대 {fmt(motor_t)}" + (f", {cp.name} 최대 {fmt(base_t)} 중 작은 값" if base_t is not None else ""),
                         f"{fmt(rated)} N·m", sp.source))
-        if base_t is not None and base_t < motor_t:
-            add(Check("Low torque", Status.CHECK,
-                      f"베이스 최대 토크 {fmt(base_t)} N·m가 모터 최대 {fmt(motor_t)} N·m보다 작아 그 값으로 잘랐다 — "
-                      "카탈로그 베이스 표의 '최대토크'가 어느 베이스에 대한 값인지 확인필요 (NOAH 기술)", cp.source))
+        if cp is not None and base_t is None:
+            add(Check("Low torque", Status.CHECK, f"{cp.name} 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH 기술)", cp.source))
         for c in self.catalog.open_conflicts("ActuatorSpeeds", sp.row_key, "max_torque_nm"):
             add(Check("Low torque", Status.CHECK, f"출처 충돌: {c.value_a} ({c.source_a}) / {c.value_b} ({c.source_b})"))
 
@@ -295,9 +293,11 @@ class Matcher:
     # ── 순위 (SST: 순위 가격 오름차순, 같으면 동순위 "=n") ──
     @staticmethod
     def rank(matches: list[Match], req: Requirement) -> None:
-        """판정 수준 → 문제 무게(확인필요·입력 부족 점검의 합) → 순위 가격 → 정격 토크 → kW → 요구 시간에 가까운 것 → rpm.
+        """SST처럼 순위 가격(CbRankPrice) 오름차순이 먼저다. ⚠는 순위를 바꾸지 않고 열로만 보인다(docs/sst.md).
 
-        SST 안의 동순위 순서는 확인하지 못했다(docs/sst.md). 같은 순위 안에서는 요구 작동시간에 가장 가까운 것을 앞에 둔다.
+        순위 가격이 없으면 정격 토크 → kW로 세운다(작은 것부터). 같은 순위(같은 가격) 안에서는 요구 작동시간에 가장
+        가까운 것 → 판정 수준 → 문제 무게 → rpm 순이다. SST 안의 동순위 순서는 확인하지 못했다. 요구 시간에 가까운 것을
+        먼저 두면 "허용 상한 안에서 가장 느린 속도"가 되어 NOAH 견적서 양식-2의 고른 속도와 맞는다(tests/test_form2.py).
         """
         target = req.line.stroke_time_s
 
@@ -305,17 +305,18 @@ class Matcher:
             return sum(c.status.severity for c in m.checks)
 
         def key(m: Match) -> tuple:
-            price = m.rank_price if m.rank_price is not None else float("inf")
+            known_price = m.rank_price is not None
+            price = m.rank_price if known_price else float("inf")
+            size_key = (0, 0) if known_price else (m.values.get("CbRatedTorque", 0), m.speed.motor_kw)
             closeness = abs(m.values.get("StrokeTimeResult", 0) - target) if target else 0
-            return (m.status.severity, penalty(m), price, m.values.get("CbRatedTorque", 0), m.speed.motor_kw, closeness,
-                    m.speed.rpm)
+            return (price, *size_key, closeness, m.status.severity, penalty(m), m.speed.rpm)
 
         matches.sort(key=key)
 
         def tier(m: Match) -> tuple:
             if m.rank_price is not None:
-                return (m.status.severity, penalty(m), m.rank_price)
-            return (m.status.severity, penalty(m), m.values.get("CbRatedTorque"), m.speed.motor_kw)
+                return (m.rank_price,)
+            return (m.values.get("CbRatedTorque"), m.speed.motor_kw)
 
         groups: dict[tuple, int] = {}
         for i, m in enumerate(matches):

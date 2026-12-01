@@ -9,17 +9,31 @@ from app.shell import root
 pytestmark = pytest.mark.anyio
 
 
-async def test_shell_lists_six_steps() -> None:
+async def test_shell_lists_six_steps_and_data_cards() -> None:
     async with user_simulation(root) as user:
         await user.open("/")
         for title in ("데이터", "기본 설정", "밸브 데이터", "계산 · 깡통 모델", "구성 · 최종 모델", "데이터시트"):
             await user.should_see(title)
+        await user.should_see("configuration.xlsx — 구성 모델 (SST Data Admin 카드)")
+        await user.should_see("prices.xlsx — 가격")
+        await user.should_see("아직 불러오지 않았다 — 내용을 보고 [불러오기]를 누른다")
 
 
 async def test_locked_step_says_why() -> None:
     async with user_simulation(root) as user:
         await user.open("/results")
         await user.should_see("앞 단계를 마쳐야 열린다.")
+
+
+async def test_accept_opens_settings() -> None:
+    async with user_simulation(root) as user:
+        await user.open("/")
+        user.find(kind=ui.button, content="불러오기").click()
+        assert user.notify.contains("불러왔다 — 다음 실행 때 원본이 같으면 자동으로 ✓")
+        await user.should_see("✓  0  데이터")
+        await user.open("/settings")
+        await user.should_see("새 줄 기본값 (RQM Default values)")
+        await user.should_see("Safety factors (%) — 지정된 경우에만 넣는다 (Inside Sales Guide p.54–55)")
 
 
 async def test_aggrid_and_download_work_here() -> None:

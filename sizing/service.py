@@ -1,13 +1,31 @@
 """SizingSession — 화면(NiceGUI)과 명령줄이 부르는 한 곳 (CLAUDE.md 층 ⑥).
 
-화면 흐름은 AX2009 RQM 사이징 툴(Inside Sales Guide PUB000-120-00 Appendix 4, p.97–104)과
-SST 화면을 따른다: 데이터 → 기본 설정 → 밸브 데이터 → 계산·깡통 모델 → 구성 → 데이터시트.
+흐름은 AX2009 RQM 사이징 툴(Inside Sales Guide Appendix 4, docs/rqm.md)과 SST(docs/sst.md)를 따른다:
+0 데이터 → 1 기본 설정 → 2 밸브 데이터 → 3 계산·깡통 모델 → 4 구성·최종 모델 → 5 데이터시트.
 앞 단계가 끝나야 다음 단계가 열린다.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from sizing.batch import read_batch, template_bytes
+from sizing.domain.catalog import Catalog
+from sizing.domain.configuration import Configurator, FinalModel, OptionChoice
+from sizing.domain.matching import LineResult, Match, Matcher
+from sizing.domain.pricing import PriceBook, won
+from sizing.domain.requirement import Requirement, SafetyFactor, Settings, Units  # noqa: F401 (화면이 쓴다)
+from sizing.master import registry
+from sizing.master.reader import LoadedWorkbook, read_workbook
+from sizing.master.schema import CONFIGURATION, PRICES, Workbook
+from sizing.output.content import SheetLine, match_row, summary_row
+from sizing.output.datasheet import datasheet_bytes
+from sizing.project import Project, recent_projects
+
+ROOT = Path(__file__).resolve().parents[1]
+MASTER_DIR = ROOT / "master"
 
 STEPS: tuple[tuple[str, str], ...] = (
     ("data", "데이터"),
@@ -33,15 +51,272 @@ class StepState:
 class SizingSession:
     """사이징 한 건(프로젝트)의 상태와 동작. 화면은 이 객체만 부른다."""
 
-    def __init__(self) -> None:
+    def __init__(self, master_dir: Path = MASTER_DIR, project: Project | None = None) -> None:
+        self.master_dir = Path(master_dir)
+        self.project = project or Project()
+        self.loaded: dict[str, LoadedWorkbook] = {}
+        self.catalog: Catalog | None = None
+        self.prices: PriceBook | None = None
+        self.results: dict[str, LineResult] = {}
         self._done: set[str] = set()
+        self.reload_master()
+
+    # ── 프로젝트 ──
+    @classmethod
+    def resume(cls, master_dir: Path = MASTER_DIR) -> SizingSession:
+        """가장 최근 프로젝트를 이어서 연다. 결과는 저장하지 않으므로 다시 계산한다."""
+        recent = recent_projects(1)
+        session = cls(master_dir, Project.load(recent[0]) if recent else None)
+        session._recompute()
+        return session
+
+    def _recompute(self) -> None:
+        if self.project.lines and self.project.settings_applied and self.catalog:
+            self.run()
+
+    def new_project(self, name: str) -> None:
+        self.project = Project(name=name.strip() or "새 프로젝트")
+        self.results = {}
+        self._done = set()
+
+    def open_project(self, path: str) -> None:
+        self.project = Project.load(Path(path))
+        self.results = {}
+        self._done = set()
+        self._recompute()
+
+    @staticmethod
+    def recent() -> list[dict[str, str]]:
+        return [{"path": str(p), "name": p.stem} for p in recent_projects()]
+
+    # ── 0 데이터 ──
+    def _books(self) -> tuple[Workbook, ...]:
+        return (CONFIGURATION, PRICES)
+
+    def reload_master(self) -> None:
+        self.loaded = {}
+        for book in self._books():
+            path = self.master_dir / book.filename
+            if path.exists():
+                self.loaded[book.name] = read_workbook(path, book)
+        conf, price = self.loaded.get("configuration"), self.loaded.get("prices")
+        self.catalog = Catalog({n: t.rows for n, t in conf.tables.items()}) if conf and not conf.errors else None
+        self.prices = PriceBook({n: t.rows for n, t in price.tables.items()}) if price and not price.errors else None
+        self.results = {}
+
+    def master_status(self) -> list[dict[str, Any]]:
+        out = []
+        for book in self._books():
+            lw = self.loaded.get(book.name)
+            if lw is None:
+                out.append({"workbook": book.filename, "title": book.title, "state": "✗", "path": str(self.master_dir / book.filename),
+                            "errors": ["파일이 없다"], "sheets": [], "accepted_at": None})
+                continue
+            st = registry.status(lw)
+            out.append({
+                "workbook": book.filename, "title": book.title, "state": st.state, "path": st.path,
+                "sha256": st.file_sha256[:12], "accepted_at": st.accepted_at, "errors": [str(e) for e in lw.errors],
+                "sheets": [{"name": s.name, "card": book.sheet(s.name).card, "rows": s.rows, "state": s.state, **s.counts(),
+                            "changes": [{"kind": c.kind, "key": " | ".join(str(k) for k in c.key),
+                                         "cells": "; ".join(f"{x.column}: {x.before} → {x.after}" for x in c.cells)}
+                                        for c in s.changes]}
+                           for s in st.sheets],
+            })
+        return out
+
+    def accept_master(self) -> None:
+        for lw in self.loaded.values():
+            registry.accept(lw)
+
+    @property
+    def data_ready(self) -> bool:
+        return len(self.loaded) == len(self._books()) and all(s["state"] == "✓" for s in self.master_status())
+
+    # ── 1 기본 설정 ──
+    @property
+    def settings(self) -> Settings:
+        return self.project.settings
+
+    def apply_settings(self, settings: Settings, header: dict[str, Any] | None = None, customer: str | None = None) -> None:
+        self.project.settings = settings
+        if header is not None:
+            self.project.header = header
+        if customer is not None:
+            self.project.customer = customer or None
+        self.project.settings_applied = True
+        self.results = {}
+
+    # ── 2 밸브 데이터 ──
+    @staticmethod
+    def batch_template() -> bytes:
+        return template_bytes()
+
+    def import_batch(self, content: bytes, filename: str) -> list[str]:
+        batch = read_batch(content)
+        self.project.lines = batch.lines
+        self.project.batch_issues = batch.issues
+        self.project.batch_file = filename
+        header = {k: v for k, v in batch.header.items() if v}
+        self.project.header = {**header, **{k: v for k, v in self.project.header.items() if v}}
+        self.project.choices, self.project.options, self.project.handwheels = {}, {}, {}
+        self.results = {}
+        return batch.issues
+
+    def import_batch_path(self, path: str) -> list[str]:
+        """이 PC의 경로로 가져오기 (따옴표는 떼고 읽는다)."""
+        p = Path(path.strip().strip('"'))
+        return self.import_batch(p.read_bytes(), p.name)
+
+    def line_rows(self) -> list[dict[str, Any]]:
+        return [ln.__dict__.copy() for ln in self.project.lines]
+
+    # ── 3 계산 ──
+    def _price_of(self, m: Match) -> float | None:
+        if not self.prices:
+            return None
+        return self.prices.actuator(m.speed.size, m.speed.motor_kw).price_krw
+
+    def requirement(self, line_id: str) -> Requirement:
+        line = next(ln for ln in self.project.lines if ln.line_id == line_id)
+        return Requirement(line, self.project.settings)
+
+    def run(self) -> None:
+        if not self.catalog:
+            raise RuntimeError("구성 모델을 읽지 못했다 — 0단계 데이터를 확인한다")
+        matcher = Matcher(self.catalog, self._price_of)
+        self.results = {ln.line_id: matcher.match(Requirement(ln, self.project.settings)) for ln in self.project.lines}
+
+    def chosen(self, line_id: str) -> Match | None:
+        res = self.results.get(line_id)
+        if not res:
+            return None
+        label = self.project.choices.get(line_id)
+        if label:
+            for m in res.matches:
+                if m.label == label:
+                    return m
+        return res.best
+
+    def choose(self, line_id: str, label: str) -> None:
+        self.project.choices[line_id] = label
+        self.project.options.pop(line_id, None)
+
+    def summary_rows(self) -> list[dict[str, Any]]:
+        return [summary_row(self.sheet_line(ln.line_id)) for ln in self.project.lines]
+
+    def match_rows(self, line_id: str) -> list[dict[str, Any]]:
+        res = self.results.get(line_id)
+        return [match_row(m) for m in res.matches] if res else []
+
+    def rejected_rows(self, line_id: str, limit: int = 10) -> list[dict[str, Any]]:
+        res = self.results.get(line_id)
+        if not res:
+            return []
+        rows = []
+        for m in res.rejected[:limit]:
+            reasons = [c.message for c in m.checks if not c.status.selectable]
+            rows.append({"matching_result": m.label, "status": str(m.status), "reasons": "; ".join(reasons)})
+        return rows
+
+    def detail(self, line_id: str) -> dict[str, Any]:
+        m = self.chosen(line_id)
+        res = self.results.get(line_id)
+        if not m:
+            return {"input_issues": res.input_issues if res else []}
+        return {
+            "matching_result": m.label, "status": str(m.status),
+            "checks": [{"name": c.name, "status": str(c.status), "message": c.message, "source": c.source or ""} for c in m.checks],
+            "trace": [{"label": t.label, "expr": t.expr, "result": t.result, "source": t.source or ""} for t in m.trace],
+            "values": m.values, "input_issues": res.input_issues if res else [],
+        }
+
+    # ── 4 구성 ──
+    def configurator(self) -> Configurator:
+        return Configurator(self.catalog, self.prices or PriceBook({}))
+
+    def option_choices(self, line_id: str) -> list[OptionChoice]:
+        m = self.chosen(line_id)
+        if not m:
+            return []
+        chosen = set(self.project.options[line_id]) if line_id in self.project.options else None
+        return self.configurator().choices(m, self.requirement(line_id), chosen)
+
+    def selected_options(self, line_id: str) -> set[str]:
+        if line_id in self.project.options:
+            return set(self.project.options[line_id])
+        return self.configurator().defaults(self.requirement(line_id))
+
+    def set_options(self, line_id: str, codes: set[str]) -> None:
+        self.project.options[line_id] = sorted(codes)
+
+    def apply_options_to_all(self, codes: set[str]) -> None:
+        for ln in self.project.lines:
+            if self.chosen(ln.line_id):
+                self.project.options[ln.line_id] = sorted(codes)
+
+    def handwheel_choices(self, line_id: str) -> list[str]:
+        m = self.chosen(line_id)
+        return [h.hw_type for h in self.catalog.handwheels_for(m.speed.size)] if m and self.catalog else []
+
+    def set_handwheel(self, line_id: str, hw_type: str | None) -> None:
+        if hw_type:
+            self.project.handwheels[line_id] = hw_type
+        else:
+            self.project.handwheels.pop(line_id, None)
+
+    def final(self, line_id: str) -> FinalModel | None:
+        m = self.chosen(line_id)
+        if not m:
+            return None
+        return self.configurator().final(m, self.requirement(line_id), self.selected_options(line_id),
+                                         self.project.handwheels.get(line_id))
+
+    def proposal(self, line_id: str) -> dict[str, Any]:
+        f = self.final(line_id)
+        if not f:
+            return {}
+        mult, who = self.prices.multiplier(self.project.customer) if self.prices else (None, "가격표 없음")
+        total = f.cost.total
+        return {"lines": [{"item": p.item, "price": p.price_krw, "source": p.source or "", "note": p.note or ""} for p in f.cost.lines],
+                "total": total, "multiplier": mult, "multiplier_from": who,
+                "proposal": won(total * mult) if total is not None and mult is not None else None}
+
+    # ── 5 데이터시트 ──
+    def sheet_line(self, line_id: str) -> SheetLine:
+        line = next(ln for ln in self.project.lines if ln.line_id == line_id)
+        m = self.chosen(line_id)
+        return SheetLine(line, Requirement(line, self.project.settings), m, self.final(line_id) if m else None)
+
+    def datasheet(self) -> bytes:
+        items = [self.sheet_line(ln.line_id) for ln in self.project.lines]
+        return datasheet_bytes(items, self.project.settings.units, self.project.header)
+
+    # ── 단계 ──
+    def mark_done(self, key: str) -> None:
+        self._done.add(key)
+
+    def _step_done(self, key: str) -> bool:
+        if key == "data":
+            return self.data_ready
+        if key == "settings":
+            return self.project.settings_applied
+        if key == "valves":
+            return bool(self.project.lines) and not any("Valve required torque" in i for i in self.project.batch_issues)
+        if key == "results":
+            return bool(self.results) and len(self.results) == len(self.project.lines)
+        if key == "configure":
+            return key in self._done
+        return key in self._done
 
     def steps(self) -> list[StepState]:
         """단계 목록. 첫 단계는 늘 열려 있고, 그다음은 앞 단계가 모두 끝나야 열린다."""
         states: list[StepState] = []
         open_ = True
         for i, (key, title) in enumerate(STEPS):
-            done = key in self._done
+            done = self._step_done(key)
             states.append(StepState(i, key, title, done, open_))
             open_ = open_ and done
         return states
+
+    def save(self) -> Path:
+        return self.project.save()

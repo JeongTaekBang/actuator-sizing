@@ -13,8 +13,8 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | 0 | 정리(태그 `v2.5`), 새 CLAUDE.md·설계, NiceGUI 뼈대 | 끝 (2026-12-01) |
-| 1 | SST·RQM 마저 읽기, 원본 엑셀 스키마·빈 양식 | 다음 |
-| 2 | MA 직결 세로 조각(값 → 판단 → 화면 0–5 → 데이터시트), 양식-2 72대 인수 시험 | 예정 |
+| 1 | SST·RQM 마저 읽기(docs/sst.md · docs/rqm.md), 원본 엑셀 스키마·빈 양식 | 끝 (2026-12-01) |
+| 2 | MA 직결 세로 조각(값 → 판단 → 화면 0–5 → 데이터시트), 양식-2 72대 인수 시험(63/72) | 끝 (2026-12-01) — 같이 클릭해 보기 |
 | 3 | 삼보 웜 + MA(part-turn), SJV 15대 인수 시험 | 예정 |
 | 4 | 삼보 베벨 + MA(multi-turn 고추력) | 예정 |
 | 5 | MS | 예정 |
@@ -39,4 +39,6 @@ tests/           시험
 $py = "$env:LOCALAPPDATA\miniconda3\envs\actuator-sizing\python.exe"
 & $py -X utf8 -m pytest      # 시험
 & $py -X utf8 main.py        # 화면
+& $py -X utf8 tools/build_ma_master.py   # MA 값을 원문서에서 원본 엑셀로 (값이 있으면 건너뜀)
+& $py -X utf8 tools/build_prices.py      # 가격 BACK DATA → prices.xlsx
 ```
