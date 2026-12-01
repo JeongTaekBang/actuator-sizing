@@ -4,6 +4,7 @@ DB는 OneDrive 안의 WAL 파일이라 연결을 오래 잡으면 OneDrive가 "�
 시험은 시험용 DB(tests/helpers.make_sales_db)로 한다.
 """
 import hashlib
+import os
 import sqlite3
 from contextlib import closing
 
@@ -71,6 +72,10 @@ def test_cache_follows_the_file(db):
                     ("SOD-2026-0099", "1", "2026-11-01", "새 고객", "NA009", "1", "250000", "미출고", "Product Sales", "KRW",
                      "Noah NA"))
         con.commit()
+    # 실제 동기화는 파일 시각을 바꾼다. 시험에서는 쓰기가 너무 빨라 같은 시각·같은 크기로 남을 때가 있어(Windows 파일
+    # 시각 갱신) 시각을 1초 앞으로 민다 — 그래야 '파일이 바뀌면 다시 읽는다'를 매번 같은 조건으로 본다.
+    st = db.stat()
+    os.utime(db, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
     assert len(repo.load().sales) == n + 1
 
 
