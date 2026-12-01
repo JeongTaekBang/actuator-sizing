@@ -3,6 +3,7 @@
 NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-V, 웜 SBWG)를 Rotork Sizing & Selection(SST)과
 같은 방식으로 사이징·구성하고 SST 양식 데이터시트를 내는 도구다. NOAH의 다른 제품(NA·SR 등)은 SST를 쓴다.
 
+- 설계 지도 (숲 보기 — 구조 · 흐름 · 구현된 것 · 앞으로): [docs/MAP.md](docs/MAP.md)
 - 설계: [docs/DESIGN.md](docs/DESIGN.md)
 - 작업 규칙: [CLAUDE.md](CLAUDE.md)
 

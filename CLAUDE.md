@@ -3,7 +3,8 @@
 NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-V, 웜 SBWG)를 Rotork Sizing & Selection(SST)과
 같은 방식으로 사이징·구성하고 SST 양식 데이터시트를 내는 Python 도구다. NOAH의 다른 제품(NA·SR 등)은 SST를 쓴다.
 화면 흐름은 AX2009 RQM 사이징 툴(Inside Sales Guide Appendix 4)을 따른다. 설계 원문은 `docs/DESIGN.md`이고,
-구현이 달라지면 그 문서도 같이 고친다. 대화는 한국어로 한다.
+구현이 달라지면 그 문서도 같이 고친다. 숲을 보는 지도는 `docs/MAP.md`다 — 단계를 마치거나 구조가 바뀌면 지도도 같이 고친다.
+대화는 한국어로 한다.
 
 ## SST에 맞춘다
 - 요구(`Requirement`) 필드 이름은 SST 요구 속성(`a_*`)을 따른다(seating_torque, seating_safety_factor, included_safety_factor,
