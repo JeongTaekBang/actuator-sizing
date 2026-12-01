@@ -416,6 +416,27 @@ def test_open_source_conflict_on_used_value_is_check() -> None:
     assert len(found) == 1 and "ratio" in found[0].message and found[0].status is Status.CHECK
 
 
+def test_option_supply_needs_its_option_and_turns_it_on() -> None:
+    """500–600 V는 HV600 옵션 전원이다 — 판정에 보이고, 구성 기본값 · 순위 가격(필요 옵션) · 최종 품명에 들어간다."""
+    tables = {**TABLES,
+              "Options": TABLES["Options"] + [{"option": "HV600", "group": "power"}],
+              "OptionAvailability": TABLES["OptionAvailability"] + [{"size": "MA02", "option": "HV600", "available": "Y"}],
+              "PowerSupplies": TABLES["PowerSupplies"] + [{"range": "MA", "voltage_v": 500.0, "phase": "3", "frequency_hz": "60",
+                                                           "availability": "옵션", "option": "HV600"}]}
+    cat = Catalog(tables)
+    r = Requirement(req().line, req().settings.with_(voltage_v=500.0))
+    res = Matcher(cat).match(r)
+    m = by_label(res, "MA02 0.75kW 19rpm")
+    power = [c for c in m.checks if c.name == "Power supply"]
+    assert [c.status for c in power] == [Status.OK] and "HV600" in power[0].message
+    assert m.values["RequiredOptions"] == ("HV600",)
+    conf = Configurator(cat, PriceBook(PRICES))
+    assert conf.defaults(r, m) == {"HV600"}
+    assert conf.final(m, r, conf.defaults(r, m)).name == "MA02/0.75kW/19RPM/ON-OFF/HV600"
+    small = by_label(res, "MA01 0.4kW 19rpm")                                          # MA01 HV600 가능 여부가 없다 → ⚠
+    assert any(c.name == "Power supply" and c.status is Status.CHECK for c in small.checks)
+
+
 def test_range_without_values_is_reported_not_guessed() -> None:
     """MS처럼 계열 행만 있고 크기 · 속도 값이 없는 계열을 고르면 후보 없이 이유를 알린다 (사용자 결정 2026-12-02)."""
     tables = {**TABLES, "ActuatorRanges": TABLES["ActuatorRanges"] + [

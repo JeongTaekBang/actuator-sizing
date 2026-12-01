@@ -93,6 +93,10 @@ def _references(conf: _Book, prices: _Book | None) -> None:
     must(conf, ERROR, "OptionAvailability", "size", sizes, "Actuators")
     must(conf, ERROR, "OptionAvailability", "option", options, "Options")
     must(conf, ERROR, "PowerSupplies", "range", ranges, "ActuatorRanges")
+    must(conf, ERROR, "PowerSupplies", "option", options, "Options")
+    for n, r in conf.rows("PowerSupplies"):
+        if r.get("availability") == "옵션" and r.get("option") is None:
+            conf.add(WARN, "PowerSupplies", n, "option", "옵션 전원인데 필요한 옵션이 비었다 — 구성 기본값 · 순위 가격에 빠진다")
     must(conf, ERROR, "Combinations", "actuator_size", sizes, "Actuators")
     must(conf, ERROR, "Combinations", "gearbox", gears, "Gearboxes")
     must(conf, WARN, "Couplings", "flange", flanges, "Flanges (한도 표)")

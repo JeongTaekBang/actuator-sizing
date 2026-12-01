@@ -214,14 +214,16 @@ class SizingSession:
 
     # ── 3 계산 ──
     def _price_of(self, m: Match) -> float | None:
-        """순위 가격 = 액추에이터(크기 × kW) + 기어박스(원가 × 배율). 하나라도 미확인이면 미확인."""
+        """순위 가격 = 액추에이터(크기 × kW) + 필요 옵션(1단계 설정 · 옵션 전원, 엔진의 RequiredOptions) + 기어박스(원가 × 배율)
+        (DESIGN "판단"). 하나라도 미확인이면 미확인 — 순위는 정격 토크 → kW로 세운다."""
         if not self.prices:
             return None
-        act = self.prices.actuator(m.speed.size, m.speed.motor_kw).price_krw
-        if m.gearbox is None or act is None:
-            return act
-        gear = self.prices.gearbox(m.gearbox.name).price_krw
-        return None if gear is None else act + gear
+        size = m.speed.size
+        parts = [self.prices.actuator(size, m.speed.motor_kw).price_krw]
+        parts += [self.prices.option(o, size).price_krw for o in m.values.get("RequiredOptions", ())]
+        if m.gearbox is not None:
+            parts.append(self.prices.gearbox(m.gearbox.name).price_krw)
+        return None if any(p is None for p in parts) else sum(parts)
 
     def requirement(self, line_id: str) -> Requirement:
         line = next(ln for ln in self.project.lines if ln.line_id == line_id)
@@ -291,7 +293,7 @@ class SizingSession:
     def selected_options(self, line_id: str) -> set[str]:
         if line_id in self.project.options:
             return set(self.project.options[line_id])
-        return self.configurator().defaults(self.requirement(line_id))
+        return self.configurator().defaults(self.requirement(line_id), self.chosen(line_id))
 
     def set_options(self, line_id: str, codes: set[str]) -> None:
         self.project.options[line_id] = sorted(codes)

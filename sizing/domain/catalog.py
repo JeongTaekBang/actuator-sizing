@@ -135,6 +135,7 @@ class Supply:
     frequency_hz: str
     availability: Any
     source: str | None
+    option: Any = None  # 옵션 전원에 필요한 옵션 (예: 500–600 V → HV600). 표준이면 N/A
 
     @property
     def name(self) -> str:
@@ -218,7 +219,7 @@ class Catalog:
                                             r.get("source")) for r in _rows(tables, "Options")}
         self._availability = {(r["size"], r["option"]): r for r in _rows(tables, "OptionAvailability")}
         self.supplies = [Supply(r["range"], r["voltage_v"], r["phase"], r["frequency_hz"], r.get("availability"),
-                                r.get("source")) for r in _rows(tables, "PowerSupplies")]
+                                r.get("source"), r.get("option")) for r in _rows(tables, "PowerSupplies")]
         self.flange_limits = {(r["standard"], r["flange"]): FlangeLimit(r["standard"], r["flange"], r.get("max_torque_nm"),
                                                                         r.get("max_thrust_kn"), r.get("source"))
                               for r in _rows(tables, "Flanges")}

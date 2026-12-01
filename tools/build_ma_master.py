@@ -23,6 +23,7 @@ from openpyxl import load_workbook
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from sizing.domain.values import NA  # noqa: E402
 from sizing.master import schema  # noqa: E402
 from tools.master_rows import current_rows, replace_owned, upsert  # noqa: E402
 
@@ -195,11 +196,12 @@ def supplies() -> list[dict]:
     rows = []
     for v in (220, 230, 240, 380, 400, 415, 440, 460, 480):
         for hz in ("50", "60"):
-            rows.append({"range": "MA", "voltage_v": v, "phase": "3", "frequency_hz": hz, "availability": "표준", "source": MA_SPEC})
+            rows.append({"range": "MA", "voltage_v": v, "phase": "3", "frequency_hz": hz, "availability": "표준", "option": NA,
+                         "source": MA_SPEC})
     for v in (500, 525, 550, 575, 600):
         for hz in ("50", "60"):
-            rows.append({"range": "MA", "voltage_v": v, "phase": "3", "frequency_hz": hz, "availability": "옵션", "source": MA_SPEC,
-                         "note": "카탈로그는 '500 ~ 600VAC' 범위로 적었다 — 사이 값을 행으로 나눴다 (HV600 옵션)"})
+            rows.append({"range": "MA", "voltage_v": v, "phase": "3", "frequency_hz": hz, "availability": "옵션", "option": "HV600",
+                         "source": MA_SPEC, "note": "카탈로그는 '500 ~ 600VAC' 범위로 적었다 — 사이 값을 행으로 나눴다 (HV600 옵션)"})
     return rows
 
 

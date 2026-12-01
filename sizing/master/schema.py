@@ -312,6 +312,7 @@ POWER_SUPPLIES = Sheet(
         key("phase", "상", "enum", PHASES),
         key("frequency_hz", "주파수", "enum", FREQS, unit="Hz"),
         enum("availability", "표준·옵션·불가", SUPPLY_AVAILABILITY),
+        text("option", "필요 옵션 (Options.option) — 옵션 전원이면 적는다, 표준이면 N/A", "calc"),
         source(),
         note(),
     ),

@@ -538,6 +538,7 @@ class Matcher:
     def _common(self, m: Match, req: Requirement) -> None:
         sp, act, s = m.speed, self.catalog.actuators.get(m.speed.size), req.settings
         add = m.checks.append
+        needed = set(req.required_option_codes)  # 순위 가격 · 구성 기본값에 들어갈 옵션
         if act is not None and s.voltage_v is not None:
             sup = self.catalog.supply(act.range or "", s.voltage_v, s.phase, s.frequency_hz)
             name = f"{fmt(s.voltage_v)}-{s.phase}-{s.frequency_hz}"
@@ -546,8 +547,17 @@ class Matcher:
                 add(Check("Power supply", Status.FAIL, f"{name}은 {act.range} 전원 사양에 없다"))
             elif sup.availability is None:
                 add(Check("Power supply", Status.CHECK, f"{name} 가능 여부 미확인 (NOAH 기술)", sup.source))
+            elif sup.availability == "옵션":
+                if not known(sup.option):
+                    add(Check("Power supply", Status.CHECK, f"{name}은 옵션 전원인데 필요한 옵션이 원본에 없다 (NOAH 기술)", sup.source))
+                else:
+                    needed.add(sup.option)
+                    avail = self.catalog.availability(sp.size, sup.option)
+                    add(Check("Power supply", {"Y": Status.OK, "N": Status.FAIL}.get(avail, Status.CHECK),
+                              f"{name} 옵션 전원 — {sup.option} 옵션이 필요하다 ({sp.size} {avail or '가능 여부 미확인'})", sup.source))
             else:
                 add(Check("Power supply", Status.OK, f"{name} {sup.availability}", sup.source))
+        m.values["RequiredOptions"] = tuple(sorted(o for o in needed if o in self.catalog.options))
         if s.enclosure_type == "Explosionproof":
             avail = self.catalog.availability(sp.size, "EXP")
             add(Check("Enclosure", {"Y": Status.OK, "N": Status.FAIL}.get(avail, Status.CHECK), f"방폭(EXP) 옵션 {avail or '미확인'}"))

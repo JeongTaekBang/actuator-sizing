@@ -70,6 +70,22 @@ def test_choose_configure_and_datasheet(ready: SizingSession) -> None:
     assert "내부용" in wb["구성·가격"]["A1"].value
 
 
+def test_rank_price_includes_required_options(ready: SizingSession) -> None:
+    """순위 가격 = 액추에이터 + 필요 옵션 + 기어 (DESIGN "판단"). Modulating → PCU 200,000원이 더해지고,
+    가격 행이 없는 옵션(HV600 — 500–600 V)이면 순위 가격은 미확인이다(0이 아니다). HV600은 구성 기본값으로 켜진다."""
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    ready.apply_settings(ready.settings.with_(duty="Modulating"))
+    ready.run()
+    best = ready.chosen("1")
+    assert best.values["RequiredOptions"] == ("PCU",)
+    assert best.rank_price == ready.prices.actuator(best.speed.size, best.speed.motor_kw).price_krw + 200000
+    ready.apply_settings(ready.settings.with_(duty="Isolating", voltage_v=500.0))
+    ready.run()
+    hv = ready.chosen("1")
+    assert hv.values["RequiredOptions"] == ("HV600",) and hv.rank_price is None
+    assert "HV600" in ready.selected_options("1")
+
+
 def test_part_turn_worm_end_to_end(ready: SizingSession) -> None:
     """MA + 삼보 웜기어 (SJV HV-10504: 버터플라이 4,808 N·m, 10~120 s, 440 V) — 깡통 모델 · 최종 품명 · 원가 · 데이터시트."""
     ready.apply_settings(ready.settings.with_(turn_type="Part", voltage_v=440.0, stroke_time_tolerance_min_pct=(120 - 10) / 120 * 100,

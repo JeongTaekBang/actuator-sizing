@@ -50,13 +50,9 @@ class Configurator:
         self.catalog = catalog
         self.prices = prices
 
-    def defaults(self, req: Requirement) -> set[str]:
-        """1단계 설정과 줄 요구가 켜는 옵션."""
-        on: set[str] = set(req.settings.option_cards)
-        if req.modulating_duty:
-            on.add("PCU")
-        if req.settings.enclosure_type == "Explosionproof":
-            on.add("EXP")
+    def defaults(self, req: Requirement, match: Match | None = None) -> set[str]:
+        """1단계 설정이 켜는 옵션 + 그 조합에 필요한 옵션(옵션 전원 → HV600 등, 엔진이 RequiredOptions에 적는다)."""
+        on = set(req.required_option_codes) | set(match.values.get("RequiredOptions", ()) if match else ())
         return {o for o in on if o in self.catalog.options}
 
     def blocked(self, chosen: set[str]) -> dict[str, str]:
@@ -74,7 +70,7 @@ class Configurator:
 
     def choices(self, match: Match, req: Requirement, chosen: set[str] | None = None) -> list[OptionChoice]:
         size = match.speed.size
-        defaults = self.defaults(req)
+        defaults = self.defaults(req, match)
         current = defaults if chosen is None else chosen
         blocked = self.blocked(current)
         return [OptionChoice(o.code, o.name_ko or o.code, o.group, self.catalog.availability(size, o.code),
