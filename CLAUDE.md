@@ -15,6 +15,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 - 결과 용어: Matching result, % of Seating(= 정격 ÷ 밸브 요구 × 100), Stroke time, Resultant thrust, Warnings.
 - 밸브 입력과 데이터시트는 SST Batch Table 양식(58열)이다.
 - SST에서 확인한 동작은 `docs/sst.md`에 적는다. 확인하지 못한 것은 "확인필요"로 둔다.
+- SST는 위의 구조 · 이름 · 양식과 `docs/sst.md`에서 확인한 공식까지만 따른다. 더 역설계하지 않는다(사용자 결정 2026-12-02).
 
 ## 층 — 바뀌는 이유가 다르면 파일도 다르다
 | 층 | 위치 | 규칙 |
@@ -30,7 +31,8 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 - **빈 칸 = 미확인, `N/A` = 해당 없음, `0` = 실제 0.** 셋을 섞지 않는다. 빈 칸을 0이나 추정값으로 바꾸지 않는다.
 - 원본 엑셀은 1행 열 키, 2행 설명·단위, 3행부터 값이다. 숫자는 숫자 칸에 쓴다. 시트·열·형·허용값은 `sizing/master/schema.py` 한 곳에 정의한다.
 - 출처는 칸 단위다. 열 묶음마다 `*_source`(Sources id + 쪽)를 두고, 문서끼리 다르면 Conflicts에 적는다.
-- 주문 실적에서 얻은 단서는 값 칸에 넣지 않고 `note`에만 적는다.
+- 실주문 · 실견적(양식-2 · SJV · SABIYA 등)은 인수 시험 자료다. 사이징 입력 · 원본 값 · 판단 규칙의 근거로 쓰지 않고,
+  엔진 결과와 대조하는 데만 쓴다. 거기서 얻은 단서는 값 칸에 넣지 않고 `note`와 확인 요청에만 적는다.
 - PDF·스캔본은 두 번(직접 + 서브에이전트) 옮겨 적고, 다른 칸은 쪽 이미지로 정한다.
 - kgf 환산은 9.8이다. 상수는 `sizing/domain/units.py` 한 곳에만 둔다.
 - 계산은 손으로 하지 않고 코드로 한다. 조합 값(Cb*)도 엔진이 계산하고 표에 저장하지 않는다.
@@ -38,6 +40,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 ## 판단 규칙의 근거
 - Inside Sales Guide(PUB000-120-00, 볼트 `3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md`) 쪽수,
   NOAH·삼보 원문서 쪽수, `docs/sst.md`를 클래스·함수 docstring에 적는다.
+- SST에 없는 규칙은 업계 best practice(지금은 Inside Sales Guide)에서 근거를 찾고 인수 시험으로 검증한다. 시험과 맞추려고 규칙을 고르지 않는다.
 - 근거가 확인되지 않은 규칙은 `confidence="확인필요"`로 두고, 그 규칙으로 낸 판정은 "충족"이 아니라 "확인필요"가 된다.
 - 주로 보는 노트: `3_Resources/제품/Noah MA.md`, `Noah MS.md`, `기어박스.md`, `전동 액추에이터.md`, `2_Areas/업무프로세스/견적.md`, `사양 검토.md`
 
