@@ -118,3 +118,18 @@ customer_terms,customer,고객 (* = 기본),str,,,key,—
 customer_terms,multiplier,고객 배수 (제안가 = ICO × 배수),float,,,price,RCK 내부
 customer_terms,source,출처,str,,,meta,—
 customer_terms,note,비고,str,,,meta,—
+gearbox_worm,code,모델 코드 (NOAH 발주 표기 = ico_supplement 키),str,,,key,—
+gearbox_worm,sambo_model,삼보 카탈로그 모델 이름,str,,,display,삼보
+gearbox_worm,ratio,기어비 (입력 회전 ÷ 출력 회전),float,,,calc,삼보
+gearbox_worm,mech_advantage,기계적 이득 MA = 출력 토크 ÷ 입력 토크 (카탈로그 표기 ±10%),float,,,calc,삼보
+gearbox_worm,max_input_nm,최대 입력 토크,float,N·m,,calc,삼보
+gearbox_worm,max_output_nm,최대 출력 토크 (카탈로그 Remark: 안전율 포함),float,N·m,,calc,삼보
+gearbox_worm,turns_to_close,90° 입력 회전수 (Turns to Close),float,rev,,calc,삼보
+gearbox_worm,stem_bore_max_mm,출력 보어 최대 (Bore Diameter Stem Max),float,mm,,check,삼보
+gearbox_worm,stem_key,보어 키 (폭x높이),str,mm,,display,삼보
+gearbox_worm,flange_std,출력 플랜지 표준 (카탈로그 Mounting Flange 첫 줄),str,,,check,삼보
+gearbox_worm,flange_alt,출력 플랜지 옵션 (OPTION 줄),list,,,check,삼보
+gearbox_worm,ip_std,외함 등급 (카탈로그 표에 없다),str,,,check,삼보
+gearbox_worm,perf_source,성능 열 묶음의 출처,str,,,meta,—
+gearbox_worm,mount_source,장착 열 묶음의 출처,str,,,meta,—
+gearbox_worm,note,비고,str,,,meta,—

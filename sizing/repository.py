@@ -27,6 +27,7 @@ from pathlib import Path
 
 from .domain.actuator import (NA, Catalog, Conflict, EnclosureSpec, MABase, MultiTurnActuator, NAActuator,
                               PartTurnActuator, PowerOption, PriceBook, PriceEntry, SAActuator, known)
+from .domain.gearbox import WormGearbox
 from .domain.pricing import CustomerTerms, PastSale, SalesHistory
 from .project_parse import LineRecord
 from . import workbook_schema as W
@@ -179,7 +180,8 @@ class PriceRepository:
 # ======================================================================  ② 모델 정보 테이블
 class CatalogRepository:
     TABLES = ("actuator_na", "actuator_sa", "actuator_ma", "actuator_ma_base", "electrical", "options",
-              "enclosure", "flanges", "aliases", "conflicts")
+              "enclosure", "flanges", "aliases", "conflicts",
+              "gearbox_worm")
 
     def __init__(self, catalog_dir: Path = CATALOG_DIR, prices: PriceRepository | None = None):
         self.catalog_dir = Path(catalog_dir)
@@ -281,8 +283,19 @@ class CatalogRepository:
                 hz=r["hz"], rpm=r["rpm"], max_torque_nm=r["max_torque_nm"], rated_torque_nm=r["rated_torque_nm"],
                 bases=tuple(bases.get(r["model"], []))))
 
+        worms = []
+        for r in self.typed("gearbox_worm"):
+            worms.append(WormGearbox(
+                code=r["code"], sambo_model=r["sambo_model"] or "", ratio=_n(r["ratio"]),
+                mech_advantage=_n(r["mech_advantage"]), max_input_nm=_n(r["max_input_nm"]),
+                max_output_nm=_n(r["max_output_nm"]), turns_to_close=_n(r["turns_to_close"]),
+                stem_bore_max_mm=_n(r["stem_bore_max_mm"]), stem_key=_s(r["stem_key"]), flange_std=_s(r["flange_std"]),
+                flange_alt=tuple(r["flange_alt"] or ()), ip_std=_s(r["ip_std"]),
+                sources={"torque": r["perf_source"] or "", "mount": r["mount_source"] or ""}, note=r["note"] or "",
+                conflicted=conflicted("gearbox_worm", r["code"]), providers=prov("gearbox_worm")))
+
         providers = {(t, col): self.schema.provider(t, col) for t in self.schema.cols for col in self.schema.cols[t]}
-        return Catalog(tuple(part), tuple(multi), tuple(conflicts), self.prices.price_book(), providers)
+        return Catalog(tuple(part), tuple(multi), tuple(conflicts), self.prices.price_book(), providers, tuple(worms))
 
     def _conflicts(self) -> list[Conflict]:
         out = []

@@ -32,6 +32,7 @@ def test_row_counts(catalog):
     assert len([a for a in catalog.part_turn if a.family == "NA"]) == 16
     assert len([a for a in catalog.part_turn if a.family == "SA"]) == 9
     assert len(catalog.multi_turn) == 378
+    assert len(catalog.worm_gearboxes) == 30
     assert len(catalog.conflicts) == 4
 
 
@@ -162,7 +163,8 @@ def test_options_electrical_enclosure_codes_exist(repo, codes):
 
 def test_conflicts_point_to_real_cells(repo):
     raw = repo.raw_tables()
-    key_col = {"actuator_na": "code", "actuator_ma": "model", "actuator_ma_base": "model", "enclosure": "group"}
+    key_col = {"actuator_na": "code", "actuator_ma": "model", "actuator_ma_base": "model", "enclosure": "group",
+               "gearbox_worm": "code"}
     for c in repo.typed("conflicts"):
         cols = repo.schema.cols[c["table"]]
         assert set(c["column"].split("|")) <= set(cols), c
@@ -185,6 +187,7 @@ def test_every_column_has_a_provider(repo):
     ("actuator_na", ["perf_source"]), ("actuator_sa", ["perf_source", "mount_source"]),
     ("actuator_ma", ["torque_source"]), ("actuator_ma_base", ["source"]), ("electrical", ["source"]),
     ("options", ["source"]), ("enclosure", ["source"]), ("flanges", ["source"]),
+    ("gearbox_worm", ["perf_source", "mount_source"]),
 ])
 def test_every_row_has_its_source(repo, table, source_cols):
     for r in repo.raw_tables()[table]:
@@ -215,3 +218,42 @@ def test_price_book_snapshot_meta(repo):
     book = repo.prices.price_book()
     assert book.currency == "KRW" and len(book.source_sha256) == 64
     assert book.base("NA028").status == "BASE" and book.base("NA028").price > 0
+
+
+# ---------------------------------------------------------------- 삼보 웜기어 (삼보산업 카다로그 2020 p.194–201, 두 번 옮겨 적기)
+WORM_SIZES = ["BF", "0", "00", "01", "02", "03", "35", "04", "05", "55", "06", "07", "75", "08", "09", "10"]
+
+
+def _size_of(code: str) -> str:
+    return re.match(r"SBWG-(BF|\d+)", code).group(1)
+
+
+def test_worm_turns_to_close_is_ratio_over_four(catalog):
+    # 90°는 1/4바퀴라 입력 회전수 = 기어비 ÷ 4 (볼트 기어박스.md, 전동 가이드 p.80)
+    for g in catalog.worm_gearboxes:
+        assert g.turns_to_close == pytest.approx(g.ratio / 4, rel=0.005), g.code
+
+
+def test_worm_output_is_input_times_mechanical_advantage(catalog):
+    # 최대 출력 ≈ 최대 입력 × MA (카탈로그 값끼리 맞는지 — 옮겨 적기 오류를 잡는다)
+    for g in catalog.worm_gearboxes:
+        assert g.max_output_nm == pytest.approx(g.max_input_nm * g.mech_advantage, rel=0.015), g.code
+        assert 0 < g.mech_advantage < g.ratio, g.code                       # 효율 < 100%
+
+
+def test_worm_size_rows_share_output_bore_and_flanges(catalog):
+    by_size = defaultdict(list)
+    for g in catalog.worm_gearboxes:
+        by_size[_size_of(g.code)].append(g)
+    assert list(by_size) == WORM_SIZES
+    for size, gs in by_size.items():
+        assert len({(g.max_output_nm, g.stem_bore_max_mm, g.flanges) for g in gs}) == 1, size
+        assert {g.code for g in gs} <= {f"SBWG-{size}M", f"SBWG-{size}-1SM"}, size
+
+
+def test_worm_output_does_not_shrink_with_size(catalog):
+    out = {}
+    for g in catalog.worm_gearboxes:
+        out[_size_of(g.code)] = g.max_output_nm
+    seq = [out[s] for s in WORM_SIZES]
+    assert seq == sorted(seq)

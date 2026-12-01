@@ -17,6 +17,7 @@ TABLE_KEYS = {
     "actuator_na": ["code"], "actuator_sa": ["code", "type"], "actuator_ma": ["model", "motor_kw", "hz", "rpm"],
     "actuator_ma_base": ["model", "flange"], "electrical": ["code", "type", "voltage_v", "phase"],
     "options": ["code", "option"], "enclosure": ["group"], "flanges": ["standard", "flange"],
+    "gearbox_worm": ["code"],
     "ico_supplement": ["key"], "customer_terms": ["customer"],
 }
 PRICE_TABLES = ("ico_supplement", "customer_terms")

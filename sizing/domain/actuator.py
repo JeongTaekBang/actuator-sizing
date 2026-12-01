@@ -309,6 +309,7 @@ class Catalog:
     conflicts: tuple[Conflict, ...] = ()
     price_book: PriceBook | None = None
     providers: Mapping[tuple[str, str], str] = field(default_factory=dict)
+    worm_gearboxes: tuple = ()     # gearbox.WormGearbox — part-turn 밸브의 MA + 웜기어 조합 (삼보 SBWG)
 
     def find(self, text: str) -> list[Actuator]:
         """결정 열의 '선택 모델' 글자로 행을 찾는다 (예: 'NA028', 'SA005L PCU', 'MA02 1.5kW 19rpm')."""
