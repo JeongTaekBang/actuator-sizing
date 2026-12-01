@@ -49,7 +49,8 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
         with ui.card().classes("w-96"):
             ui.label("새 줄 기본값 (RQM Default values)").classes("text-subtitle1")
             ui.select(list(TURNS), label="Actuator type (Turn type)").bind_value(form, "turn_type").classes("w-full")
-            ui.label("Multi = MA·MS 직결, Part = MA·MS + 삼보 웜기어 (버터플라이·볼 밸브)").classes("text-caption text-grey-7")
+            ui.label("Multi = MA·MS 직결 또는 + 삼보 베벨기어 (게이트·글로브), Part = MA·MS + 삼보 웜기어 (버터플라이·볼)"
+                     ).classes("text-caption text-grey-7")
             ui.select(list(DUTIES), label="Valve duty").bind_value(form, "duty").classes("w-full")
             with ui.row():
                 ui.select(["3", "1"], label="Phase").bind_value(form, "phase").classes("w-24")
@@ -73,6 +74,8 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
             series = sorted({g.series for g in cat.gearboxes.values() if g.series}) if cat else []
             ui.select(series, label="Gearbox ranges (비우면 모두)", multiple=True).bind_value(form, "gearbox_ranges").classes("w-full")
             ui.select(["Any", "Yes", "No"], label="Requires gearbox").bind_value(form, "requires_gearbox").classes("w-full")
+            ui.label("Any = 직결이 되면 직결을 먼저, 기어 조합은 그 뒤 대안으로 (ISG p.84) · Yes = 기어 조합만 · No = 직결만. "
+                     "줄마다 2단계 격자에서 바꿀 수 있다").classes("text-caption text-grey-7")
 
     with ui.card().classes("w-full q-mt-md"):
         ui.label("Safety factors (%) — 지정된 경우에만 넣는다 (Inside Sales Guide p.54–55)").classes("text-subtitle1")

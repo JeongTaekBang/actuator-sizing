@@ -80,7 +80,10 @@ class Coupling:
 
 @dataclass(frozen=True)
 class Gearbox:
-    """삼보 기어박스 한 종 (Gearboxes 한 행). 웜은 Turns to close로, 베벨은 비로 회전수를 바꾼다."""
+    """삼보 기어박스 한 종 (Gearboxes 한 행). 웜은 Turns to close로, 베벨은 비로 회전수를 바꾼다.
+
+    bore_max_mm = 키 보어 최대(웜 보어 · 베벨 KEY), stem_max_mm = 나사 스템 최대(베벨 TW, 웜은 N/A).
+    """
 
     name: str
     maker: Any
@@ -96,6 +99,7 @@ class Gearbox:
     input_shaft: Any
     output_flanges: tuple[str, ...]
     bore_max_mm: Any
+    stem_max_mm: Any
     weight_kg: Any
     ip: Any
     perf_source: str | None
@@ -199,7 +203,8 @@ class Catalog:
                                   r.get("mech_advantage"), r.get("max_input_torque_nm"), r.get("max_output_torque_nm"),
                                   r.get("max_thrust_kn"), r.get("turns_to_close"), r.get("input_flange"), r.get("input_shaft"),
                                   tuple(r.get("output_flanges") or ()) if known(r.get("output_flanges")) else (),
-                                  r.get("bore_max_mm"), r.get("weight_kg"), r.get("ip"), r.get("perf_source"), r.get("mount_source"))
+                                  r.get("bore_max_mm"), r.get("stem_max_mm"), r.get("weight_kg"), r.get("ip"),
+                                  r.get("perf_source"), r.get("mount_source"))
             for r in _rows(tables, "Gearboxes")
         }
         self._combinations = {(r["actuator_size"], r["gearbox"]): r for r in _rows(tables, "Combinations")}

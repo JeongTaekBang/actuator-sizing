@@ -1,4 +1,7 @@
-"""2 밸브 데이터 — SST Batch 표(Input 열 A–V)를 올린다. 단위 칸을 읽어 N·m · kN · mm로 바꾼다."""
+"""2 밸브 데이터 — SST Batch 표(Input 열 A–V)를 올린다. 단위 칸을 읽어 N·m · kN · mm로 바꾼다.
+
+Requires gearbox(SST a_requires_gearbox)는 Batch 표에 열이 없어 이 격자에서 줄마다 고른다(비우면 1단계 값).
+"""
 
 from __future__ import annotations
 
@@ -15,6 +18,7 @@ COLUMNS = (
     ("coupling_dimension_mm", "Coupling dim (mm)"), ("number_of_turns", "Turns"), ("stroke_time_s", "Stroke time (s)"),
     ("sf_torque_pct", "SF torque %"), ("sf_thrust_pct", "SF thrust %"),
 )
+GEARBOX_CHOICES = ["", "Any", "Yes", "No"]
 
 
 def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
@@ -27,8 +31,23 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
             ui.label(issue).classes("text-warning text-caption")
         if p.lines:
             rows = [{k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items()} for r in session.line_rows()]
-            ui.aggrid({"columnDefs": [{"field": k, "headerName": h, "resizable": True} for k, h in COLUMNS],
-                       "rowData": rows, "domLayout": "autoHeight", "defaultColDef": {"minWidth": 70}, "autoSizeStrategy": {"type": "fitCellContents"}}).classes("w-full").style("height: auto")
+            for r in rows:
+                r["requires_gearbox"] = r.get("requires_gearbox") or ""
+            gear_col = {"field": "requires_gearbox", "headerName": f"Requires gearbox ✎ (비우면 {p.settings.requires_gearbox})",
+                        "editable": True, "cellEditor": "agSelectCellEditor", "cellEditorParams": {"values": GEARBOX_CHOICES},
+                        "resizable": True}
+            grid = ui.aggrid({"columnDefs": [{"field": k, "headerName": h, "resizable": True} for k, h in COLUMNS] + [gear_col],
+                              "rowData": rows, "domLayout": "autoHeight", "defaultColDef": {"minWidth": 70},
+                              "autoSizeStrategy": {"type": "fitCellContents"}}).classes("w-full").style("height: auto")
+            grid.on("cellValueChanged", lambda e: set_gearbox(e.args["data"]["line_id"], e.args.get("newValue")))
+            ui.label("Requires gearbox: Any = 직결이 되면 직결을 먼저, 베벨은 대안으로 · Yes = 기어 조합만 · No = 직결만. "
+                     "칸을 두 번 눌러 고른다.").classes("text-caption text-grey-7")
+
+    def set_gearbox(line_id: str, value: str | None) -> None:
+        session.set_requires_gearbox(line_id, value)
+        session.save()
+        refresh_steps()
+        ui.notify(f"Line {line_id}: Requires gearbox {value or '(1단계 값)'} — [계산]을 다시 누른다")
 
     def done(issues: list[str]) -> None:
         session.save()

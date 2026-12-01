@@ -5,6 +5,7 @@ from io import BytesIO
 import pytest
 from openpyxl import load_workbook
 
+from sizing.domain.units import KGF_N
 from sizing.service import STEPS, SizingSession
 from tests.conftest import GATE, batch_bytes
 
@@ -85,6 +86,49 @@ def test_part_turn_worm_end_to_end(ready: SizingSession) -> None:
     assert ws["W7"].value == "MA01 0.4kW 19rpm / SBWG-35-1SM"
     assert (ws["X7"].value, ws["Y7"].value, ws["AA7"].value, ws["AB7"].value) == (19, 131.7, "Bore and Key (기어 출력)", 80)
     assert ws["AL7"].value == pytest.approx(5602.8) and ws["AS7"].value == pytest.approx(32.9 / 19 * 60, abs=1e-3)
+
+
+def test_multi_turn_bevel_end_to_end(ready: SizingSession) -> None:
+    """MA + 삼보 베벨기어 (SABIYA 11LBA80AA132: 12" 2500# P-GATE, 137.13 kg·m · 24,900 kgf × 1.5, 28 turns, 10~120 s, 415 V 50 Hz).
+
+    Any(기본값)면 직결(MA04 11 kW)이 먼저다. 이 줄만 Requires gearbox = Yes로 두면 NOAH와 같은 MA03 3.7 kW 60 rpm + SB-V2HM이
+    1순위다 (tests/test_sabiya.py).
+    """
+    ready.apply_settings(ready.settings.with_(voltage_v=415.0, frequency_hz="50", stroke_time_tolerance_min_pct=(120 - 10) / 120 * 100,
+                                              stroke_time_tolerance_max_pct=0.0))
+    torque, thrust = 137.13333333333333 * KGF_N, 24900.4 * KGF_N / 1000
+    ready.import_batch(batch_bytes([{"A": 1, "B": "11LBA80AA132", "C": 2, "D": "P-GATE", "I": torque, "K": thrust,
+                                     "M": "Thrust Base - Threaded", "N": 58, "O": 28, "Q": 120, "S": 50, "U": 50}]), "sabiya.xlsx")
+    ready.run()
+    assert ready.chosen("1").gearbox is None                                    # Any → 직결이 되면 직결이 먼저
+    ready.set_requires_gearbox("1", "Yes")
+    assert ready.results == {}                                                   # 줄 요구가 바뀌면 다시 계산한다
+    ready.run()
+    best = ready.chosen("1")
+    assert best.label == "MA03 3.7kW 60rpm / SB-V2HM"
+    v = best.values
+    assert v["CbRatedTorque"] == pytest.approx(750 * 3.8)                       # 모터 750 N·m (≤ 기어 입력 763.2) × MA 3.8
+    assert v["StrokeTimeResult"] == pytest.approx(28 * 4 / 60 * 60)            # 밸브 turns × 비 ÷ rpm × 60 = 112 s
+    assert v["CbOutputRPM"] == pytest.approx(15) and v["CbRatedThrust"] == 1080  # 추력은 기어가 받는다
+    assert v["ResultantThrustResult"] == pytest.approx(thrust * 2850 / torque)
+    final = ready.final("1")
+    assert final.name == "MA03/3.7kW/60RPM/ON-OFF/SB-V2HM"
+    assert final.cost.total == 3397000 + round(714260 * 1.2)                    # 기어 = 원가 × 1.2
+    ws = load_workbook(BytesIO(ready.datasheet()))["Table"]
+    assert (ws["W7"].value, ws["X7"].value, ws["Y7"].value) == ("MA03 3.7kW 60rpm / SB-V2HM", 60, 4)
+    assert (ws["AA7"].value, ws["AB7"].value) == ("Thrust Base - Threaded (기어 출력)", 65)   # TW (나사 스템 최대)
+    assert (ws["AL7"].value, ws["AN7"].value, ws["AQ7"].value, ws["AS7"].value) == (2850, 1080, 15, 112)
+    assert ws["AP7"].value == pytest.approx(thrust * 2850 / torque, abs=1e-3)
+
+
+def test_requires_gearbox_per_line_survives_reopen(ready: SizingSession) -> None:
+    ready.import_batch(batch_bytes([GATE, {**GATE, "A": 2, "B": "GV-102"}]), "two.xlsx")
+    ready.set_requires_gearbox("2", "Yes")
+    ready.set_requires_gearbox("1", "엉뚱한 값")                                   # Any · Yes · No가 아니면 비운다
+    ready.save()
+    again = SizingSession.resume()
+    assert [ln.requires_gearbox for ln in again.project.lines] == [None, "Yes"]
+    assert again.requirement("1").requires_gearbox == "Any" and again.requirement("2").requires_gearbox == "Yes"
 
 
 def test_configure_confirmation_survives_reopen(ready: SizingSession) -> None:

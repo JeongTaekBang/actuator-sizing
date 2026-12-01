@@ -4,11 +4,11 @@
 - 액추에이터: D열 모델 · E열 Motor Rating(kW) · F열 PRICE
 - 옵션: D열 이름. INCHING은 가격이 E열(100,000)과 H열(120,000 = 1.2배)에 있다 — 100,000을 넣고 메모에 적는다.
   PCU · MODULATING은 F열 200,000(같은 값). Mechanical Indicator는 오른쪽 표(모델별).
-- 기어박스 가격은 기어박스 표와 함께 3단계에서 넣는다.
+- 기어박스: GEAR BOX 표의 삼보 웜(SBWG, 3단계)과 베벨(SB-V, 4단계). F열 원가와 "기어박스 20% UP" 배율(1.2).
 
-값이 이미 있는 시트는 덮어쓰지 않는다. 다시 만들려면 --force.
+값이 이미 있는 시트는 덮어쓰지 않는다. 다시 만들려면 --force. 한 시트만 다시 쓰려면 --only 시트이름.
 
-    python -X utf8 tools/build_prices.py [--force]
+    python -X utf8 tools/build_prices.py [--force] [--only GearboxPrices]
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ def read_back_data(path: Path = SOURCE) -> dict[str, list[dict]]:
             if name == "PCU":
                 options.append({"option": "PCU", "size": "*", "price_krw": _num(r[5]), "source": f"{SRC_ID} {i}행",
                                 "note": "BACK DATA의 MODULATING도 같은 값(200,000)"})
-        if section == "GEAR BOX" and isinstance(name, str) and name.startswith("SBWG"):
+        if section == "GEAR BOX" and isinstance(name, str) and name.startswith(("SBWG", "SB-V")):
             cost, up = _num(r[5]), _num(r[6])
             gearboxes.append({"gearbox": name, "cost_krw": cost, "markup": markup, "source": f"{SRC_ID} {i}행",
                               "note": (f"시트의 '기어박스 20% UP' 칸 {up:,.0f}원" if up else None)})
@@ -92,10 +92,13 @@ def read_back_data(path: Path = SOURCE) -> dict[str, list[dict]]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--only", choices=[s.name for s in schema.PRICES.sheets])
     args = parser.parse_args(argv)
     data = read_back_data()
     current = read_workbook(MASTER, schema.PRICES)
     for name, rows in data.items():
+        if args.only and name != args.only:
+            continue
         sheet = schema.PRICES.sheet(name)
         if current.table(name).rows and not args.force:
             print(f"값이 있어 건너뜀: {name} — 다시 쓰려면 --force")

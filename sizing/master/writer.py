@@ -1,6 +1,7 @@
 """원본 엑셀의 시트(카드) 하나를 바꿔 쓴다 — 카드 가져오기와 값 옮겨 적기 도구가 쓴다.
 
 - 1·2행(열 키·설명)과 서식·허용값 드롭다운은 그대로 두고, 3행부터 값만 바꾼다.
+- 정의(schema.py)에 열이 새로 생기면 `sync_header`가 그 열을 제자리에 끼워 넣는다. 값이 든 열은 지우거나 옮기지 않는다.
 - 쓰기 전에 원본 사본을 `master/_backup/`에 남긴다(git 밖). 같은 폴더 임시 파일에 쓴 뒤 바꿔치기한다.
 """
 
@@ -8,14 +9,19 @@ from __future__ import annotations
 
 import os
 import shutil
+from copy import copy
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
 
 from sizing.domain.values import NA
-from sizing.master.schema import FIRST_DATA_ROW, LIST_SEP, NOT_APPLICABLE, Sheet
+from sizing.master.schema import FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, LIST_SEP, NOT_APPLICABLE, Sheet
+
+MAX_ROWS = 2000  # 허용값 드롭다운을 거는 마지막 행 (tools/make_master_templates.py와 같다)
 
 
 def excel_value(value: Any) -> Any:
@@ -37,6 +43,61 @@ def backup(path: Path) -> Path:
     return target
 
 
+def add_validations(ws, sheet: Sheet) -> None:
+    """허용값(enum) 열에 드롭다운을 건다 — 빈 양식(tools/make_master_templates.py)과 sync_header가 같이 쓴다."""
+    for j, col in enumerate(sheet.columns, start=1):
+        if col.dtype == "enum":
+            letter = get_column_letter(j)
+            dv = DataValidation(type="list", formula1='"' + ",".join((*col.allowed, NOT_APPLICABLE)) + '"', allow_blank=True)
+            dv.error = f"{col.key}: " + " · ".join(col.allowed) + f" · {NOT_APPLICABLE} 또는 빈 칸"
+            ws.add_data_validation(dv)
+            dv.add(f"{letter}{FIRST_DATA_ROW}:{letter}{MAX_ROWS}")
+
+
+def _save(wb, path: Path) -> None:
+    backup(path)
+    tmp = path.with_name(f".{path.stem}.tmp{path.suffix}")
+    wb.save(tmp)
+    wb.close()
+    os.replace(tmp, path)
+
+
+def sync_header(path: Path, sheet: Sheet) -> list[str]:
+    """시트 1·2행을 정의에 맞춘다 — 정의에 새로 생긴 열을 제자리에 끼우고, 2행 설명과 허용값 드롭다운을 다시 쓴다.
+
+    시트에 정의에 없는 열이 있거나 열 순서가 정의와 다르면 멈춘다(값을 잃지 않기 위해서다). 끼운 열 키를 돌려준다.
+    """
+    path = Path(path)
+    wb = load_workbook(path)
+    ws = wb[sheet.name]
+    header = [c.value for c in ws[HEADER_ROW]]
+    while header and header[-1] is None:
+        header.pop()
+    unknown = [h for h in header if h not in sheet.keys]
+    if unknown:
+        raise ValueError(f"{sheet.name}: 정의에 없는 열 {unknown} — 손으로 정리한다")
+    if [k for k in sheet.keys if k in header] != header:
+        raise ValueError(f"{sheet.name}: 열 순서가 정의와 다르다 — 손으로 정리한다")
+    labels = [ws.cell(row=LABEL_ROW, column=j).value for j in range(1, len(sheet.columns) + 1)]
+    if header == list(sheet.keys) and labels == [c.header_label for c in sheet.columns]:
+        wb.close()
+        return []
+    added = []
+    for j, col in enumerate(sheet.columns, start=1):
+        if ws.cell(row=HEADER_ROW, column=j).value != col.key:
+            ws.insert_cols(j)
+            for r in (HEADER_ROW, LABEL_ROW):
+                ws.cell(row=r, column=j)._style = copy(ws.cell(row=r, column=j + 1)._style)
+            ws.cell(row=HEADER_ROW, column=j, value=col.key)
+            added.append(col.key)
+        ws.cell(row=LABEL_ROW, column=j, value=col.header_label)
+        ws.column_dimensions[get_column_letter(j)].width = max(12, min(40, len(col.key) + 4))
+    ws.data_validations.dataValidation = []  # 열이 밀렸으니 정의대로 다시 건다
+    add_validations(ws, sheet)
+    _save(wb, path)
+    return added
+
+
 def write_rows(path: Path, sheet: Sheet, rows: list[dict[str, Any]]) -> None:
     """시트의 값을 rows로 바꾼다. rows의 열 이름은 schema 열 키와 같아야 한다."""
     path = Path(path)
@@ -50,8 +111,4 @@ def write_rows(path: Path, sheet: Sheet, rows: list[dict[str, Any]]) -> None:
     for i, row in enumerate(rows):
         for j, col in enumerate(sheet.columns, start=1):
             ws.cell(row=FIRST_DATA_ROW + i, column=j, value=excel_value(row.get(col.key)))
-    backup(path)
-    tmp = path.with_name(f".{path.stem}.tmp{path.suffix}")
-    wb.save(tmp)
-    wb.close()
-    os.replace(tmp, path)
+    _save(wb, path)

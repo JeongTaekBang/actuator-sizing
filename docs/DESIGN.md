@@ -171,6 +171,7 @@ ICO 2026에는 MA·MS·기어 가격이 없어 쓰지 않는다.
 2. **밸브 데이터**
    - SST Batch 양식(`templates\sst_batch.xlsx`)을 올린다. 단위 칸을 읽어 환산한다.
    - AG Grid로 줄을 편집하고, 줄마다 오류·확인을 표시한다.
+   - Requires gearbox(Any · Yes · No)는 Batch 표에 열이 없어 이 격자에서 줄마다 고른다(4단계에서 더함).
 3. **계산 → 깡통 모델** (SST 결과 화면)
    - 요약 격자: 줄마다 1순위, 판정, % of Seating, 작동시간
    - 줄을 고르면 결과 격자가 나온다: Rank, ⚠, Range, Matching result, Rated torque, % of Seating, Max starts, Stroke time, Actuator RPM, Gearbox ratio, Total weight
@@ -208,6 +209,7 @@ ICO 2026에는 MA·MS·기어 가격이 없어 쓰지 않는다.
 
 - 조합 값(Cb*)은 SST 이름 그대로 계산한다. 무게 = 액추에이터 + 기어. 순위 가격 = 액추에이터(모델 × kW) + 필요 옵션 + 기어 × 1.2.
 - **거르기(불가)**: 토크, modulating 토크, 추력, 작동시간 구간, starts/hour, 전원, 외함, 듀티, 커플링 형식·치수, 출력 플랜지, MAST, 기어 한도.
+- **Requires gearbox**(줄 값 또는 1단계 값): Any면 직결이 되는 한 직결을 먼저 세우고 기어 조합은 대안으로 둔다(ISG p.84, "4단계에서 정한 것" 절).
   - Adaption allowed면 플랜지 차이는 ⚠다.
   - Match torque only면 시간·플랜지·커플링은 경고만 한다.
 - **경고**: RQM 10종 + 빈 칸(제공 부서) + 출처 충돌 + 근거 미확인 규칙.
@@ -259,7 +261,7 @@ tests/
    - 인수 시험: 볼트 SJV 견적 15대를 원본에서 새로 뽑는다.
 4. **삼보 베벨 + MA (multi-turn 고추력)**
    - 값: 카다로그 베벨 쪽(M·HM).
-   - 인수 시험: 볼트 `1_Projects`의 베벨 실주문 건
+   - 인수 시험: 볼트 `1_Projects`의 베벨 실주문 건 → 볼트에는 베벨 건이 없어 NOAH 폴더의 삼신 SABIYA2 수주(L252016) 선정표를 썼다("4단계에서 정한 것" 절).
 5. **MS**: GECK p.11, TORQUE BACK DATA, 볼트 `Noah MS.md`. MS + 기어 조합.
 6. **견적서** (상업 조건을 확인한 뒤)
 
@@ -358,6 +360,47 @@ tests/
   - 격자의 정격 토크는 소수 한 자리로 보인다.
   - 1단계 Turn type: Multi = MA·MS 직결, Part = MA·MS + 삼보 웜기어. Gearbox ranges는 Gearboxes 계열에서 고른다.
 
+## 4단계에서 정한 것과 알아낸 것 (2026-12-02)
+- **삼보 베벨기어 값** — 도구 `tools/build_bevel_master.py`, 기록 `master/sources/sambo_2020/` (`bevel_*.csv`)
+  - 카탈로그 2020 기술 자료 p.184–191(328행), 수동 조작 선정표 p.29·53, 치수표 p.28·52를 서브에이전트가 두 배율로 두 번 읽었다.
+  - 기계 대조: 두 읽기 4,090칸 같음, 칸 경계 0 어긋남, 칸마다 글리프 수(2,306칸 · 11,408개) 0 어긋남, 윤곽 서명 0 충돌.
+  - NOAH가 쓰는 23종의 비 · TW · KEY · 플랜지는 직접 쪽 이미지로 다시 읽었다(`bevel_base_direct.csv`). 도구가 칸마다 비교하고, 다르면 멈춘다.
+  - NOAH BACK DATA 베벨 23행은 비 · 최대 추력 · 최대 출력 · MA · 최대 입력이 칸마다 같다. 다른 칸은 SB-V5HM 비 하나다(카탈로그 6.55556:1, BACK DATA 6.56).
+  - Gearboxes에 NOAH 이름 23개(SB-V1M … SB-V85HM)를 넣었다. 계열은 SB-V(V 시리즈, TYPE-A)와 SB-VH(V-H 고추력, TYPE-E)다.
+  - 새 열 `stem_max_mm` = TW(나사 스템 최대, rising stem). `bore_max_mm`는 키 보어(웜 보어 · 베벨 KEY)다. 웜 행의 `stem_max_mm`는 N/A다.
+    - 원본에 열을 제자리에 끼우는 `writer.sync_header`를 만들었다. 끼우기 전 원본과 칸마다 비교해 다른 값이 바뀌지 않은 것을 확인했다.
+  - 외함 등급: p.29·53 Feature "O-Ring sealed … Ip67 class" → IP67. NOAH MA 표준은 IP68이다.
+  - 빈 칸: 입력 플랜지·축, 무게(선정표 값은 메모). Combinations는 웜과 같은 이유로 비웠다 → 베벨 조합도 모두 ⚠다.
+  - `Conflicts` 2건 open: SB-V5HM 비(BACK DATA · 선정표 p.53은 6.56), SB-V5M 플랜지(선정표 p.29는 F-40을 더 적었다).
+  - 가격: 가격 BACK DATA 베벨 17종(원가 × 1.2, `build_prices.py --force --only GearboxPrices`). SB-V6HM · V75M · V75HM · V8M · V85M · V85HM은 가격이 없다.
+- **엔진** — multi-turn + 베벨 (ISG p.81, p.84–85)
+  - 밸브 쪽 정격 = min(min(액추에이터 토크, 기어 최대 입력) × MA, 기어 최대 출력). 필요 입력 = 요구 ÷ MA ≤ 최대 입력.
+  - 작동시간 = 밸브 turns × 비 ÷ rpm × 60. Output RPM = rpm ÷ 비. 5초 규칙은 웜(part-turn)만이다.
+  - 추력과 resultant thrust는 기어 최대 추력과 비교한다. resultant가 넘으면 직결 베이스와 같이 ⚠ "설정 토크를 낮춘다"다.
+  - 스템: rising stem이면 TW, 아니면 KEY 보어와 비교한다. 데이터시트 AA·AB는 기어 출력 커플링(Thrust Base - Threaded (기어 출력), TW)이다.
+  - **Requires gearbox (사용자 결정 2026-12-02)**: Any = 직결이 하나라도 통과하면 직결을 먼저 세우고, 기어 조합은 그 뒤 대안으로 둔다(ISG p.84 수동 사이징 순서). Yes = 기어 조합만, No = 직결만.
+    - 가격 순(SST)으로만 세우면 삼보 베벨이 MA 한 크기 차이보다 싸서, 직결로 되는 밸브에도 베벨이 1순위가 됐다(게이트 600 N·m: MA02 1.5 kW + SB-V1M 257.6만 원 < MA03 직결 314.7만 원).
+    - 줄마다 고를 수 있다(SST `a_requires_gearbox`는 줄 속성이다). Batch 표에는 열이 없어 2단계 격자에서 고르고 프로젝트 파일에 저장한다. 비우면 1단계 값이다.
+- **인수 시험** (`tests/test_sabiya.py`): 삼신 SABIYA2 MOV, NOAH 수주 L252016(2025-11-05) 46줄
+  - 볼트 `1_Projects`에는 베벨 건이 없어, NOAH 폴더의 선정표(`Archived\3PST\야탑 미팅-20251216\111\참고\L252016_삼신_SABIYA_1105.xlsx`)를 썼다. 같은 파일의 Summary · 수주서와 선정이 같다.
+  - 조건: 415 V 3상 50 Hz, SF 토크·추력 50%(NOAH 표 X1.5), 작동시간 10~120 s(2" 이하 인칭 15~25 s). NOAH가 베벨을 쓴 5줄은 줄 값 Yes로 둔다.
+  - 20줄이 NOAH와 같다. 33줄은 NOAH 선정이 엔진 1순위와 같은 가격이다(속도만 다르다 — NOAH는 더 빠른 속도를 골랐다).
+  - 다른 13줄
+    - 베벨 4줄: 엔진이 더 싼 조합을 고른다(1·3번 MA02 2.2 kW + SB-V35M, 7번 + SB-V3M, 18번 1.5 kW). NOAH는 MA03 2.2 kW + SB-V2HM(V-H 고추력)이나 큰 모터를 골랐다. NOAH 조합도 통과한다.
+    - 5번: NOAH MA03 직결은 요구 추력 213.6 kN > MA03 베이스 160 kN이다(양식-2 MA05와 같은 꼴).
+    - 인칭 4줄(11·12·13·21): NOAH MA01 0.75 kW 16 rpm은 13.8 s로 15 s 아래다. 직결로는 15 s가 안 돼 엔진은 베벨(MA01 0.2 kW + SB-V1M)로 늦춘다.
+    - 4줄(35·37·39·40): 엔진은 느린 속도에서 0.4 kW로 맞춘다. NOAH는 빠른 속도를 위해 0.75 kW를 골랐다.
+  - 12" 2500# P-GATE(19번)는 NOAH와 같다: MA03 3.7 kW 60 rpm + SB-V2HM, 112 s.
+  - 베벨 작동시간 식은 NOAH 표 'Final Operating Time'과 5줄 모두 같다.
+  - 줄 값을 비우면(Any) NOAH 베벨 5줄은 MA04 직결이 1순위다.
+  - NOAH 표의 '인치당 5초'(= ISG p.84 "12 inch per minute")를 목표 시간으로 두어도 NOAH의 속도 선택과 맞지 않았다(6/46). 그래서 요구 시간은 상한으로 둔다.
+- **양식-2 · SJV**: 직결 우선이라 양식-2는 63/72 그대로다. 가격 순이었다면 1번이 MA01 0.75 kW + SB-V1M으로 바뀌었다. SJV(part-turn)는 바뀌지 않는다.
+- **계산 시간**: 베벨 후보가 줄마다 수천 개라 SABIYA 46줄은 약 10초, 양식-2 72줄은 약 2.5초 걸린다(직결만일 때 0.5초). 대부분 근거 문구를 만드는 시간이다. [계산]은 스레드에서 돌아 화면이 멈추지 않는다. 근거 문구를 필요할 때만 만들면 줄일 수 있다.
+- **화면**
+  - 2단계 격자 맨 오른쪽 "Requires gearbox ✎" 칸을 두 번 눌러 줄마다 고른다. 바꾸면 결과를 지우고 [계산]을 다시 누르게 한다.
+  - 1단계 Turn type 설명: Multi = MA·MS 직결 또는 + 삼보 베벨기어, Part = + 웜기어. Requires gearbox 설명도 직결 우선으로 고쳤다.
+  - 격자의 Output RPM은 소수 둘째 자리, 계산 근거의 줄 값(kgf에서 바꾼 값)은 소수 셋째 자리까지 보인다(계산은 원래 값으로 한다).
+
 ## 확인할 것 (NOAH · 삼보 · 사용자)
 1. ~~`Conflicts` 3건: GECK p.6 이전 판 대신 현행 MA 카탈로그·Rev G를 쓰는 것~~ — 사용자 확인 2026-12-01
 2. Thrust 베이스의 최대 토크
@@ -376,3 +419,15 @@ tests/
     - M·O·V 무게 · IP · 방폭
     - `(F-20)` 괄호의 뜻과 SBWG-05의 F-20
     - 최대 출력에 들어 있는 안전율
+13. (삼보) 같은 README 베벨 절 "확인이 필요한 것" 5가지
+    - M의 뜻 (웜과 같다)
+    - MA ↔ SB-V(H) 입력 짝 · 어댑터 → Combinations
+    - M·O·V 무게 · 방폭, IP67이 M·O·V에도 같은가 (NOAH MA는 IP68)
+    - SB-V5H 비 6.55556 / 6.56, SB-V5 플랜지 F-40
+    - MA ±10%와 최대 출력에 들어 있는 안전율
+14. (NOAH 기술) SABIYA 10" 2500# P-GATE에 SB-V2HM을 고른 이유 — 엔진은 MA02 2.2 kW + SB-V35M(83만 원 쌈)도 된다고 본다. 입력 짝 · 플랜지 · 관행?
+15. (NOAH 기술) SABIYA 5번: 요구 추력 213.6 kN > MA03 베이스 160 kN인데 MA03 직결을 냈다 (4번 양식-2 MA05와 같은 질문)
+16. (NOAH 영업) SABIYA 2" 이하 인칭 15~25 s 요구에 13.75 s를 냈다
+17. (NOAH 기술) "직결이 되면 직결" (이번에 정한 기준)이 NOAH 관행과 같은가? 직결이 MA04 이상이 될 때(가격 약 2배)는 베벨을 먼저 보는가?
+18. (NOAH 영업) 가격 없는 베벨 6종: SB-V6HM · V75M · V75HM · V8M · V85M · V85HM
+19. (NOAH 기술) IP68 요구 건(SABIYA)에 IP67 베벨을 어떻게 냈는가

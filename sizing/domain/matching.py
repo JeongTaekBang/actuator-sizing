@@ -1,8 +1,13 @@
 """조합 거르기와 순위 — SST Matching (docs/sst.md)과 AX2009 RQM Warnings (docs/rqm.md).
 
-- 후보 = 조합(SST Combination). 두 가지다.
+- 후보 = 조합(SST Combination). 세 가지다.
   - Multi-turn 밸브: MA·MS 직결 (thrust 또는 non-thrust 베이스)
-  - Part-turn 밸브: MA·MS + 삼보 웜기어 (액추에이터는 non-thrust 베이스로 기어 입력축을 돌린다, MA 카탈로그 2025 p.9)
+  - Multi-turn 밸브: MA·MS + 삼보 베벨기어 (ISG p.81, p.84–85). 추력과 스템은 기어가 받는다
+  - Part-turn 밸브: MA·MS + 삼보 웜기어
+  - 기어 조합에서 액추에이터는 non-thrust 베이스로 기어 입력축을 돌린다(MA 카탈로그 2025 p.9).
+- Requires gearbox(SST `a_requires_gearbox`, 줄 값 또는 1단계 값): Yes = 기어 조합만, No = 직결만,
+  Any = 둘 다 평가하고 직결이 하나라도 통과하면 직결을 먼저 세운다(ISG p.84 수동 사이징 순서 — 직결로 안 될 때 기어,
+  사용자 결정 2026-12-02). 기어 조합은 그 뒤에 대안으로 남는다.
 - 조합 값은 SST `Cb*` 이름으로 계산한다. 표에 저장하지 않는다(CLAUDE.md).
 - 순위: 순위 가격(CbRankPrice) 오름차순, 같으면 동순위 "=n"(SST). 가격이 없으면 정격 토크 → kW. ⚠는 순위를 바꾸지 않는다.
 """
@@ -89,6 +94,11 @@ def _num(v: Any) -> float | None:
     return float(v) if known(v) else None
 
 
+def _shown(x: Any) -> str:
+    """계산 근거에 보이는 줄 값 — kgf에서 바꾼 976.7333333333335 같은 값을 소수 셋째 자리까지만 적는다(계산은 원래 값으로 한다)."""
+    return fmt(round(x, 3)) if isinstance(x, float) else fmt(x)
+
+
 def _pct(part: float | None, whole: float | None) -> float | None:
     if part is None or not whole:
         return None
@@ -117,36 +127,55 @@ class Matcher:
         s = req.settings
         screened: Counter = Counter()
         out: list[Match] = []
+        rg = req.requires_gearbox
         if req.required_turn_type == "Multi":
-            if s.requires_gearbox == "Yes":
-                return out, screened
-            for act in self.catalog.sizes_in(s.actuator_ranges):
-                for coupling, note in self._couplings(act.size, req.coupling_type):
-                    for speed in self.catalog.speeds_for(act.size, s.phase, s.frequency_hz):
-                        out.append(Match(speed, coupling, None, note))
-        elif req.required_turn_type == "Part":
-            if s.requires_gearbox == "No":
-                return out, screened
-            gears = self.catalog.gearboxes_of("worm", s.gearbox_ranges)
-            for act in self.catalog.sizes_in(s.actuator_ranges):
-                for coupling, note in self._couplings(act.size, "non-thrust"):
-                    for speed in self.catalog.speeds_for(act.size, s.phase, s.frequency_hz):
-                        for gear in gears:
-                            reason = self._screen_worm(speed, coupling, gear, req)
-                            if reason:
-                                screened[reason] += 1
-                            else:
-                                out.append(Match(speed, coupling, gear, note))
+            if rg != "Yes":
+                for act in self.catalog.sizes_in(s.actuator_ranges):
+                    for coupling, note in self._couplings(act.size, req.coupling_type):
+                        for speed in self.catalog.speeds_for(act.size, s.phase, s.frequency_hz):
+                            out.append(Match(speed, coupling, None, note))
+            if rg != "No":
+                out += self._gear_candidates(req, "bevel", screened)
+        elif req.required_turn_type == "Part" and rg != "No":
+            out += self._gear_candidates(req, "worm", screened)
         return out, screened
 
-    def _screen_worm(self, sp: Speed, cp: Coupling | None, g: Gearbox, req: Requirement) -> str | None:
+    def _gear_candidates(self, req: Requirement, gear_type: str, screened: Counter) -> list[Match]:
+        """액추에이터(non-thrust 베이스) × 속도 × 기어. 확실히 안 되는 조합은 평가 전에 거르고 이유별로 센다."""
+        s = req.settings
+        gears = self.catalog.gearboxes_of(gear_type, s.gearbox_ranges)
+        out: list[Match] = []
+        for act in self.catalog.sizes_in(s.actuator_ranges):
+            for coupling, note in self._couplings(act.size, "non-thrust"):
+                for speed in self.catalog.speeds_for(act.size, s.phase, s.frequency_hz):
+                    for gear in gears:
+                        reason = self._screen_gear(speed, coupling, gear, req)
+                        if reason:
+                            screened[reason] += 1
+                        else:
+                            out.append(Match(speed, coupling, gear, note))
+        return out
+
+    @staticmethod
+    def _gear_input_turns(g: Gearbox, req: Requirement) -> float | None:
+        """기어 입력(= 액추에이터) 회전수 (ISG p.80–81).
+
+        웜(part-turn): Turns to close × 회전각/90. 베벨(multi-turn): 밸브 turns × 비. 값이 비면 None.
+        """
+        if g.gear_type == "worm":
+            ttc = _num(g.turns_to_close)
+            return None if ttc is None else ttc * PART_TURN_ANGLE / 90
+        ratio, turns = _num(g.ratio), req.line.number_of_turns
+        return None if ratio is None or turns is None else turns * ratio
+
+    def _screen_gear(self, sp: Speed, cp: Coupling | None, g: Gearbox, req: Requirement) -> str | None:
         """확실히 안 되는 조합을 평가 전에 거른다(이유별로 센다). 값이 비면 거르지 않고 평가에 맡긴다."""
         combo = self.catalog.combination(sp.size, g.name)
         if combo is not None and combo.get("allowed") == "N":
             return "붙일 수 없는 조합"
-        act_t, ma, g_in, g_out, ttc = (_num(sp.max_torque_nm), _num(g.mech_advantage), _num(g.max_input_torque_nm),
-                                       _num(g.max_output_torque_nm), _num(g.turns_to_close))
-        if None in (act_t, ma, g_out, ttc):
+        act_t, ma, g_in, g_out = (_num(sp.max_torque_nm), _num(g.mech_advantage), _num(g.max_input_torque_nm),
+                                  _num(g.max_output_torque_nm))
+        if None in (act_t, ma, g_out):
             return None
         base_t = _num(cp.max_torque_nm) if cp else None
         act_t = min(act_t, base_t) if base_t is not None else act_t
@@ -155,11 +184,17 @@ class Matcher:
             usable = min(act_t, g_in) if g_in is not None else act_t
             if min(usable * ma, g_out) < need:
                 return "토크 부족"
-        t = ttc * PART_TURN_ANGLE / 90 / sp.rpm * 60
-        if t < GEAR_MIN_STROKE_S and not req.settings.match_torque_only:
+        thrust, g_f = req.required_seating_thrust_kn, _num(g.max_thrust_kn)
+        if g.gear_type == "bevel" and thrust is not None and g_f is not None and g_f < thrust:
+            return "추력 부족"
+        turns_in = self._gear_input_turns(g, req)
+        if turns_in is None or req.settings.match_torque_only:
+            return None
+        t = turns_in / sp.rpm * 60
+        if g.gear_type == "worm" and t < GEAR_MIN_STROKE_S:
             return "작동시간 5초 미만"
         window = req.stroke_time_window
-        if window and not (window[0] <= t <= window[1]) and not req.settings.match_torque_only:
+        if window and not (window[0] <= t <= window[1]):
             return "작동시간 구간 밖"
         return None
 
@@ -180,7 +215,7 @@ class Matcher:
             out.append("Valve required torque가 없다")
         if req.required_turn_type == "Multi" and req.line.number_of_turns is None:
             out.append("Turns가 없다 — 작동시간을 계산할 수 없다")
-        if req.required_turn_type == "Part" and req.settings.requires_gearbox == "No":
+        if req.required_turn_type == "Part" and req.requires_gearbox == "No":
             out.append("Part-turn 밸브에 MA·MS를 쓰려면 기어박스가 필요하다 — Requires gearbox가 No다")
         if req.required_turn_type == "Linear":
             out.append("Linear는 이 도구의 범위 밖이다 (MA Linear kit은 나중)")
@@ -189,7 +224,7 @@ class Matcher:
         return out
 
     def evaluate(self, m: Match, req: Requirement) -> Match:
-        ok = self._worm(m, req) if m.gearbox else self._direct(m, req)
+        ok = self._geared(m, req) if m.gearbox else self._direct(m, req)
         if ok:
             self._common(m, req)
         return m
@@ -220,7 +255,7 @@ class Matcher:
         if need is None:
             m.checks.append(Check("Low torque", Status.CLARIFY, "Valve required torque가 없다"))
             return
-        m.trace.append(TraceLine("요구 토크", f"{fmt(req.line.seating_torque_nm)} × (1 + {fmt(req.seating_safety_factor_pct)}%)",
+        m.trace.append(TraceLine("요구 토크", f"{_shown(req.line.seating_torque_nm)} × (1 + {_shown(req.seating_safety_factor_pct)}%)",
                                  f"{need:.1f} N·m", "ISG-2026 p.54–55"))
         m.values["RatedTorqueSafetyFactorResult"] = _pct(rated, req.line.seating_torque_nm)
         if rated >= need:
@@ -245,6 +280,36 @@ class Matcher:
         inside = lo <= t <= hi
         m.checks.append(Check("Stroke time", Status.OK if inside else (Status.CHECK if relax else Status.FAIL),
                               f"{t:.1f} s, 허용 {lo:.1f}–{hi:.1f} s"))
+
+    def _thrust_check(self, m: Match, req: Requirement, rated: float, capacity: float | None, where: str,
+                      blank: str, source: str | None) -> None:
+        """요구 추력 ≤ 추력 한도(액추에이터 thrust 베이스 또는 베벨기어), resultant thrust (ISG p.67–72 · p.84–85, SST로 확인)."""
+        v = m.values
+        v["CbRatedThrust"] = capacity
+        need = req.required_seating_thrust_kn
+        if need is None:
+            return
+        if req.coupling_type != "thrust":
+            m.checks.append(Check("Low thrust", Status.FAIL, "추력 요구가 있는데 non-thrust 베이스다"))
+        elif capacity is None:
+            m.checks.append(Check("Low thrust", Status.NOT_EVALUABLE, blank))
+        else:
+            m.trace.append(TraceLine("요구 추력", f"{_shown(req.line.seating_thrust_kn)} × (1 + {_shown(req.thrust_safety_factor_pct)}%)",
+                                     f"{need:.1f} kN", "ISG-2026 p.54–55"))
+            v["RatedThrustSafetyFactorResult"] = _pct(capacity, req.line.seating_thrust_kn)
+            ok = capacity >= need
+            m.checks.append(Check("Low thrust", Status.OK if ok else Status.FAIL,
+                                  f"{where} {fmt(capacity)} {'≥' if ok else '<'} {need:.1f} kN", source))
+        if req.line.seating_torque_nm:
+            resultant = req.line.seating_thrust_kn * rated / req.line.seating_torque_nm
+            v["ResultantThrustResult"] = resultant
+            m.trace.append(TraceLine("Resultant thrust",
+                                     f"{_shown(req.line.seating_thrust_kn)} × {fmt(round(rated, 1))} ÷ {_shown(req.line.seating_torque_nm)}",
+                                     f"{resultant:.1f} kN", "ISG-2026 p.67–72"))
+            if capacity is not None and resultant > capacity:
+                m.checks.append(Check("Resultant thrust", Status.CHECK,
+                                      f"토크 스위치를 정격까지 쓰면 추력 {resultant:.1f} kN > {where} {fmt(capacity)} kN — 설정 토크를 낮춘다",
+                                      "ISG-2026 p.67–72"))
 
     def _flange_check(self, m: Match, req: Requirement, offered: tuple[str, ...], what: str) -> None:
         want = req.settings.output_flange
@@ -280,32 +345,9 @@ class Matcher:
                                       f"모듈레이팅 {mod_rated:.1f} {'≥' if status is Status.OK else '<'} {mod_need:.1f} N·m",
                                       "MA-KR-2025 p.4"))
 
-        # 추력 (thrust 베이스) · resultant thrust (ISG p.67–72, SST로 확인)
-        thrust_need = req.required_seating_thrust_kn
-        base_f = _num(cp.max_thrust_kn) if cp else None
-        v["CbRatedThrust"] = base_f
-        if thrust_need is not None:
-            if req.coupling_type != "thrust":
-                m.checks.append(Check("Low thrust", Status.FAIL, "추력 요구가 있는데 non-thrust 베이스다"))
-            elif base_f is None:
-                m.checks.append(Check("Low thrust", Status.NOT_EVALUABLE, f"{sp.size} 베이스 최대 추력이 비었다 (NOAH 기술)"))
-            else:
-                m.trace.append(TraceLine("요구 추력", f"{fmt(req.line.seating_thrust_kn)} × (1 + {fmt(req.thrust_safety_factor_pct)}%)",
-                                         f"{thrust_need:.1f} kN", "ISG-2026 p.54–55"))
-                v["RatedThrustSafetyFactorResult"] = _pct(base_f, req.line.seating_thrust_kn)
-                ok = base_f >= thrust_need
-                m.checks.append(Check("Low thrust", Status.OK if ok else Status.FAIL,
-                                      f"베이스 {fmt(base_f)} {'≥' if ok else '<'} {thrust_need:.1f} kN", cp.source if cp else None))
-            if req.line.seating_torque_nm:
-                resultant = req.line.seating_thrust_kn * rated / req.line.seating_torque_nm
-                v["ResultantThrustResult"] = resultant
-                m.trace.append(TraceLine("Resultant thrust",
-                                         f"{fmt(req.line.seating_thrust_kn)} × {fmt(rated)} ÷ {fmt(req.line.seating_torque_nm)}",
-                                         f"{resultant:.1f} kN", "ISG-2026 p.67–72"))
-                if base_f is not None and resultant > base_f:
-                    m.checks.append(Check("Resultant thrust", Status.CHECK,
-                                          f"토크 스위치를 정격까지 쓰면 추력 {resultant:.1f} kN > 베이스 {fmt(base_f)} kN — 설정 토크를 낮춘다",
-                                          "ISG-2026 p.67–72"))
+        # 추력 (thrust 베이스) · resultant thrust
+        self._thrust_check(m, req, rated, _num(cp.max_thrust_kn) if cp else None, "베이스",
+                           f"{sp.size} 베이스 최대 추력이 비었다 (NOAH 기술)", cp.source if cp else None)
 
         # 작동시간 = turns ÷ rpm × 60 (ISG p.69–70)
         turns = req.line.number_of_turns
@@ -314,7 +356,7 @@ class Matcher:
             m.checks.append(Check("Stroke time", Status.CLARIFY, "Turns가 없어 작동시간을 계산할 수 없다"))
         else:
             t = turns / sp.rpm * 60
-            m.trace.append(TraceLine("작동시간", f"{fmt(turns)} turns ÷ {fmt(sp.rpm)} rpm × 60", f"{t:.1f} s", "ISG-2026 p.69–70"))
+            m.trace.append(TraceLine("작동시간", f"{_shown(turns)} turns ÷ {fmt(sp.rpm)} rpm × 60", f"{t:.1f} s", "ISG-2026 p.69–70"))
             self._time_check(m, req, t)
 
         # 커플링 치수 (SST Coupling Max/Min dimension)
@@ -338,22 +380,32 @@ class Matcher:
         v["Flange"] = cp.flange if cp and cp.flange else (", ".join(act.flanges) if act else None)
         return True
 
-    # ── Part-turn: 액추에이터 + 삼보 웜기어 (ISG p.80–81) ──
-    def _worm(self, m: Match, req: Requirement) -> bool:
+    # ── 액추에이터 + 삼보 기어: part-turn 웜 (ISG p.80–81) · multi-turn 베벨 (ISG p.81, p.84–85) ──
+    def _geared(self, m: Match, req: Requirement) -> bool:
+        """밸브 쪽 정격 = min(min(액추에이터 토크, 기어 최대 입력) × MA, 기어 최대 출력).
+
+        - 필요 입력 = 요구 토크 ÷ MA ≤ 기어 최대 입력 (ISG p.80–81).
+        - 입력 회전 = 웜: Turns to close × 각도/90 · 베벨: 밸브 turns × 비. 작동시간 = 입력 회전 ÷ rpm × 60.
+          웜 조합은 최소 5초다(ISG p.61). 베벨에는 이 규칙이 없다.
+        - 베벨은 추력을 기어가 받는다: 요구 추력·resultant thrust ≤ 기어 최대 추력 (ISG p.84–85).
+          스템은 rising stem(thrust)이면 TW(나사 스템 최대), 아니면 KEY 보어와 비교한다(삼보 카탈로그 2020 p.184–191).
+        """
         sp, g, act = m.speed, m.gearbox, self.catalog.actuators.get(m.speed.size)
         v = m.values
+        bevel = g.gear_type == "bevel"
         act_t = self._actuator_torque(m)
         if act_t is None:
             return False
-        ma, g_in, g_out, ttc = (_num(g.mech_advantage), _num(g.max_input_torque_nm), _num(g.max_output_torque_nm),
-                                _num(g.turns_to_close))
-        missing = [n for n, x in (("MA", ma), ("최대 출력", g_out), ("Turns to close", ttc)) if x is None]
+        ma, g_in, g_out, ratio, ttc = (_num(g.mech_advantage), _num(g.max_input_torque_nm), _num(g.max_output_torque_nm),
+                                       _num(g.ratio), _num(g.turns_to_close))
+        needed = (("MA", ma), ("최대 출력", g_out)) + ((("비", ratio),) if bevel else (("Turns to close", ttc),))
+        missing = [n for n, x in needed if x is None]
         if missing:
             m.checks.append(Check("Low torque", Status.NOT_EVALUABLE, f"{g.name} {', '.join(missing)}가 비었다 (삼보)", g.perf_source))
             return False
         usable = min(act_t, g_in) if g_in is not None else act_t
         rated = min(usable * ma, g_out)
-        v.update({"GearboxName": g.name, "GearboxRatio": _num(g.ratio), "GearboxMechanicalAdvantage": ma,
+        v.update({"GearboxName": g.name, "GearboxRatio": ratio, "GearboxMechanicalAdvantage": ma,
                   "GearboxRatedTorque": g_out, "ActuatorSpeedRPM": sp.rpm})
         m.trace.append(TraceLine("밸브 쪽 정격 (CbRatedTorque)",
                                  f"min({fmt(usable)} × MA {fmt(ma)}, 기어 최대 출력 {fmt(g_out)})", f"{rated:.0f} N·m", g.perf_source))
@@ -389,11 +441,24 @@ class Matcher:
                                       f"모듈레이팅 {mod_rated:.0f} {'≥' if status is Status.OK else '<'} {mod_need:.1f} N·m",
                                       "MA-KR-2025 p.4"))
 
-        # 작동시간 = Turns to close × 회전각/90 ÷ rpm × 60 (ISG p.80–81), 최소 5초 (ISG p.61)
-        turns_in = ttc * PART_TURN_ANGLE / 90
-        t = turns_in / sp.rpm * 60
-        m.trace.append(TraceLine("작동시간", f"Turns to close {fmt(ttc)} ÷ {fmt(sp.rpm)} rpm × 60", f"{t:.1f} s", "ISG-2026 p.80–81"))
-        self._time_check(m, req, t, GEAR_MIN_STROKE_S)
+        # 추력 (베벨: 기어가 받는다)
+        if bevel:
+            g_f = _num(g.max_thrust_kn)
+            v["GearboxRatedThrust"] = g_f
+            self._thrust_check(m, req, rated, g_f, g.name, f"{g.name} 최대 추력이 비었다 (삼보)", g.perf_source)
+
+        # 작동시간
+        turns_in = self._gear_input_turns(g, req)
+        if turns_in is None:
+            m.checks.append(Check("Stroke time", Status.CLARIFY, "Turns가 없어 작동시간을 계산할 수 없다"))
+        else:
+            t = turns_in / sp.rpm * 60
+            expr = (f"{_shown(req.line.number_of_turns)} turns × 비 {fmt(ratio)} ÷ {fmt(sp.rpm)} rpm × 60" if bevel
+                    else f"Turns to close {fmt(ttc)} ÷ {fmt(sp.rpm)} rpm × 60")
+            m.trace.append(TraceLine("작동시간", expr, f"{t:.1f} s", "ISG-2026 p.80–81"))
+            self._time_check(m, req, t, None if bevel else GEAR_MIN_STROKE_S)
+        if bevel:
+            v["CbOutputRPM"] = sp.rpm / ratio
 
         # 붙일 수 있는가 (Combinations 카드)
         combo = self.catalog.combination(sp.size, g.name)
@@ -404,16 +469,19 @@ class Matcher:
         elif known(combo.get("adaption")):
             m.checks.append(Check("Adaption", Status.CHECK, f"어댑터 필요: {combo.get('adaption')}", combo.get("source")))
 
-        # 밸브 스템 ≤ 기어 출력 보어
+        # 밸브 스템 ≤ 기어 출력 (베벨 rising stem = TW, 그 밖 = 키 보어)
+        threaded = bevel and req.coupling_type == "thrust"
+        limit = _num(g.stem_max_mm if threaded else g.bore_max_mm)
+        what = "나사 스템 최대(TW)" if threaded else ("KEY 보어 최대" if bevel else "보어 최대")
+        v.update({"CouplingType": "thrust" if threaded else "non-thrust", "CouplingMaxDimension": limit})
         dim = req.line.coupling_dimension_mm
         if dim is not None:
-            bore = _num(g.bore_max_mm)
-            if bore is None:
-                m.checks.append(Check("Coupling dimension", Status.CHECK, f"{g.name} 보어 최대 미확인 (삼보)"))
+            if limit is None:
+                m.checks.append(Check("Coupling dimension", Status.CHECK, f"{g.name} {what} 미확인 (삼보)"))
             else:
-                ok = dim <= bore
+                ok = dim <= limit
                 m.checks.append(Check("Coupling dimension", Status.OK if ok else Status.FAIL,
-                                      f"{fmt(dim)} mm {'≤' if ok else '>'} {g.name} 보어 최대 {fmt(bore)} mm", g.mount_source))
+                                      f"{fmt(dim)} mm {'≤' if ok else '>'} {g.name} {what} {fmt(limit)} mm", g.mount_source))
 
         self._flange_check(m, req, g.output_flanges, g.name)
         a_w, g_w = (_num(act.weight_kg) if act else None), _num(g.weight_kg)
@@ -458,11 +526,18 @@ class Matcher:
     def rank(matches: list[Match], req: Requirement) -> None:
         """SST처럼 순위 가격(CbRankPrice) 오름차순이 먼저다. ⚠는 순위를 바꾸지 않고 열로만 보인다(docs/sst.md).
 
+        Multi-turn에서 Requires gearbox가 Any이고 통과한 직결이 있으면 직결 묶음을 기어 조합보다 앞에 둔다
+        (ISG p.84: 직결로 안 될 때 기어를 쓴다 — 사용자 결정 2026-12-02). 묶음 안에서는 가격 순이다.
         순위 가격이 없으면 정격 토크 → kW로 세운다(작은 것부터). 같은 순위(같은 가격) 안에서는 요구 작동시간에 가장
         가까운 것 → 판정 수준 → 문제 무게 → rpm 순이다. SST 안의 동순위 순서는 확인하지 못했다. 요구 시간에 가까운 것을
         먼저 두면 "허용 상한 안에서 가장 느린 속도"가 되어 NOAH 견적서 양식-2의 고른 속도와 맞는다(tests/test_form2.py).
         """
         target = req.line.stroke_time_s
+        direct_first = (req.required_turn_type == "Multi" and req.requires_gearbox == "Any"
+                        and any(m.gearbox is None for m in matches))
+
+        def group(m: Match) -> int:
+            return 1 if direct_first and m.gearbox is not None else 0
 
         def penalty(m: Match) -> int:
             return sum(c.status.severity for c in m.checks)
@@ -472,14 +547,14 @@ class Matcher:
             price = m.rank_price if known_price else float("inf")
             size_key = (0, 0) if known_price else (m.values.get("CbRatedTorque", 0), m.speed.motor_kw)
             closeness = abs(m.values.get("StrokeTimeResult", 0) - target) if target else 0
-            return (price, *size_key, closeness, m.status.severity, penalty(m), m.speed.rpm)
+            return (group(m), price, *size_key, closeness, m.status.severity, penalty(m), m.speed.rpm)
 
         matches.sort(key=key)
 
         def tier(m: Match) -> tuple:
             if m.rank_price is not None:
-                return (m.rank_price,)
-            return (m.values.get("CbRatedTorque"), m.speed.motor_kw)
+                return (group(m), m.rank_price)
+            return (group(m), m.values.get("CbRatedTorque"), m.speed.motor_kw)
 
         groups: dict[tuple, int] = {}
         for i, m in enumerate(matches):

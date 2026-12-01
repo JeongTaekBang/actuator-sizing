@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +16,7 @@ from sizing.domain.catalog import Catalog
 from sizing.domain.configuration import Configurator, FinalModel, OptionChoice
 from sizing.domain.matching import LineResult, Match, Matcher
 from sizing.domain.pricing import PriceBook, won
-from sizing.domain.requirement import Requirement, SafetyFactor, Settings, Units  # noqa: F401 (화면이 쓴다)
+from sizing.domain.requirement import REQUIRES_GEARBOX, Requirement, SafetyFactor, Settings, Units  # noqa: F401 (화면이 쓴다)
 from sizing.master import registry
 from sizing.master.reader import LoadedWorkbook, read_workbook
 from sizing.master.schema import CONFIGURATION, PRICES, Workbook
@@ -185,6 +185,15 @@ class SizingSession:
 
     def line_rows(self) -> list[dict[str, Any]]:
         return [ln.__dict__.copy() for ln in self.project.lines]
+
+    def set_requires_gearbox(self, line_id: str, value: str | None) -> None:
+        """줄의 Requires gearbox(SST a_requires_gearbox)를 바꾼다. Any · Yes · No가 아니면 비운다(= 1단계 값).
+        결과는 다시 계산해야 하므로 지우고, 그 줄의 고른 조합과 구성 확정을 푼다."""
+        value = value if value in REQUIRES_GEARBOX else None
+        self.project.lines = [replace(ln, requires_gearbox=value) if ln.line_id == line_id else ln for ln in self.project.lines]
+        self.project.choices.pop(line_id, None)
+        self.project.configured = False
+        self.results = {}
 
     # ── 3 계산 ──
     def _price_of(self, m: Match) -> float | None:

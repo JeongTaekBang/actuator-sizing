@@ -219,3 +219,101 @@ def test_worm_bore_and_flange() -> None:
     assert any(c.name == "Adaption" and c.status is Status.FAIL for c in m.checks)     # F10 ∉ F14·F16
     big = by_label(Matcher(Catalog(WORM)).match(part(coupling_dimension_mm=70.0)), "MA01 0.4kW 19rpm / SBWG-01-1SM")
     assert any(c.name == "Coupling dimension" and c.status is Status.FAIL for c in big.checks)
+
+
+# ── Multi-turn: MA + 삼보 베벨기어 (ISG p.81, p.84–85) ──
+BEVEL = {
+    **TABLES,
+    "Gearboxes": [
+        {"gearbox": "SB-V1M", "maker": "삼보", "series": "SB-V", "gear_type": "bevel", "ratio": 3.5, "mech_advantage": 3.3,
+         "max_input_torque_nm": 294.7, "max_output_torque_nm": 980, "max_thrust_kn": 141, "turns_to_close": NA,
+         "output_flanges": ("F16", "F14"), "bore_max_mm": 45, "stem_max_mm": 55},
+        {"gearbox": "SB-V2HM", "maker": "삼보", "series": "SB-VH", "gear_type": "bevel", "ratio": 4, "mech_advantage": 3.8,
+         "max_input_torque_nm": 763.2, "max_output_torque_nm": 2900, "max_thrust_kn": 1080, "turns_to_close": NA,
+         "output_flanges": ("F25", "F20"), "bore_max_mm": 55, "stem_max_mm": 65},
+    ],
+}
+
+
+def multi(requires_gearbox: str = "Any", **line) -> Requirement:
+    base = dict(line_id="M1", seating_torque_nm=300.0, seating_thrust_kn=100.0, number_of_turns=10.0, stroke_time_s=60.0,
+                coupling_type="thrust", coupling_dimension_mm=50.0)
+    return Requirement(ValveLine(**{**base, **line}), Settings(voltage_v=380.0, requires_gearbox=requires_gearbox))
+
+
+def test_bevel_combination_values() -> None:
+    m = by_label(Matcher(Catalog(BEVEL)).match(multi()), "MA01 0.4kW 43rpm / SB-V1M")
+    # 액추에이터 min(모터 101, Non-Thrust 138) = 101 (≤ 기어 입력 294.7) → × MA 3.3 = 333.3 (≤ 최대 출력 980)
+    assert m.values["CbRatedTorque"] == pytest.approx(101 * 3.3)
+    assert m.values["StrokeTimeResult"] == pytest.approx(10 * 3.5 / 43 * 60)          # 밸브 turns × 비 ÷ rpm × 60
+    assert m.values["CbOutputRPM"] == pytest.approx(43 / 3.5)
+    assert m.values["CbRatedThrust"] == 141 and m.values["GearboxRatedThrust"] == 141  # 추력은 기어가 받는다
+    assert m.values["ResultantThrustResult"] == pytest.approx(100 * 101 * 3.3 / 300)
+    assert (m.values["CouplingType"], m.values["CouplingMaxDimension"]) == ("thrust", 55)   # rising stem → TW
+    assert not any(c.name == "Stroke time" and "최소" in c.message for c in m.checks)   # 5초 규칙은 웜만
+    assert m.status is Status.CHECK                                                    # 조합 행이 없다 → 확인필요
+
+
+def test_bevel_thrust_and_stem() -> None:
+    res = Matcher(Catalog(BEVEL)).match(multi(seating_thrust_kn=150.0))
+    assert not any(m.gearbox and m.gearbox.name == "SB-V1M" for m in res.matches + res.rejected)   # 150 > 141 kN
+    assert res.screened["추력 부족"] >= 1
+    assert any(m.gearbox and m.gearbox.name == "SB-V2HM" for m in res.matches)
+    tw = by_label(Matcher(Catalog(BEVEL)).match(multi(coupling_dimension_mm=60.0)), "MA01 0.4kW 43rpm / SB-V1M")
+    assert any(c.name == "Coupling dimension" and c.status is Status.FAIL and "TW" in c.message for c in tw.checks)
+    key = by_label(Matcher(Catalog(BEVEL)).match(multi(seating_thrust_kn=None, coupling_type="non-thrust",
+                                                       coupling_dimension_mm=50.0)), "MA01 0.4kW 43rpm / SB-V1M")
+    assert key.values["CouplingType"] == "non-thrust"
+    assert any(c.name == "Coupling dimension" and c.status is Status.FAIL and "KEY" in c.message for c in key.checks)  # 50 > 45
+
+
+def test_bevel_resultant_thrust_over_gear_is_check() -> None:
+    m = by_label(Matcher(Catalog(BEVEL)).match(multi(seating_torque_nm=240.0, seating_thrust_kn=130.0)),
+                 "MA01 0.4kW 43rpm / SB-V1M")
+    # 130 kN × 333.3 ÷ 240 = 180.5 kN > 기어 최대 추력 141 kN → 설정 토크를 낮춘다 (직결 베이스와 같은 규칙)
+    assert any(c.name == "Resultant thrust" and c.status is Status.CHECK and "SB-V1M" in c.message for c in m.checks)
+
+
+def test_requires_gearbox_any_yes_no() -> None:
+    def kinds(rg: str) -> set[bool]:
+        res = Matcher(Catalog(BEVEL)).match(multi(requires_gearbox=rg))
+        return {m.gearbox is not None for m in res.matches + res.rejected}
+
+    assert kinds("No") == {False} and kinds("Yes") == {True} and kinds("Any") == {False, True}
+
+
+def test_any_puts_direct_first_and_bevel_after() -> None:
+    """Any: 직결이 통과하면 직결 묶음이 먼저다 — 베벨이 더 싸도 뒤에 대안으로 남는다 (ISG p.84, 사용자 결정 2026-12-02)."""
+    cheap_bevel = Matcher(Catalog(BEVEL), lambda m: 100.0 if m.gearbox else 200.0)
+    res = cheap_bevel.match(multi(seating_thrust_kn=None, coupling_dimension_mm=None))
+    assert res.best.gearbox is None and res.best.rank in ("1", "=1")
+    kinds = [m.gearbox is not None for m in res.matches]
+    assert kinds == sorted(kinds) and True in kinds                                   # 직결 … 그다음 베벨
+    yes = cheap_bevel.match(multi(requires_gearbox="Yes", seating_thrust_kn=None, coupling_dimension_mm=None))
+    assert yes.best.gearbox is not None                                               # Yes면 베벨만
+
+
+def test_any_uses_bevel_when_no_direct_passes() -> None:
+    # 450 N·m, 5 turns, 30–90 s: 직결은 토크(MA02 390)·시간(15.8 s)이 안 된다 → 베벨이 1순위
+    res = Matcher(Catalog(BEVEL), lambda m: 100.0).match(multi(seating_torque_nm=450.0, seating_thrust_kn=None,
+                                                               coupling_dimension_mm=None, number_of_turns=5.0))
+    assert res.best.gearbox is not None and res.best.rank in ("1", "=1")
+    assert not any(m.gearbox is None for m in res.matches)
+
+
+def test_requires_gearbox_line_value_overrides_settings() -> None:
+    r = multi(requires_gearbox="Yes")
+    line_no = Requirement(ValveLine(**{**r.line.__dict__, "requires_gearbox": "No"}), r.settings)
+    assert line_no.requires_gearbox == "No"
+    res = Matcher(Catalog(BEVEL)).match(line_no)
+    assert {m.gearbox is None for m in res.matches + res.rejected} == {True}
+    blank = Requirement(ValveLine(**{**r.line.__dict__, "requires_gearbox": None}), r.settings)
+    assert blank.requires_gearbox == "Yes"                                            # 비면 1단계 값
+
+
+def test_trace_shows_line_values_to_three_decimals() -> None:
+    """kgf에서 바꾼 줄 값(99.6667 kg·m × 9.8 = 976.7333333333335 N·m)은 근거에 소수 셋째 자리까지만 보인다."""
+    m = by_label(Matcher(Catalog(BEVEL)).match(multi(seating_torque_nm=976.7333333333335 / 3.3, number_of_turns=24.4375 / 2)),
+                 "MA01 0.4kW 43rpm / SB-V1M")
+    exprs = {t.label: t.expr for t in m.trace}
+    assert exprs["요구 토크"].startswith("295.98 × ") and exprs["작동시간"].startswith("12.219 turns")

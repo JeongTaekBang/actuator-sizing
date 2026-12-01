@@ -16,14 +16,14 @@ from pathlib import Path
 from openpyxl import Workbook as XlWorkbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
-from openpyxl.worksheet.datavalidation import DataValidation
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from sizing.master.schema import (  # noqa: E402
-    FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, NOT_APPLICABLE, PROVIDERS, USE_LABELS, WORKBOOKS, Sheet, Workbook,
+    FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, PROVIDERS, USE_LABELS, WORKBOOKS, Sheet, Workbook,
 )
+from sizing.master.writer import add_validations  # noqa: E402
 
 CARD_COLORS = {
     "Actuator": "2D788C", "Gearbox": "6A5ACD", "Manual handwheel": "8B6914", "Options": "2E8B57",
@@ -32,7 +32,6 @@ CARD_COLORS = {
 HEADER_FILL = PatternFill("solid", fgColor="DDEBF7")
 LABEL_FONT = Font(italic=True, color="595959", size=9)
 KEY_FONT = Font(bold=True)
-MAX_ROWS = 2000
 
 
 def _readme(ws, book: Workbook) -> None:
@@ -70,13 +69,8 @@ def _sheet(ws, sheet: Sheet) -> None:
         label = ws.cell(row=LABEL_ROW, column=j, value=col.header_label)
         label.font = LABEL_FONT
         label.alignment = Alignment(wrap_text=True, vertical="top")
-        letter = get_column_letter(j)
-        ws.column_dimensions[letter].width = max(12, min(40, len(col.key) + 4))
-        if col.dtype == "enum":
-            dv = DataValidation(type="list", formula1='"' + ",".join((*col.allowed, NOT_APPLICABLE)) + '"', allow_blank=True)
-            dv.error = f"{col.key}: " + " · ".join(col.allowed) + f" · {NOT_APPLICABLE} 또는 빈 칸"
-            ws.add_data_validation(dv)
-            dv.add(f"{letter}{FIRST_DATA_ROW}:{letter}{MAX_ROWS}")
+        ws.column_dimensions[get_column_letter(j)].width = max(12, min(40, len(col.key) + 4))
+    add_validations(ws, sheet)
     ws.row_dimensions[LABEL_ROW].height = 45
     ws.freeze_panes = ws.cell(row=FIRST_DATA_ROW, column=1)
 

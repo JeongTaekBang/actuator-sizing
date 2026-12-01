@@ -14,6 +14,7 @@ from sizing.domain.matching import Match
 from sizing.domain.requirement import Requirement, ValveLine
 
 COUPLING_NAMES = {"thrust": "Thrust Base - Threaded", "non-thrust": "Non-Thrust (Bore and Key)"}
+GEAR_COUPLING_NAMES = {"thrust": "Thrust Base - Threaded (기어 출력)", "non-thrust": "Bore and Key (기어 출력)"}
 
 
 @dataclass
@@ -44,8 +45,9 @@ def output_values(item: SheetLine) -> dict[str, Any]:
         "SizingResultExternal": m.label,
         "ActuatorSpeedRPM": v.get("ActuatorSpeedRPM"),
         "GearboxRatio": v.get("GearboxRatio"),
-        "CouplingType": ("Bore and Key (기어 출력)" if m.gearbox else COUPLING_NAMES.get(cp.coupling_type, cp.coupling_type) if cp else None),
-        "CouplingMaxDimension": (_float(m.gearbox.bore_max_mm) if m.gearbox else _float(cp.max_dim_mm) if cp else None),
+        "CouplingType": (GEAR_COUPLING_NAMES.get(v.get("CouplingType")) if m.gearbox
+                         else COUPLING_NAMES.get(cp.coupling_type, cp.coupling_type) if cp else None),
+        "CouplingMaxDimension": (_float(v.get("CouplingMaxDimension")) if m.gearbox else _float(cp.max_dim_mm) if cp else None),
         "ActuatorWeight": v.get("ActuatorWeight"),
         "GearboxWeight": v.get("GearboxWeight"),
         "CbWeight": v.get("CbWeight"),
@@ -94,6 +96,7 @@ def match_row(m: Match) -> dict[str, Any]:
         "thrust": v.get("CbRatedThrust") if isinstance(v.get("CbRatedThrust"), (int, float)) else None,
         "resultant_thrust": round(v["ResultantThrustResult"], 1) if v.get("ResultantThrustResult") else None,
         "stroke_time": round(v["StrokeTimeResult"], 1) if v.get("StrokeTimeResult") else None,
-        "output_rpm": v.get("CbOutputRPM"), "actuator_rpm": v.get("ActuatorSpeedRPM"), "gearbox_ratio": v.get("GearboxRatio"),
+        "output_rpm": round(v["CbOutputRPM"], 2) if v.get("CbOutputRPM") else None,
+        "actuator_rpm": v.get("ActuatorSpeedRPM"), "gearbox_ratio": v.get("GearboxRatio"),
         "total_weight": v.get("CbWeight"), "rank_price": m.rank_price, "kw": fmt(m.speed.motor_kw),
     }

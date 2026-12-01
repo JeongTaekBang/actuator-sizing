@@ -93,6 +93,7 @@ class ValveLine:
     sf_modulating_torque_pct: float | None = None
     sf_thrust_pct: float | None = None
     sf_modulating_thrust_pct: float | None = None
+    requires_gearbox: str | None = None  # SST a_requires_gearbox (줄 속성). Batch 표에는 열이 없어 2단계 격자에서 고른다. 비면 1단계 값
 
 
 @dataclass(frozen=True)
@@ -106,6 +107,11 @@ class Requirement:
     @property
     def required_turn_type(self) -> str:
         return self.settings.turn_type
+
+    @property
+    def requires_gearbox(self) -> str:
+        """Any · Yes · No — 줄 값이 있으면 줄 값, 없으면 1단계 값 (SST a_requires_gearbox)."""
+        return self.line.requires_gearbox if self.line.requires_gearbox in REQUIRES_GEARBOX else self.settings.requires_gearbox
 
     @property
     def modulating_duty(self) -> bool:
