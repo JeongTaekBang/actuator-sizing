@@ -127,9 +127,39 @@ def test_unknown_supply_fails(catalog) -> None:
     assert by_label(Matcher(catalog).match(r), "MA02 0.75kW 19rpm").status is Status.FAIL
 
 
-def test_included_percent_is_flagged(catalog) -> None:
-    r = Requirement(req().line, req().settings.with_(safety={("Multi", "Isolating"): SafetyFactor(20, None, 10)}))
-    assert by_label(Matcher(catalog).match(r), "MA02 0.75kW 19rpm").status is Status.CHECK
+def sf_req(seating: float, included: float | None, modulating: float | None = None, **line) -> Requirement:
+    return Requirement(req(**line).line,
+                       req().settings.with_(safety={("Multi", "Isolating"): SafetyFactor(seating, modulating, included)}))
+
+
+@pytest.mark.parametrize("seating, included, need", [
+    (25, 20, 125.0),    # 120 ÷ 1.2 × 1.25 — 밸브메이커 SF를 빼고 사용자 SF를 넣는다 (ISG p.55)
+    (10, 20, 120.0),    # 사용자 SF가 더 작으면 밸브메이커가 준 값 아래로 내리지 않는다
+    (25, None, 150.0),  # Included %가 없으면 전처럼 120 × 1.25
+    (25, 0, 150.0),
+])
+def test_included_sf_is_not_stacked(seating, included, need) -> None:
+    r = sf_req(seating, included, seating_torque_nm=120.0, seating_thrust_kn=60.0)
+    assert r.required_seating_torque_nm == pytest.approx(need)
+    assert r.required_seating_thrust_kn == pytest.approx(need / 2)                      # 추력도 같은 식
+
+
+def test_included_sf_is_not_used_for_modulating_torque() -> None:
+    r = sf_req(25, 20, modulating=25, modulating_torque_nm=50.0)
+    assert r.required_modulating_torque_nm == pytest.approx(62.5)                       # 50 × 1.25, Included 없음
+
+
+def test_included_sf_shows_in_trace_and_asks_about_thrust(catalog) -> None:
+    """Included %는 더 이상 확인필요가 아니다 — 식이 계산 근거에 보인다. 추력이 있는 줄만 밸브메이커 확인을 묻는다(ISG p.55)."""
+    res = Matcher(catalog).match(sf_req(25, 20, seating_torque_nm=120.0))
+    m = by_label(res, "MA02 0.75kW 19rpm")
+    assert m.status is Status.OK and not res.input_issues
+    need = next(t for t in m.trace if t.label == "요구 토크")
+    assert need.expr == "max(120, 120 ÷ (1 + 20%) × (1 + 25%))" and need.result == "125.0 N·m"
+    assert m.values["RatedTorqueSafetyFactorResult"] == pytest.approx(325.0)          # % of Seating은 SST대로 밸브 값 기준 (390 ÷ 120)
+    thrust = by_label(Matcher(catalog).match(sf_req(25, 20, seating_torque_nm=120.0, seating_thrust_kn=60.0)), "MA02 0.75kW 19rpm")
+    asks = [c for c in thrust.checks if c.name == "Low thrust" and c.status is Status.CHECK]
+    assert len(asks) == 1 and "밸브메이커" in asks[0].message and asks[0].source == "ISG-2026 p.55"
 
 
 def test_rank_price_and_ties(catalog) -> None:

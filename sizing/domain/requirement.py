@@ -96,6 +96,20 @@ class ValveLine:
     requires_gearbox: str | None = None  # SST a_requires_gearbox (줄 속성). Batch 표에는 열이 없어 2단계 격자에서 고른다. 비면 1단계 값
 
 
+def with_safety_factor(value: float | None, required_pct: float, included_pct: float = 0.0) -> float | None:
+    """밸브 값 → 사이징에 쓰는 요구 값 (Inside Sales Guide p.54–55).
+
+    - Required %: 지정된 SF만 더한다(p.54–55).
+    - Included %: 밸브 값에 이미 들어 있는 SF다(사용자 확인 2026-12-02). 두 SF를 겹치지 않는다(p.55: 밸브메이커 SF를 빼고
+      사용자 SF를 넣는다). 요구 = max(값, 값 ÷ (1 + Included %) × (1 + Required %)) — 밸브메이커가 준 값 아래로는 내리지 않는다.
+    """
+    if value is None:
+        return None
+    if not included_pct:
+        return value * (1 + required_pct / 100)
+    return max(value, value / (1 + included_pct / 100) * (1 + required_pct / 100))
+
+
 @dataclass(frozen=True)
 class Requirement:
     """사이징에 쓰는 요구 — 줄 값이 있으면 줄 값, 없으면 1단계 기본값."""
@@ -138,6 +152,7 @@ class Requirement:
 
     @property
     def included_safety_factor_pct(self) -> float:
+        """밸브 토크 · 추력에 이미 들어 있는 SF. 1단계 안전율 표에만 있다 — 줄별 칸은 두지 않는다(사용자 결정 2026-12-02)."""
         return self.safety.included_pct or 0.0
 
     @property
@@ -150,21 +165,19 @@ class Requirement:
             return "thrust"
         return "thrust" if self.line.seating_thrust_kn else "non-thrust"
 
-    # ── 요구 값 (SF를 넣은 값) — Inside Sales Guide p.54–55: 지정된 SF만 더한다 ──
+    # ── 요구 값 (SF를 넣은 값) — Inside Sales Guide p.54–55, with_safety_factor ──
     @property
     def required_seating_torque_nm(self) -> float | None:
-        t = self.line.seating_torque_nm
-        return None if t is None else t * (1 + self.seating_safety_factor_pct / 100)
+        return with_safety_factor(self.line.seating_torque_nm, self.seating_safety_factor_pct, self.included_safety_factor_pct)
 
     @property
     def required_seating_thrust_kn(self) -> float | None:
-        f = self.line.seating_thrust_kn
-        return None if f is None else f * (1 + self.thrust_safety_factor_pct / 100)
+        return with_safety_factor(self.line.seating_thrust_kn, self.thrust_safety_factor_pct, self.included_safety_factor_pct)
 
     @property
     def required_modulating_torque_nm(self) -> float | None:
-        t = self.line.modulating_torque_nm
-        return None if t is None else t * (1 + self.modulating_safety_factor_pct / 100)
+        """Included %는 쓰지 않는다 — 모듈레이팅 토크에도 SF가 들어 있는지는 정하지 않았다(DESIGN 확인할 것 24번)."""
+        return with_safety_factor(self.line.modulating_torque_nm, self.modulating_safety_factor_pct)
 
     @property
     def stroke_time_window(self) -> tuple[float, float] | None:

@@ -82,7 +82,7 @@ SST(https://sst.rotork.com, 전동 표준 사이징 `electric-standard-sizing/{b
 - 작동시간 구간 = 요구 시간 × (1 − Time −%) … × (1 + Time +%) = 45–135초.
 - % of Seating = 정격 토크 ÷ 밸브 토크 × 100 (SF를 넣기 전 값으로 나눈다) = 1,500 ÷ 100 × 100 = 1500.
 - 핸드휠 회전수(part-turn) = 비 × 90/360 = 60 × 0.25 = 15.
-- Included % = 밸브 토크에 이미 들어 있는 safety factor (사용자 확인 2026-12-02). 계산에 넣는 방식은 ISG p.55를 따른다 → `docs/DESIGN.md` 확인할 것 24번.
+- Included % = 밸브 토크에 이미 들어 있는 safety factor (사용자 확인 2026-12-02). 계산은 ISG p.55를 따라 두 SF를 겹치지 않는다 → `docs/DESIGN.md` 확인할 것 24번.
 
 ## Batch Table 양식 (데이터시트, 시트 `Table`)
 - 1–3행: Quote Number, Revision #, Customer, Description, Assignee, Created / 단위 칸(R2 Length=S2 mm, T2 Force=U2 kN, V2 Torque=W2 Nm, R3 Mass=S3 kg, T3 RimPull=U3 N).

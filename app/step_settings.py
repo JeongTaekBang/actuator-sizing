@@ -90,7 +90,9 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
                     ui.label(d)
                     for k in ("seating", "modulating", "included"):
                         ui.number().bind_value(sf[(t, d)], k).props("dense").classes("w-28")
-        ui.label("Included %는 SST·RQM 문서에 뜻이 없다 — 넣으면 결과가 확인필요가 된다.").classes("text-caption text-grey-7")
+        ui.label("Included % = 밸브 토크 · 추력에 이미 들어 있는 SF다. 두 SF를 겹치지 않는다: "
+                 "요구 = max(밸브 값, 밸브 값 ÷ (1 + Included %) × (1 + Seating %)) (p.55). 비우면 0이다. "
+                 "추력이 있는 줄은 밸브메이커가 추력에도 넣었는지 ⚠로 묻는다.").classes("text-caption text-grey-7")
 
     def apply() -> None:
         units = Units(form["u_length"], form["u_mass"], form["u_force"], form["u_rim"], form["u_torque"])

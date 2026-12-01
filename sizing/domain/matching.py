@@ -99,6 +99,13 @@ def _shown(x: Any) -> str:
     return fmt(round(x, 3)) if isinstance(x, float) else fmt(x)
 
 
+def _sf_expr(value: Any, required_pct: float, included_pct: float) -> str:
+    """요구 값 식(계산 근거 줄). Included %가 있으면 두 SF를 겹치지 않는 식을 보인다(ISG p.55, with_safety_factor)."""
+    if not included_pct:
+        return f"{_shown(value)} × (1 + {_shown(required_pct)}%)"
+    return f"max({_shown(value)}, {_shown(value)} ÷ (1 + {_shown(included_pct)}%) × (1 + {_shown(required_pct)}%))"
+
+
 def _pct(part: float | None, whole: float | None) -> float | None:
     if part is None or not whole:
         return None
@@ -224,8 +231,6 @@ class Matcher:
             out.append("Part-turn 밸브에 MA·MS를 쓰려면 기어박스가 필요하다 — Requires gearbox가 No다")
         if req.required_turn_type == "Linear":
             out.append("Linear는 이 도구의 범위 밖이다 (MA Linear kit은 나중)")
-        if req.included_safety_factor_pct:
-            out.append(f"Included % {fmt(req.included_safety_factor_pct)} — 뜻을 확인하기 전까지 더하지 않고 확인필요로 둔다")
         return out
 
     def evaluate(self, m: Match, req: Requirement) -> Match:
@@ -254,22 +259,21 @@ class Matcher:
         return act_t
 
     def _torque_check(self, m: Match, req: Requirement, rated: float) -> None:
-        """요구 토크 (ISG p.54–55: 지정된 SF만 더한다) ≤ 정격(밸브 쪽)."""
+        """요구 토크 ≤ 정격(밸브 쪽). 요구 토크는 지정된 SF만 더하고, 밸브 토크에 들어 있는 SF(Included %)와 겹치지 않는다
+        (ISG p.54–55, requirement.with_safety_factor)."""
         need = req.required_seating_torque_nm
         m.values["CbRatedTorque"] = rated
         if need is None:
             m.checks.append(Check("Low torque", Status.CLARIFY, "Valve required torque가 없다"))
             return
-        m.trace.append(TraceLine("요구 토크", f"{_shown(req.line.seating_torque_nm)} × (1 + {_shown(req.seating_safety_factor_pct)}%)",
-                                 f"{need:.1f} N·m", "ISG-2026 p.54–55"))
+        m.trace.append(TraceLine("요구 토크", _sf_expr(req.line.seating_torque_nm, req.seating_safety_factor_pct,
+                                                     req.included_safety_factor_pct), f"{need:.1f} N·m", "ISG-2026 p.54–55"))
         m.values["RatedTorqueSafetyFactorResult"] = _pct(rated, req.line.seating_torque_nm)
         if rated >= need:
             m.checks.append(Check("Low torque", Status.OK, f"{rated:.0f} ≥ {need:.1f} N·m"))
         else:
             short = (need - rated) / need * 100
             m.checks.append(Check("Low torque", Status.FAIL, f"{rated:.0f} < {need:.1f} N·m ({short:.1f}% 모자람)"))
-        if req.included_safety_factor_pct:
-            m.checks.append(Check("Low torque", Status.CHECK, "Included % 뜻 확인필요 (SST·RQM 문서에 정의가 없다)", "docs/rqm.md"))
 
     def _time_check(self, m: Match, req: Requirement, t: float, minimum: float | None = None) -> None:
         m.values["StrokeTimeResult"] = t
@@ -299,12 +303,16 @@ class Matcher:
         elif capacity is None:
             m.checks.append(Check("Low thrust", Status.NOT_EVALUABLE, blank))
         else:
-            m.trace.append(TraceLine("요구 추력", f"{_shown(req.line.seating_thrust_kn)} × (1 + {_shown(req.thrust_safety_factor_pct)}%)",
-                                     f"{need:.1f} kN", "ISG-2026 p.54–55"))
+            m.trace.append(TraceLine("요구 추력", _sf_expr(req.line.seating_thrust_kn, req.thrust_safety_factor_pct,
+                                                         req.included_safety_factor_pct), f"{need:.1f} kN", "ISG-2026 p.54–55"))
             v["RatedThrustSafetyFactorResult"] = _pct(capacity, req.line.seating_thrust_kn)
             ok = capacity >= need
             m.checks.append(Check("Low thrust", Status.OK if ok else Status.FAIL,
                                   f"{where} {fmt(capacity)} {'≥' if ok else '<'} {need:.1f} kN", source))
+            if req.included_safety_factor_pct:
+                m.checks.append(Check("Low thrust", Status.CHECK,
+                                      f"추력에도 Included {_shown(req.included_safety_factor_pct)}%를 적용했다 — "
+                                      "밸브메이커가 추력 값에도 SF를 넣었는지 확인한다", "ISG-2026 p.55"))
         if req.line.seating_torque_nm:
             resultant = req.line.seating_thrust_kn * rated / req.line.seating_torque_nm
             v["ResultantThrustResult"] = resultant
