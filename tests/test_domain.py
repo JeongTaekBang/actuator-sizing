@@ -317,3 +317,15 @@ def test_trace_shows_line_values_to_three_decimals() -> None:
                  "MA01 0.4kW 43rpm / SB-V1M")
     exprs = {t.label: t.expr for t in m.trace}
     assert exprs["요구 토크"].startswith("295.98 × ") and exprs["작동시간"].startswith("12.219 turns")
+
+
+def test_range_without_values_is_reported_not_guessed() -> None:
+    """MS처럼 계열 행만 있고 크기 · 속도 값이 없는 계열을 고르면 후보 없이 이유를 알린다 (사용자 결정 2026-12-02)."""
+    tables = {**TABLES, "ActuatorRanges": TABLES["ActuatorRanges"] + [
+        {"range": "MS", "name_external": "Noah MS", "turn_type": "Multi-turn", "description": "NOAH 최신 MS 토크표 대기"}]}
+    r = req()
+    both = Requirement(r.line, r.settings.with_(actuator_ranges=("MA", "MS")))
+    res = Matcher(Catalog(tables)).match(both)
+    assert any(i.startswith("MS: ") and "NOAH 최신 MS 토크표 대기" in i for i in res.input_issues)
+    assert {m.speed.size[:2] for m in res.matches + res.rejected} == {"MA"}
+    assert not any(i.startswith("MA: ") for i in res.input_issues)

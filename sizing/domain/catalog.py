@@ -26,6 +26,7 @@ class Range:
     range: str
     name_external: str | None
     turn_type: str | None
+    description: str | None = None
 
 
 @dataclass(frozen=True)
@@ -183,7 +184,7 @@ class Catalog:
     """SST 구성 모델 하나. 엔진은 이 객체만 본다."""
 
     def __init__(self, tables: dict[str, list[Row]]) -> None:
-        self.ranges = {r["range"]: Range(r["range"], r.get("name_external"), r.get("turn_type"))
+        self.ranges = {r["range"]: Range(r["range"], r.get("name_external"), r.get("turn_type"), r.get("description"))
                        for r in _rows(tables, "ActuatorRanges")}
         self.actuators = {
             r["size"]: Actuator(r["size"], r.get("range"), tuple(r.get("flanges") or ()) if known(r.get("flanges")) else (),

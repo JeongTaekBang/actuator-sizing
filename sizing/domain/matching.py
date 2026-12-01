@@ -208,9 +208,14 @@ class Matcher:
         self.rank(ok, req)
         return LineResult(req.line.line_id, ok, rejected, issues, dict(screened))
 
-    @staticmethod
-    def input_issues(req: Requirement) -> list[str]:
+    def input_issues(self, req: Requirement) -> list[str]:
         out = []
+        s = req.settings
+        for r in s.actuator_ranges:
+            if not any(self.catalog.speeds_for(a.size, s.phase, s.frequency_hz) for a in self.catalog.sizes_in([r])):
+                rng = self.catalog.ranges.get(r)
+                why = f" ({rng.description})" if rng and rng.description else ""
+                out.append(f"{r}: 구성 모델에 {s.phase}상 {s.frequency_hz} Hz 크기 · 속도 값이 없어 이 계열은 후보가 없다{why}")
         if req.line.seating_torque_nm is None:
             out.append("Valve required torque가 없다")
         if req.required_turn_type == "Multi" and req.line.number_of_turns is None:

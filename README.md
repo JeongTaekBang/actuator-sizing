@@ -17,7 +17,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 | 2 | MA 직결 세로 조각(값 → 판단 → 화면 0–5 → 데이터시트), 양식-2 72대 인수 시험(63/72) | 끝 (2026-12-01) — 같이 클릭해 보기 |
 | 3 | 삼보 웜 + MA(part-turn): SBWG 32종(카탈로그 2020 + BACK DATA 대조), SJV 15대 인수 시험(3/15 같음, 다른 12대 이유 확인) | 끝 (2026-12-01) — 삼보·NOAH 확인 대기 |
 | 4 | 삼보 베벨 + MA(multi-turn): SB-V 23종(카탈로그 2020 + BACK DATA 대조), 직결 우선 + 줄별 Requires gearbox, SABIYA 46줄 인수 시험(20/46 같음, 33/46 같은 가격) | 끝 (2026-12-02) — 삼보·NOAH 확인 대기 |
-| 5 | MS | 예정 |
+| 5 | MS: 계열 틀만 넣었다(값은 NOAH 최신 MS 토크표를 받은 뒤, `master/sources/ms`). 원본 도구가 자기 행만 바꾸게 정리 | 틀 끝 (2026-12-02) — NOAH 자료 대기 |
 | 6 | 견적서 | 상업 조건 확인 뒤 |
 
 ## 폴더
@@ -43,4 +43,6 @@ $py = "$env:LOCALAPPDATA\miniconda3\envs\actuator-sizing\python.exe"
 & $py -X utf8 tools/build_prices.py      # 가격 BACK DATA → prices.xlsx (한 시트만: --force --only GearboxPrices)
 & $py -X utf8 tools/build_worm_master.py # 삼보 웜기어 → Gearboxes (BACK DATA와 칸마다 대조, 웜 행이 있으면 건너뜀)
 & $py -X utf8 tools/build_bevel_master.py # 삼보 베벨기어 → Gearboxes (BACK DATA와 칸마다 대조, 베벨 행이 있으면 건너뜀)
+& $py -X utf8 tools/build_ms_master.py    # MS 계열 틀 (값은 NOAH 최신 표를 받은 뒤)
 ```
+원본 도구는 모두 자기 행만 바꾸고 다른 계열 · 기어 행은 둔다(`tools/master_rows.py`).

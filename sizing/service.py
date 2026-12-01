@@ -186,6 +186,13 @@ class SizingSession:
     def line_rows(self) -> list[dict[str, Any]]:
         return [ln.__dict__.copy() for ln in self.project.lines]
 
+    def ranges_without_values(self) -> list[tuple[str, str]]:
+        """구성 모델에 크기 · 속도 행이 하나도 없는 액추에이터 계열과 그 설명 (예: MS — NOAH 최신 토크표 대기)."""
+        if not self.catalog:
+            return []
+        return [(r.range, r.description or "") for r in self.catalog.ranges.values()
+                if not any(sp.size == a.size for a in self.catalog.sizes_in([r.range]) for sp in self.catalog.speeds)]
+
     def set_requires_gearbox(self, line_id: str, value: str | None) -> None:
         """줄의 Requires gearbox(SST a_requires_gearbox)를 바꾼다. Any · Yes · No가 아니면 비운다(= 1단계 값).
         결과는 다시 계산해야 하므로 지우고, 그 줄의 고른 조합과 구성 확정을 푼다."""

@@ -5,7 +5,8 @@
 - Sources · ActuatorRanges: 이 파일에 적은 값.
 - PDF 표(카탈로그)는 두 번 옮겨 적어 대조한 기록 `master/sources/*.csv`에서 읽는다.
 
-값이 이미 있는 시트는 덮어쓰지 않는다(사용자가 고친 원본을 지우지 않기 위해서다). 다시 만들려면 --force.
+MA 행이 이미 있는 시트는 덮어쓰지 않는다(사용자가 고친 원본을 지우지 않기 위해서다). 다시 만들려면 --force.
+--force여도 MA 행만 바꾼다 — 다른 계열(MS)·기어 행은 그대로 둔다(tools/master_rows.py).
 
     python -X utf8 tools/build_ma_master.py [--force]
 """
@@ -23,13 +24,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from sizing.master import schema  # noqa: E402
-from sizing.master.reader import read_workbook  # noqa: E402
-from sizing.master.writer import write_rows  # noqa: E402
+from tools.master_rows import current_rows, replace_owned, upsert  # noqa: E402
 
 NOAH = Path(r"C:\Users\Jeongtaek.Bang\OneDrive - Rotork plc\바탕 화면\업무\NOAH ACTUATION")
 MEETING = NOAH / "Archived" / "3PST" / "야탑 미팅-20251216" / "111"
 REVG = MEETING / "24.08.19_MA Series 토크상향 테이블(제출용).xlsx"
-MASTER = ROOT / "master" / "configuration.xlsx"
 
 SOURCES = [
     {"source_id": "MA-KR-2025", "title": "NOAH MA Series Catalogue (Korean) 저용량", "kind": "catalogue",
@@ -230,13 +229,28 @@ CONFLICTS = [
 ]
 
 
+def _is_ma(*fields: str):
+    """이 도구의 행: 계열이 MA이거나 크기·붙는 곳이 MA로 시작한다."""
+    return lambda r: any(str(r.get(f) or "").startswith("MA") for f in fields)
+
+
+OWNED = {  # 시트 → 이 도구의 행. 없으면 공유 시트(키로 바꾼다)
+    "ActuatorRanges": _is_ma("range"), "ActuatorSpeeds": _is_ma("size"), "Actuators": _is_ma("size"),
+    "Couplings": _is_ma("owner"), "ManualHandwheels": _is_ma("size"), "OptionAvailability": _is_ma("size"),
+    "PowerSupplies": _is_ma("range"),
+}
+
+
 def _write(sheet: schema.Sheet, rows: list[dict], force: bool) -> None:
-    current = read_workbook(MASTER, schema.CONFIGURATION).table(sheet.name)
-    if current.rows and not force:
-        print(f"값이 있어 건너뜀: {sheet.name} ({len(current.rows)}행) — 다시 쓰려면 --force")
+    owned = OWNED.get(sheet.name)
+    current = [r for r in current_rows(sheet) if owned is None or owned(r)]
+    if current and not force:
+        print(f"값이 있어 건너뜀: {sheet.name} ({len(current)}행) — 다시 쓰려면 --force")
         return
-    write_rows(MASTER, sheet, rows)
-    print(f"씀: {sheet.name} {len(rows)}행")
+    if owned is None:
+        upsert(sheet, rows)
+    else:
+        replace_owned(sheet, rows, owned)
 
 
 def main(argv: list[str] | None = None) -> int:

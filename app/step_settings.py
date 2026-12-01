@@ -71,6 +71,8 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
             ui.label("Actuator · Gearbox selection").classes("text-subtitle1 q-mt-md")
             ranges = list(cat.ranges) if cat else ["MA"]
             ui.select(ranges, label="Actuator ranges", multiple=True).bind_value(form, "actuator_ranges").classes("w-full")
+            for r, why in session.ranges_without_values():
+                ui.label(f"{r}: 값이 아직 없어 골라도 후보가 없다 — {why}").classes("text-caption text-warning")
             series = sorted({g.series for g in cat.gearboxes.values() if g.series}) if cat else []
             ui.select(series, label="Gearbox ranges (비우면 모두)", multiple=True).bind_value(form, "gearbox_ranges").classes("w-full")
             ui.select(["Any", "Yes", "No"], label="Requires gearbox").bind_value(form, "requires_gearbox").classes("w-full")

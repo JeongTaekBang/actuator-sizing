@@ -2,7 +2,7 @@
 
 - 원문서(읽기만): 삼보산업 카다로그 2020, NOAH 견적 워크북 `기어박스 BACK DATA`.
 - 옮겨 적은 기록: `master/sources/sambo_2020/`.
-- 시트를 바꿀 때는 그 도구의 행만 넣거나 바꾸고 다른 행은 둔다(`upsert`). 읽기 오류가 있는 시트는 쓰지 않는다.
+- 시트를 바꿀 때는 그 도구의 행만 넣거나 바꾸고 다른 행은 둔다(`upsert`, tools/master_rows.py). 읽기 오류가 있는 시트는 쓰지 않는다.
 """
 
 from __future__ import annotations
@@ -19,14 +19,13 @@ sys.path.insert(0, str(ROOT))
 
 from sizing.master import schema  # noqa: E402
 from sizing.master.reader import read_workbook  # noqa: E402
-from sizing.master.writer import write_rows  # noqa: E402
+from tools.master_rows import MASTER, current_rows, upsert  # noqa: E402,F401 (도구들이 여기서 가져간다)
 
 NOAH = Path(r"C:\Users\Jeongtaek.Bang\OneDrive - Rotork plc\바탕 화면\업무\NOAH ACTUATION")
 CATALOGUE = NOAH / "Archived" / "3PST" / "야탑 미팅-20251216" / "111" / "삼보산업 카다로그 2020.pdf"
 BACK = Path(r"C:\rotork-work\1_Projects\수원 EPC\에스제이브이\견적\Origin_세진밸브 확인 1R_0922.xlsm")
 BACK_SHEET = "기어박스 BACK DATA"
 SRC = ROOT / "master" / "sources" / "sambo_2020"
-MASTER = ROOT / "master" / "configuration.xlsx"
 PRICES = ROOT / "master" / "prices.xlsx"
 SRC_ID = "SAMBO-2020"
 
@@ -124,21 +123,3 @@ def check_back(name: str, values: dict[str, float], back: dict[str, dict], page:
     if diff:
         return f"NOAH-BACK-2024 기어박스 BACK DATA {b['row']}행 ({', '.join(diff)}만 다름 — Conflicts)"
     return f"NOAH-BACK-2024 기어박스 BACK DATA {b['row']}행 (같음)"
-
-
-def current_rows(sheet: schema.Sheet) -> list[dict]:
-    """원본 시트의 행. 시트에 읽기 오류가 있으면 멈춘다(빈 표로 읽고 덮어쓰면 값을 잃는다)."""
-    loaded = read_workbook(MASTER, schema.CONFIGURATION)
-    errors = [str(e) for e in loaded.errors if e.sheet == sheet.name]
-    if errors:
-        raise RuntimeError(f"{sheet.name} 읽기 오류 — 쓰지 않는다:\n" + "\n".join(errors))
-    return loaded.table(sheet.name).rows
-
-
-def upsert(sheet: schema.Sheet, new: list[dict]) -> None:
-    """시트의 다른 행은 두고, 키가 같은 행만 바꾸거나 더한다."""
-    keyed = {tuple(r[k] for k in sheet.key): r for r in current_rows(sheet)}
-    for r in new:
-        keyed[tuple(r[k] for k in sheet.key)] = {c: r.get(c) for c in sheet.keys}
-    write_rows(MASTER, sheet, list(keyed.values()))
-    print(f"씀: {sheet.name} {len(keyed)}행 (이 도구 {len(new)}행)")
