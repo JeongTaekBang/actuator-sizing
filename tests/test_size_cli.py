@@ -10,19 +10,7 @@ from sizing import workbook_schema as W
 from sizing.output.result_sheets import BANNER, PRICE_BANNER
 from sizing.service import SizingSession
 from tests.benchmark.bench import run_part_turn
-from tests.helpers import FIX, fixture_settings
-
-
-def _selection(path) -> dict[str, dict]:
-    ws = openpyxl.load_workbook(path)["선정"]
-    header = [c.value for c in ws[4]]
-    out = {}
-    for row in ws.iter_rows(min_row=5, values_only=True):
-        if row[0] is None:
-            continue
-        rec = dict(zip(header, row))
-        out[rec["Tag No"]] = rec
-    return out
+from tests.helpers import FIX, fixture_settings, selection_sheet
 
 
 def _args(tmp_path, name, out, **settings_over):
@@ -52,7 +40,7 @@ def test_cli_writes_a_new_result_workbook_and_keeps_the_excel(run):
     assert wb.sheetnames == list(W.RESULT_SHEETS)
     assert wb["선정"]["A1"].value == BANNER and wb["검증"]["A1"].value == BANNER
     assert src.read_bytes() == (FIX / src.name).read_bytes()          # 엑셀은 읽기만 한다
-    sel = _selection(out)
+    sel = selection_sheet(out)
     assert all(r["독립 검증"] in (None, "", "통과", "통과(미확인 있음)") for r in sel.values())
 
 
@@ -69,7 +57,7 @@ def test_project_file_input(tmp_path, capsys):
     s.set_settings(fixture_settings("part_turn_project.xlsx"))
     out = tmp_path / "from_json.xlsx"
     assert main([str(s.path), "--out", str(out)]) == 0
-    assert len(_selection(out)) == 10
+    assert len(selection_sheet(out)) == 10
 
 
 def test_missing_input_is_an_error(tmp_path, capsys):
@@ -82,7 +70,7 @@ def test_part_turn_cli_matches_benchmark(tmp_path, capsys):
     out = tmp_path / "pt_result.xlsx"
     _src, args = _args(tmp_path, "part_turn_project.xlsx", out)
     assert main(args) == 0
-    sel = _selection(out)
+    sel = selection_sheet(out)
     for case in run_part_turn():
         got = sel[case.case]["Model"] or "NONE"
         assert got == case.got, case.case
@@ -97,7 +85,7 @@ def test_settings_tolerance_flows_to_engine_and_verifier(tmp_path, capsys):
     out = tmp_path / "pt_tol1_result.xlsx"
     _src, args = _args(tmp_path, "part_turn_project.xlsx", out, pt_shortfall_tol=1)
     assert main(args) == 0
-    sel = _selection(out)
+    sel = selection_sheet(out)
     r20 = sel["Flomatic 20in 110V (P/N 450000200)"]
     assert (r20["Model"], r20["판정"]) == ("NA350", "⚠ 확인필요")
     assert r20["독립 검증"].startswith("통과")
@@ -108,7 +96,7 @@ def test_ma72_cli_has_every_tag_and_setting_column(tmp_path, capsys):
     out = tmp_path / "ma72_result.xlsx"
     _src, args = _args(tmp_path, "ma72_project.xlsx", out)
     assert main(args) == 0
-    sel = _selection(out)
+    sel = selection_sheet(out)
     assert len(sel) == 72
     row14 = sel["10LBA01-AA101"]
     assert (row14["Model"], row14["OUTPUT SETTING TORQUE (%)"]) == ("MA02 1.5kW 19rpm", 70)
@@ -132,7 +120,7 @@ def test_price_sheet(run):
     assert any("배수 1.25" in (h or "") for h in header) and any("so_domestic" in (h or "") for h in header)
     *lines, total = body
     assert total["Tag No"] == "합계" and total["Q'ty"] == sum(l["Q'ty"] for l in lines if l["Model"])
-    assert len(lines) == len(_selection(out))
+    assert len(lines) == len(selection_sheet(out))
 
 
 def test_part_turn_price_lines(tmp_path, capsys):

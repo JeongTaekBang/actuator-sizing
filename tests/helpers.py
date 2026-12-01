@@ -54,6 +54,20 @@ def context(catalog, tag: ValveTag, actuator, policy=POLICY_UNSPECIFIED, hz: int
     return CheckContext(tag, DirectDrive(actuator), policy, hz, catalog, tag.req.power)
 
 
+def selection_sheet(path) -> dict[str, dict]:
+    """결과 워크북 '선정' 시트 → 태그 → {열 이름: 값} (머리글 4행, 값 5행부터)."""
+    import openpyxl
+    ws = openpyxl.load_workbook(path)["선정"]
+    header = [c.value for c in ws[4]]
+    out = {}
+    for row in ws.iter_rows(min_row=5, values_only=True):
+        if row[0] is None:
+            continue
+        rec = dict(zip(header, row))
+        out[rec["Tag No"]] = rec
+    return out
+
+
 def fixture_settings(name: str) -> dict:
     """밸브 엑셀 fixture 옆의 일반 설정 JSON (part_turn_project.xlsx → part_turn_settings.json). 없으면 빈 dict."""
     p = FIX / (Path(name).stem.replace("_project", "").replace("_valves", "") + "_settings.json")

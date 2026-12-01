@@ -6,16 +6,20 @@
    ③ 출력 설정 %가 같은가
 2. part-turn 정답 (tests/fixtures/part_turn_golden.csv): 볼트 케이스 노트에서 밸브 토크와 실제 선정 모델이
    함께 적힌 건. 반례(맞는 모델 없음, modulating 50% 기준)도 함께 본다.
+3. 에스제이브이 수원 EPC (버터플라이 15대, MA + 삼보 웜기어, tests/fixtures/sjv_*): 도구 선정과 NOAH 최종
+   (발주 정리 1125)을 나란히 두고, NOAH 조합을 도구 점검으로 평가하고 견적에 적힌 설정 %까지 독립 검증한다.
 
 사용: python -X utf8 -m tests.benchmark.bench   → output/benchmark/report.md
 """
 from __future__ import annotations
 
 import csv
+import json
 from collections import Counter
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from sizing.domain.checks import CheckContext
 from sizing.domain.project import (POLICY_NOAH_MOV, ExReq, Motion, OpTimeReq, PowerSupply, Project, Requirement,
                                    SizingPolicy, Stem, Valve, ValveTag, parse_fail_action, parse_mode)
 from sizing.domain.quantity import Torque
@@ -122,6 +126,66 @@ def run_part_turn(repo: CatalogRepository | None = None, tol: float = 0.0) -> li
     return out
 
 
+@dataclass
+class SJVLine:
+    tag: str
+    mode: str
+    torque_nm: float
+    tool: str
+    tool_pct: int
+    noah: str                    # NOAH 최종 조합
+    noah_pct: float              # NOAH 최종 설정 %
+    noah_status: str             # NOAH 조합을 도구 점검으로 평가한 판정 (설정 %는 도구가 계산)
+    noah_failed: list[str]       # NOAH 조합 + 견적 설정 %를 독립 검증해 걸린 항목
+
+    @property
+    def noah_passed(self) -> bool:
+        return not self.noah_failed
+
+
+def run_sjv(repo: CatalogRepository | None = None) -> list[SJVLine]:
+    """에스제이브이 수원 EPC: 밸브 엑셀 + 일반 설정 JSON → 도구 선정, NOAH 최종(sjv_noah.csv)과 비교."""
+    repo = repo or CatalogRepository()
+    cat = repo.load()
+    imp = ValveWorkbook.read(FIX / "sjv_valves.xlsx")
+    settings = json.loads((FIX / "sjv_settings.json").read_text(encoding="utf-8"))
+    loaded = load_project({**default_settings(), **settings}, imp.records, imp.decisions)
+    proj = loaded.project
+    pol, hz = proj.policy_part, proj.hz
+    noah = {r["tag"]: r for r in _rows(FIX / "sjv_noah.csv")}
+    eng = SizingEngine(cat)
+    tables = repo.raw_tables()
+    out = []
+    for s in eng.run(proj, loaded.power_for):
+        n = noah[s.tag.tag]
+        label = f"{n['final_model']} {float(n['final_kw']):g}kW {float(n['final_rpm']):g}rpm + {n['final_gearbox']}"
+        c = eng.evaluate(CheckContext(s.tag, eng.drive_for_label(label, hz), pol, hz, cat, loaded.power_for(s.tag)))
+        pct = float(n["final_setting_pct"])
+        v = verify(verifier_input(s.tag, hz), {**c.identity(), "setting_pct": pct}, tables, policy_dict(pol))
+        b = s.best
+        out.append(SJVLine(s.tag.tag, s.tag.req.mode, s.tag.req.torque.nm, b.label if b else "NONE",
+                           round(b.data("setting_ratio") * 100) if b else 0, c.label, pct, str(c.status),
+                           [x.name for x in v.failed]))
+    return out
+
+
+def _sjv_section(lines: list[SJVLine]) -> list[str]:
+    same = sum(l.tool == l.noah for l in lines)
+    passed = sum(l.noah_passed for l in lines)
+    out = ["## 3. 에스제이브이 수원 EPC (버터플라이 15대, MA + 삼보 웜기어)", "",
+           "일반 설정: 440V 3상 60Hz, IP68, Part-turn 계열 MA+웜기어, SF 1.0 · 토크 마진 10% · 설정 단위 5%",
+           "(견적의 'Torque X1'·'10% 토크 마진'). NOAH = 발주 정리 1125(최종). NOAH 조합은 도구 점검으로 평가하고",
+           "(설정 %는 도구가 계산), 견적에 적힌 설정 %까지 독립 검증했다.", "",
+           f"- 도구와 NOAH 최종이 같은 조합: **{same}/{len(lines)}**",
+           f"- NOAH 최종(설정 % 포함) 독립 검증 통과: **{passed}/{len(lines)}**", "",
+           "| 태그 | MODE | 밸브 토크 (N·m) | 도구 | 설정 | NOAH 최종 | 설정 | NOAH 조합 판정 | NOAH 독립 검증 불충족 |",
+           "|---|---|---|---|---|---|---|---|---|"]
+    for l in lines:
+        out.append(f"| {l.tag} | {l.mode} | {l.torque_nm:,.0f} | {l.tool} | {l.tool_pct}% | {l.noah} | {l.noah_pct:g}% "
+                   f"| {l.noah_status} | {', '.join(l.noah_failed) or '—'} |")
+    return out + [""]
+
+
 def _ma_section(m: MA72Result, title: str) -> list[str]:
     lines = [f"### {title}", "",
              f"- ① 독립 검증 통과: **{m.verify_pass}/{m.total}**",
@@ -156,6 +220,7 @@ def report() -> str:
     lines += ["## 2. Part-turn 정답 사례 (볼트 케이스 노트)", ""]
     lines += _pt_section(run_part_turn(tol=0.0), "허용오차 0%")
     lines += _pt_section(run_part_turn(tol=0.01), "허용오차 1%")
+    lines += _sjv_section(run_sjv())
     return "\n".join(lines) + "\n"
 
 
