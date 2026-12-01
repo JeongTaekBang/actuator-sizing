@@ -27,6 +27,10 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
         p = session.project
         if p.batch_file:
             ui.label(f"{p.batch_file} — {len(p.lines)}줄").classes("text-subtitle1")
+        if p.batch_errors:
+            ui.label("고쳐서 다시 올려야 한다 — 이대로는 다음 단계로 가지 않는다").classes("text-negative text-weight-medium")
+        for err in p.batch_errors:
+            ui.label(err).classes("text-negative text-caption")
         for issue in p.batch_issues:
             ui.label(issue).classes("text-warning text-caption")
         if p.lines:
@@ -53,7 +57,11 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
         session.save()
         table.refresh()
         refresh_steps()
-        ui.notify(f"{len(session.project.lines)}줄을 읽었다" + (f", 확인 {len(issues)}건" if issues else ""), type="positive")
+        errors = len(session.project.batch_errors)
+        if errors:
+            ui.notify(f"{len(session.project.lines)}줄을 읽었다 — 고칠 것 {errors}건 (아래 빨간 줄)", type="negative")
+        else:
+            ui.notify(f"{len(session.project.lines)}줄을 읽었다" + (f", 확인 {len(issues)}건" if issues else ""), type="positive")
 
     async def upload(e: events.UploadEventArguments) -> None:
         try:

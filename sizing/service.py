@@ -177,16 +177,18 @@ class SizingSession:
         return template_bytes()
 
     def import_batch(self, content: bytes, filename: str) -> list[str]:
+        """올린 Batch를 줄로 바꾼다. 돌려주는 것 = 오류(고쳐서 다시 올린다) + 알림. 오류가 있으면 2단계가 끝나지 않는다."""
         batch = read_batch(content)
         self.project.lines = batch.lines
         self.project.batch_issues = batch.issues
+        self.project.batch_errors = batch.errors
         self.project.batch_file = filename
         header = {k: v for k, v in batch.header.items() if v}
         self.project.header = {**header, **{k: v for k, v in self.project.header.items() if v}}
         self.project.choices, self.project.options, self.project.handwheels = {}, {}, {}
         self.project.configured = False
         self.results = {}
-        return batch.issues
+        return batch.errors + batch.issues
 
     def import_batch_path(self, path: str) -> list[str]:
         """이 PC의 경로로 가져오기 (따옴표는 떼고 읽는다)."""
@@ -353,7 +355,9 @@ class SizingSession:
         if key == "settings":
             return self.project.settings_applied
         if key == "valves":
-            return bool(self.project.lines) and not any("Valve required torque" in i for i in self.project.batch_issues)
+            # 옛 프로젝트 파일은 토크 빈 칸을 batch_issues에 적었다 — 그것도 막는다
+            return (bool(self.project.lines) and not self.project.batch_errors
+                    and not any("Valve required torque" in i for i in self.project.batch_issues))
         if key == "results":
             return bool(self.results) and len(self.results) == len(self.project.lines)
         if key == "configure":

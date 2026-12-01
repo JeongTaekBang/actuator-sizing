@@ -75,12 +75,23 @@ GROUPS = (  # (행, 시작, 끝, 글)
 UNIT_CELLS = {"length": "S2", "force": "U2", "torque": "W2", "mass": "S3", "rim_pull": "U3"}
 
 
+TEXT_KEYS = ("line_id", "valve_tag", "valve_type", "valve_size", "valve_class", "coupling_type")
+LAST_INPUT_COL = column_index_from_string("V")
+
+
 @dataclass
 class BatchFile:
+    """issues = 알리기만 한다(예: 빈 Line ID를 붙였다). errors = 고쳐서 다시 올려야 한다 — 2단계가 끝나지 않는다.
+
+    errors: Line ID 중복, 숫자로 못 읽는 값, 병합된 칸, Valve required torque 빈 칸. 그대로 두면 값이 '요구 없음'으로
+    계산되거나 한 줄이 다른 줄을 덮어 견적이 말없이 틀린다(리뷰 반영 2026-12-02).
+    """
+
     header: dict[str, Any]
     units: Units
     lines: list[ValveLine]
     issues: list[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
 
 
 def unit_label(col: Col, units: Units) -> str:
@@ -95,6 +106,22 @@ def _number(v: Any) -> float | None:
     if isinstance(v, (int, float)) and not isinstance(v, bool):
         return float(v)
     return float(str(v).strip().replace(",", ""))
+
+
+def _percent(cell: Any) -> float | None:
+    """Requested SF 칸은 % 숫자다(20 = 20%). 엑셀 % 서식 칸(20%를 0.2로 저장)과 '20%' 글자도 같은 값으로 읽는다."""
+    v = cell.value
+    if isinstance(v, str) and v.strip().endswith("%"):
+        return _number(v.strip()[:-1])
+    n = _number(v)
+    if n is not None and "%" in str(cell.number_format or ""):
+        return round(n * 100, 9)
+    return n
+
+
+def _merged_inputs(ws: Any) -> list[str]:
+    """줄 영역(7행부터, A–V열)에 걸친 병합 칸. 병합된 칸은 첫 칸 말고는 빈 칸으로 읽힌다."""
+    return [str(rng) for rng in ws.merged_cells.ranges if rng.max_row >= FIRST_ROW and rng.min_col <= LAST_INPUT_COL]
 
 
 def _text(v: Any) -> str | None:
@@ -121,38 +148,39 @@ def read_batch(source: Path | bytes) -> BatchFile:
               "description": _text(ws["I3"].value), "assignee": _text(ws["N2"].value), "created": _text(ws["N3"].value)}
     convert = {"torque": lambda x: torque_to_nm(x, units.torque), "force": lambda x: force_to_kn(x, units.force),
                "length": lambda x: length_to_mm(x, units.length)}
+    errors = [f"{rng}: 병합된 칸이다 — 첫 칸 말고는 빈 칸으로 읽힌다. 병합을 풀고 줄마다 값을 채운다" for rng in _merged_inputs(ws)]
     lines: list[ValveLine] = []
     for r in range(FIRST_ROW, ws.max_row + 1):
-        raw = {c.key: ws[f"{c.letter}{r}"].value for c in INPUT_COLUMNS if c.key}
-        if all(_text(v) is None for v in raw.values()):
+        cells = {c.key: ws[f"{c.letter}{r}"] for c in INPUT_COLUMNS if c.key}
+        if all(_text(cell.value) is None for cell in cells.values()):
             continue
         values: dict[str, Any] = {}
         for c in INPUT_COLUMNS:
             if not c.key:
                 continue
-            v = raw[c.key]
-            if c.key in ("line_id", "valve_tag", "valve_type", "valve_size", "valve_class", "coupling_type"):
-                values[c.key] = _text(v)
+            cell = cells[c.key]
+            if c.key in TEXT_KEYS:
+                values[c.key] = _text(cell.value)
                 continue
             try:
-                n = _number(v)
+                n = _percent(cell) if c.key.startswith("sf_") else _number(cell.value)
             except ValueError:
-                issues.append(f"{r}행 {c.letter}열 {c.label}: 숫자가 아니다 ({v!r})")
+                errors.append(f"{r}행 {c.letter}열 {c.label}: 숫자로 읽을 수 없다 ({cell.value!r}) — 고쳐서 다시 올린다")
                 n = None
             values[c.key] = convert[c.unit](n) if (n is not None and c.unit in convert) else n
         if values["line_id"] is None:
             values["line_id"] = str(r - FIRST_ROW + 1)
             issues.append(f"{r}행: Line ID가 없어 {values['line_id']}로 붙였다")
         if values["seating_torque_nm"] is None:
-            issues.append(f"{r}행 (Line {values['line_id']}): Valve required torque가 없다")
+            errors.append(f"{r}행 (Line {values['line_id']}): Valve required torque가 없다")
         if values["quantity"] is None:
             values["quantity"] = 1.0
         lines.append(ValveLine(**values))
     wb.close()
     ids = [ln.line_id for ln in lines]
     for dup in sorted({i for i in ids if ids.count(i) > 1}):
-        issues.append(f"Line ID {dup}가 겹친다")
-    return BatchFile(header, units, lines, issues)
+        errors.append(f"Line ID {dup}가 겹친다 — 결과는 줄 ID로 저장되어 한 줄이 다른 줄을 덮는다. 고유하게 고친다")
+    return BatchFile(header, units, lines, issues, errors)
 
 
 # ── 쓰기 (빈 양식 · 데이터시트) ──
