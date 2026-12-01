@@ -11,9 +11,9 @@ import streamlit as st
 
 from app import state
 
-SHOW = ["Tag No", "판정", "Model", "Motor Power (kW)", "RPM", "Operating Time (sec)", "Torque (kg.m)",
-        "OUTPUT SETTING TORQUE (%)", "실제 SF", "필요 옵션", "ICO 원가 (KRW)", "독립 검증", "사용자 선택", "대안 수",
-        "문제·확인 사항"]
+SHOW = ["Tag No", "판정", "Model", "Gear Box", "Motor Power (kW)", "RPM", "Operating Time (sec)", "Torque (kg.m)",
+        "OUTPUT SETTING TORQUE (%)", "설정 시 밸브 쪽 출력 (N·m)", "실제 SF", "필요 옵션", "ICO 원가 (KRW)", "독립 검증",
+        "사용자 선택", "대안 수", "문제·확인 사항"]
 
 
 def render(sess) -> None:
@@ -66,6 +66,11 @@ def _detail(sess, tid: str) -> None:
         c3.button("1순위로", key=f"btn_auto_{tid}", disabled=sess.stale or not d.chosen_by_user,
                   width="stretch", on_click=state.act, args=(sess.choose, tid, None),
                   kwargs={"ok": "1순위로 되돌렸다 — 독립 검증을 다시 돌렸다"})
+        c1, c2 = st.columns([4, 1], vertical_alignment="bottom")
+        c1.text_input("목록에 없는 후보를 이름으로 (예: MA01 0.75kW 19rpm + SBWG-35-1SM — 견적에 적힌 조합 확인)",
+                      key=f"pick_text_{tid}")
+        c2.button("이름으로 고르기", key=f"btn_choose_text_{tid}", disabled=sess.stale, width="stretch",
+                  on_click=_choose_text, args=(sess, tid))
     if d.explanation:
         _explanation(d.explanation)
     if d.checks:
@@ -114,6 +119,11 @@ def _explanation(ex) -> None:
     c1, c2 = st.columns(2)
     c1.markdown("**본품 + 구성**\n" + "\n".join(f"- {x}" for x in ex.config))
     c2.markdown("**왜 이 모델인가**\n" + "\n".join(f"- {x}" for x in ex.why))
+
+
+def _choose_text(sess, tid: str) -> None:
+    label = (st.session_state.get(f"pick_text_{tid}") or "").strip()
+    state.act(sess.choose, tid, label, ok=f"{label}을(를) 골랐다 — 그 태그만 다시 고르고 독립 검증을 다시 돌렸다")
 
 
 def _choose(sess, tid: str) -> None:

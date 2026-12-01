@@ -654,8 +654,9 @@ class SizingSession:
         hist = self._sales_by_key.get(b.drive.actuator.price_key, ()) if b else ()
         book = self._engine.catalog.price_book if self._engine else None
         priced = book.priced_options(b.drive.actuator.code) if (book and b) else frozenset()
+        gear = b.drive.gearbox.code if b and not b.drive.is_direct else None
         return PriceProposal(tag_id(t), t.tag, t.sheet, t.line, t.qty, b.label if b else None, b.cost if b else None,
-                             self._terms, hist, self.loaded.project.customer, t.decision.final_unit_price, priced)
+                             self._terms, hist, self.loaded.project.customer, t.decision.final_unit_price, priced, gear)
 
     def errors_for(self, tag: ValveTag) -> list[str]:
         return self.loaded.issues_for(tag.sheet, tag.line) if self.loaded else []
@@ -709,8 +710,9 @@ class SizingSession:
             cost = f"{lines} = {b.cost.total:,.0f}원" if b.cost.total is not None else f"{lines} (합계 미확인)"
         ver = [{"항목": c.name, "결과": c.result, "내용": c.detail} for c in rr.verify.checks] if rr.verify else []
         seen, choices = set(), []
-        ordered = ([b] if b else []) + list(s.alternatives) + [c for c, _ in nearest_rejected(s, len(s.rejected))] \
-            + list(s.rejected) + list(s.not_evaluable)
+        # 화면 후보 목록: 최적안 + 대안 앞 20 + 가까운 탈락 5 + 평가 불가 5. 그 밖은 이름을 적어 고른다(거른 기어 조합 포함)
+        ordered = ([b] if b else []) + list(s.alternatives[:20]) + [c for c, _ in nearest_rejected(s, 5)] \
+            + list(s.not_evaluable[:5])
         for c in ordered:
             if c.label not in seen:
                 seen.add(c.label)

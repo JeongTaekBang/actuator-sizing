@@ -56,7 +56,7 @@ def results_workbook_bytes(rows: list[ResultRow], project, catalog_note: str = "
     return bio.getvalue()
 
 
-SEL_WIDTHS = [10, 5, 18, 12, 14, 22, 9, 7, 9, 10, 10, 10, 11, 9, 7, 24, 13, 12, 70, 6]
+SEL_WIDTHS = [10, 5, 18, 12, 14, 22, 14, 9, 7, 9, 10, 10, 10, 11, 12, 9, 7, 24, 13, 12, 70, 6]
 
 
 def _sheet_selection(wb, rows, project, catalog_note):
@@ -67,9 +67,12 @@ def _sheet_selection(wb, rows, project, catalog_note):
     def tol(p):
         return f", 부족 허용오차 {p.shortfall_tol * 100:g}%" if p.shortfall_tol else ""
 
+    fams = ", ".join(sorted(project.pt_families))
     ws["A2"] = (f"사이징 상수 — Multi-turn: {pol_mt.name} (SF {pol_mt.sf or '미지정'}, 마진 {pol_mt.torque_margin:.0%}, "
                 f"작동시간 여유 {pol_mt.op_time_margin:.0%}{tol(pol_mt)}) / "
-                f"Part-turn: {pol_pt.name} (SF {pol_pt.sf or '미지정'}{tol(pol_pt)}). " + catalog_note)
+                f"Part-turn [{fams}]: {pol_pt.name} (SF {pol_pt.sf or '미지정'}, 마진 {pol_pt.torque_margin:.0%}"
+                + (f", 설정 단위 {pol_pt.setting_step:.0%}" if pol_pt.setting_step else "") + f"{tol(pol_pt)}). "
+                + catalog_note)
     hdr = 4
     for i, (h, w) in enumerate(zip(SELECTION_COLUMNS, SEL_WIDTHS), 1):
         c = ws.cell(hdr, i, h)

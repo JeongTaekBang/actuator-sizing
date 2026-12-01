@@ -327,6 +327,7 @@ class PriceProposal:
     customer: str = ""                   # 프로젝트 고객 (같은 고객 과거가)
     final_unit: float | None = None
     priced_options: frozenset[str] = frozenset()   # 이 모델에서 값이 붙는 ICO 옵션 (PriceBook.priced_options)
+    gearbox: str | None = None                     # 기어 조합이면 기어박스 코드 (같은 기어가 든 판매를 비교한다)
 
     @property
     def ico_unit(self) -> float | None:
@@ -355,7 +356,12 @@ class PriceProposal:
 
     @property
     def comparable(self) -> tuple[PastSale, ...]:
-        """단품 판매 (기어·밸브·부속이 든 줄 제외)."""
+        """비교할 판매: 직결은 단품 판매(기어·밸브·부속이 든 줄 제외), 기어 조합은 같은 기어박스가 품명에 든 판매
+        (밸브·부속이 든 줄 제외. 예: 'MA01_0.75_19RPM_SBWG-35-1SM')."""
+        if self.gearbox:
+            code = re.sub(r"[-\s]", "", self.gearbox.upper())
+            return tuple(s for s in self.history if s.geared and not s.bundled
+                         and code in re.sub(r"[-\s]", "", s.item_name.upper()))
         return tuple(s for s in self.history if s.comparable)
 
     @property

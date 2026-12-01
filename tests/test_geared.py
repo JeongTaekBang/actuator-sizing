@@ -243,3 +243,27 @@ def test_geared_explanation_is_complete(catalog):
     assert any(x.startswith("기어박스: SBWG-35-1SM") for x in ex.config)
     assert any(x.startswith("기어 크기: SBWG-35-1SM") and "SBWG-03-1SM" in x for x in ex.why)
     assert any("평가 전에 걸렀다" in x for x in ex.why)
+
+
+# ---------------------------------------------------------------- 결과 행·가격 (⑥)
+def test_selection_row_splits_actuator_and_gearbox(catalog):
+    from sizing.output.content import SELECTION_COLUMNS, ResultRow, selection_values
+    tag, proj = _project({FAMILY_WORM})
+    s = SizingEngine(catalog).select(tag, proj)
+    row = dict(zip(SELECTION_COLUMNS, selection_values(ResultRow(s, None, []))))
+    assert (row["Model"], row["Gear Box"]) == ("MA01 0.4kW 19rpm", "SBWG-35-1SM")
+    assert (row["Motor Power (kW)"], row["RPM"], row["Number of Turn"]) == (0.4, 19, 32.9)
+    assert row["OUTPUT SETTING TORQUE (%)"] == 80 and row["설정 시 밸브 쪽 출력 (N·m)"] == 4872
+
+
+def test_past_sales_for_a_geared_pick_are_the_same_gearbox(catalog):
+    from sizing.domain.pricing import CustomerTerms, PastSale, PriceProposal
+    sales = (PastSale("S1", "1", "2026-09-03", "A", "MA02/0.75kW/43RPM/ON-OFF/SBWG-04-1SM", 1, 2_600_000),
+             PastSale("S2", "1", "2026-09-04", "B", "MA02_0.75kW_19RPM_SBWG-35-1SM", 1, 2_400_000),
+             PastSale("S3", "1", "2026-09-05", "C", "MA02 0.75kW", 1, 1_900_000))
+    terms = CustomerTerms("*", 1.25)
+    geared = PriceProposal("pt-2", "T", "Part-turn", 2, 1, "MA02 0.75kW 24.5rpm + SBWG-04-1SM", None, terms, sales,
+                           gearbox="SBWG-04-1SM")
+    direct = PriceProposal("mt-2", "T", "Multi-turn", 2, 1, "MA02 0.75kW 24.5rpm", None, terms, sales)
+    assert [s.so_id for s in geared.comparable] == ["S1"]                       # 같은 기어가 든 판매만
+    assert [s.so_id for s in direct.comparable] == ["S3"]                       # 직결은 단품 판매만

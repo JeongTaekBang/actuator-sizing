@@ -62,28 +62,40 @@ def problems(rr: ResultRow) -> list[str]:
 
 # 선정 시트·화면 결과 표의 열 (양식-2 오른쪽 Actuator 열 + 실제 SF·필요 옵션·ICO 원가·판정·독립 검증)
 SELECTION_COLUMNS = [
-    "시트", "행", "Tag No", "Type", "판정", "Model", "Motor Power (kW)", "RPM", "Number of Turn",
+    "시트", "행", "Tag No", "Type", "판정", "Model", "Gear Box", "Motor Power (kW)", "RPM", "Number of Turn",
     "Operating Time (sec)", "Torque (kg.m)", "OUTPUT SETTING TORQUE (%)", "OUTPUT SETTING TORQUE (kg.m)",
-    "출력 플랜지", "실제 SF", "필요 옵션", "ICO 원가 (KRW)", "독립 검증", "문제·확인 사항", "대안 수",
+    "설정 시 밸브 쪽 출력 (N·m)", "출력 플랜지", "실제 SF", "필요 옵션", "ICO 원가 (KRW)", "독립 검증", "문제·확인 사항",
+    "대안 수",
 ]
 
 
 def selection_values(rr: ResultRow) -> list:
+    """기어 조합(MA + 웜기어)은 Model = 액추에이터, Gear Box = 기어박스. Torque = 밸브 쪽 출력,
+    OUTPUT SETTING TORQUE = 액추에이터 토크 스위치, Number of Turn = 기어 입력 회전수(Turns to Close)."""
     s = rr.selection
     t, b = s.tag, s.best
-    a = b.drive.actuator if b else None
-    mt = t.motion is Motion.MULTI_TURN
+    d = b.drive if b else None
+    a = d.actuator if d else None
+    geared = d is not None and not d.is_direct
+    mt = t.motion is Motion.MULTI_TURN or geared
     cap = b.data("capacity") if b else None
     ratio = b.data("setting_ratio") if b else None
     setting = b.data("setting_torque") if b else None
+    out_at_setting = b.data("setting_out") if b else None
+    if geared:
+        g = d.gearbox
+        turns = g.turns_to_close * t.valve.angle_deg / 90 if g.turns_to_close else None
+    else:
+        turns = t.valve.turns if mt else None
     return [
         t.sheet, t.line, t.tag, t.valve.kind, str(s.status),
-        b.label if b else None,
+        (a.label if geared else b.label) if b else None, d.gearbox.code if geared else None,
         (a.motor_kw if mt and a else None), (a.rpm if mt and a else None),
-        fmt(t.valve.turns, 2) if mt else None, fmt(b.data("op_time_s")) if b else None,
+        fmt(turns, 2) if turns is not None else None, fmt(b.data("op_time_s")) if b else None,
         fmt(cap.kgm, 2) if cap else None,
         (round(ratio * 100) if ratio is not None else None),
         (fmt(setting.kgm, 2) if setting else None),
+        (fmt(out_at_setting.nm, 0) if out_at_setting else None),
         ("/".join(b.drive.output_flanges(t.valve) or ()) if b else None),
         (fmt(b.data("actual_sf"), 2) if b else None),
         (", ".join(b.needs_options) if b else None),
