@@ -156,3 +156,66 @@ def test_configuration_defaults_exclusions_and_price(catalog) -> None:
 
 def test_won_rounds_half_up() -> None:
     assert won(2.5) == 3 and won(3.5) == 4 and won(1.49) == 1
+
+
+# ── Part-turn: MA + 삼보 웜기어 (ISG p.80–81) ──
+WORM = {
+    **TABLES,
+    "ActuatorSpeeds": TABLES["ActuatorSpeeds"] + [speed("MA01", 0.4, 146, 101)],
+    "Gearboxes": [
+        {"gearbox": "SBWG-01-1SM", "maker": "삼보", "series": "SBWG", "gear_type": "worm", "ratio": 88, "mech_advantage": 27.8,
+         "max_input_torque_nm": 71.8, "max_output_torque_nm": 2000, "turns_to_close": 22, "output_flanges": ("F14", "F16"),
+         "bore_max_mm": 60, "weight_kg": 40},
+        {"gearbox": "SBWG-0M", "maker": "삼보", "series": "SBWG", "gear_type": "worm", "ratio": 36, "mech_advantage": 13.4,
+         "max_input_torque_nm": 58.1, "max_output_torque_nm": 780, "turns_to_close": 9, "output_flanges": ("F10",),
+         "bore_max_mm": None},
+    ],
+    "Combinations": [{"actuator_size": "MA01", "gearbox": "SBWG-01-1SM", "allowed": "Y"},
+                     {"actuator_size": "MA02", "gearbox": "SBWG-01-1SM", "allowed": "N"}],
+}
+
+
+def part(**line) -> Requirement:
+    base = dict(line_id="P1", seating_torque_nm=1000.0, stroke_time_s=60.0, coupling_dimension_mm=40.0)
+    settings = Settings(turn_type="Part", voltage_v=380.0)
+    return Requirement(ValveLine(**{**base, **line}), settings)
+
+
+def test_worm_combination_values() -> None:
+    res = Matcher(Catalog(WORM)).match(part())
+    m = by_label(res, "MA01 0.4kW 19rpm / SBWG-01-1SM")
+    # 액추에이터 min(150, Non-Thrust 138) → 기어 입력 한도 71.8 → × MA 27.8 = 1996 (≤ 최대 출력 2000)
+    assert m.values["CbRatedTorque"] == pytest.approx(71.8 * 27.8)
+    assert m.values["StrokeTimeResult"] == pytest.approx(22 / 19 * 60)                 # Turns to close ÷ rpm × 60
+    assert m.values["GearboxRatio"] == 88 and m.values["CbWeight"] is None             # MA 무게 미확인이면 합계도 미확인
+    gear_checks = [c for c in m.checks if c.name == "Gearbox"]
+    assert [c.status for c in gear_checks] == [Status.CHECK]                           # 138 > 71.8 → 토크 스위치 설정
+    assert m.status is Status.CHECK
+
+
+def test_worm_needs_input_within_limit() -> None:
+    res = Matcher(Catalog(WORM)).match(part(seating_torque_nm=2100.0))
+    assert not any(m.gearbox and m.gearbox.name == "SBWG-01-1SM" for m in res.matches)  # 2100 > 71.8 × 27.8 = 1996
+    assert res.screened["토크 부족"] >= 1                                                 # 평가 전에 거르고 이유별로 센다
+
+
+def test_worm_five_second_minimum_and_screening() -> None:
+    res = Matcher(Catalog(WORM)).match(part(seating_torque_nm=100.0, stroke_time_s=None))
+    assert not any(m.speed.rpm == 146 and m.gearbox.name == "SBWG-0M" for m in res.matches)   # 9 ÷ 146 × 60 = 3.7 s < 5 s
+    assert res.screened.get("작동시간 5초 미만", 0) >= 1
+
+
+def test_combinations_card_controls_pairs() -> None:
+    res = Matcher(Catalog(WORM)).match(part(seating_torque_nm=500.0, stroke_time_s=40.0))   # 20–60 s
+    labels = {m.label for m in res.matches + res.rejected}
+    assert "MA02 0.75kW 19rpm / SBWG-01-1SM" not in labels                             # allowed N → 평가 전에 거른다
+    unknown = next(m for m in res.matches + res.rejected if m.gearbox and m.gearbox.name == "SBWG-0M")
+    assert any("미확인 (삼보)" in c.message for c in unknown.checks)                    # 조합 행이 없으면 확인필요
+
+
+def test_worm_bore_and_flange() -> None:
+    r = Requirement(part().line, part().settings.with_(output_flange="F10"))
+    m = by_label(Matcher(Catalog(WORM)).match(r), "MA01 0.4kW 19rpm / SBWG-01-1SM")
+    assert any(c.name == "Adaption" and c.status is Status.FAIL for c in m.checks)     # F10 ∉ F14·F16
+    big = by_label(Matcher(Catalog(WORM)).match(part(coupling_dimension_mm=70.0)), "MA01 0.4kW 19rpm / SBWG-01-1SM")
+    assert any(c.name == "Coupling dimension" and c.status is Status.FAIL for c in big.checks)

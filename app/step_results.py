@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from nicegui import ui
+from nicegui import run, ui
 
 from sizing.service import SizingSession
 
@@ -13,7 +13,7 @@ SUMMARY = (("line_id", "Line"), ("valve_tag", "Tag"), ("quantity", "Qty"), ("sta
 MATCHES = (("rank", "Rank"), ("warn", "⚠"), ("status", "판정"), ("range", "Range"), ("matching_result", "Matching result"),
            ("torque", "Torque (N·m)"), ("pct_seating", "% of Seating"), ("thrust", "Thrust (kN)"),
            ("resultant_thrust", "Resultant (kN)"), ("stroke_time", "Stroke time (s)"), ("output_rpm", "Output RPM"),
-           ("gearbox_ratio", "Gearbox ratio"), ("total_weight", "Total weight (kg)"), ("rank_price", "Rank price (원)"))
+           ("actuator_rpm", "Actuator RPM"), ("gearbox_ratio", "Gearbox ratio"), ("total_weight", "Total weight (kg)"), ("rank_price", "Rank price (원)"))
 
 
 def _grid(columns, rows, page_size: int | None = None):
@@ -67,9 +67,10 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
                                   (("matching_result", "조합"), ("status", "판정"), ("reasons", "이유"))],
                          rows=rejected).props("dense flat").classes("w-full")
 
-    def run() -> None:
+    async def calculate() -> None:
+        """계산은 스레드에서 돈다 — part-turn은 줄마다 조합이 수천 개라 이벤트 루프를 막으면 연결이 끊긴다."""
         try:
-            session.run()
+            await run.io_bound(session.run)
         except RuntimeError as err:
             ui.notify(str(err), type="negative")
             return
@@ -91,7 +92,7 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
         detail.refresh()
 
     with ui.row().classes("items-center"):
-        ui.button("계산", icon="play_arrow", on_click=run)
+        ui.button("계산", icon="play_arrow", on_click=calculate)
         ids = [ln.line_id for ln in session.project.lines]
         ui.select(ids, value=state["line"], label="줄", on_change=select_line).classes("w-40")
         ui.button("다음: 구성", icon="arrow_forward", on_click=lambda: ui.navigate.to("/configure")).props("flat")

@@ -28,7 +28,7 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
         "min_starts_per_hour": s.min_starts_per_hour, "enclosure_type": s.enclosure_type, "option_cards": list(s.option_cards),
         "coupling_type": s.coupling_type or "자동", "output_flange": s.output_flange or "",
         "tol_min": s.stroke_time_tolerance_min_pct, "tol_max": s.stroke_time_tolerance_max_pct, "max_rim_pull_n": s.max_rim_pull_n,
-        "actuator_ranges": list(s.actuator_ranges), "requires_gearbox": s.requires_gearbox,
+        "actuator_ranges": list(s.actuator_ranges), "gearbox_ranges": list(s.gearbox_ranges), "requires_gearbox": s.requires_gearbox,
         "match_torque_only": s.match_torque_only, "allow_adaption": s.allow_adaption,
         "u_length": s.units.length, "u_mass": s.units.mass, "u_force": s.units.force, "u_rim": s.units.rim_pull, "u_torque": s.units.torque,
     }
@@ -49,7 +49,7 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
         with ui.card().classes("w-96"):
             ui.label("새 줄 기본값 (RQM Default values)").classes("text-subtitle1")
             ui.select(list(TURNS), label="Actuator type (Turn type)").bind_value(form, "turn_type").classes("w-full")
-            ui.label("이번 단계는 Multi-turn(MA 직결)이다. Part-turn은 삼보 웜기어 조합이 들어오면 열린다.").classes("text-caption text-grey-7")
+            ui.label("Multi = MA·MS 직결, Part = MA·MS + 삼보 웜기어 (버터플라이·볼 밸브)").classes("text-caption text-grey-7")
             ui.select(list(DUTIES), label="Valve duty").bind_value(form, "duty").classes("w-full")
             with ui.row():
                 ui.select(["3", "1"], label="Phase").bind_value(form, "phase").classes("w-24")
@@ -70,8 +70,9 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
             ui.label("Actuator · Gearbox selection").classes("text-subtitle1 q-mt-md")
             ranges = list(cat.ranges) if cat else ["MA"]
             ui.select(ranges, label="Actuator ranges", multiple=True).bind_value(form, "actuator_ranges").classes("w-full")
+            series = sorted({g.series for g in cat.gearboxes.values() if g.series}) if cat else []
+            ui.select(series, label="Gearbox ranges (비우면 모두)", multiple=True).bind_value(form, "gearbox_ranges").classes("w-full")
             ui.select(["Any", "Yes", "No"], label="Requires gearbox").bind_value(form, "requires_gearbox").classes("w-full")
-            ui.label("기어박스 계열(삼보 베벨·웜)은 3·4단계에서 들어온다.").classes("text-caption text-grey-7")
 
     with ui.card().classes("w-full q-mt-md"):
         ui.label("Safety factors (%) — 지정된 경우에만 넣는다 (Inside Sales Guide p.54–55)").classes("text-subtitle1")
@@ -97,7 +98,8 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
             option_cards=tuple(form["option_cards"] or ()), coupling_type=None if form["coupling_type"] == "자동" else form["coupling_type"],
             output_flange=form["output_flange"] or None, stroke_time_tolerance_min_pct=float(form["tol_min"] or 0),
             stroke_time_tolerance_max_pct=float(form["tol_max"] or 0), max_rim_pull_n=form["max_rim_pull_n"],
-            actuator_ranges=tuple(form["actuator_ranges"] or ()), requires_gearbox=form["requires_gearbox"],
+            actuator_ranges=tuple(form["actuator_ranges"] or ()), gearbox_ranges=tuple(form["gearbox_ranges"] or ()),
+            requires_gearbox=form["requires_gearbox"],
             match_torque_only=bool(form["match_torque_only"]), allow_adaption=bool(form["allow_adaption"]),
             safety=safety, units=units,
         )

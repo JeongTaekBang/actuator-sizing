@@ -57,6 +57,7 @@ class Project:
     choices: dict[str, str] = field(default_factory=dict)
     options: dict[str, list[str]] = field(default_factory=dict)
     handwheels: dict[str, str] = field(default_factory=dict)
+    configured: bool = False  # 4단계 "구성 확정" — 설정·줄이 바뀌면 다시 확정한다
     created: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
 
     @property
@@ -69,7 +70,7 @@ class Project:
             "updated": datetime.now().isoformat(timespec="seconds"), "header": self.header, "customer": self.customer,
             "settings": settings_to_json(self.settings), "settings_applied": self.settings_applied,
             "batch_file": self.batch_file, "lines": [asdict(ln) for ln in self.lines], "batch_issues": self.batch_issues,
-            "choices": self.choices, "options": self.options, "handwheels": self.handwheels,
+            "choices": self.choices, "options": self.options, "handwheels": self.handwheels, "configured": self.configured,
         }
 
     @classmethod
@@ -80,7 +81,7 @@ class Project:
                    settings=settings_from_json(d["settings"]), settings_applied=d.get("settings_applied", False),
                    batch_file=d.get("batch_file"), lines=[ValveLine(**x) for x in d.get("lines", [])],
                    batch_issues=d.get("batch_issues", []), choices=d.get("choices", {}), options=d.get("options", {}),
-                   handwheels=d.get("handwheels", {}), created=d.get("created", ""))
+                   handwheels=d.get("handwheels", {}), configured=d.get("configured", False), created=d.get("created", ""))
 
     def save(self, folder: Path | None = None) -> Path:
         folder = folder or projects_dir()

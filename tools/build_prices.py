@@ -42,7 +42,13 @@ def read_back_data(path: Path = SOURCE) -> dict[str, list[dict]]:
     grid = [list(r) for r in wb[SHEET].iter_rows(values_only=True)]
     wb.close()
     stamp = next((str(v) for r in grid for v in r if isinstance(v, str) and v.startswith("Feb_")), None)
-    actuators, options = [], []
+    actuators, options, gearboxes = [], [], []
+    markup = next((_num(r[j + 1]) for r in grid for j, v in enumerate(r[:-1]) if v == "기어박스 20% UP" and _num(r[j + 1])), None)
+    if markup is None:  # 라벨 아래 칸에 1.2가 있는 꼴
+        for i, r in enumerate(grid[:-1]):
+            for j, v in enumerate(r):
+                if v == "기어박스 20% UP" and j < len(grid[i + 1]) and _num(grid[i + 1][j]):
+                    markup = _num(grid[i + 1][j])
     section = None
     for i, r in enumerate(grid, start=1):
         r = r + [None] * (10 - len(r))
@@ -62,6 +68,10 @@ def read_back_data(path: Path = SOURCE) -> dict[str, list[dict]]:
             if name == "PCU":
                 options.append({"option": "PCU", "size": "*", "price_krw": _num(r[5]), "source": f"{SRC_ID} {i}행",
                                 "note": "BACK DATA의 MODULATING도 같은 값(200,000)"})
+        if section == "GEAR BOX" and isinstance(name, str) and name.startswith("SBWG"):
+            cost, up = _num(r[5]), _num(r[6])
+            gearboxes.append({"gearbox": name, "cost_krw": cost, "markup": markup, "source": f"{SRC_ID} {i}행",
+                              "note": (f"시트의 '기어박스 20% UP' 칸 {up:,.0f}원" if up else None)})
         for j, v in enumerate(r):
             if isinstance(v, str) and v.startswith("Mechanical Indicat") and j > 0 and isinstance(r[j - 1], str):
                 options.append({"option": "MECH-IND", "size": r[j - 1], "price_krw": _num(r[j + 1]) if j + 1 < len(r) else None,
@@ -76,7 +86,7 @@ def read_back_data(path: Path = SOURCE) -> dict[str, list[dict]]:
     ]
     customers = [{"customer": "*", "multiplier": 1.25, "source": "사용자 결정 2026-11-24 (기본 배수 1.25)",
                   "note": "ICO 원가 기준으로 정한 기본값 — BACK DATA 가격에도 쓸지 확인필요"}]
-    return {"Meta": meta, "ActuatorPrices": actuators, "OptionPrices": options, "Customers": customers}
+    return {"Meta": meta, "ActuatorPrices": actuators, "OptionPrices": options, "GearboxPrices": gearboxes, "Customers": customers}
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -78,6 +78,7 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
 
     def confirm() -> None:
         session.mark_done("configure")
+        session.save()
         refresh_steps()
         ui.notify("구성을 확정했다", type="positive")
 

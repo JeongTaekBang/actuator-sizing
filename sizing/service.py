@@ -62,6 +62,20 @@ class SizingSession:
         self.reload_master()
 
     # ── 프로젝트 ──
+    _shared: dict[Path, SizingSession] = {}
+
+    @classmethod
+    def shared(cls) -> SizingSession:
+        """화면이 쓰는 세션 — 앱 홈 하나에 하나다. 처음 한 번만 최근 프로젝트를 이어서 연다(resume).
+
+        페이지를 열 때마다 resume하면 계산을 다시 하는데, part-turn(MA × 웜기어)은 15줄에 2초가 넘게 걸려
+        그동안 이벤트 루프가 막히고 브라우저 연결이 끊겼다. 원본 엑셀을 고친 뒤에는 0단계 [다시 읽기]로 다시 읽는다.
+        """
+        key = registry.home()
+        if key not in cls._shared:
+            cls._shared[key] = cls.resume()
+        return cls._shared[key]
+
     @classmethod
     def resume(cls, master_dir: Path = MASTER_DIR) -> SizingSession:
         """가장 최근 프로젝트를 이어서 연다. 결과는 저장하지 않으므로 다시 계산한다."""
@@ -144,6 +158,7 @@ class SizingSession:
         if customer is not None:
             self.project.customer = customer or None
         self.project.settings_applied = True
+        self.project.configured = False
         self.results = {}
 
     # ── 2 밸브 데이터 ──
@@ -159,6 +174,7 @@ class SizingSession:
         header = {k: v for k, v in batch.header.items() if v}
         self.project.header = {**header, **{k: v for k, v in self.project.header.items() if v}}
         self.project.choices, self.project.options, self.project.handwheels = {}, {}, {}
+        self.project.configured = False
         self.results = {}
         return batch.issues
 
@@ -172,9 +188,14 @@ class SizingSession:
 
     # ── 3 계산 ──
     def _price_of(self, m: Match) -> float | None:
+        """순위 가격 = 액추에이터(크기 × kW) + 기어박스(원가 × 배율). 하나라도 미확인이면 미확인."""
         if not self.prices:
             return None
-        return self.prices.actuator(m.speed.size, m.speed.motor_kw).price_krw
+        act = self.prices.actuator(m.speed.size, m.speed.motor_kw).price_krw
+        if m.gearbox is None or act is None:
+            return act
+        gear = self.prices.gearbox(m.gearbox.name).price_krw
+        return None if gear is None else act + gear
 
     def requirement(self, line_id: str) -> Requirement:
         line = next(ln for ln in self.project.lines if ln.line_id == line_id)
@@ -293,6 +314,9 @@ class SizingSession:
 
     # ── 단계 ──
     def mark_done(self, key: str) -> None:
+        """단계를 마쳤다고 적는다. 4단계 구성 확정은 프로젝트에 저장한다(새로 고침·다시 열기에도 남는다)."""
+        if key == "configure":
+            self.project.configured = True
         self._done.add(key)
 
     def _step_done(self, key: str) -> bool:
@@ -305,7 +329,7 @@ class SizingSession:
         if key == "results":
             return bool(self.results) and len(self.results) == len(self.project.lines)
         if key == "configure":
-            return key in self._done
+            return self.project.configured
         return key in self._done
 
     def steps(self) -> list[StepState]:

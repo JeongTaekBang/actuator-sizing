@@ -103,8 +103,8 @@ class Configurator:
         extra = [o for o in sorted(options) if o not in MODE_OPTIONS]
         parts = [size, f"{fmt(kw)}kW", f"{fmt(match.speed.rpm)}RPM", mode, *extra]
         if match.gearbox:
-            parts.append(str(match.gearbox))
+            parts.append(match.gearbox.name)
         cost = CostBreakdown([self.prices.actuator(size, kw), *[self.prices.option(o, size) for o in sorted(options)]])
         if match.gearbox:
-            cost.lines.append(self.prices.gearbox(str(match.gearbox)))
+            cost.lines.append(self.prices.gearbox(match.gearbox.name))
         return FinalModel(match, tuple(sorted(options)), handwheel, "/".join(parts), cost, problems)

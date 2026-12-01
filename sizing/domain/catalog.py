@@ -79,6 +79,30 @@ class Coupling:
 
 
 @dataclass(frozen=True)
+class Gearbox:
+    """삼보 기어박스 한 종 (Gearboxes 한 행). 웜은 Turns to close로, 베벨은 비로 회전수를 바꾼다."""
+
+    name: str
+    maker: Any
+    series: Any
+    gear_type: Any
+    ratio: Any
+    mech_advantage: Any
+    max_input_torque_nm: Any
+    max_output_torque_nm: Any
+    max_thrust_kn: Any
+    turns_to_close: Any
+    input_flange: Any
+    input_shaft: Any
+    output_flanges: tuple[str, ...]
+    bore_max_mm: Any
+    weight_kg: Any
+    ip: Any
+    perf_source: str | None
+    mount_source: str | None
+
+
+@dataclass(frozen=True)
 class Handwheel:
     size: str
     hw_type: str
@@ -170,6 +194,15 @@ class Catalog:
                                    r.get("source")) for r in _rows(tables, "Couplings")]
         self.handwheels = [Handwheel(r["size"], r["hw_type"], r.get("standard"), r.get("ratio"), r.get("diameter_mm"),
                                      r.get("source")) for r in _rows(tables, "ManualHandwheels")]
+        self.gearboxes = {
+            r["gearbox"]: Gearbox(r["gearbox"], r.get("maker"), r.get("series"), r.get("gear_type"), r.get("ratio"),
+                                  r.get("mech_advantage"), r.get("max_input_torque_nm"), r.get("max_output_torque_nm"),
+                                  r.get("max_thrust_kn"), r.get("turns_to_close"), r.get("input_flange"), r.get("input_shaft"),
+                                  tuple(r.get("output_flanges") or ()) if known(r.get("output_flanges")) else (),
+                                  r.get("bore_max_mm"), r.get("weight_kg"), r.get("ip"), r.get("perf_source"), r.get("mount_source"))
+            for r in _rows(tables, "Gearboxes")
+        }
+        self._combinations = {(r["actuator_size"], r["gearbox"]): r for r in _rows(tables, "Combinations")}
         self.options = {r["option"]: Option(r["option"], r.get("group"), r.get("name_ko"), r.get("description"),
                                             r.get("source")) for r in _rows(tables, "Options")}
         self._availability = {(r["size"], r["option"]): r for r in _rows(tables, "OptionAvailability")}
@@ -194,6 +227,14 @@ class Catalog:
 
     def couplings_for(self, owner: str, coupling_type: str | None = None) -> list[Coupling]:
         return [c for c in self.couplings if c.owner == owner and (coupling_type is None or c.coupling_type == coupling_type)]
+
+    def gearboxes_of(self, gear_type: str, series: Iterable[str] = ()) -> list[Gearbox]:
+        wanted = set(series)
+        return [g for g in self.gearboxes.values() if g.gear_type == gear_type and (not wanted or g.series in wanted)]
+
+    def combination(self, size: str, gearbox: str) -> Row | None:
+        """Combinations 행 (없으면 None = 붙일 수 있는지 미확인)."""
+        return self._combinations.get((size, gearbox))
 
     def handwheels_for(self, size: str) -> list[Handwheel]:
         return [h for h in self.handwheels if h.size == size]
@@ -221,5 +262,5 @@ class Catalog:
                 and c.column in ("*", column)]
 
 
-__all__ = ["Catalog", "Actuator", "Speed", "Coupling", "Handwheel", "Option", "Supply", "FlangeLimit", "Exclusion",
-           "Conflict", "Range", "fmt", "NA", "known"]
+__all__ = ["Catalog", "Actuator", "Speed", "Coupling", "Gearbox", "Handwheel", "Option", "Supply", "FlangeLimit",
+           "Exclusion", "Conflict", "Range", "fmt", "NA", "known"]

@@ -24,6 +24,16 @@ class SheetLine:
     final: FinalModel | None
 
 
+def _float(v: Any) -> float | None:
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def _shown(v: Any) -> float | None:
+    """화면 격자에 보이는 값 — 소수 한 자리 (기어 MA를 곱한 토크가 778.5400000000001처럼 보이지 않게)."""
+    f = _float(v)
+    return None if f is None else round(f, 1)
+
+
 def output_values(item: SheetLine) -> dict[str, Any]:
     m, req = item.match, item.req
     if m is None:
@@ -34,8 +44,8 @@ def output_values(item: SheetLine) -> dict[str, Any]:
         "SizingResultExternal": m.label,
         "ActuatorSpeedRPM": v.get("ActuatorSpeedRPM"),
         "GearboxRatio": v.get("GearboxRatio"),
-        "CouplingType": COUPLING_NAMES.get(cp.coupling_type, cp.coupling_type) if cp else None,
-        "CouplingMaxDimension": float(cp.max_dim_mm) if cp and isinstance(cp.max_dim_mm, (int, float)) else None,
+        "CouplingType": ("Bore and Key (기어 출력)" if m.gearbox else COUPLING_NAMES.get(cp.coupling_type, cp.coupling_type) if cp else None),
+        "CouplingMaxDimension": (_float(m.gearbox.bore_max_mm) if m.gearbox else _float(cp.max_dim_mm) if cp else None),
         "ActuatorWeight": v.get("ActuatorWeight"),
         "GearboxWeight": v.get("GearboxWeight"),
         "CbWeight": v.get("CbWeight"),
@@ -65,7 +75,7 @@ def summary_row(item: SheetLine) -> dict[str, Any]:
         "line_id": item.line.line_id, "valve_tag": item.line.valve_tag, "quantity": item.line.quantity,
         "status": str(m.status) if m else "❌ 맞는 조합 없음",
         "matching_result": m.label if m else "", "rank": m.rank if m else "",
-        "rated_torque": m.values.get("CbRatedTorque") if m else None,
+        "rated_torque": _shown(m.values.get("CbRatedTorque")) if m else None,
         "pct_seating": round(m.values["RatedTorqueSafetyFactorResult"]) if m and m.values.get("RatedTorqueSafetyFactorResult") else None,
         "stroke_time": round(m.values["StrokeTimeResult"], 1) if m and m.values.get("StrokeTimeResult") else None,
         "final_model": item.final.name if item.final else "",
@@ -77,12 +87,13 @@ def match_row(m: Match) -> dict[str, Any]:
     """SST 결과 격자 한 줄 (multi-turn 열: docs/sst.md)."""
     v = m.values
     return {
-        "rank": m.rank, "warn": "⚠" if m.warnings else "", "status": str(m.status), "range": "Noah " + m.speed.size[:2],
-        "matching_result": m.label, "torque": v.get("CbRatedTorque"),
+        "rank": m.rank, "warn": "⚠" if m.warnings else "", "status": str(m.status),
+        "range": "Noah " + m.speed.size[:2] + (" / " + (m.gearbox.series or "") if m.gearbox else ""),
+        "matching_result": m.label, "torque": _shown(v.get("CbRatedTorque")),
         "pct_seating": round(v["RatedTorqueSafetyFactorResult"]) if v.get("RatedTorqueSafetyFactorResult") else None,
         "thrust": v.get("CbRatedThrust") if isinstance(v.get("CbRatedThrust"), (int, float)) else None,
         "resultant_thrust": round(v["ResultantThrustResult"], 1) if v.get("ResultantThrustResult") else None,
         "stroke_time": round(v["StrokeTimeResult"], 1) if v.get("StrokeTimeResult") else None,
-        "output_rpm": v.get("CbOutputRPM"), "gearbox_ratio": v.get("GearboxRatio"),
+        "output_rpm": v.get("CbOutputRPM"), "actuator_rpm": v.get("ActuatorSpeedRPM"), "gearbox_ratio": v.get("GearboxRatio"),
         "total_weight": v.get("CbWeight"), "rank_price": m.rank_price, "kw": fmt(m.speed.motor_kw),
     }

@@ -220,13 +220,13 @@ CONFLICTS = [
     {"sheet": "ActuatorSpeeds", "row_key": "*", "column": "max_torque_nm",
      "value_a": "Rev G 2024-08-19 = MA 카탈로그 2025 p.4 (189칸 같음)", "source_a": "REVG-2024; MA-KR-2025 p.4",
      "value_b": "회전수 격자(16.0/19.2 …)와 값이 다른 이전 판", "source_b": "GECK-A p.6", "status": "decided",
-     "decided": "현행 문서(MA 카탈로그 2025-02-28 · Rev G)를 쓴다 — 2026-12-01 문서 날짜 기준, 사용자 확인 대기"},
+     "decided": "현행 문서(MA 카탈로그 2025-02-28 · Rev G)를 쓴다 — 문서 날짜 기준, 사용자 확인 2026-12-01"},
     {"sheet": "Actuators", "row_key": "*", "column": "duty_rating",
      "value_a": "S2-15분 (ON-OFF), S4-35% (MODULATING)", "source_a": MA_SPEC, "value_b": "S2 30분", "source_b": "GECK-A p.6",
-     "status": "decided", "decided": "MA 카탈로그 2025를 쓴다 — 2026-12-01 문서 날짜 기준, 사용자 확인 대기"},
+     "status": "decided", "decided": "MA 카탈로그 2025를 쓴다 — 문서 날짜 기준, 사용자 확인 2026-12-01"},
     {"sheet": "PowerSupplies", "row_key": "MA|500|3|*", "column": "availability",
      "value_a": "옵션 (500~600VAC)", "source_a": MA_SPEC, "value_b": "표준 (220~500VAC), 옵션 525~600VAC", "source_b": "GECK-A p.6",
-     "status": "decided", "decided": "MA 카탈로그 2025를 쓴다 — 2026-12-01 문서 날짜 기준, 사용자 확인 대기"},
+     "status": "decided", "decided": "MA 카탈로그 2025를 쓴다 — 문서 날짜 기준, 사용자 확인 2026-12-01"},
 ]
 
 

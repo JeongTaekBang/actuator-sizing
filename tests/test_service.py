@@ -69,6 +69,45 @@ def test_choose_configure_and_datasheet(ready: SizingSession) -> None:
     assert "내부용" in wb["구성·가격"]["A1"].value
 
 
+def test_part_turn_worm_end_to_end(ready: SizingSession) -> None:
+    """MA + 삼보 웜기어 (SJV HV-10504: 버터플라이 4,808 N·m, 10~120 s, 440 V) — 깡통 모델 · 최종 품명 · 원가 · 데이터시트."""
+    ready.apply_settings(ready.settings.with_(turn_type="Part", voltage_v=440.0, stroke_time_tolerance_min_pct=(120 - 10) / 120 * 100,
+                                              stroke_time_tolerance_max_pct=0.0))
+    ready.import_batch(batch_bytes([{"A": 1, "B": "HV-10504", "C": 1, "D": "Butterfly", "I": 4808, "Q": 120, "S": 0}]), "sjv.xlsx")
+    ready.run()
+    best = ready.chosen("1")
+    assert best.label == "MA01 0.4kW 19rpm / SBWG-35-1SM"
+    assert best.values["CbRatedTorque"] == pytest.approx(138 * 40.6)            # 베이스 한도 138 N·m × MA 40.6
+    final = ready.final("1")
+    assert final.name == "MA01/0.4kW/19RPM/ON-OFF/SBWG-35-1SM"
+    assert final.cost.total == 1883000 + round(401010 * 1.2)                    # 기어 = 원가 × 1.2
+    ws = load_workbook(BytesIO(ready.datasheet()))["Table"]
+    assert ws["W7"].value == "MA01 0.4kW 19rpm / SBWG-35-1SM"
+    assert (ws["X7"].value, ws["Y7"].value, ws["AA7"].value, ws["AB7"].value) == (19, 131.7, "Bore and Key (기어 출력)", 80)
+    assert ws["AL7"].value == pytest.approx(5602.8) and ws["AS7"].value == pytest.approx(32.9 / 19 * 60, abs=1e-3)
+
+
+def test_configure_confirmation_survives_reopen(ready: SizingSession) -> None:
+    """4단계 구성 확정은 프로젝트에 남는다 — 새로 고침(resume)에도 5단계가 열려 있고, 줄을 다시 가져오면 풀린다."""
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    ready.run()
+    ready.mark_done("configure")
+    ready.save()
+    again = SizingSession.resume()
+    assert [st.enabled for st in again.steps()] == [True] * 6
+    again.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    again.run()
+    assert [st.done for st in again.steps()][4] is False
+
+
+def test_shared_session_is_one_per_app_home(app_home, tmp_path, monkeypatch) -> None:
+    """화면은 창마다 resume(다시 계산)하지 않고 앱 홈 하나에 세션 하나를 쓴다."""
+    first = SizingSession.shared()
+    assert SizingSession.shared() is first
+    monkeypatch.setenv("ACTUATOR_SIZING_HOME", str(tmp_path / "other"))
+    assert SizingSession.shared() is not first
+
+
 def test_project_file_round_trip(ready: SizingSession) -> None:
     ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
     ready.run()

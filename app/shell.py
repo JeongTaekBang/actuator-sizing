@@ -1,11 +1,12 @@
 """화면 틀: 머리줄 + 왼쪽 단계 목록(✓ · ○ · 🔒) + 단계 화면(ui.sub_pages).
 
-단계 상태는 `SizingSession.steps()`가 정한다. 화면은 그리기만 한다. 세션은 브라우저 창마다 하나다.
+단계 상태는 `SizingSession.steps()`가 정한다. 화면은 그리기만 한다. 세션은 앱에 하나다(`SizingSession.shared`) —
+창을 새로 열어도 다시 계산하지 않는다. 오래 걸리는 계산(프로젝트 열기 · [계산])은 스레드에서 돌려 연결을 막지 않는다.
 """
 
 from __future__ import annotations
 
-from nicegui import ui
+from nicegui import run, ui
 
 from app import step_configure, step_data, step_datasheet, step_results, step_settings, step_valves
 from sizing.service import SizingSession
@@ -22,7 +23,7 @@ PAGES = {
 
 
 def root() -> None:
-    session = SizingSession.resume()
+    session = SizingSession.shared()
     ui.query("body").style("background-color: #f4f6f7")
 
     def new_project() -> None:
@@ -39,9 +40,9 @@ def root() -> None:
             ui.button("만들기", on_click=create)
         dialog.open()
 
-    def open_project(path: str | None) -> None:
+    async def open_project(path: str | None) -> None:
         if path:
-            session.open_project(path)
+            await run.io_bound(session.open_project, path)
             step_list.refresh()
             ui.navigate.to("/")
 
