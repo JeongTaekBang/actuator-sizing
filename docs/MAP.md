@@ -66,7 +66,7 @@ flowchart LR
 
 | 단계 | 사용자가 하는 일 | 화면 (`app/`) | 서비스 (`SizingSession`) | 상태 |
 |---|---|---|---|---|
-| 0 데이터 | 원본 두 엑셀의 시트별 상태 · 칸 단위 변경 기록을 보고 [불러오기] | `step_data.py` | `master_status` · `reload_master` · `accept_master` | ✅ (카드 내보내기 · 가져오기는 ○) |
+| 0 데이터 | 원본 두 엑셀의 시트별 상태 · 칸 단위 변경 기록 · 점검 경고 · 채울 곳별 빈 칸을 보고 [불러오기] | `step_data.py` | `master_status` · `reload_master` · `blank_cells` · `accept_master` | ✅ (카드 내보내기 · 가져오기는 ○) |
 | 1 기본 설정 | 견적 머리말, 단위, 전원, Turn type, duty, 작동시간 허용 %, 안전율 표, 계열, Requires gearbox | `step_settings.py` | `apply_settings` · `ranges_without_values` | ✅ |
 | 2 밸브 데이터 | SST Batch 엑셀 올리기(또는 경로). 줄마다 Requires gearbox 고르기 | `step_valves.py` | `import_batch` · `set_requires_gearbox` | ✅ (다른 칸 편집은 ○) |
 | 3 계산 · 깡통 모델 | [계산] → 줄마다 1순위 · 판정 · 통과 조합 격자 · 점검 · 계산 근거. 다른 조합을 누르면 그것이 깡통 모델 | `step_results.py` | `run`(스레드) · `summary_rows` · `match_rows` · `detail` · `choose` | ✅ |
@@ -129,6 +129,10 @@ flowchart TB
 
 - **옮겨 적은 기록:** `master/sources/` — `ma_2025/`, `sambo_2020/`(웜 · 베벨, 두 번 읽기 + 글리프 대조), `ms/`(문서 비교와 요청 목록).
 - **도구가 원본을 바꾸는 방식:** 모든 원본 도구는 자기 행만 바꾼다(`tools/master_rows.py`). 원본을 바꾸기 전에 `master/_backup/`에 사본을 남기고, 정의에 새로 생긴 열은 `writer.sync_header`가 제자리에 끼운다.
+- **무결성 점검** (`sizing/master/checks.py`, DB의 외래 키 · 값 제약에 해당)
+  - 구성 모델 안의 끊긴 참조는 오류다 → [불러오기]를 막는다.
+  - 가격 참조 · 출처 · Conflicts · 값 규칙은 경고다.
+  - 빈 칸은 채울 곳별로 센다. 지금은 오류 0, 경고 5, 빈 칸 NOAH 기술 35 · 영업 4 · 삼보 197이다.
 
 ---
 
@@ -152,7 +156,7 @@ actuatorSizing/
 │  │  ├─ matching.py              후보 · 거르기 · 점검 · 계산 근거 · 순위
 │  │  ├─ configuration.py         옵션 · 막힘 · 최종 품명 · 원가 줄
 │  │  └─ pricing.py               가격표 · 원 단위 반올림 · 고객 배수
-│  ├─ master/                     ②③ schema(시트 · 열 정의 한 곳) · reader · registry(불러온 기록) · writer
+│  ├─ master/                     ②③ schema(시트 · 열 정의 한 곳) · reader · checks(참조 · 값 규칙 · 빈 칸) · registry(불러온 기록) · writer
 │  ├─ batch.py · project.py       ① SST Batch 양식 · 프로젝트 JSON
 │  ├─ service.py                  SizingSession — 화면이 부르는 한 곳
 │  └─ output/                     ⑤ content.py(값) · datasheet.py(엑셀)
@@ -162,17 +166,18 @@ actuatorSizing/
 │  ├─ sambo.py · master_rows.py   삼보 공통 · 자기 행만 바꾸기
 │  ├─ extract_form2 · sjv · sabiya_fixture   인수 시험 자료 (원본은 읽기만)
 │  └─ make_master_templates · make_request_forms
-└─ tests/                         시험 130개 (아래)
+└─ tests/                         시험 142개 (아래)
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 130개 통과)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 142개 통과)
 
 | 시험 | 지키는 것 |
 |---|---|
 | `test_structure.py` | 층 규칙: domain은 순수, app은 service만 부른다, kgf 9.8은 units.py 한 곳 |
 | `test_schema.py` · `test_master_io.py` | 시트 정의, 빈 칸 · N/A · 0, 키 중복, 변경 기록, 원자적 쓰기, 열 끼우기, 자기 행만 바꾸기 |
+| `test_master_checks.py` | 무결성 점검: 끊긴 참조는 오류 · 불러오기 막힘, 가격 참조 · 값 규칙 · 출처 · Conflicts는 경고, 채울 곳별 빈 칸, 지금 원본은 오류 0 |
 | `test_domain.py` | 규칙마다 작은 예: 토크 · 시간 · 추력 · 모듈레이팅 · 전원 · 웜 · 베벨 · 직결 우선 · 줄별 지정 · 값 없는 계열 |
 | `test_service.py` | 0→5단계 끝까지: 게이트(직결) · 웜 · 베벨 · 데이터시트 칸 · 프로젝트 저장 · 다시 열기 |
 | `test_app.py` | 화면(NiceGUI user_simulation) |
@@ -220,6 +225,7 @@ flowchart LR
 |---|---|---|---|
 | 원본 | 읽기 · 점검 · 불러온 기록 · 칸 단위 변경 기록 · 자동 ✓ | ✅ | `sizing/master/` |
 | 원본 | 원문서 → 원본 옮기기 도구 (MA · 웜 · 베벨 · MS 틀 · 가격) | ✅ | 자기 행만 바꾼다 |
+| 원본 | 무결성 점검 (시트 사이 참조 · 값 규칙 · 채울 곳별 빈 칸) | ✅ | 2026-12-02. 끊긴 참조는 불러오기를 막는다 |
 | 원본 | 0단계 카드별 엑셀 내보내기 · 가져오기 (SST Data Admin) | ○ | 설계만 있다. NOAH · 삼보 회신을 넣을 때 쓰면 좋다 |
 | 입력 | SST Batch 가져오기(단위 칸) · 빈 양식 | ✅ | |
 | 입력 | 2단계 줄 편집 | ◐ | 지금은 Requires gearbox만 고친다 |

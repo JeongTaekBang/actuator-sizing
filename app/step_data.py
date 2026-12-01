@@ -1,4 +1,7 @@
-"""0 데이터 — SST Data Admin처럼 원본 엑셀 두 개를 카드(시트)마다 보인다: ✓ · ⚠ 바뀜 · ✗ 오류, 변경 기록."""
+"""0 데이터 — SST Data Admin처럼 원본 엑셀 두 개를 카드(시트)마다 보인다: ✓ · ⚠ 바뀜 · ✗ 오류, 변경 기록.
+
+점검(sizing/master/checks.py): 끊긴 참조는 오류(불러오기를 막는다), 값 규칙 · 가격 참조는 경고, 빈 칸은 채울 곳별로 센다.
+"""
 
 from __future__ import annotations
 
@@ -28,6 +31,12 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
                     ui.label("아직 불러오지 않았다 — 내용을 보고 [불러오기]를 누른다").classes("text-caption text-warning")
                 for err in wb["errors"][:20]:
                     ui.label(err).classes("text-negative text-caption")
+                if len(wb["errors"]) > 20:
+                    ui.label(f"… 오류 {len(wb['errors']) - 20}건 더").classes("text-negative text-caption")
+                if wb.get("warnings"):
+                    with ui.expansion(f"점검 경고 {len(wb['warnings'])}건 — 불러오기는 막지 않는다", icon="report").classes("w-full"):
+                        for w in wb["warnings"][:300]:
+                            ui.label(w).classes("text-caption text-warning")
                 if wb["sheets"]:
                     rows = [{"card": s["card"], "sheet": s["name"], "rows": s["rows"], "state": STATE_KO[s["state"]],
                              "new": s["New"], "modified": s["Modified"], "deleted": s["Deleted"]} for s in wb["sheets"]]
@@ -41,6 +50,17 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
                             ccols = [{"name": k, "label": l, "field": k, "align": "left"} for k, l in
                                      (("sheet", "시트"), ("kind", "종류"), ("key", "키"), ("cells", "바뀐 칸"))]
                             ui.table(columns=ccols, rows=changes[:500]).props("dense flat").classes("w-full")
+        groups = session.blank_cells()
+        if groups:
+            with ui.card().classes("w-full q-mb-md"):
+                ui.label("채울 빈 칸 (미확인) — 채울 곳별").classes("text-h6")
+                ui.label("빈 칸 = 미확인이다. N/A(해당 없음)와 키 · 출처 · 설명 열은 세지 않는다. "
+                         "확인 요청은 docs/requests에 있다.").classes("text-caption text-grey-7")
+                bcols = [{"name": k, "label": l, "field": k, "align": "left"} for k, l in
+                         (("sheet", "시트"), ("column", "열"), ("count", "빈 칸"), ("keys", "행 (앞 몇 개)"))]
+                for g in groups:
+                    with ui.expansion(f"{g['provider']} — {g['count']}칸").classes("w-full"):
+                        ui.table(columns=bcols, rows=g["cells"]).props("dense flat").classes("w-full")
 
     def reload() -> None:
         session.reload_master()

@@ -17,7 +17,7 @@ from sizing.domain.configuration import Configurator, FinalModel, OptionChoice
 from sizing.domain.matching import LineResult, Match, Matcher
 from sizing.domain.pricing import PriceBook, won
 from sizing.domain.requirement import REQUIRES_GEARBOX, Requirement, SafetyFactor, Settings, Units  # noqa: F401 (화면이 쓴다)
-from sizing.master import registry
+from sizing.master import checks, registry
 from sizing.master.reader import LoadedWorkbook, read_workbook
 from sizing.master.schema import CONFIGURATION, PRICES, Workbook
 from sizing.output.content import SheetLine, match_row, summary_row
@@ -114,6 +114,9 @@ class SizingSession:
             if path.exists():
                 self.loaded[book.name] = read_workbook(path, book)
         conf, price = self.loaded.get("configuration"), self.loaded.get("prices")
+        if conf:  # 시트 사이 점검 (참조 · 값 규칙) — 오류는 불러오기를 막는다 (sizing/master/checks.py)
+            for name, issues in checks.check(conf, price).items():
+                self.loaded[name].issues.extend(issues)
         self.catalog = Catalog({n: t.rows for n, t in conf.tables.items()}) if conf and not conf.errors else None
         self.prices = PriceBook({n: t.rows for n, t in price.tables.items()}) if price and not price.errors else None
         self.results = {}
@@ -130,6 +133,7 @@ class SizingSession:
             out.append({
                 "workbook": book.filename, "title": book.title, "state": st.state, "path": st.path,
                 "sha256": st.file_sha256[:12], "accepted_at": st.accepted_at, "errors": [str(e) for e in lw.errors],
+                "warnings": [str(i) for i in lw.issues if i.level == checks.WARN],
                 "sheets": [{"name": s.name, "card": book.sheet(s.name).card, "rows": s.rows, "state": s.state, **s.counts(),
                             "changes": [{"kind": c.kind, "key": " | ".join(str(k) for k in c.key),
                                          "cells": "; ".join(f"{x.column}: {x.before} → {x.after}" for x in c.cells)}
@@ -137,6 +141,12 @@ class SizingSession:
                            for s in st.sheets],
             })
         return out
+
+    def blank_cells(self) -> list[dict[str, Any]]:
+        """채울 곳별 빈 칸(미확인) — NOAH 기술 · NOAH 영업 · 삼보에 물을 것 (sizing/master/checks.py)."""
+        return [{"provider": g.provider, "count": g.count,
+                 "cells": [{"sheet": c.sheet, "column": c.column, "count": c.count, "keys": ", ".join(c.keys)} for c in g.cells]}
+                for g in checks.blanks(self.loaded.values())]
 
     def accept_master(self) -> None:
         for lw in self.loaded.values():
