@@ -10,7 +10,8 @@ NOAH 조건을 1단계 설정으로 옮긴 것:
 엔진이 NOAH와 다른 이유 (확인필요 — NOAH 기술에 물을 것, docs/DESIGN.md "3단계"):
 1. 가격 우선(SST). NOAH는 원본 'OUTPUT SETTING TORQUE (%)' 45–75 %로 큰 모터를 골랐다. 엔진은 요구를 맞추는 가장 싼 조합을 고른다.
 2. MA01 베이스 최대 토크 138 N·m(MA-KR-2025 p.9, Non-Thrust). FCV-26001/2는 기어 입력 6060 ÷ 40.6 = 149.3 N·m가 필요하다.
-   NOAH는 Rev G 최대 180 N·m로 봤고, 엔진에서는 138 × 40.6 = 5,603 < 6,060 N·m라 토크 부족이다.
+   NOAH는 Rev G 최대 180 N·m로 봤다. 엔진에서는 138 × 40.6 = 5,603 < 6,060 N·m인데, 이 한도는 뜻이 확인필요라
+   (DESIGN 확인할 것 7) ❌가 아니라 ⚠로 둔다 — NOAH 조합도 엔진 1순위(같은 기어에 작은 모터)도 ⚠다 (리뷰 반영 2026-12-02).
 이 목록은 엔진 규칙이나 원본 값이 바뀌면 같이 바뀐다. 바뀌면 이유를 확인하고 이 시험과 docs/DESIGN.md를 같이 고친다.
 """
 
@@ -31,13 +32,12 @@ CHANGED_MIN_PCT = (120 - 40) / 120 * 100    # "40~120"
 MA01_SB35 = "MA01 0.75kW 19rpm / SBWG-35-1SM"
 EXPECTED_DIFF = {
     # 1. 가격 우선: 같은 기어에 작은 모터 (MA01 0.4 kW도 베이스 한도 138 N·m에 걸려 밸브 쪽 정격이 0.75 kW와 같다)
+    #    FCV-26001/2는 2.의 베이스 한도 때문에 둘 다 ⚠다
     **{t: (MA01_SB35, "MA01 0.4kW 19rpm / SBWG-35-1SM")
-       for t in ("HV-10504", "HV-10514", "FV-10516", "FCV-10554", "HV-10556", "FCV-10557", "HV-26012")},
+       for t in ("HV-10504", "HV-10514", "FV-10516", "FCV-10554", "HV-10556", "FCV-10557", "HV-26012", "FCV-26001", "FCV-26002")},
     "HV-10511": ("MA02 1.5kW 24.5rpm / SBWG-55-1SM", "MA02 0.75kW 24.5rpm / SBWG-55-1SM"),  # 333 × 57.4 = 19,114 ≥ 19,075
     # 1. 가격 우선: 모터 + 기어 합이 더 싸다 (31.6 s, NOAH 조합은 69.5 s)
     **{t: ("MA01 0.2kW 19rpm / SBWG-01-1SM", "MA01 0.4kW 19rpm / SBWG-00M") for t in ("FCV-26014", "FCV-26013")},
-    # 2. 베이스 한도: NOAH 조합이 토크 부족 → 더 큰 기어
-    **{t: (MA01_SB35, "MA01 0.4kW 24.5rpm / SBWG-04-1SM") for t in ("FCV-26001", "FCV-26002")},
 }
 
 
@@ -102,16 +102,15 @@ def test_stroke_time_formula_matches_noah_sheet(session) -> None:
         assert m.values["StrokeTimeResult"] == pytest.approx(float(r["noah_time_s"]))
 
 
-def test_noah_pick_passes_except_base_limit(session) -> None:
-    """NOAH 조합은 엔진에서도 통과한다(⚠ 미확인 조합). FCV-26001/2만 베이스 한도 때문에 토크 부족이다."""
-    failed = {}
+def test_noah_picks_pass_and_base_limit_is_check(session) -> None:
+    """NOAH 조합은 엔진에서도 모두 통과한다(⚠ 미확인 조합). FCV-26001/2는 베이스 한도(뜻 확인필요)로 깎으면 모자라 ⚠다."""
+    capped = {}
     for r in _rows():
         m = _noah_match(session, r, _req(session, r))
-        if not m.status.selectable:
-            failed[r["tag"]] = round(m.values["CbRatedTorque"], 1)
-        else:
-            assert m.status is Status.CHECK  # Combinations가 비어 입력 플랜지·축 미확인
-    assert failed == {"FCV-26001": 5602.8, "FCV-26002": 5602.8}  # 138 × 40.6 < 6,060
+        assert m.status is Status.CHECK  # Combinations가 비어 입력 플랜지·축 미확인
+        if any(c.name == "Low torque" and c.status is Status.CHECK and "베이스" in c.message for c in m.checks):
+            capped[r["tag"]] = round(m.values["CbRatedTorque"], 1)
+    assert capped == {"FCV-26001": 5602.8, "FCV-26002": 5602.8}  # 138 × 40.6 < 6,060 ≤ 모터 최대로 6,100
 
 
 def test_modulating_rule_rejects_noah_modulating_picks(session) -> None:

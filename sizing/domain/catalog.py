@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from typing import Any
 
 from sizing.domain.values import NA, known
@@ -140,6 +141,10 @@ class Supply:
         """SST PowerSupplyName 꼴: 380-3-60."""
         return f"{fmt(self.voltage_v)}-{self.phase}-{self.frequency_hz}"
 
+    @property
+    def row_key(self) -> str:
+        return "|".join((self.range, fmt(self.voltage_v), self.phase, self.frequency_hz))
+
 
 @dataclass(frozen=True)
 class FlangeLimit:
@@ -263,9 +268,11 @@ class Catalog:
     def supplies_for(self, range_: str) -> list[Supply]:
         return [s for s in self.supplies if s.range == range_]
 
-    def open_conflicts(self, sheet: str, row_key: str, column: str) -> list[Conflict]:
-        return [c for c in self.conflicts if c.open and c.sheet == sheet and c.row_key in ("*", row_key)
-                and c.column in ("*", column)]
+    def open_conflicts(self, sheet: str, row_key: str, columns: Iterable[str]) -> list[Conflict]:
+        """열린 출처 충돌. Conflicts.row_key는 패턴(`MA|500|3|*`)일 수 있다 — 원본 점검(checks.py)과 같은 fnmatch 규칙."""
+        wanted = set(columns)
+        return [c for c in self.conflicts if c.open and c.sheet == sheet and fnmatchcase(row_key, str(c.row_key))
+                and (c.column == "*" or c.column in wanted)]
 
 
 __all__ = ["Catalog", "Actuator", "Speed", "Coupling", "Gearbox", "Handwheel", "Option", "Supply", "FlangeLimit",

@@ -349,6 +349,73 @@ def test_trace_shows_line_values_to_three_decimals() -> None:
     assert exprs["요구 토크"].startswith("295.98 × ") and exprs["작동시간"].startswith("12.219 turns")
 
 
+# ── 리뷰 반영 (2026-12-02) ──
+def test_zero_thrust_means_no_thrust_requirement(catalog) -> None:
+    """추력 0 kN은 실제 0(추력 요구 없음)이다 — 빈 칸처럼 non-thrust로 고르고 ❌로 막지 않는다."""
+    blank, zero = (Matcher(catalog).match(req(seating_thrust_kn=k)) for k in (None, 0.0))
+    assert zero.matches and [m.label for m in zero.matches] == [m.label for m in blank.matches]
+    assert not any("non-thrust" in c.message for m in zero.rejected for c in m.checks)
+
+
+def test_zero_modulating_torque_is_real_zero(catalog) -> None:
+    """모듈레이팅 토크 0은 실제 0이다 — 비었을 때만 시팅 요구로 본다."""
+    def mod(v):
+        r = req(seating_torque_nm=300.0, modulating_torque_nm=v)
+        r = Requirement(r.line, r.settings.with_(duty="Modulating", safety={("Multi", "Modulating"): SafetyFactor(seating_pct=20)}))
+        return by_label(Matcher(catalog).match(r), "MA02 0.75kW 19rpm")
+    assert mod(0.0).status is Status.OK                                                 # 195 ≥ 0
+    assert mod(None).status is Status.FAIL                                              # 195 < 360 (시팅 요구)
+
+
+def test_base_torque_cap_that_decides_is_check(catalog) -> None:
+    """베이스 '최대토크'(MA01 Non-Thrust 138)는 뜻이 확인필요다(DESIGN 7) — 그 값 때문에만 모자라면 ❌가 아니라 ⚠."""
+    m = by_label(Matcher(catalog).match(req(seating_torque_nm=120.0)), "MA01 0.4kW 19rpm")   # 요구 144: 138 < 144 ≤ 모터 150
+    assert m.status is Status.CHECK
+    assert any(c.name == "Low torque" and c.status is Status.CHECK and "베이스" in c.message for c in m.checks)
+    assert by_label(Matcher(catalog).match(req(seating_torque_nm=130.0)), "MA01 0.4kW 19rpm").status is Status.FAIL  # 156 > 150
+
+
+def test_mast_compares_stall_not_rated(catalog) -> None:
+    """MAST는 stall(최대 토크의 1.5–2배, MA 배수 미확인)과 비교한다 (ISG p.56–57). 2배로도 안이면 ✅, 아니면 ⚠."""
+    def mast(t, f=None, thrust=None):
+        m = by_label(Matcher(catalog).match(req(mast_torque_nm=t, mast_thrust_kn=f, seating_thrust_kn=thrust)), "MA02 0.75kW 19rpm")
+        return [c.status for c in m.checks if c.name == "MAST"]
+    assert mast(800.0) == [Status.OK]                                                   # 390 × 2 = 780 ≤ 800
+    assert mast(500.0) == [Status.CHECK]                                                # 정격 390 ≤ 500이어도 stall 585–780 > 500
+    assert mast(800.0, 100.0, thrust=10.0) == [Status.OK, Status.OK]                    # 추력 10 kN × 780 ÷ 100 = 78 ≤ 100
+    assert mast(800.0, 50.0, thrust=10.0) == [Status.OK, Status.CHECK]                  # 58.5–78 > 50 kN
+
+
+def test_pcu_check_uses_engine_modulating_rating() -> None:
+    """PCU 점검은 엔진의 모듈레이팅 정격(액추에이터 50%를 기어로 올린 값)을 쓴다 — 기어 조합 정격의 절반이 아니다."""
+    r = part()                                                                          # 1000 N·m, Isolating
+    m = by_label(Matcher(Catalog(WORM)).match(r), "MA01 0.4kW 19rpm / SBWG-01-1SM")
+    assert m.values["CbRatedModulatingTorque"] == pytest.approx(69 * 27.8)              # min(138 × 50%, 71.8) × MA
+    final = Configurator(Catalog(WORM), PriceBook(PRICES)).final(m, r, {"PCU"})
+    assert not any("PCU" in p for p in final.problems)                                  # 1918 ≥ 1000 (전에는 1996 × 50% = 998로 막았다)
+
+
+def test_match_torque_only_turns_flange_and_bore_into_warnings() -> None:
+    """Match torque only면 작동시간 · 출력 플랜지 · 커플링 치수는 경고만 한다 (RQM p.98)."""
+    r = part(coupling_dimension_mm=70.0)
+    r = Requirement(r.line, r.settings.with_(output_flange="F10", match_torque_only=True))
+    m = by_label(Matcher(Catalog(WORM)).match(r), "MA01 0.4kW 19rpm / SBWG-01-1SM")
+    relaxed = [c for c in m.checks if c.name in ("Adaption", "Coupling dimension")]
+    assert len(relaxed) == 2 and all(c.status is Status.CHECK for c in relaxed) and m.status.selectable
+
+
+def test_open_source_conflict_on_used_value_is_check() -> None:
+    """엔진이 쓴 값에 열린 출처 충돌이 있으면 ⚠. 행 키 패턴은 원본 점검(checks.py)과 같은 규칙으로 맞춘다."""
+    tables = {**WORM, "Conflicts": [
+        {"sheet": "Gearboxes", "row_key": "SBWG-01-*", "column": "ratio", "value_a": 88, "source_a": "A", "value_b": 86,
+         "source_b": "B", "status": "open"},
+        {"sheet": "Gearboxes", "row_key": "SBWG-01-1SM", "column": "weight_kg", "status": "open"},    # 계산에 안 쓰는 열
+        {"sheet": "Gearboxes", "row_key": "SBWG-01-1SM", "column": "mech_advantage", "status": "decided"}]}
+    m = by_label(Matcher(Catalog(tables)).match(part()), "MA01 0.4kW 19rpm / SBWG-01-1SM")
+    found = [c for c in m.checks if c.name == "Source conflict"]
+    assert len(found) == 1 and "ratio" in found[0].message and found[0].status is Status.CHECK
+
+
 def test_range_without_values_is_reported_not_guessed() -> None:
     """MS처럼 계열 행만 있고 크기 · 속도 값이 없는 계열을 고르면 후보 없이 이유를 알린다 (사용자 결정 2026-12-02)."""
     tables = {**TABLES, "ActuatorRanges": TABLES["ActuatorRanges"] + [
