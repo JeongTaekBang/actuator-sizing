@@ -2,20 +2,19 @@
 ~$*.xls*
 *.tmp
 
-# Excel workbooks: legacy and generated files are ignored.
-# Templates and test fixtures are tracked on purpose.
+# Excel workbooks are ignored except the source-of-truth workbooks, templates and test fixtures.
 *.xlsm
 *.xlsx
+!master/*.xlsx
 !templates/*.xlsx
 !tests/fixtures/*.xlsx
 
-# Generated output (results, quotations, gap reports). Anchored to the root so the
-# sizing/output/ package (result sheet code) stays tracked.
+# Generated output (datasheets, reports) and backups of master workbooks
 /output/
-generated_*/
+master/_backup/
 
-# Local settings (data file paths on this PC)
-config/user_settings.py
+# NiceGUI local storage
+.nicegui/
 
 # Python
 __pycache__/

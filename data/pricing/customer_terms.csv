@@ -1,2 +1,0 @@
-﻿customer,multiplier,source,note
-*,1.25,사용자 결정 2026-11-24 (docs/DESIGN.md 사용자와 정한 것),기본 배수. 고객별 배수는 줄을 더한다. 회사명은 (주)·주식회사·㈜·공백을 빼고 맞춘다

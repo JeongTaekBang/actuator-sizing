@@ -1,8 +1,0 @@
-﻿model,flange,pcd_mm,tap,stem_key_max_mm,stem_screw_max_mm,base_max_torque_nm,max_thrust_kn,source,note
-MA01,F10,102,4-M10,30,40,138,67,GECK-Ver.A p.7 베이스 & 부싱 사양,"stem_key_max = Non-Thrust 최대 사이즈(Key), stem_screw_max = Thrust 최대 사이즈(Screw)"
-MA02,F14,140,4-M16,46,58,415,125,GECK-Ver.A p.7 베이스 & 부싱 사양,
-MA03,F16,165,4-M20,56,67,833,160,GECK-Ver.A p.7 베이스 & 부싱 사양,
-MA04,F25,254,8-M16,95,110,1750,265,GECK-Ver.A p.7 베이스 & 부싱 사양,MA04는 플랜지가 둘이다. 최대 토크 1750 N·m를 넘으면 F30
-MA04,F30,298,8-M20,95,110,3920,395,GECK-Ver.A p.7 베이스 & 부싱 사양,
-MA05,F35,356,8-M30,135,158,7840,670,GECK-Ver.A p.7 베이스 & 부싱 사양,
-MA06,F40,406,8-M36,145,170,15680,1050,GECK-Ver.A p.7 베이스 & 부싱 사양,

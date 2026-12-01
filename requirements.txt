@@ -1,10 +1,8 @@
 # conda env: actuator-sizing (Python 3.13)
-# 2026-11-24 시험 통과: xlwings to_pdf(한글 경로), st.data_editor + pandas 3
+# 2026-12-01 연기 시험 통과: NiceGUI 4.1.0 — 한글 경로, 실서버(127.0.0.1:8510), ui.aggrid, 내려받기, user_simulation
+nicegui==4.1.0
 openpyxl==3.1.5
-pandas==3.0.1
-xlwings==0.37.12
-pywin32==311
-streamlit==1.67.0
 
 # dev
 pytest==9.0.2
+anyio==4.16.0  # 화면 시험(user_simulation)을 anyio pytest 플러그인으로 돌린다. nicegui 의존성으로 함께 깔린다

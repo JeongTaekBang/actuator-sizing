@@ -1,7 +1,0 @@
-{
- "customer": "(벤치마크) part-turn 정답 사례",
- "subject": "part_turn_golden.csv",
- "quote_ref": "벤치마크",
- "hz": 60,
- "pt_sf": 1.3
-}

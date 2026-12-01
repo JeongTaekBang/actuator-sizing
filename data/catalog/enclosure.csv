@@ -1,6 +1,0 @@
-﻿group,codes,ip_std,ip_options,ex_std,ex_option,ex_option_code,ambient_min_c,ambient_max_c,low_temp_options,modulating_torque_factor,duty,rotation,source,note
-NA,NA006|NA009|NA015|NA019|NA028|NA038|NA050|NA060|NA080|NA100|NA120|NA150|NA200|NA250|NA300|NA350,IP67,IP68,,Ex d IIC T4,EXP,-20,70,-40|-60,0.5,S4 % 제원 표,90±5 (EXT 옵션 120·135·180·270·300),GECK-Ver.A p.18 표준 사양·옵션 사양; modulating 0.5는 볼트 Noah NA.md (브로셔 Standard specifications),EXP는 S2 15분 정격. 저온 -40은 ICO 옵션에만 있다
-SA003,SA003,IP67,,,,,-20,70,,,S2 15분,90±5,GECK-Ver.A p.14 SA003 표준 사양,
-SA,SA005|SA005L|SA009S|SA009L,IP67,,,,,-20,70,,,S2 15분,90±5 (광회전각 270까지),GECK-Ver.A p.14 SA005·005L·009·009L 표준 사양,SA005L·SA009L은 PCU·CPT·SCP·LCU 옵션(p.14)
-SA-X,SA005X|SA009X,IP67,IP68,Ex d IIB T6 Gb,,,-20,70,,,S2 15분,90±5 (광회전각 270까지),GECK-Ver.A p.15 SA05X·SA09X 표준·옵션 사양,주위온도는 KCs 인증서 범위(-20~+55)와 다르다 → conflicts.csv
-MA,MA01|MA02|MA03|MA04|MA05|MA06,IP68,,,Ex d IIC T4,EXP,-20,70,,0.5,S2 30분,,GECK-Ver.A p.6 표준 사양·옵션 사양; modulating 0.5는 p.6 토크 테이블 주석,EXP는 S2 15분 정격. MA 옵션 가격은 ICO에 없다

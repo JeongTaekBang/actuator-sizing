@@ -1,29 +1,47 @@
 # CLAUDE.md — actuator-sizing
 
-NOAH 전동 액추에이터(part-turn NA·SA·SR, multi-turn MA·MS + 삼보 기어박스)를 사이징하고, 선정을 검증하고, 국내 견적서를 만드는 Python 도구다. 설계 원문은 `docs/DESIGN.md`이고, 구현이 달라지면 그 문서도 같이 고친다. 대화는 한국어로 한다.
+NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-V, 웜 SBWG)를 Rotork Sizing & Selection(SST)과
+같은 방식으로 사이징·구성하고 SST 양식 데이터시트를 내는 Python 도구다. NOAH의 다른 제품(NA·SR 등)은 SST를 쓴다.
+화면 흐름은 AX2009 RQM 사이징 툴(Inside Sales Guide Appendix 4)을 따른다. 설계 원문은 `docs/DESIGN.md`이고,
+구현이 달라지면 그 문서도 같이 고친다. 대화는 한국어로 한다.
+
+## SST에 맞춘다
+- 요구(`Requirement`) 필드 이름은 SST 요구 속성(`a_*`)을 따른다(seating_torque, seating_safety_factor, included_safety_factor,
+  stroke_time_tolerance_min/max, number_of_turns, min_number_of_starts_per_hour, requires_gearbox …).
+- 구성 모델은 SST Data Admin 카드와 같다: Actuator · Gearbox · Manual handwheel · Options · Combinations · Exclusions. 가격은 따로 둔다.
+- 결과 한 줄은 조합(액추에이터 [+ 기어박스])이다. 조합 값은 SST `Cb*` 이름을 쓴다(CbRatedTorque, CbRatedThrust,
+  CbMaxStartsPerHour, CbWeight, CbRankPrice). 순위는 순위 가격 오름차순, 같으면 동순위("=n").
+- 결과 용어: Matching result, % of Seating(= 정격 ÷ 밸브 요구 × 100), Stroke time, Resultant thrust, Warnings.
+- 밸브 입력과 데이터시트는 SST Batch Table 양식(58열)이다.
+- SST에서 확인한 동작은 `docs/sst.md`에 적는다. 확인하지 못한 것은 "확인필요"로 둔다.
 
 ## 층 — 바뀌는 이유가 다르면 파일도 다르다
-
 | 층 | 위치 | 규칙 |
 |---|---|---|
-| ① 입력 | 밸브 데이터 엑셀 (빈 양식 `templates/valve_input.xlsx`, Part-turn·Multi-turn 시트) + 앱 프로젝트 파일(JSON, `%LOCALAPPDATA%\actuator-sizing\projects`) | 엑셀은 가져오기만 하고 다시 쓰지 않는다(2026-12-01 사용자 결정). 일반 설정·줄 편집·고른 모델·단가는 프로젝트 파일에 있다. 결과 워크북은 새 파일로 내보낸다 |
-| ② 모델 정보 테이블 | `data/catalog/*.csv` | 카탈로그·제조사 문서 값만 채운다. 모르는 값은 빈 칸 |
-| ③ 가격 테이블 | `data/pricing/` | ICO는 스냅샷(원본 해시·날짜)으로만 쓴다 |
-| ④ 판단 | `sizing/domain/`, `sizing/engine.py` | 순수 코드. openpyxl·xlwings·sqlite3·pandas를 import하지 않는다(테스트가 막는다) |
-| ⑤ 출력 | `sizing/output/`, `templates/` | 내용 객체와 엑셀 렌더러를 나눈다 |
-| ⑥ 화면 | `app/` (Streamlit) | `SizingSession`만 부른다. 판단·가격 계산을 넣지 않는다 |
+| ① 입력 | SST Batch 엑셀 + 프로젝트 JSON(`%LOCALAPPDATA%\actuator-sizing\projects`) | 입력 엑셀은 가져오기만 한다 |
+| ② 구성 모델 | `master/configuration.xlsx` (시트 = SST 카드 + 참조 표 · Sources · Conflicts) | NOAH·삼보 원문서 값만 채운다. 모르는 값은 빈 칸 |
+| ③ 가격 | `master/prices.xlsx` | 가격표 이름·날짜·원본을 적는다 |
+| ④ 판단 | `sizing/domain/` | 순수 코드. openpyxl·pandas·nicegui를 import하지 않는다(시험이 막는다) |
+| ⑤ 출력 | `sizing/output/` | 내용 객체와 엑셀 렌더러를 나눈다 |
+| ⑥ 화면 | `app/` (NiceGUI, 진입점 `main.py`) | `sizing.service`만 부른다. 판단·가격 계산을 넣지 않는다 |
 
 ## 데이터 규칙 (틀린 사양 한 줄이 견적 오류가 된다)
 - **빈 칸 = 미확인, `N/A` = 해당 없음, `0` = 실제 0.** 셋을 섞지 않는다. 빈 칸을 0이나 추정값으로 바꾸지 않는다.
-- CSV는 UTF-8 BOM이다. 읽을 때 `dtype=str, keep_default_na=False, na_values=[""]`로 읽는다. 그래야 NOAH `NA` 계열 코드와 `N/A`가 빈 값이 되지 않는다. 형 변환은 `data/catalog/_schema.csv`를 따른다.
-- 출처는 칸 단위다. 열 묶음마다 `*_source` 열을 두고, 문서끼리 다르면 `conflicts.csv`에 적는다.
+- 원본 엑셀은 1행 열 키, 2행 설명·단위, 3행부터 값이다. 숫자는 숫자 칸에 쓴다. 시트·열·형·허용값은 `sizing/master/schema.py` 한 곳에 정의한다.
+- 출처는 칸 단위다. 열 묶음마다 `*_source`(Sources id + 쪽)를 두고, 문서끼리 다르면 Conflicts에 적는다.
 - 주문 실적에서 얻은 단서는 값 칸에 넣지 않고 `note`에만 적는다.
-- kgf 환산은 9.8이다(NOAH 양식과 같다). 상수는 `sizing/domain/quantity.py` 한 곳에만 둔다.
-- 계산은 손으로 하지 않고 코드로 한다.
+- PDF·스캔본은 두 번(직접 + 서브에이전트) 옮겨 적고, 다른 칸은 쪽 이미지로 정한다.
+- kgf 환산은 9.8이다. 상수는 `sizing/domain/units.py` 한 곳에만 둔다.
+- 계산은 손으로 하지 않고 코드로 한다. 조합 값(Cb*)도 엔진이 계산하고 표에 저장하지 않는다.
 
 ## 판단 규칙의 근거
-사이징 규칙은 볼트 `C:\rotork-work`의 노트와 Inside Sales Guide 추출본이 근거다. 클래스·함수 docstring에 노트 이름이나 쪽수를 적는다. 근거가 확인되지 않은 규칙은 `confidence="확인필요"`로 두고, 그 규칙으로 낸 판정은 "충족"이 아니라 "확인필요"가 된다.
-- 주로 보는 노트: `3_Resources/제품/기어박스.md`, `Noah NA.md`, `Noah SA.md`, `Noah SR.md`, `Noah MA.md`, `전동 액추에이터.md`, `Noah ICO 가격표와 옵션.md`, `2_Areas/업무프로세스/견적.md`, `사양 검토.md`, `Templates/T-제품.md`
+- Inside Sales Guide(PUB000-120-00, 볼트 `3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md`) 쪽수,
+  NOAH·삼보 원문서 쪽수, `docs/sst.md`를 클래스·함수 docstring에 적는다.
+- 근거가 확인되지 않은 규칙은 `confidence="확인필요"`로 두고, 그 규칙으로 낸 판정은 "충족"이 아니라 "확인필요"가 된다.
+- 주로 보는 노트: `3_Resources/제품/Noah MA.md`, `Noah MS.md`, `기어박스.md`, `전동 액추에이터.md`, `2_Areas/업무프로세스/견적.md`, `사양 검토.md`
+
+## 참조하지 않는 것
+- 2.5단계 코드·표·시험·문서(git 태그 `v2.5`)와 옛 Excel·VBA. 근거로도 대조로도 쓰지 않는다.
 
 ## 쓰기 범위
 - 이 폴더(`actuatorSizing`) 안에서만 쓴다.
@@ -31,15 +49,13 @@ NOAH 전동 액추에이터(part-turn NA·SA·SR, multi-turn MA·MS + 삼보 기
 
 ## 환경
 - Python: `C:\Users\Jeongtaek.Bang\AppData\Local\miniconda3\envs\actuator-sizing\python.exe` (conda가 PATH에 없다). 한글 출력은 `-X utf8`.
-- 테스트: `python -m pytest`. Excel이 필요한 테스트는 `@pytest.mark.excel`이고 기본 실행에서 건너뛴다(`-m excel`로 돌린다).
+- 화면: NiceGUI. `run_app.bat`(= `python -X utf8 main.py`) → http://localhost:8510 (127.0.0.1에만 연다).
+- 테스트: `python -m pytest`. 화면 시험은 NiceGUI `user_simulation`(anyio)으로 브라우저 없이 돈다. Excel이 필요한 시험은 `@pytest.mark.excel`이고 기본 실행에서 건너뛴다(`-m excel`로 돌린다).
 - PDF 추출(pymupdf·pdfplumber)은 env `rotork-work`로 돌린다. 이 도구의 실행 의존성에 넣지 않는다.
 - 패키지를 더할 때는 사용자 승인을 받고 `requirements.txt`에 버전을 고정한다.
 
 ## Git
 - 커밋은 단계마다 한다. 메시지는 `feat:`, `fix:`, `docs:`, `data:`, `chore:` 형식이고 끝에 세션이 지정한 Co-Authored-By 줄을 붙인다.
 - 이 저장소에는 git 사용자 설정이 없다. 커밋할 때 직전 커밋의 작성자를 `-c user.name=… -c user.email=…`로 넘긴다.
-- 저장소는 private이다(2026-11-24 확인). 가격·고객 배수·실견적 fixture를 커밋하기 전에 `https://api.github.com/repos/JeongTaekBang/actuator-sizing`가 로그인 없이 404인지 다시 확인한다.
+- 저장소는 private이다(2026-11-24 확인). 가격·고객 배수·실견적 자료를 커밋하기 전에 `https://api.github.com/repos/JeongTaekBang/actuator-sizing`가 로그인 없이 404인지 다시 확인한다.
 - push는 사용자가 한다.
-
-## legacy/
-옛 Excel·VBA v3.0이다. 입력 열과 메시지 문구의 참고로만 본다. 물리 오류(part-turn 밸브에 NA·SA + 기어박스, `legacy/vba/modSizing.bas:486`)와 지어낸 값(가격, 플랜지)은 옮기지 않는다.

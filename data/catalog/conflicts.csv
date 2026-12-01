@@ -1,5 +1,0 @@
-﻿table,key,column,value_a,source_a,value_b,source_b,decide_by,status,note
-actuator_na,NA150|NA200|NA250|NA300,flange_std|flange_alt,F12 / F14 또는 F16,NA 브로셔 PUB195-001 p.7 (볼트 Noah NA.md 플랜지·스템 최대치),F16 (A) / F14 (B),NOAH 카탈로그 base 볼트 구멍 표 (볼트 Noah NA.md Base 볼트 구멍),NOAH 기술,open,표에는 브로셔(더 새 문서) 값을 넣었다. 볼트 노트: 확인할 때까지 NA150 이상은 발주 전에 플랜지와 볼트 나사를 NOAH에 묻는다
-actuator_ma_base,MA01|MA02|MA03|MA04|MA05|MA06,base_max_torque_nm,"138 / 415 / 833 / 1750·3920 / 7840 / 15680",GECK-Ver.A p.7 베이스 & 부싱 사양,"Rev G 최대 토크가 더 크다 (예: MA01 180, MA02 540, MA03 1175 N·m)",NOAH MA TORQUE TABLE 2024.08.19 Rev G,NOAH 기술,open,카탈로그 표는 토크 상향(Rev G) 이전 값으로 보인다(추정). 사이징은 Rev G를 쓰고 base_max_torque는 판정에 쓰지 않는다. MA04 플랜지(F25·F30) 고르는 데만 참고
-actuator_ma,*,max_torque_nm,GECK-Ver.A p.6 토크 테이블 (예: MA01 0.2 kW 88 N·m),GECK-Ver.A p.6,Rev G (예: MA01 0.2 kW 75 N·m),NOAH MA TORQUE TABLE 2024.08.19 Rev G,NOAH 기술,open,Rev G가 더 새 문서이고 견적(양식-2 NOAH 25-2633)에 쓰였다. 표에는 Rev G를 넣었다. Rev G가 현행인지 NOAH에 확인한다
-enclosure,SA-X,ambient_max_c,70,GECK-Ver.A p.15 SA05X·SA09X 표준 사양,55,KCs 안전인증서 20-KA2BO-0618X (볼트 Noah SA.md KCs 인증 범위),NOAH 기술,open,방폭 인증 범위는 -20 ~ +55 °C. 방폭 요구가 있으면 인증서 범위를 따라야 한다
