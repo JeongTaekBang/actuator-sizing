@@ -101,7 +101,7 @@ flowchart TB
 | 베벨 | min(min(액추에이터, 기어 최대 입력) × MA, 기어 최대 출력) | turns × 비 ÷ rpm × 60 | 추력 ≤ 기어 최대 추력, 스템 ≤ TW(나사) 또는 KEY | ISG p.81 · 84–85 |
 | 웜 | 위와 같다 | Turns to close × 각도/90 ÷ rpm × 60, 최소 5초 | 스템 ≤ 보어 | ISG p.61 · 80–81 |
 
-- **점검(RQM Warnings):** Low torque · Low thrust · Resultant thrust · Stroke time · Coupling dimension · Adaption(플랜지 · 조합) · Gearbox(입력 한도) · Power supply · Enclosure · MAST · Starts.
+- **점검(RQM Warnings):** Low torque · Low thrust · Resultant thrust · Stroke time · Coupling dimension · Adaption(플랜지 · 조합) · Gearbox(입력 한도) · Power supply(옵션 전원 → 필요 옵션) · Enclosure · MAST(stall 1.5–2배와 비교) · Starts · Source conflict(열린 출처 충돌).
 - **판정:** ✅ 충족 · ⚠ 확인필요(빈 칸 · 출처 충돌 · 미확인 규칙) · ❓ 입력 부족 · ❌ 불가 · ⬜ 평가 불가(필수 값이 빈 칸)
 - **확인필요로 두는 것:** 근거가 없는 규칙이나 빈 칸으로 낸 판정은 "충족"이 아니라 "확인필요"다. 예: 지금은 Combinations가 비어 있어 기어 조합이 모두 ⚠다.
 - **구성 · 가격** (`configuration.py` · `pricing.py`)
@@ -144,7 +144,7 @@ actuatorSizing/
 ├─ main.py · run_app.bat          화면 진입점 (http://localhost:8510)
 ├─ docs/
 │  ├─ MAP.md                      ← 이 지도
-│  ├─ DESIGN.md                   설계 원문 · 단계마다 정한 것 · 확인할 것 22
+│  ├─ DESIGN.md                   설계 원문 · 단계마다 정한 것 · 리뷰 반영 · 확인할 것 26
 │  ├─ sst.md · rqm.md             SST · AX2009 RQM에서 확인한 것
 │  └─ requests/                   NOAH · 삼보 확인 요청 초안
 ├─ master/                        ②③ 원본 엑셀 + sources/ 옮겨 적은 기록
@@ -163,23 +163,25 @@ actuatorSizing/
 ├─ app/                           ⑥ shell.py + step_data · settings · valves · results · configure · datasheet
 ├─ tools/                         원본에 값 옮기기 · 인수 시험 자료 뽑기 · 회신 양식
 │  ├─ build_ma_master · build_worm_master · build_bevel_master · build_ms_master · build_prices
-│  ├─ sambo.py · master_rows.py   삼보 공통 · 자기 행만 바꾸기
+│  ├─ sambo.py · master_rows.py   삼보 공통 · 자기 행만 바꾸기 · 손 값 지키기
 │  ├─ extract_form2 · sjv · sabiya_fixture   인수 시험 자료 (원본은 읽기만)
 │  └─ make_master_templates · make_request_forms
-└─ tests/                         시험 142개 (아래)
+└─ tests/                         시험 173개 (아래)
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 142개 통과)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 173개 통과)
 
 | 시험 | 지키는 것 |
 |---|---|
 | `test_structure.py` | 층 규칙: domain은 순수, app은 service만 부른다, kgf 9.8은 units.py 한 곳 |
-| `test_schema.py` · `test_master_io.py` | 시트 정의, 빈 칸 · N/A · 0, 키 중복, 변경 기록, 원자적 쓰기, 열 끼우기, 자기 행만 바꾸기 |
-| `test_master_checks.py` | 무결성 점검: 끊긴 참조는 오류 · 불러오기 막힘, 가격 참조 · 값 규칙 · 출처 · Conflicts는 경고, 채울 곳별 빈 칸, 지금 원본은 오류 0 |
-| `test_domain.py` | 규칙마다 작은 예: 토크 · 시간 · 추력 · 모듈레이팅 · 전원 · 웜 · 베벨 · 직결 우선 · 줄별 지정 · 값 없는 계열 |
-| `test_service.py` | 0→5단계 끝까지: 게이트(직결) · 웜 · 베벨 · 데이터시트 칸 · 프로젝트 저장 · 다시 열기 |
+| `test_schema.py` · `test_master_io.py` | 시트 정의, 빈 칸 · N/A · 0, 키 중복, 변경 기록, 원자적 쓰기(실패해도 임시 파일 없음), 열 끼우기, 자기 행만 바꾸기 · 손 값 지키기 |
+| `test_master_checks.py` | 무결성 점검: 끊긴 참조는 오류 · 불러오기 막힘(가격 파일이 깨져도), 불러오기는 둘 다 아니면 하나도 안 적음, 가격 참조 · 값 규칙 · 출처 · Conflicts는 경고, 채울 곳별 빈 칸 |
+| `test_domain.py` | 규칙마다 작은 예: 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원(HV600) · 웜 · 베벨 · 직결 우선 · 줄별 지정 · MAST(stall) · 베이스 한도 ⚠ · PCU · Match torque only · 출처 충돌 · Included % |
+| `test_batch.py` | Batch 가져오기: % 서식 SF, 못 읽는 숫자 · 병합 칸 · Line ID 중복은 2단계를 막는다 |
+| `test_project.py` | 프로젝트 파일: 같은 이름도 덮어쓰지 않음, 연 파일에 다시 씀, 깨진 파일은 건너뛰고 알림 |
+| `test_service.py` | 0→5단계 끝까지: 게이트(직결) · 웜 · 베벨 · 데이터시트 칸 · 필요 옵션 순위 가격 · 계산 중 변경 · 프로젝트 저장 · 다시 열기 |
 | `test_app.py` | 화면(NiceGUI user_simulation) |
 | `test_form2.py` | 인수: NOAH 견적서 양식-2 72대 → 63대 같음, 다른 9대는 이유와 함께 고정 |
 | `test_sjv.py` | 인수: 에스제이브이 버터플라이 15대(웜) → 3대 같음, 나머지 이유 고정 |
@@ -225,7 +227,7 @@ flowchart LR
 | 영역 | 기능 | 상태 | 비고 · 다음 |
 |---|---|---|---|
 | 원본 | 읽기 · 점검 · 불러온 기록 · 칸 단위 변경 기록 · 자동 ✓ | ✅ | `sizing/master/` |
-| 원본 | 원문서 → 원본 옮기기 도구 (MA · 웜 · 베벨 · MS 틀 · 가격) | ✅ | 자기 행만 바꾼다 |
+| 원본 | 원문서 → 원본 옮기기 도구 (MA · 웜 · 베벨 · MS 틀 · 가격) | ✅ | 자기 행만 바꾸고 손 값을 지킨다 (2026-12-02) |
 | 원본 | 무결성 점검 (시트 사이 참조 · 값 규칙 · 채울 곳별 빈 칸) | ✅ | 2026-12-02. 끊긴 참조는 불러오기를 막는다 |
 | 원본 | 0단계 카드별 엑셀 내보내기 · 가져오기 (SST Data Admin) | ○ | 설계만 있다. NOAH · 삼보 회신을 넣을 때 쓰면 좋다 |
 | 입력 | SST Batch 가져오기(단위 칸) · 빈 양식 | ✅ | |
@@ -233,14 +235,16 @@ flowchart LR
 | 판단 | MA 직결 · MA + 웜 · MA + 베벨, 거르기 · 점검 · 계산 근거 · 순위 | ✅ | |
 | 판단 | 직결 우선 + 줄별 Requires gearbox | ✅ | 2026-12-02 결정 |
 | 판단 | 기어 조합 짝 (Combinations) | ⏳ | NOAH(C-1) · 삼보 회신 → 기어 조합의 ⚠가 풀린다 |
-| 판단 | 베이스 토크 한도의 뜻 (MA01 138 N·m 등) | ⏳ | NOAH(A-1). 이전 판 최대 토크일 가능성이 크다 |
+| 판단 | 베이스 토크 한도의 뜻 (MA01 138 N·m 등) | ⏳ | NOAH(A-1). 이전 판 최대 토크일 가능성이 크다. 그때까지 이 한도로만 모자라면 ⚠ |
+| 판단 | MAST (stall과 비교) | ◐ | MA stall 배수 대기(DESIGN 26번). 2배로도 MAST 안이면 ✅, 아니면 ⚠ |
+| 판단 | 리뷰 반영 1 · 2순위 16건 (2026-12-02) | ✅ | 작은 버그 · 놓친 것은 ○ — DESIGN "리뷰 반영" |
 | 판단 | starts/hour · Limited turns · Output speed · Stroke length | ⏳ / ○ | MA starts 값이 없어 ⚠만 낸다 |
 | 판단 | 핸들 회전수 · 림풀 · stall torque | ⏳ | 핸들 지름 등 값이 없다. 데이터시트 칸이 비어 있다 |
 | 판단 | MS 계열 | ⏳ | 틀만 있다. NOAH 토크표(E-1 · E-2)를 받으면 값을 넣고 인수 시험을 한다 |
 | 판단 | Linear (MA Linear kit) | ✗ | 지금 범위 밖 |
 | 판단 | 계산 속도 | ◐ | 줄당 0.03–0.2초. 근거 문구를 필요할 때만 만들면 빨라진다 |
 | 구성 | 옵션 가능 여부 · 막힘 이유 · 핸들 · 모든 줄에 · 최종 품명 · 원가 · 제안가 | ✅ | Exclusions 표는 비어 있다 |
-| 가격 | 가격 BACK DATA(2024-02-15), 기어 × 1.2, 고객 배수 1.25 | ◐ | 원가 / 판매가 기준과 빈 가격 18건은 NOAH 영업에 물었다 |
+| 가격 | 가격 BACK DATA(2024-02-15), 기어 × 1.2, 고객 배수 1.25, 순위 가격에 필요 옵션 | ◐ | 원가 / 판매가 기준과 빈 가격 18건은 NOAH 영업에 물었다. EXP · HV600 가격 없음(DESIGN 25번) |
 | 출력 | SST Table 58열 + 내부 구성 · 가격 시트 | ✅ | |
 | 출력 | 견적서 (6단계) | ○ | 상업 조건을 확인한 뒤 |
 | 그 밖 | 명령줄 `size.py batch.xlsx --out …` | ○ | DESIGN "검증" 절에만 있다 |
