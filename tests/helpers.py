@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 
 from sizing.domain.checks import CheckContext
@@ -51,6 +52,21 @@ def mt_tag(torque_kgm, *, valve="GATE", thrust_kgf=None, lift_mm=None, pitch_mm=
 
 def context(catalog, tag: ValveTag, actuator, policy=POLICY_UNSPECIFIED, hz: int = 60) -> CheckContext:
     return CheckContext(tag, DirectDrive(actuator), policy, hz, catalog, tag.req.power)
+
+
+def fixture_settings(name: str) -> dict:
+    """밸브 엑셀 fixture 옆의 일반 설정 JSON (part_turn_project.xlsx → part_turn_settings.json). 없으면 빈 dict."""
+    p = FIX / (Path(name).stem.replace("_project", "").replace("_valves", "") + "_settings.json")
+    return json.loads(p.read_text(encoding="utf-8-sig")) if p.exists() else {}
+
+
+def load_fixture(name: str):
+    """밸브 엑셀 fixture를 가져오기와 같은 길로 읽는다: 엑셀 줄 + (옛 워크북이면) Project 시트 + 옆의 설정 JSON."""
+    from sizing.project_parse import default_settings, load_project
+    from sizing.repository import ValveWorkbook
+    imp = ValveWorkbook.read(FIX / name)
+    settings = {**default_settings(), **imp.settings, **fixture_settings(name)}
+    return load_project(settings, imp.records, imp.decisions)
 
 
 # ---------------------------------------------------------------- 시험용 판매 DB (noah_data.db so_domestic의 일부 열)

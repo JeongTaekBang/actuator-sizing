@@ -1,7 +1,8 @@
-"""탭 2 결과 — 판정 개수, 태그 표, 태그 상세(점검 행·계산 근거·독립 검증·탈락 이유), 대안 고르기.
+"""탭 3 사이징 결과 — 판정 개수, 태그 표, 태그 상세(점검 행·계산 근거·독립 검증·탈락 이유), 대안 고르기.
 
 대안을 고르면 세션이 그 태그만 다시 고르고 독립 검증을 다시 돌린다. 불가 후보도 고를 수 있다(판정 ❌, 검증 불충족).
-태그 표의 행을 누르거나 태그 selectbox로 상세를 연다(selectbox는 자동 조작·키보드용 길이다).
+고른 모델은 프로젝트 파일에 남는다. 태그 표의 행을 누르거나 태그 selectbox로 상세를 연다(selectbox는 자동 조작·
+키보드용 길이다).
 """
 from __future__ import annotations
 
@@ -16,11 +17,13 @@ SHOW = ["Tag No", "판정", "Model", "Motor Power (kW)", "RPM", "Operating Time 
 
 
 def render(sess) -> None:
-    if not sess.has_workbook:
-        st.info("**1 입력** 탭에서 워크북을 연다.")
+    if not sess.has_project:
+        st.info("**2 밸브 입력** 탭에서 엑셀을 가져오거나 사이드바에서 프로젝트를 연다.")
         return
+    for line in sess.settings_summary():
+        (st.warning if line.startswith("[") else st.caption)(line)
     if sess.stale:
-        st.warning("결과가 없거나 입력이 바뀌었다 — 사이드바 [사이징 실행]을 누른다. 그 전에는 고르기를 할 수 없다.")
+        st.warning("결과가 없거나 입력·설정이 바뀌었다 — 사이드바 [사이징 실행]을 누른다. 그 전에는 고르기를 할 수 없다.")
     if not sess.selections:
         return
     st.markdown("**판정** " + " · ".join(f"{s} {n}" for s, n in sess.status_counts()))

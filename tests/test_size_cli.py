@@ -1,4 +1,5 @@
-"""명령줄 끝까지 — 워크북을 읽어 결과 시트를 쓰고, 입력 시트는 건드리지 않는다."""
+"""명령줄 끝까지 — 밸브 데이터 엑셀(또는 프로젝트 파일)을 읽어 결과 워크북을 새 파일로 쓰고, 엑셀은 건드리지 않는다."""
+import json
 import shutil
 
 import openpyxl
@@ -7,15 +8,9 @@ import pytest
 from size import main
 from sizing import workbook_schema as W
 from sizing.output.result_sheets import BANNER, PRICE_BANNER
+from sizing.service import SizingSession
 from tests.benchmark.bench import run_part_turn
-from tests.helpers import FIX
-
-INPUT_SHEETS = (W.SHEET_PROJECT, W.SHEET_MT, W.SHEET_PT)
-
-
-def _values(path, sheets):
-    wb = openpyxl.load_workbook(path)
-    return {s: [[c.value for c in row] for row in wb[s].iter_rows()] for s in sheets}
+from tests.helpers import FIX, fixture_settings
 
 
 def _selection(path) -> dict[str, dict]:
@@ -30,39 +25,63 @@ def _selection(path) -> dict[str, dict]:
     return out
 
 
+def _args(tmp_path, name, out, **settings_over):
+    src = tmp_path / name
+    shutil.copy(FIX / name, src)
+    args = [str(src), "--out", str(out)]
+    settings = {**fixture_settings(name), **settings_over}
+    if settings:
+        sp = tmp_path / f"{src.stem}_settings.json"
+        sp.write_text(json.dumps(settings, ensure_ascii=False), encoding="utf-8")
+        args += ["--settings", str(sp)]
+    return src, args
+
+
 @pytest.fixture(params=["part_turn_project.xlsx", "ma72_project.xlsx"])
 def run(request, tmp_path, capsys):
-    src = tmp_path / request.param
-    shutil.copy(FIX / request.param, src)
     out = tmp_path / "result.xlsx"
-    code = main([str(src), "--out", str(out)])
+    src, args = _args(tmp_path, request.param, out)
+    code = main(args)
     return src, out, code, capsys.readouterr().out
 
 
-def test_cli_writes_result_sheets_and_keeps_inputs(run):
+def test_cli_writes_a_new_result_workbook_and_keeps_the_excel(run):
     src, out, code, stdout = run
     assert code == 0, stdout
     wb = openpyxl.load_workbook(out)
-    assert all(wb.sheetnames.count(s) == 1 for s in W.RESULT_SHEETS)
+    assert wb.sheetnames == list(W.RESULT_SHEETS)
     assert wb["선정"]["A1"].value == BANNER and wb["검증"]["A1"].value == BANNER
-    assert _values(out, INPUT_SHEETS) == _values(src, INPUT_SHEETS)
+    assert src.read_bytes() == (FIX / src.name).read_bytes()          # 엑셀은 읽기만 한다
     sel = _selection(out)
     assert all(r["독립 검증"] in (None, "", "통과", "통과(미확인 있음)") for r in sel.values())
 
 
-def test_rerun_in_place_replaces_result_sheets(run):
-    src, out, code, _ = run
-    assert main([str(out)]) == 0
-    wb = openpyxl.load_workbook(out)
-    assert [s for s in wb.sheetnames if s in W.RESULT_SHEETS] == list(W.RESULT_SHEETS)
+def test_default_out_is_next_to_the_input(tmp_path, capsys):
+    src = tmp_path / "ma72.xlsx"
+    shutil.copy(FIX / "ma72_project.xlsx", src)
+    assert main([str(src)]) == 0
+    assert (tmp_path / "ma72_result.xlsx").exists()
+
+
+def test_project_file_input(tmp_path, capsys):
+    s = SizingSession.for_screen(tmp_path / "home")
+    s.import_path(FIX / "part_turn_project.xlsx")
+    s.set_settings(fixture_settings("part_turn_project.xlsx"))
+    out = tmp_path / "from_json.xlsx"
+    assert main([str(s.path), "--out", str(out)]) == 0
+    assert len(_selection(out)) == 10
+
+
+def test_missing_input_is_an_error(tmp_path, capsys):
+    assert main([str(tmp_path / "없음.xlsx")]) == 1
+    assert "파일이 없다" in capsys.readouterr().out
 
 
 def test_part_turn_cli_matches_benchmark(tmp_path, capsys):
-    # 같은 입력으로 명령줄(워크북) 결과와 벤치마크(메모리 경로) 결과가 같다 (docs/DESIGN.md 끝까지 돌려 보기)
-    src = tmp_path / "pt.xlsx"
-    shutil.copy(FIX / "part_turn_project.xlsx", src)
+    # 같은 입력으로 명령줄(엑셀) 결과와 벤치마크(메모리 경로) 결과가 같다 (docs/DESIGN.md 끝까지 돌려 보기)
     out = tmp_path / "pt_result.xlsx"
-    assert main([str(src), "--out", str(out)]) == 0
+    _src, args = _args(tmp_path, "part_turn_project.xlsx", out)
+    assert main(args) == 0
     sel = _selection(out)
     for case in run_part_turn():
         got = sel[case.case]["Model"] or "NONE"
@@ -73,15 +92,11 @@ def test_part_turn_cli_matches_benchmark(tmp_path, capsys):
         sel["Flomatic 20in 110V (P/N 450000200)"]["문제·확인 사항"]
 
 
-def test_project_tolerance_flows_to_engine_and_verifier(tmp_path, capsys):
-    # Project 시트의 Part-turn 부족 허용오차 1% → NA350(0.1% 부족)을 ⚠로 받고, 독립 검증도 같은 값으로 통과
-    wb = openpyxl.load_workbook(FIX / "part_turn_project.xlsx")
-    ws = wb[W.SHEET_PROJECT]
-    row = next(r for r in ws.iter_rows(min_row=2) if r[0].value == "Part-turn 부족 허용오차 (%)")
-    row[1].value = 1
-    src, out = tmp_path / "pt_tol1.xlsx", tmp_path / "pt_tol1_result.xlsx"
-    wb.save(src)
-    assert main([str(src), "--out", str(out)]) == 0
+def test_settings_tolerance_flows_to_engine_and_verifier(tmp_path, capsys):
+    # 일반 설정의 Part-turn 부족 허용오차 1% → NA350(0.1% 부족)을 ⚠로 받고, 독립 검증도 같은 값으로 통과
+    out = tmp_path / "pt_tol1_result.xlsx"
+    _src, args = _args(tmp_path, "part_turn_project.xlsx", out, pt_shortfall_tol=1)
+    assert main(args) == 0
     sel = _selection(out)
     r20 = sel["Flomatic 20in 110V (P/N 450000200)"]
     assert (r20["Model"], r20["판정"]) == ("NA350", "⚠ 확인필요")
@@ -90,10 +105,9 @@ def test_project_tolerance_flows_to_engine_and_verifier(tmp_path, capsys):
 
 
 def test_ma72_cli_has_every_tag_and_setting_column(tmp_path, capsys):
-    src = tmp_path / "ma72.xlsx"
-    shutil.copy(FIX / "ma72_project.xlsx", src)
     out = tmp_path / "ma72_result.xlsx"
-    assert main([str(src), "--out", str(out)]) == 0
+    _src, args = _args(tmp_path, "ma72_project.xlsx", out)
+    assert main(args) == 0
     sel = _selection(out)
     assert len(sel) == 72
     row14 = sel["10LBA01-AA101"]
@@ -122,10 +136,9 @@ def test_price_sheet(run):
 
 
 def test_part_turn_price_lines(tmp_path, capsys):
-    src = tmp_path / "pt.xlsx"
-    shutil.copy(FIX / "part_turn_project.xlsx", src)
     out = tmp_path / "pt_result.xlsx"
-    assert main([str(src), "--out", str(out)]) == 0
+    _src, args = _args(tmp_path, "part_turn_project.xlsx", out)
+    assert main(args) == 0
     _ws, _h, body = _price(out)
     na038 = next(l for l in body if l["Model"] == "NA038")
     assert na038["ICO 원가 (KRW)"] > 0 and na038["배수"] == 1.25
@@ -135,10 +148,9 @@ def test_part_turn_price_lines(tmp_path, capsys):
 
 
 def test_ma72_has_no_proposal_until_noah_sales_replies(tmp_path, capsys):
-    src = tmp_path / "ma72.xlsx"
-    shutil.copy(FIX / "ma72_project.xlsx", src)
     out = tmp_path / "ma72_result.xlsx"
-    assert main([str(src), "--out", str(out)]) == 0
+    _src, args = _args(tmp_path, "ma72_project.xlsx", out)
+    assert main(args) == 0
     *lines, total = _price(out)[2]
     assert len(lines) == 72 and all(l["제안가 (KRW)"] is None for l in lines)
     assert all("NOAH 영업 요청 중" in l["확인 사항"] for l in lines)

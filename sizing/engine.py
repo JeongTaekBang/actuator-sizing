@@ -77,9 +77,10 @@ class SizingEngine:
     checks: tuple[Check, ...] = DEFAULT_CHECKS
     ranking: RankingPolicy = field(default_factory=RankingPolicy)
 
-    def candidates(self, tag: ValveTag, hz: int) -> list[Drive]:
+    def candidates(self, tag: ValveTag, hz: int, families: frozenset[str] | None = None) -> list[Drive]:
+        """후보 Drive. part-turn은 일반 설정에서 고른 계열만(AX 'Actuator selection'), multi-turn은 그 Hz의 MA 행."""
         if tag.motion is Motion.PART_TURN:
-            return [DirectDrive(a) for a in self.catalog.part_turn]
+            return [DirectDrive(a) for a in self.catalog.part_turn if families is None or a.family in families]
         return [DirectDrive(a) for a in self.catalog.multi_turn if a.hz == hz]
 
     def evaluate(self, ctx: CheckContext) -> Candidate:
@@ -110,7 +111,7 @@ class SizingEngine:
         hz = (power.hz if power and power.hz else None) or project.hz
         policy = project.policy_for(tag.motion)
         cands = [self.evaluate(CheckContext(tag, d, policy, hz, self.catalog, power))
-                 for d in self.candidates(tag, hz)]
+                 for d in self.candidates(tag, hz, project.pt_families)]
         need = self.needed_features(tag)
         ok = sorted((c for c in cands if c.status.selectable), key=lambda c: self.ranking.key(c, need))
         rejected = tuple(c for c in cands if c.status is Status.FAIL)

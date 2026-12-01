@@ -25,21 +25,24 @@ data/sources/    원자료 메모와 카탈로그 경로
 sizing/          도메인·엔진·저장소·출력·서비스(SizingSession)
 app/             화면 (Streamlit, SizingSession만 부른다)
 tests/           시험(pytest), 벤치마크(tests/benchmark), 고정 데이터(tests/fixtures)
-templates/       입력 양식
+templates/       밸브 데이터 입력 양식 (valve_input.xlsx)
 tools/           표·양식·고정 데이터를 만드는 도구
 legacy/          옛 VBA 도구
 ```
 
 ## 실행
 화면: `run_app.bat`을 두 번 누른다 → http://localhost:8510 (회사 PC 안에서만, 창을 닫으면 멈춘다).
-연 워크북은 `%LOCALAPPDATA%\actuator-sizing\autosave\`의 사본에서 고치고, 원본은 [원래 파일에 저장]에서만 바뀐다.
+흐름은 AX(RQM) 전동 사이징 툴과 같다: **1 일반 설정**(전원·IP·방폭·계열·SF) → **2 밸브 입력**(엑셀 가져오기) →
+사이드바 [사이징 실행] → **3 사이징 결과**(근거·대안) → **4 가격**. 엑셀은 읽기만 하고, 프로젝트는
+`%LOCALAPPDATA%\actuator-sizing\projects\`에 자동 저장된다(사이드바에서 열기·내려받기·올리기).
 
 ```powershell
 $py = "$env:LOCALAPPDATA\miniconda3\envs\actuator-sizing\python.exe"
 & $py -X utf8 -m pytest                       # 시험 (Excel이 필요한 시험은 -m excel)
-& $py -X utf8 size.py <프로젝트 워크북.xlsx> [--out 결과.xlsx]
+& $py -X utf8 size.py <밸브 데이터.xlsx | 프로젝트.json> [--settings 설정.json] [--out 결과.xlsx]
 & $py -X utf8 -m tests.benchmark.bench        # → output/benchmark/report.md
 & $py -X utf8 gaps.py                         # → output/catalog_status_YYMMDD.xlsx
 ```
 
-빈 입력 양식은 `templates/project_input.xlsx`다. 고치려면 `sizing/workbook_schema.py`를 바꾸고 `tools/make_input_template.py`를 다시 돌린다.
+빈 입력 양식은 `templates/valve_input.xlsx`다(Part-turn·Multi-turn 시트, 필수 열만). 고치려면 `sizing/workbook_schema.py`를
+바꾸고 `tools/make_input_template.py`를 다시 돌린다.

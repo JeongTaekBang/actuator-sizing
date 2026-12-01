@@ -6,7 +6,7 @@ NOAH 전동 액추에이터(part-turn NA·SA·SR, multi-turn MA·MS + 삼보 기
 
 | 층 | 위치 | 규칙 |
 |---|---|---|
-| ① 입력 | 사용자의 프로젝트 워크북 (빈 양식 `templates/project_input.xlsx`) | 도구는 입력 시트와 결정 열만 읽는다. 결과 시트는 매번 새로 쓰고 다시 읽지 않는다 |
+| ① 입력 | 밸브 데이터 엑셀 (빈 양식 `templates/valve_input.xlsx`, Part-turn·Multi-turn 시트) + 앱 프로젝트 파일(JSON, `%LOCALAPPDATA%\actuator-sizing\projects`) | 엑셀은 가져오기만 하고 다시 쓰지 않는다(2026-12-01 사용자 결정). 일반 설정·줄 편집·고른 모델·단가는 프로젝트 파일에 있다. 결과 워크북은 새 파일로 내보낸다 |
 | ② 모델 정보 테이블 | `data/catalog/*.csv` | 카탈로그·제조사 문서 값만 채운다. 모르는 값은 빈 칸 |
 | ③ 가격 테이블 | `data/pricing/` | ICO는 스냅샷(원본 해시·날짜)으로만 쓴다 |
 | ④ 판단 | `sizing/domain/`, `sizing/engine.py` | 순수 코드. openpyxl·xlwings·sqlite3·pandas를 import하지 않는다(테스트가 막는다) |

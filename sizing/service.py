@@ -1,18 +1,16 @@
 """응용 서비스 — 화면과 명령줄이 함께 쓰는 입구 (SizingSession).
 
-불러오기 → 사이징 → 독립 검증 → 가격 제안 → 결과 시트 저장. 판단은 엔진·도메인이 하고, 여기서는 순서만 잇는다.
-
-화면이 고치는 것(입력 칸, 사이징 상수, 결정 열)은 '연 순간의 원본 바이트 + 입력 칸 격자 + 바뀐 칸(patch)'으로 든다.
-- 편집은 격자를 고치고 다시 해석한다. 자기가 쓴 파일을 다시 읽지 않는다(openpyxl로 저장하면 수식 칸의 계산값이 사라진다).
-- 쓰기는 언제나 원본 바이트 + patch (+ 결과 시트)다. 명령줄은 patch가 0개라 입력 시트를 건드리지 않는다.
-- 화면은 사본에서 작업한다(2026-11-30 사용자 결정). 연 워크북을 자동 저장 폴더에 복사하고, 바뀔 때마다 그 사본에
-  입력·결정을 쓴다. 원본은 save_to_source()를 불러야 바뀐다.
-파일 형식(openpyxl·sqlite3)은 저장소(repository.py)만 안다. 이 모듈은 그것들을 import하지 않는다.
+엑셀은 밸브 데이터를 들여오는 데만 쓴다(2026-12-01 사용자 결정). 프로젝트(일반 설정·밸브 줄·줄마다 고른 해법과
+최종 단가)는 앱 프로젝트 파일(JSON, repository.ProjectStore)에 있고 바뀔 때마다 자동 저장한다. 결과는 저장하지
+않는다 — 같은 모델 표·설정·줄이면 같은 결과가 나온다(열 때 다시 돈다).
+흐름은 AX(RQM) 전동 사이징 툴과 같다: 일반 설정 → 엑셀 가져오기 → 밸브 줄 고치기 → 사이징 실행 → 결과·대안
+→ 가격 → 결과 워크북 내보내기. 데이터시트·견적서는 다음 단계다.
+판단은 엔진·도메인이, 해석은 project_parse가, 파일 형식은 저장소·출력이 한다. 여기서는 순서만 잇는다.
 """
 from __future__ import annotations
 
+import copy
 import datetime as dt
-import json
 import math
 import os
 import re
@@ -23,29 +21,29 @@ from typing import Any, Mapping, Sequence
 
 from . import workbook_schema as W
 from .domain.pricing import PriceProposal, PriceSummary, SalesHistory, config_text, terms_for
-from .domain.project import Motion, ValveTag, motion_for
+from .domain.project import ValveTag
 from .domain.status import Status
 from .domain.verifier import VerifyResult, verify
 from .engine import Selection, SizingEngine
 from .output import catalog_status
 from .output.content import (PRICE_COLUMNS, SELECTION_COLUMNS, PriceSheet, ResultRow, nearest_rejected, price_values,
                              problems, selection_values, summary_text, verify_text)
-from .output.result_sheets import write_results
-from .repository import (ROOT, CatalogRepository, HistoryRepository, InputGrid, LoadedProject, ProjectWorkbook,
-                         SourceChanged, WorkbookLocked, WorkbookWriter, read_grid, sha256_file)
+from .output.result_sheets import results_workbook_bytes
+from .project_parse import LineRecord, LoadedProject, default_settings, load_project, parse_settings
+from .repository import (PROJECT_FORMAT, PROJECT_VERSION, ROOT, CatalogRepository, HistoryRepository, InputError,
+                         ProjectFileError, ProjectStore, ValveWorkbook, WorkbookLocked, write_file_atomic)
 
-AUTOSAVE_ENV = "ACTUATOR_SIZING_AUTOSAVE_DIR"
-TEMPLATE = ROOT / "templates" / "project_input.xlsx"
+TEMPLATE = ROOT / "templates" / "valve_input.xlsx"
 
-__all__ = ["SizingSession", "SessionError", "NoWorkbook", "StaleResults", "WorkbookLocked", "SourceChanged",
-           "policy_dict", "verifier_input", "tag_id", "autosave_root"]
+__all__ = ["SizingSession", "SessionError", "NoProject", "StaleResults", "WorkbookLocked", "policy_dict",
+           "verifier_input", "tag_id"]
 
 
 class SessionError(Exception):
     """화면에 그대로 보이는 한국어 문장."""
 
 
-class NoWorkbook(SessionError):
+class NoProject(SessionError):
     pass
 
 
@@ -77,17 +75,8 @@ def verifier_input(tag: ValveTag, hz: int) -> dict:
 
 
 def tag_id(tag: ValveTag) -> str:
-    """태그 열쇠: 시트 + 행 (ASCII — 화면 위젯 key에 그대로 쓴다). 예: pt-5, mt-14."""
+    """태그 열쇠: 시트 + 행 (ASCII — 화면 위젯 key에 그대로 쓴다). 예: pt-5, mt-14. 프로젝트 파일의 줄 열쇠와 같다."""
     return f"{'mt' if tag.sheet == W.SHEET_MT else 'pt'}-{tag.line}"
-
-
-def autosave_root() -> Path:
-    """화면 자동 저장 폴더: %LOCALAPPDATA%\\actuator-sizing\\autosave (OneDrive 동기화 잠금을 피한다, docs/DESIGN.md)."""
-    env = os.environ.get(AUTOSAVE_ENV)
-    if env:
-        return Path(env)
-    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-    return Path(base) / "actuator-sizing" / "autosave"
 
 
 def clean_path(text) -> Path:
@@ -96,7 +85,26 @@ def clean_path(text) -> Path:
     return Path(os.path.expanduser(os.path.expandvars(s)))
 
 
-# ---------------------------------------------------------------- 입력 칸 글자 ↔ 값
+def _now() -> str:
+    return dt.datetime.now().isoformat(timespec="seconds")
+
+
+def _safe(name: str) -> str:
+    return re.sub(r'[\\/:*?"<>|]', "_", " ".join(str(name or "").split()))[:40] or "project"
+
+
+def new_state(name: str) -> dict:
+    """빈 프로젝트 (일반 설정은 기본값)."""
+    now = _now()
+    return {"format": PROJECT_FORMAT, "version": PROJECT_VERSION, "name": name, "created": now, "updated": now,
+            "source": None, "settings": default_settings(), "lines": [], "decisions": {}}
+
+
+def _records(state: dict) -> list[LineRecord]:
+    return [LineRecord(l["kind"], int(l["row"]), dict(l["values"])) for l in state["lines"]]
+
+
+# ---------------------------------------------------------------- 칸 글자 ↔ 값
 def cell_text(v) -> str | None:
     """칸 값 → 편집기 글자. 정수인 실수는 '100'으로 보인다."""
     if v is None:
@@ -126,7 +134,7 @@ def _is_number(v) -> bool:
 
 
 def typed_value(key: str, v, original=None):
-    """편집기 글자 → 칸에 쓸 값. 숫자 열·원래 숫자였던 칸은 숫자로, 나머지는 글자 그대로. 빈 글자·NaN은 빈 칸."""
+    """편집기 글자 → 칸 값. 숫자 열·원래 숫자였던 칸은 숫자로, 나머지는 글자 그대로. 빈 글자·NaN은 빈 칸."""
     if v is None:
         return None
     if isinstance(v, float) and math.isnan(v):
@@ -177,39 +185,64 @@ def price_value(v) -> int | None:
     return int(f)
 
 
-def constant_value(key: str, v):
-    """사이징 상수 칸 값: 프리셋은 글자, 나머지는 숫자(빈 값 = 빈 칸). 숫자로 읽히지 않으면 SessionError."""
+def setting_value(key: str, v):
+    """일반 설정 칸 값: 글자·프리셋은 글자, 숫자는 숫자(빈 값 = 빈 칸), 계열은 'NA, SA' 글자."""
+    kind = W.SETTINGS_KIND[key]
+    label = W.SETTINGS_LABEL[key]
     if v is None or (isinstance(v, float) and math.isnan(v)):
+        if kind == "families":
+            raise SessionError(f"{label}: 하나 이상 고른다")
         return None
-    if key.endswith("_preset"):
-        return str(v).strip() or None
-    if _is_number(v):
-        return v
-    s = str(v).strip()
-    if s == "":
-        return None
-    n = _number(s)
-    if n is None:
-        label = next(l for l, k, _d, _h in W.PROJECT_FIELDS if k == key)
-        raise SessionError(f"{label}: '{s}'는 숫자가 아니다")
-    return n
+    if kind == "families":
+        words = [str(x) for x in v] if isinstance(v, (list, tuple, set, frozenset)) else str(v).replace(";", ",").split(",")
+        words = [" ".join(w.split()).upper() for w in words if str(w).strip()]
+        if not words:
+            raise SessionError(f"{label}: 하나 이상 고른다")
+        return ", ".join(dict.fromkeys(words))
+    if kind == "number":
+        if _is_number(v):
+            return v
+        s = str(v).strip()
+        if s == "":
+            return None
+        n = _number(s)
+        if n is None:
+            raise SessionError(f"{label}: '{s}'는 숫자가 아니다")
+        return n
+    s = " ".join(str(v).split())
+    return s or None
+
+
+def _pol_text(p) -> str:
+    sf = f"SF {p.sf:g}" if p.sf else "SF 미지정"
+    parts = [sf]
+    if p.torque_margin:
+        parts.append(f"토크 마진 {p.torque_margin:.0%}")
+    if p.setting_step:
+        parts.append(f"설정 단위 {p.setting_step:.0%}")
+    if p.op_time_margin:
+        parts.append(f"작동시간 여유 {p.op_time_margin:.0%}")
+    if p.min_design_kgm:
+        parts.append(f"설계 토크 최소 {p.min_design_kgm:g} kg·m")
+    if p.shortfall_tol:
+        parts.append(f"부족 허용오차 {p.shortfall_tol * 100:g}%")
+    rule = f"기준 = 토크 × {p.sf_value:g}" + (f" ÷ {1 - p.torque_margin:g}" if p.torque_margin else "")
+    return f"{p.name} ({' · '.join(parts)}) → {rule}"
 
 
 # ---------------------------------------------------------------- 화면에 주는 묶음
 @dataclass(frozen=True)
 class InputRow:
-    line: int
+    line: int                        # 줄 열쇠 (가져온 엑셀의 행 번호)
     values: dict[str, str | None]    # 머리글 → 글자
-    motion: str                      # part-turn | multi-turn | ❓
-    wrong_sheet: bool
-    issues: tuple[str, ...]
+    issues: tuple[str, ...]          # 그 줄의 [오류]·[확인]
 
 
 @dataclass(frozen=True)
 class InputTable:
-    sheet: str
+    kind: str                        # PT | MT
     revision: int
-    columns: list[str]               # 편집 열 머리글 (결정 열 제외)
+    columns: list[str]               # 편집 열 머리글
     rows: list[InputRow]
 
 
@@ -259,25 +292,21 @@ class CatalogView:
 # ======================================================================
 @dataclass
 class SizingSession:
-    path: Path | None = None                 # 작업 파일 (명령줄: 워크북 그대로, 화면: 자동 저장 사본)
     repo: CatalogRepository = field(default_factory=CatalogRepository)
     history: HistoryRepository = field(default_factory=HistoryRepository)
-    autosave_dir: Path | None = None         # None이면 자동 저장하지 않는다 (명령줄)
-    source: Path | None = None               # 화면: 경로로 연 원본 (save_to_source 대상)
+    store: ProjectStore | None = None        # None이면 자동 저장하지 않는다 (명령줄)
+    state: dict | None = None                # 프로젝트 (JSON과 같은 모양)
+    path: Path | None = None                 # 프로젝트 파일
     loaded: LoadedProject | None = None
     selections: list[Selection] = field(default_factory=list)
     verifications: dict[int, VerifyResult] = field(default_factory=dict)
 
+    KINDS = ("PT", "MT")                     # 밸브 입력 하위 탭 순서
+    DEPARTMENTS = tuple(catalog_status.DEPTS)
+
     def __post_init__(self):
-        self.path = Path(self.path) if self.path else None
         self._lock = threading.RLock()
-        self._base: bytes | None = None          # 작업 파일을 연 순간의 바이트
-        self._path_sha = ""                      # 작업 파일의 지금 sha256 (우리가 마지막으로 읽거나 쓴 것)
-        self._source_sha = ""                    # 원본을 연 순간(또는 마지막으로 저장한)의 sha256
-        self._grid: InputGrid | None = None
-        self._baseline: InputGrid | None = None
-        self._patches: dict = {}
-        self._revision = {W.SHEET_PROJECT: 0, W.SHEET_MT: 0, W.SHEET_PT: 0, "results": 0}
+        self._revision = {"settings": 0, "PT": 0, "MT": 0, "results": 0}
         self._tables: dict[str, InputTable] = {}
         self._stale = True
         self._engine: SizingEngine | None = None
@@ -289,120 +318,290 @@ class SizingSession:
         self._proposals: list[PriceProposal] = []
         self._index: dict[str, int] = {}
         self._catalog_status = None
-        self.autosaved_at = ""
-        self.autosave_error = ""
-        self.source_name = self.path.name if self.path else ""
-
-    SHEETS = (W.SHEET_PT, W.SHEET_MT)        # 입력 시트 (화면 하위 탭 순서)
-    DEPARTMENTS = tuple(catalog_status.DEPTS)
+        self.saved_at = ""
+        self.save_error = ""
 
     @classmethod
-    def for_screen(cls, autosave_dir: Path | None = None, **kw) -> "SizingSession":
-        return cls(autosave_dir=Path(autosave_dir) if autosave_dir else autosave_root(), **kw)
+    def for_screen(cls, home: Path | None = None, **kw) -> "SizingSession":
+        """화면용: 프로젝트를 앱 폴더(home/projects, 기본 %LOCALAPPDATA%\\actuator-sizing\\projects)에 자동 저장한다."""
+        return cls(store=ProjectStore(Path(home) / "projects" if home else None), **kw)
 
-    @staticmethod
-    def constant_fields() -> list[dict]:
-        """사이드바 상수 폼의 칸: key, label, help, choices(프리셋이면). 순서는 Project 시트와 같다."""
-        presets = {"mt_preset": W.PRESETS_MT, "pt_preset": W.PRESETS_PT}
-        return [{"key": key, "label": label, "help": help_, "choices": presets.get(key)}
-                for label, key, _d, help_ in W.PROJECT_FIELDS if key in W.CONSTANT_KEYS]
-
-    # ------------------------------------------------------------------ 열기
+    # ------------------------------------------------------------------ 프로젝트
     @property
-    def has_workbook(self) -> bool:
-        return self.loaded is not None
+    def has_project(self) -> bool:
+        return self.state is not None
 
-    def load(self) -> LoadedProject:
-        """작업 파일을 읽는다. 바뀐 칸과 결과는 비운다."""
+    def _need_project(self) -> None:
+        if self.state is None:
+            raise NoProject("열린 프로젝트가 없다 — 엑셀을 가져오거나 프로젝트를 연다")
+
+    def _adopt(self, state: dict, path: Path | None) -> None:
+        self.state, self.path = state, path
+        self._reparse()
+        self._stale = True
+        self.selections, self.verifications, self._proposals, self._index = [], {}, [], {}
+        self._tables = {}
+        self.saved_at, self.save_error = "", ""
+        for k in self._revision:
+            self._revision[k] += 1
+
+    def _reparse(self) -> None:
+        self.loaded = load_project(self.state["settings"], _records(self.state), self.state["decisions"])
+
+    def _save(self) -> None:
+        self.state["updated"] = _now()
+        if not (self.store and self.path):
+            return
+        try:
+            self.store.save(self.state, self.path)
+            self.saved_at = dt.datetime.now().strftime("%H:%M:%S")
+            self.save_error = ""
+        except (OSError, WorkbookLocked) as e:
+            self.save_error = str(e)
+
+    def _commit(self, what: str) -> None:
+        self._revision[what] += 1
+        self._save()
+
+    def new_project(self, name: str = "") -> Path | None:
         with self._lock:
-            if self.path is None:
-                raise NoWorkbook("열린 워크북이 없다")
-            data = self.path.read_bytes()
-            self._base = data
-            self._path_sha = _sha(data)
-            if not self._source_sha:
-                self._source_sha = self._path_sha
-            self._grid = read_grid(data)
-            self._baseline = self._grid.copy()
-            self._patches = {}
-            self._tables = {}
-            self.loaded = ProjectWorkbook.parse(self._grid)
-            self.selections, self.verifications, self._proposals, self._index = [], {}, [], {}
-            self._stale = True
-            for k in self._revision:
-                self._revision[k] += 1
-            return self.loaded
+            name = " ".join(str(name or "").split()) or "새 프로젝트"
+            self._adopt(new_state(name), self.store.new_path(name) if self.store else None)
+            self._save()
+            return self.path
 
-    def open(self, path) -> Path:
-        """로컬 경로의 워크북을 연다. 원본은 읽기만 하고, 자동 저장 폴더에 사본을 만들어 그 사본에서 작업한다."""
+    def import_excel(self, name: str, data: bytes) -> str:
+        """밸브 데이터 엑셀을 들여온다. 열린 프로젝트가 없으면 파일 이름으로 새 프로젝트를 만들고(옛 워크북이면 Project
+        시트 값을 일반 설정으로), 있으면 그 프로젝트의 밸브 줄을 바꾼다(일반 설정은 그대로). 엑셀에는 다시 쓰지 않는다."""
+        if Path(name).suffix.lower() != ".xlsx":
+            raise SessionError(f"{name}: .xlsx 엑셀만 가져온다 (빈 양식은 templates/valve_input.xlsx)")
+        try:
+            imp = ValveWorkbook.read(data, name)
+        except InputError as e:
+            raise SessionError(str(e)) from e
+        if not imp.records:
+            raise SessionError("\n".join(imp.errors) or f"{name}: 밸브 줄이 없다")
+        with self._lock:
+            fresh = self.state is None
+            state = new_state(Path(name).stem) if fresh else copy.deepcopy(self.state)
+            if fresh:
+                state["settings"].update(imp.settings)
+            state["lines"] = [{"kind": r.kind, "row": r.row, "values": dict(r.values)} for r in imp.records]
+            state["decisions"] = {k: dict(v) for k, v in imp.decisions.items()}
+            state["source"] = {"file": name, "sha256": imp.sha256, "imported": _now()}
+            path = (self.store.new_path(state["name"]) if self.store else None) if fresh else self.path
+            self._adopt(state, path)
+            self._save()
+        n = imp.counts()
+        msg = f"{name}: Part-turn {n['PT']}줄, Multi-turn {n['MT']}줄을 가져왔다"
+        if imp.settings and fresh:
+            msg += f" · 옛 Project 시트 {len(imp.settings)}칸을 일반 설정으로 읽었다"
+        elif imp.settings:
+            msg += " · 옛 Project 시트는 읽지 않았다(이 프로젝트의 일반 설정을 그대로 쓴다)"
+        if imp.errors:
+            msg += " · " + " / ".join(imp.errors)
+        if imp.ignored:
+            msg += f" · 읽지 않은 열 {len(imp.ignored)}개 ({', '.join(imp.ignored[:6])}{' …' if len(imp.ignored) > 6 else ''})"
+        return msg
+
+    def import_path(self, path) -> str:
+        """로컬 경로의 밸브 데이터 엑셀을 가져온다(읽기만 한다)."""
         p = clean_path(path)
         if not str(p).strip() or str(p) == ".":
-            raise SessionError("워크북 경로가 비었다")
+            raise SessionError("엑셀 경로가 비었다")
         if p.name.startswith("~$"):
-            raise SessionError(f"{p.name}은(는) 엑셀이 만든 잠금 파일이다. 원래 파일을 연다")
+            raise SessionError(f"{p.name}은(는) 엑셀이 만든 잠금 파일이다. 원래 파일을 고른다")
         if p.suffix.lower() != ".xlsx":
-            raise SessionError(f"{p.name}: .xlsx 워크북만 연다 (양식은 templates/project_input.xlsx)")
+            raise SessionError(f"{p.name}: .xlsx 엑셀만 가져온다 (빈 양식은 templates/valve_input.xlsx)")
         if not p.is_file():
             raise SessionError(f"파일이 없다: {p}")
-        data = p.read_bytes()
-        return self._open_copy(p.stem, data, source=p)
+        return self.import_excel(p.name, p.read_bytes())
 
-    def open_bytes(self, name: str, data: bytes) -> Path:
-        """업로드한 워크북을 연다. 원래 위치를 모르므로 결과는 [결과 워크북 받기]로 내려받는다."""
-        if Path(name).suffix.lower() != ".xlsx":
-            raise SessionError(f"{name}: .xlsx 워크북만 연다")
-        return self._open_copy(Path(name).stem, data, source=None, name=name)
-
-    def open_autosave(self, work: Path) -> Path:
-        """자동 저장 사본을 다시 연다(새로고침 뒤). 원본 경로는 사본 옆의 .json에서 읽는다."""
-        work = Path(work)
-        meta = _read_meta(work)
+    def open_project(self, path) -> Path:
+        """프로젝트 파일을 연다. 결과는 저장하지 않으므로 줄이 있으면 바로 다시 돌린다."""
+        p = clean_path(path)
+        try:
+            state = (self.store or ProjectStore()).load(p)
+        except (ProjectFileError, OSError) as e:
+            raise SessionError(str(e)) from e
         with self._lock:
-            self.path, self.source = work, (Path(meta["source"]) if meta.get("source") else None)
-            self._source_sha = meta.get("source_sha256", "")
-            self.source_name = meta.get("name", work.name)
-            self.load()
-        return work
+            self._adopt(state, p)
+        if state["lines"]:
+            self.run()
+        return p
 
-    def _open_copy(self, stem: str, data: bytes, source: Path | None, name: str | None = None) -> Path:
+    def open_project_bytes(self, name: str, data: bytes) -> Path | None:
+        """올린 프로젝트 파일을 연다. 앱 폴더에 사본을 만들어 그 사본에 자동 저장한다."""
+        try:
+            state = ProjectStore.loads(data, name)
+        except ProjectFileError as e:
+            raise SessionError(str(e)) from e
         with self._lock:
-            self.autosave_dir = self.autosave_dir or autosave_root()
-            self.autosave_dir.mkdir(parents=True, exist_ok=True)
-            stamp = dt.datetime.now().strftime("%y%m%d-%H%M%S")
-            safe = re.sub(r'[\\/:*?"<>|]', "_", stem)[:40] or "workbook"
-            work = self.autosave_dir / f"{safe}-{stamp}.xlsx"
-            n = 1
-            while work.exists():
-                n += 1
-                work = self.autosave_dir / f"{safe}-{stamp}-{n}.xlsx"
-            work.write_bytes(data)
-            meta = {"source": str(source) if source else None, "name": name or (source.name if source else work.name),
-                    "source_sha256": _sha(data), "opened_at": dt.datetime.now().isoformat(timespec="seconds")}
-            work.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
-            self.path, self.source, self._source_sha = work, source, meta["source_sha256"]
-            self.source_name = meta["name"]
-            self.autosaved_at, self.autosave_error = "", ""
-            self.load()
-            return work
+            path = self.store.new_path(state.get("name") or Path(name).stem) if self.store else None
+            self._adopt(state, path)
+            self._save()
+        if state["lines"]:
+            self.run()
+        return path
 
-    def recent_autosaves(self, n: int = 5) -> list[dict]:
-        """자동 저장 사본 (최근 순): {path, name, source, saved_at}."""
-        d = self.autosave_dir or autosave_root()
-        if not d.exists():
-            return []
-        files = sorted((p for p in d.glob("*.xlsx") if not p.name.startswith(".")),
-                       key=lambda p: p.stat().st_mtime, reverse=True)[:n]
+    def recent_projects(self, n: int = 8) -> list[dict]:
+        return self.store.recent(n) if self.store else []
+
+    def rename_project(self, name: str) -> str:
+        with self._lock:
+            self._need_project()
+            name = " ".join(str(name or "").split())
+            if not name:
+                raise SessionError("프로젝트 이름이 비었다")
+            self.state["name"] = name
+            self._save()
+            return name
+
+    def project_bytes(self) -> bytes:
+        self._need_project()
+        return ProjectStore.dumps(self.state)
+
+    def project_file_name(self) -> str:
+        return f"{_safe(self.state['name'] if self.state else 'project')}.json"
+
+    def project_info(self) -> dict:
+        self._need_project()
+        src = self.state.get("source") or {}
+        counts = {k: sum(1 for l in self.state["lines"] if l["kind"] == k) for k in self.KINDS}
+        return {"name": self.state["name"], "path": self.path, "saved_at": self.saved_at, "error": self.save_error,
+                "source": src.get("file"), "customer": self.state["settings"].get("customer") or "", "counts": counts}
+
+    # ------------------------------------------------------------------ 일반 설정 (AX General)
+    @staticmethod
+    def settings_fields(group: str) -> list[dict]:
+        """일반 설정 묶음의 칸: key, label, kind, help, choices(프리셋·계열), labels(계열 이름)."""
+        spec = {k: (label, kind, help_) for k, label, kind, _d, help_ in W.SETTINGS_FIELDS}
         out = []
-        for p in files:
-            meta = _read_meta(p)
-            out.append({"path": p, "name": meta.get("name", p.name), "source": meta.get("source"),
-                        "saved_at": dt.datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M")})
+        for key in W.SETTINGS_GROUPS[group]:
+            label, kind, help_ = spec[key]
+            choices = W.PRESETS_MT if kind == "preset" else (list(W.PT_FAMILIES) if kind == "families" else None)
+            out.append({"key": key, "label": label, "kind": kind, "help": help_, "choices": choices,
+                        "labels": dict(W.PT_FAMILIES) if kind == "families" else None})
         return out
+
+    def settings_values(self) -> dict:
+        self._need_project()
+        return {k: self.state["settings"].get(k, W.SETTINGS_DEFAULT[k]) for k in W.SETTINGS_KEYS}
+
+    def set_settings(self, values: Mapping[str, Any]) -> int:
+        """일반 설정을 바꾼다. 다시 해석해 새 [오류]가 나면 아무것도 바꾸지 않는다. 바꾼 칸 수를 준다."""
+        with self._lock:
+            self._need_project()
+            cur = self.state["settings"]
+            new = dict(cur)
+            changed = 0
+            for key, v in values.items():
+                if key not in W.SETTINGS_KIND:
+                    raise SessionError(f"일반 설정에 '{key}' 칸이 없다")
+                tv = setting_value(key, v)
+                if not _same(cur.get(key, W.SETTINGS_DEFAULT[key]), tv):
+                    new[key] = tv
+                    changed += 1
+            if not changed:
+                return 0
+            before = parse_settings(cur)[1]
+            fresh = [e for e in parse_settings(new)[1] if e not in before]
+            if fresh:
+                raise SessionError("\n".join(fresh))
+            self.state["settings"] = new
+            self._reparse()
+            self._stale = True
+            self._commit("settings")
+            return changed
+
+    def settings_summary(self) -> list[str]:
+        """지금 설정을 말로: 공통 한 줄, Part-turn 한 줄, Multi-turn 한 줄."""
+        self._need_project()
+        st, errs, warns = parse_settings(self.state["settings"])
+        fams = " · ".join(label for code, label in W.PT_FAMILIES.items() if code in st.pt_families)
+        ex = f"방폭 {st.ex.raw}" if st.ex.required else "비방폭"
+        amb = ""
+        if st.ambient[0] is not None or st.ambient[1] is not None:
+            amb = f" · 주위온도 {'' if st.ambient[0] is None else f'{st.ambient[0]:g}'}~" \
+                  f"{'' if st.ambient[1] is None else f'{st.ambient[1]:g}'}°C"
+        lines = [f"공통: {st.power or '전원 미입력'} · {st.hz} Hz · {st.ip or 'IP 미입력'} · {ex}{amb}",
+                 f"Part-turn 계열: {fams} — {_pol_text(st.policy_part)}",
+                 f"Multi-turn 계열: MA 직결 — {_pol_text(st.policy_multi)}"]
+        return lines + errs + warns
+
+    # ------------------------------------------------------------------ 밸브 줄 (AX Valve input / Actuator details)
+    def _columns(self, kind: str) -> list[tuple[str, str]]:
+        """편집기 열: 빈 양식 열 + 구성 열 + 줄에 값이 있는 선택 열 (workbook_schema 순서)."""
+        present = {k for l in self.state["lines"] if l["kind"] == kind for k in l["values"]}
+        show = set(W.TEMPLATE[kind]) | set(W.CONFIG_KEYS) | present
+        return [(h, k) for h, k in W.COLUMNS[kind] if k in show]
+
+    def lines_table(self, kind: str) -> InputTable:
+        self._need_project()
+        rev = self._revision[kind]
+        cached = self._tables.get(kind)
+        if cached and cached.revision == rev:
+            return cached
+        cols = self._columns(kind)
+        sheet = W.SHEET_OF_KIND[kind]
+        rows = []
+        for l in sorted((l for l in self.state["lines"] if l["kind"] == kind), key=lambda l: l["row"]):
+            rows.append(InputRow(l["row"], {h: cell_text(l["values"].get(k)) for h, k in cols},
+                                 tuple(self.loaded.issues_for(sheet, l["row"]))))
+        table = InputTable(kind, rev, [h for h, _k in cols], rows)
+        self._tables[kind] = table
+        return table
+
+    def apply_line_edits(self, kind: str, revision: int, edited_rows: Mapping | None = None,
+                         added_rows: Sequence[Mapping] = (), deleted_rows: Sequence[int] = ()) -> int:
+        """화면 편집기 상태(바꾼 칸·더한 줄·지운 줄)를 프로젝트 줄에 반영한다. 반영한 칸 수를 준다. 결과는 낡음이 된다."""
+        with self._lock:
+            self._need_project()
+            table = self._tables.get(kind)
+            if table is None or revision != self._revision[kind] or table.revision != revision:
+                raise SessionError("편집기가 낡았다 — 다시 그린 표에서 고친다")
+            key_of = {h: k for h, k in W.COLUMNS[kind]}
+            lines = {l["row"]: l for l in self.state["lines"] if l["kind"] == kind}
+            n = 0
+            for pos, ch in (edited_rows or {}).items():
+                vals = lines[table.rows[int(pos)].line]["values"]
+                for h, v in ch.items():
+                    if h not in table.columns:
+                        continue
+                    k = key_of[h]
+                    new = typed_value(k, v, vals.get(k))
+                    if _same(vals.get(k), new):
+                        continue
+                    if new is None:
+                        vals.pop(k, None)
+                    else:
+                        vals[k] = new
+                    n += 1
+            last = max(list(lines) + [1])
+            for row in added_rows:
+                vals = {key_of[h]: typed_value(key_of[h], v) for h, v in row.items() if h in table.columns}
+                vals = {k: v for k, v in vals.items() if v is not None}
+                if vals:
+                    last += 1
+                    self.state["lines"].append({"kind": kind, "row": last, "values": vals})
+                    n += len(vals)
+            deleted = {table.rows[int(pos)].line for pos in deleted_rows}
+            gone = deleted | {r for r, l in lines.items() if not l["values"]}     # 칸을 모두 지운 줄도 뺀다
+            if gone:
+                self.state["lines"] = [l for l in self.state["lines"] if not (l["kind"] == kind and l["row"] in gone)]
+                for r in gone:
+                    self.state["decisions"].pop(f"{kind.lower()}-{r}", None)
+                n += len(deleted)
+            if n:
+                self._reparse()
+                self._stale = True
+                self._commit(kind)
+            return n
 
     # ------------------------------------------------------------------ 실행
     @property
     def stale(self) -> bool:
-        """결과가 입력과 맞지 않는다 (아직 돌리지 않았거나, 돌린 뒤 입력이 바뀌었다)."""
+        """결과가 입력과 맞지 않는다 (아직 돌리지 않았거나, 돌린 뒤 입력·설정이 바뀌었다)."""
         return self._stale
 
     def revision(self, what: str) -> int:
@@ -419,8 +618,7 @@ class SizingSession:
 
     def run(self) -> list[Selection]:
         with self._lock:
-            if self.loaded is None:
-                self.load()
+            self._need_project()
             engine = self._ensure_engine()
             proj = self.loaded.project
             self.selections = engine.run(proj, self.loaded.power_for)
@@ -456,15 +654,13 @@ class SizingSession:
                              self._terms, hist, self.loaded.project.customer, t.decision.final_unit_price, priced)
 
     def errors_for(self, tag: ValveTag) -> list[str]:
-        key = f"{tag.sheet} {tag.line}행"
-        return [e for e in (self.loaded.errors if self.loaded else []) if key in e]
+        return self.loaded.issues_for(tag.sheet, tag.line) if self.loaded else []
 
-    # ------------------------------------------------------------------ 결과 (탭 2)
+    # ------------------------------------------------------------------ 결과 (탭 3)
     def _result_index(self, tid: str) -> int:
-        if self.loaded is None:
-            raise NoWorkbook("열린 워크북이 없다")
+        self._need_project()
         if self._stale:
-            raise StaleResults("입력이 바뀌어 결과가 낡았다 — 먼저 [사이징 실행]")
+            raise StaleResults("입력·설정이 바뀌어 결과가 낡았다 — 먼저 [사이징 실행]")
         if tid not in self._index:
             raise SessionError(f"태그 '{tid}'를 결과에서 찾지 못했다")
         return self._index[tid]
@@ -546,11 +742,11 @@ class SizingSession:
             else:
                 self.verifications[i] = v
             self._proposals[i] = self._propose(sel)
-            self._set_decision(new_tag, "selected", label)
+            self._set_decision(tid, "selected", label)
             self._commit("results")
             return sel
 
-    # ------------------------------------------------------------------ 가격 (탭 3)
+    # ------------------------------------------------------------------ 가격 (탭 4)
     def proposals(self) -> list[PriceProposal]:
         return list(self._proposals)
 
@@ -582,8 +778,7 @@ class SizingSession:
         customer = self.loaded.project.customer if self.loaded else ""
         terms = self._terms or terms_for(customer, self.repo.prices.customer_terms())
         lines.append(f"고객: {customer or '(빈 칸)'} → {terms}")
-        lines.append("제안가 = ICO 원가 × 배수, 원 단위 반올림(.5 올림). 최종 단가는 사용자가 정한다"
-                     "(입력 시트 [결정] Final Unit Price 열)")
+        lines.append("제안가 = ICO 원가 × 배수, 원 단위 반올림(.5 올림). 최종 단가는 사용자가 정한다(프로젝트 파일에 남는다)")
         lines.append(f"과거 판매가: {self._sales} — 같은 모델·같은 구성(그 모델에서 값이 붙는 옵션: 품명의 PCU·LCU·ALS·"
                      "EXP… 낱말, 부싱 제외)만 요약한다. 뜻을 모르는 접미(SA09X-DF, NA015-MA)·기어·밸브·부속·가공 줄은 "
                      "요약에서 빼고, 스페어·서비스 줄은 읽지 않는다")
@@ -608,14 +803,14 @@ class SizingSession:
     def set_prices(self, prices: Mapping[str, Any]) -> int:
         """여러 태그의 최종 단가를 한 번에 정한다. 하나라도 잘못이면 아무것도 바꾸지 않는다."""
         with self._lock:
-            checked = [(self._result_index(tid), price_value(v)) for tid, v in prices.items()]
-            for i, v in checked:
+            checked = [(tid, self._result_index(tid), price_value(v)) for tid, v in prices.items()]
+            for tid, i, v in checked:
                 s = self.selections[i]
                 new_tag = replace(s.tag, decision=replace(s.tag.decision, final_unit_price=v))
                 self._replace_tag(i, new_tag)
                 self.selections[i] = replace(s, tag=new_tag)
                 self._proposals[i] = self._propose(self.selections[i])
-                self._set_decision(new_tag, "final_price", v)
+                self._set_decision(tid, "final_price", v)
             if checked:
                 self._commit("results")
             return len(checked)
@@ -626,224 +821,50 @@ class SizingSession:
                  if p.model and p.proposed_unit is not None and (p.final_unit is None or not only_empty)}
         return self.set_prices(picks)
 
-    # ------------------------------------------------------------------ 입력 편집 (탭 1·사이드바)
-    def _columns(self, sheet: str):
-        return W.MT_COLUMNS if sheet == W.SHEET_MT else W.PT_COLUMNS
-
-    def input_table(self, sheet: str) -> InputTable:
-        if self.loaded is None:
-            raise NoWorkbook("열린 워크북이 없다")
-        rev = self._revision[sheet]
-        cached = self._tables.get(sheet)
-        if cached and cached.revision == rev:
-            return cached
-        cols = self._columns(sheet)
-        editable = [h for h, k in cols if k not in W.DECISION_KEYS]
-        idx = {h: self._grid.column(sheet, h) for h, _k in cols}
-        rows = []
-        for r in range(2, self._grid.rows(sheet) + 1):
-            vals = {h: (self._grid.value(sheet, r, c) if c else None) for h, c in idx.items()}
-            if all(v in (None, "") for v in vals.values()):
-                continue
-            vtype = cell_text(vals.get("Type"))
-            m = motion_for(vtype)
-            wrong = m is not None and ((m is Motion.MULTI_TURN) != (sheet == W.SHEET_MT))
-            issues = tuple(e for e in self.loaded.errors if f"{sheet} {r}행" in e)
-            rows.append(InputRow(r, {h: cell_text(vals[h]) for h in editable}, m.value if m else "❓", wrong, issues))
-        table = InputTable(sheet, rev, editable, rows)
-        self._tables[sheet] = table
-        return table
-
-    def apply_edits(self, sheet: str, revision: int, edited_rows: Mapping | None = None,
-                    added_rows: Sequence[Mapping] = (), deleted_rows: Sequence[int] = ()) -> int:
-        """data_editor 편집 상태를 그대로 받아 격자에 반영한다. 지운 줄은 칸만 비운다(행 번호·유효성을 지킨다).
-        반영한 칸 수를 준다. 결과는 낡음이 된다."""
-        with self._lock:
-            if self.loaded is None:
-                raise NoWorkbook("열린 워크북이 없다")
-            table = self._tables.get(sheet)
-            if table is None or revision != self._revision[sheet] or table.revision != revision:
-                raise SessionError("편집기가 낡았다 — 다시 그린 표에서 고친다")
-            cols = self._columns(sheet)
-            key_of = {h: k for h, k in cols}
-            col_of = {h: self._grid.column(sheet, h) for h, _k in cols}
-            if any(c is None for c in col_of.values()):
-                raise SessionError(f"'{sheet}' 시트 머리글이 양식과 다르다 — 편집할 수 없다")
-            changes: list[tuple[int, str, Any]] = []
-            for pos, ch in (edited_rows or {}).items():
-                line = table.rows[int(pos)].line
-                changes += [(line, h, v) for h, v in ch.items() if h in table.columns]
-            last = max([r.line for r in table.rows] + [1])
-            for row in added_rows:
-                vals = {h: v for h, v in row.items() if h in table.columns and typed_value(key_of[h], v) is not None}
-                if vals:
-                    last += 1
-                    changes += [(last, h, v) for h, v in vals.items()]
-            for pos in deleted_rows:
-                line = table.rows[int(pos)].line
-                changes += [(line, h, None) for h, _k in cols]
-            n = 0
-            for line, h, v in changes:
-                col = col_of[h]
-                new = typed_value(key_of[h], v, self._baseline.value(sheet, line, col))
-                if not _same(self._grid.value(sheet, line, col), new):
-                    n += 1
-                self._patch(sheet, line, col, new)
-            if n:
-                self.loaded = ProjectWorkbook.parse(self._grid)
-                self._stale = True
-                self._commit(sheet)
-            return n
-
-    def project_view(self) -> dict:
-        """Project 시트 칸 값(내부 이름 → 값)과 리비전."""
-        if self.loaded is None:
-            raise NoWorkbook("열린 워크북이 없다")
-        rows = ProjectWorkbook.project_rows(self._grid)
-        values = {key: self._grid.value(W.SHEET_PROJECT, rows[key], 2) if key in rows else None
-                  for _l, key, _d, _h in W.PROJECT_FIELDS}
-        return {"revision": self._revision[W.SHEET_PROJECT], "values": values}
-
-    def set_project_values(self, values: Mapping[str, Any]) -> int:
-        """사이징 상수를 Project 시트 칸에 쓴다(원본은 Project 시트다). 다시 해석해 새 오류가 나면 아무것도 쓰지 않는다.
-        옛 워크북에 칸이 없으면 줄을 덧붙인다."""
-        with self._lock:
-            if self.loaded is None:
-                raise NoWorkbook("열린 워크북이 없다")
-            fields = {key: (label, help_) for label, key, _d, help_ in W.PROJECT_FIELDS}
-            rows = ProjectWorkbook.project_rows(self._grid)
-            last = self._last_row(W.SHEET_PROJECT)
-            cells: list[tuple[int, int, Any]] = []
-            for key, v in values.items():
-                if key not in W.CONSTANT_KEYS:
-                    raise SessionError(f"Project 칸 '{key}'는 화면에서 고치지 않는다")
-                new = constant_value(key, v)
-                if key in rows:
-                    if not _same(self._grid.value(W.SHEET_PROJECT, rows[key], 2), new):
-                        cells.append((rows[key], 2, new))
-                elif new is not None:
-                    last += 1
-                    cells += [(last, 1, fields[key][0]), (last, 2, new), (last, 3, fields[key][1])]
-            if not cells:
-                return 0
-            trial = self._grid.copy()
-            for r, c, v in cells:
-                trial.set(W.SHEET_PROJECT, r, c, v)
-            lp = ProjectWorkbook.parse(trial)
-            new_errs = [e for e in lp.errors if e.startswith("[오류] Project") and e not in self.loaded.errors]
-            if new_errs:
-                raise SessionError("\n".join(new_errs))
-            for r, c, v in cells:
-                self._patch(W.SHEET_PROJECT, r, c, v)
-            self.loaded = lp
-            self._stale = True
-            self._commit(W.SHEET_PROJECT)
-            return len(cells)
-
-    def _last_row(self, sheet: str) -> int:
-        rows = self._grid.sheets.get(sheet, [])
-        last = 1
-        for i, r in enumerate(rows, start=1):
-            if any(v not in (None, "") for v in r):
-                last = i
-        return last
-
-    # ------------------------------------------------------------------ 바뀐 칸
+    # ------------------------------------------------------------------ 결정
     def _replace_tag(self, i: int, new_tag: ValveTag) -> None:
         key = (new_tag.sheet, new_tag.line)
         proj = self.loaded.project
         self.loaded.project = replace(proj, tags=tuple(new_tag if (t.sheet, t.line) == key else t for t in proj.tags))
 
-    def _set_decision(self, tag: ValveTag, key: str, value) -> None:
-        header = next(h for h, k in self._columns(tag.sheet) if k == key)
-        col = self._grid.column(tag.sheet, header)
-        if col is None:
-            raise SessionError(f"'{tag.sheet}' 시트에 '{header}' 열이 없다")
-        self._patch(tag.sheet, tag.line, col, value)
-
-    def _patch(self, sheet: str, row: int, col: int, value) -> None:
-        self._grid.set(sheet, row, col, value)
-        if _same(self._baseline.value(sheet, row, col), value):
-            self._patches.pop((sheet, row, col), None)
+    def _set_decision(self, tid: str, key: str, value) -> None:
+        d = self.state["decisions"].setdefault(tid, {})
+        if value is None:
+            d.pop(key, None)
         else:
-            self._patches[(sheet, row, col)] = value
+            d[key] = value
+        if not d:
+            self.state["decisions"].pop(tid, None)
 
-    def pending_changes(self) -> list[dict]:
-        """원본과 다른 칸: 시트·행·열·전→후."""
-        out = []
-        for (sheet, row, col), v in sorted(self._patches.items()):
-            out.append({"시트": sheet, "행": row, "열": self._baseline.value(sheet, 1, col) or col,
-                        "전": cell_text(self._baseline.value(sheet, row, col)), "후": cell_text(v)})
-        return out
-
-    @property
-    def changed_cells(self) -> int:
-        return len(self._patches)
-
-    def _commit(self, what: str) -> None:
-        self._revision[what] += 1
-        if not (self.autosave_dir and self.path and self._base is not None):
-            return
-        try:
-            WorkbookWriter(self._base).save(self.path, self._patches, clear_results=True, expect_sha256=self._path_sha)
-            self._path_sha = sha256_file(self.path)
-            self.autosaved_at = dt.datetime.now().strftime("%H:%M:%S")
-            self.autosave_error = ""
-        except (WorkbookLocked, SourceChanged, OSError, ValueError) as e:
-            self.autosave_error = str(e)
-
-    # ------------------------------------------------------------------ 저장
+    # ------------------------------------------------------------------ 결과 워크북 (내보내기)
     def _catalog_note(self) -> str:
         book = self._engine.catalog.price_book if self._engine else None
         return (f"모델 정보 테이블: data/catalog (실행 {dt.date.today().isoformat()}). "
                 f"가격표: {book.name} (~{book.valid_to})" if book else "가격표 없음")
 
-    def _write_results(self, wb) -> None:
-        rows = [self._result_row(i) for i in range(len(self.selections))]
-        write_results(wb, rows, self.loaded.project, self._catalog_note(),
-                      PriceSheet(self.price_summary(), self.price_header()))
-
     def _ready(self) -> None:
-        if self.loaded is None:
-            raise NoWorkbook("열린 워크북이 없다")
+        self._need_project()
+        if not self.state["lines"]:
+            raise SessionError("밸브 줄이 없다 — 엑셀을 가져온다")
         if self._stale:
             self.run()
 
-    def save(self, out: Path | None = None) -> Path:
-        """결과 시트 5개와 바뀐 칸을 쓴다. out이 없으면 작업 파일에 쓴다. 파일이 열려 있으면 WorkbookLocked
-        (PermissionError), 연 뒤에 작업 파일이 바뀌었으면 SourceChanged."""
+    def export_results_bytes(self) -> bytes:
+        """결과 워크북(새 파일): 선정·검증·대안·빈 칸·가격. 밸브 데이터 엑셀에는 쓰지 않는다."""
         with self._lock:
             self._ready()
-            target = Path(out) if out else self.path
-            same = self.path is not None and target.resolve() == self.path.resolve()
-            WorkbookWriter(self._base).save(target, self._patches, self._write_results,
-                                            expect_sha256=self._path_sha if same else None)
-            if same:
-                self._path_sha = sha256_file(target)
-            return target
+            rows = [self._result_row(i) for i in range(len(self.selections))]
+            return results_workbook_bytes(rows, self.loaded.project, self._catalog_note(),
+                                          PriceSheet(self.price_summary(), self.price_header()))
 
-    def save_to_source(self) -> Path:
-        """[원래 파일에 저장]: 경로로 연 원본에 결과와 바뀐 칸을 쓴다. 연 뒤에 원본이 바뀌었으면 덮어쓰지 않는다."""
-        with self._lock:
-            if self.source is None:
-                raise SessionError("업로드한 워크북은 원래 위치를 모른다 — [결과 워크북 받기]로 내려받는다")
-            self._ready()
-            WorkbookWriter(self._base).save(self.source, self._patches, self._write_results,
-                                            expect_sha256=self._source_sha or None)
-            self._source_sha = sha256_file(self.source)
-            return self.source
-
-    def result_bytes(self) -> bytes:
-        """결과 시트와 바뀐 칸이 든 워크북 (내려받기)."""
-        with self._lock:
-            self._ready()
-            return WorkbookWriter(self._base).to_bytes(self._patches, self._write_results)
+    def export_results(self, path) -> Path:
+        """결과 워크북을 파일로 쓴다(명령줄). 파일이 엑셀에 열려 있으면 WorkbookLocked."""
+        return write_file_atomic(Path(path), self.export_results_bytes())
 
     def result_file_name(self) -> str:
-        stem = Path(self.source_name or "project").stem
-        return f"{stem}_result_{dt.date.today().strftime('%y%m%d')}.xlsx"
+        return f"{_safe(self.state['name'] if self.state else 'project')}_result_{dt.date.today().strftime('%y%m%d')}.xlsx"
 
-    # ------------------------------------------------------------------ 자료 상태·모델 테이블 (워크북 없이)
+    # ------------------------------------------------------------------ 자료 상태·모델 테이블 (프로젝트 없이)
     def _status(self):
         if self._catalog_status is None:
             self._catalog_status = catalog_status.collect(self.repo)
@@ -882,21 +903,5 @@ class SizingSession:
 
     @staticmethod
     def blank_template() -> bytes:
+        """밸브 데이터 입력 빈 양식 (Part-turn·Multi-turn 시트, 필수 열만)."""
         return TEMPLATE.read_bytes()
-
-    def autosave_info(self) -> dict:
-        return {"path": self.path, "source": self.source, "at": self.autosaved_at, "error": self.autosave_error,
-                "changed": len(self._patches)}
-
-
-def _sha(data: bytes) -> str:
-    import hashlib
-    return hashlib.sha256(data).hexdigest()
-
-
-def _read_meta(work: Path) -> dict:
-    p = Path(work).with_suffix(".json")
-    try:
-        return json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}

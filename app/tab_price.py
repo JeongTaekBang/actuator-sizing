@@ -1,7 +1,7 @@
-"""탭 3 가격 — ICO 원가, 고객 배수, 제안가, 과거 판매가, 최종 단가(사용자가 정한다), 합계·마진.
+"""탭 4 가격 — ICO 원가, 고객 배수, 제안가, 과거 판매가, 최종 단가(사용자가 정한다), 합계·마진.
 
 값은 모두 세션이 낸다(화면은 계산하지 않는다). 최종 단가는 표에서 고치고 [단가 반영]을 누르거나,
-태그를 골라 한 줄씩 넣는다(자동 조작·키보드용 길). 넣은 단가는 입력 시트 [결정] Final Unit Price 칸에 쓴다.
+태그를 골라 한 줄씩 넣는다(자동 조작·키보드용 길). 넣은 단가는 프로젝트 파일에 남는다.
 """
 from __future__ import annotations
 
@@ -18,8 +18,8 @@ MONEY = ["ICO 원가 (KRW)", "제안가 (KRW)", "같은 구성 최근가 (KRW)",
 
 
 def render(sess) -> None:
-    if not sess.has_workbook or not sess.selections:
-        st.info("워크북을 열고 [사이징 실행]을 누르면 가격이 나온다.")
+    if not sess.has_project or not sess.selections:
+        st.info("엑셀을 가져오고 [사이징 실행]을 누르면 가격이 나온다.")
         return
     if sess.stale:
         st.warning("입력이 바뀌어 결과가 낡았다 — [사이징 실행] 뒤에 단가를 넣는다.")

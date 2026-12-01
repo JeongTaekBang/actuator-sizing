@@ -1,11 +1,14 @@
-"""⑤ 결과 시트 — 프로젝트 워크북에 `선정`·`검증`·`대안`·`빈 칸`·`가격` 시트를 새로 쓴다.
+"""⑤ 결과 워크북 — `선정`·`검증`·`대안`·`빈 칸`·`가격` 시트를 새 파일로 쓴다 (내보내기).
 
-입력 시트는 건드리지 않는다. 결과 시트는 매번 지우고 다시 쓰며, 도구가 다시 읽지 않는다.
+밸브 데이터 엑셀에는 쓰지 않는다(2026-12-01 사용자 결정: 엑셀은 밸브 데이터 입력에만). 도구는 결과 워크북을 다시 읽지 않는다.
 결과에는 ICO 원가·고객 배수·과거 판매가가 들어가므로 맨 위에 "내부용"을 적는다.
 값과 문장은 content.py가 만들고(화면과 같다), 여기서는 엑셀에 그리기만 한다.
 """
 from __future__ import annotations
 
+import io
+
+import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -18,7 +21,7 @@ from .content import (PRICE_COLUMNS, SELECTION_COLUMNS, PriceSheet, ResultRow, f
 BANNER = "내부용 — ICO 원가가 들어 있다. 고객에게 보내지 않는다."
 PRICE_BANNER = "내부용 — ICO 원가·고객 배수·과거 판매가가 들어 있다. 고객에게 보내지 않는다."
 
-__all__ = ["BANNER", "PRICE_BANNER", "ResultRow", "write_results"]
+__all__ = ["BANNER", "PRICE_BANNER", "ResultRow", "write_results", "results_workbook_bytes"]
 
 
 def _fill(hex_):
@@ -39,6 +42,17 @@ def write_results(wb, rows: list[ResultRow], project, catalog_note: str = "", pr
     _sheet_alternatives(wb, rows)
     _sheet_missing(wb, rows)
     _sheet_price(wb, prices)
+
+
+def results_workbook_bytes(rows: list[ResultRow], project, catalog_note: str = "",
+                           prices: PriceSheet | None = None) -> bytes:
+    """결과 워크북(새 파일) — 결과 시트 다섯만 든다."""
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    write_results(wb, rows, project, catalog_note, prices)
+    bio = io.BytesIO()
+    wb.save(bio)
+    return bio.getvalue()
 
 
 SEL_WIDTHS = [10, 5, 18, 12, 14, 22, 9, 7, 9, 10, 10, 10, 11, 9, 7, 24, 13, 12, 70, 6]

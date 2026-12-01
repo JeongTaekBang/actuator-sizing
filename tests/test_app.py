@@ -1,6 +1,7 @@
-"""화면 연기 시험 (streamlit.testing.v1.AppTest) — 시작, 경로로 열기, 실행, 대안 고르기, 단가, 입력 반영, 저장 잠금.
+"""화면 연기 시험 (streamlit.testing.v1.AppTest) — 시작, 엑셀 가져오기, 일반 설정, 실행, 대안 고르기, 단가, 입력 반영,
+프로젝트 다시 열기.
 
-화면은 SizingSession만 부른다. 세션은 tmp 자동 저장 폴더로 미리 넣는다(실제 %LOCALAPPDATA%를 건드리지 않는다).
+화면은 SizingSession만 부른다. 세션은 tmp 앱 폴더로 미리 넣는다(실제 %LOCALAPPDATA%를 건드리지 않는다).
 격자(data_editor)의 편집은 AppTest가 직접 넣지 못하므로 편집기 상태를 session_state에 심는다.
 """
 import shutil
@@ -14,23 +15,33 @@ from tests.helpers import FIX, ROOT
 APP = str(ROOT / "app" / "main.py")
 
 
-@pytest.fixture
-def at(tmp_path):
+def _app(home):
     a = AppTest.from_file(APP, default_timeout=120)
-    a.session_state["sess"] = SizingSession.for_screen(tmp_path / "autosave")
+    a.session_state["sess"] = SizingSession.for_screen(home)
     a.run()
     return a
 
 
 @pytest.fixture
+def at(tmp_path):
+    return _app(tmp_path / "home")
+
+
+@pytest.fixture
 def opened(at, tmp_path):
+    """part-turn 정답 사례 엑셀을 가져오고, 일반 설정 폼에서 Part-turn SF 1.3을 넣는다."""
     src = tmp_path / "업무 폴더" / "part turn.xlsx"
     src.parent.mkdir()
     shutil.copy(FIX / "part_turn_project.xlsx", src)
-    at.text_input(key="open_path").input(f'"{src}"')
-    at.button(key="btn_open").click()
+    at.text_input(key="import_path").input(f'"{src}"')
+    at.button(key="btn_import").click()
     at.run()
     assert not at.exception, at.exception
+    at.text_input(key="s_pt_sf").input("1.3")
+    at.button(key="btn_settings_pt").click()
+    at.run()
+    assert not at.exception, at.exception
+    assert at.session_state["sess"].loaded.project.policy_part.sf == 1.3
     return at, src
 
 
@@ -41,16 +52,16 @@ def _texts(at) -> str:
 
 def test_start(at):
     assert not at.exception
-    assert [t.label for t in at.tabs][:4] == ["1 입력", "2 결과", "3 가격", "5 모델 테이블"]
+    assert [t.label for t in at.tabs][:5] == ["1 일반 설정", "2 밸브 입력", "3 사이징 결과", "4 가격", "5 모델 테이블"]
     assert "NOAH ICO 2026" in _texts(at)                      # 사이드바 자료 상태
     assert at.selectbox(key="cat_table").value == "actuator_na"
     assert at.download_button(key="dl_template") and at.download_button(key="dl_status")
 
 
-def test_open_run_choose_and_price(opened):
+def test_import_settings_run_choose_and_price(opened):
     at, src = opened
     sess = at.session_state["sess"]
-    assert sess.source == src and len(at.data_editor) >= 2
+    assert sess.project_info()["counts"]["PT"] == 10 and len(at.data_editor) >= 2
     at.button(key="btn_run").click()
     at.run()
     assert not at.exception and not sess.stale and "판정" in _texts(at)
@@ -69,7 +80,7 @@ def test_open_run_choose_and_price(opened):
     at.run()
     assert not at.exception
     assert sess.proposals()[sess._index[tid]].final_unit == 500000 and "최종 단가 500,000원" in _texts(at)
-    assert src.read_bytes() == (FIX / "part_turn_project.xlsx").read_bytes()   # 원본은 그대로 (사본에서 작업)
+    assert src.read_bytes() == (FIX / "part_turn_project.xlsx").read_bytes()   # 엑셀은 읽기만 한다
 
 
 def test_result_row_click_opens_detail(opened):
@@ -86,7 +97,7 @@ def test_input_edit_marks_results_stale(opened):
     sess = at.session_state["sess"]
     at.button(key="btn_run").click()
     at.run()
-    rev = sess.input_table("Part-turn").revision
+    rev = sess.lines_table("PT").revision
     at.session_state[f"ed_pt_{rev}"] = {"edited_rows": {0: {"Q'ty": "4"}}, "added_rows": [], "deleted_rows": []}
     at.run()
     at.button(key="btn_apply_pt").click()
@@ -95,19 +106,29 @@ def test_input_edit_marks_results_stale(opened):
     assert sess.loaded.project.tags[0].qty == 4
     assert at.button(key="btn_choose_pt-2").disabled                 # 낡은 결과에서는 고르기·단가 버튼이 꺼진다
     assert at.button(key="btn_price_one").disabled
-    assert "입력이 바뀌었다" in _texts(at)
+    assert "입력·설정이 바뀌었다" in _texts(at)
 
 
-def test_locked_save_is_reported(opened, monkeypatch):
-    at, src = opened
+def test_settings_form_changes_the_families(opened):
+    at, _src = opened
+    sess = at.session_state["sess"]
+    at.multiselect(key="s_pt_families").set_value(["SA"])
+    at.button(key="btn_settings_pt").click()
+    at.run()
+    assert not at.exception and sess.loaded.project.pt_families == {"SA"} and sess.stale
+    assert "일반 설정" in _texts(at) and "Part-turn 계열: SA 직결" in _texts(at)
+
+
+def test_reopen_project_from_the_sidebar(opened, tmp_path):
+    at, _src = opened
+    sess = at.session_state["sess"]
     at.button(key="btn_run").click()
     at.run()
-
-    def locked(a, b):
-        raise PermissionError(32, "다른 프로세스가 사용 중")
-    monkeypatch.setattr("sizing.repository.os.replace", locked)
-    monkeypatch.setattr("sizing.repository.time.sleep", lambda _s: None)
-    at.button(key="btn_save_src").click()
-    at.run()
-    assert not at.exception and any("열려 있거나" in str(e.value) for e in at.error)
-    assert src.read_bytes() == (FIX / "part_turn_project.xlsx").read_bytes()
+    sess.choose("pt-3", "NA050")
+    again = _app(tmp_path / "home")                                    # 새로고침 = 새 세션, 같은 앱 폴더
+    again.button(key="btn_open_0").click()
+    again.run()
+    assert not again.exception
+    s2 = again.session_state["sess"]
+    assert not s2.stale and s2.selections[s2._index["pt-3"]].best.label == "NA050"
+    assert s2.loaded.project.policy_part.sf == 1.3

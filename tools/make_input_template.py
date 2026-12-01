@@ -1,15 +1,16 @@
-"""빈 프로젝트 워크북 양식(templates/project_input.xlsx)을 만든다.
+"""밸브 데이터 입력 빈 양식(templates/valve_input.xlsx)을 만든다.
 
+엑셀은 밸브 데이터를 들여오는 데만 쓴다(2026-12-01 사용자 결정). 양식에는 Part-turn·Multi-turn 시트의 필수 열
+(workbook_schema.TEMPLATE)과 설명 시트만 둔다. 전원·SF·계열 같은 설정은 화면의 [1 일반 설정]에서 정한다.
 열 정의는 sizing/workbook_schema.py 한 곳에서 가져온다. 양식을 고치려면 그 파일을 고치고 이 도구를 다시 돈다.
-사용: python -X utf8 tools/make_input_template.py [--out 경로] [--fill-csv 입력.csv --sheet Multi-turn]
---fill-csv: 같은 머리글의 CSV를 시트에 채운다(벤치마크 fixture로 시험 워크북을 만들 때).
+사용: python -X utf8 tools/make_input_template.py [--out 경로]
 """
 from __future__ import annotations
 
 import argparse
-import csv
 import sys
 from pathlib import Path
+from typing import Mapping, Sequence
 
 import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -21,100 +22,80 @@ sys.path.insert(0, str(ROOT))
 from sizing import palette  # noqa: E402
 from sizing import workbook_schema as W  # noqa: E402
 
+OUT = ROOT / "templates" / "valve_input.xlsx"
+
 
 def fill(hex_):
     return PatternFill("solid", fgColor=hex_)
 
 
-def build(project_values: dict | None = None) -> openpyxl.Workbook:
+def build(columns: Mapping[str, Sequence[str]] | None = None) -> openpyxl.Workbook:
+    """빈 양식. columns: 종류(PT·MT) → 내부 이름 목록(기본 W.TEMPLATE). fixture 도구가 선택 열을 더할 때 쓴다."""
+    columns = columns or W.TEMPLATE
     wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = W.SHEET_PROJECT
-    ws.append(["항목", "값", "설명"])
-    for c in ws[1]:
-        c.font = Font(bold=True)
-        c.fill = fill(palette.HEADER_INPUT)
-    for label, key, default, help_ in W.PROJECT_FIELDS:
-        v = (project_values or {}).get(key, default)
-        ws.append([label, v if v != "" else None, help_])
-    ws.column_dimensions["A"].width = 30
-    ws.column_dimensions["B"].width = 28
-    ws.column_dimensions["C"].width = 70
-    keys = [k for _l, k, _d, _h in W.PROJECT_FIELDS]
-    for key, choices in (("mt_preset", W.PRESETS_MT), ("pt_preset", W.PRESETS_PT)):
-        dv = DataValidation(type="list", formula1='"' + ",".join(choices) + '"', allow_blank=False)
-        ws.add_data_validation(dv)
-        dv.add(f"B{keys.index(key) + 2}")
-
-    for name, cols in ((W.SHEET_MT, W.MT_COLUMNS), (W.SHEET_PT, W.PT_COLUMNS)):
-        s = wb.create_sheet(name)
-        for i, (h, key) in enumerate(cols, 1):
+    wb.remove(wb.active)
+    for kind in ("PT", "MT"):
+        header = dict((k, h) for h, k in W.COLUMNS[kind])
+        keys = [k for k in columns[kind] if k in header]
+        s = wb.create_sheet(W.SHEET_OF_KIND[kind])
+        for i, key in enumerate(keys, 1):
+            h = header[key]
             c = s.cell(1, i, h)
             c.font = Font(bold=True)
             c.alignment = Alignment(wrap_text=True, vertical="center")
-            c.fill = fill(palette.HEADER_DECISION if h.startswith("[결정]") else palette.HEADER_INPUT)
-            s.column_dimensions[get_column_letter(i)].width = 13 if len(h) < 14 else 16
+            c.fill = fill(palette.HEADER_INPUT)
+            s.column_dimensions[get_column_letter(i)].width = 13 if len(h) < 14 else 17
         s.row_dimensions[1].height = 45
-        s.freeze_panes = "C2"
-        keys_ = [k for _h, k in cols]
+        s.freeze_panes = "B2"
+
         def add_list(key, choices):
+            if key not in keys:
+                return
             dv = DataValidation(type="list", formula1='"' + ",".join(x or " " for x in choices) + '"', allow_blank=True)
             s.add_data_validation(dv)
-            col = get_column_letter(keys_.index(key) + 1)
+            col = get_column_letter(keys.index(key) + 1)
             dv.add(f"{col}2:{col}1000")
         add_list("mode", W.MODE_CHOICES)
-        if "stem_type" in keys_:
-            add_list("stem_type", W.STEM_TYPES)
-        if "fail" in keys_:
-            add_list("fail", [x for x in W.FAIL_CHOICES if x])
+        add_list("stem_type", W.STEM_TYPES)
+        add_list("fail", [x for x in W.FAIL_CHOICES if x])
 
     g = wb.create_sheet("설명")
+    optional = {kind: [h for h, k in W.COLUMNS[kind] if k not in W.TEMPLATE[kind]] for kind in ("PT", "MT")}
     lines = [
-        "프로젝트 워크북 — 입력 시트(Project, Multi-turn, Part-turn)를 채우고 size.py로 돌린다.",
-        "도구는 입력 시트와 '[결정]' 열만 읽는다. 결과 시트(선정·검증·대안·빈 칸)는 매번 새로 쓴다.",
-        "Multi-turn 시트의 앞 18열은 견적서 양식-2의 ACTUATOR SELECTION DATA SHEET 입력 칸과 같다 (kgf, kg·m).",
-        "밸브 Type으로 part-turn·multi-turn이 갈린다: Ball·Butterfly·Plug → Part-turn, Gate·Globe → Multi-turn.",
+        "밸브 데이터 입력 양식 — Part-turn·Multi-turn 시트에 밸브 데이터만 적는다. 화면(run_app.bat)의 [2 밸브 입력]에서 가져온다.",
+        "시트가 분류한다: Part-turn 시트 = 90° 밸브(Ball·Butterfly·Plug), Multi-turn 시트 = 나사 스템 밸브(Gate·Globe).",
+        "전원·주파수·IP·방폭·SF·마진·액추에이터 계열은 화면 [1 일반 설정]에서 정한다. 줄마다 다르면 화면의 '구성' 열에 적는다.",
+        "Part-turn 토크는 N·m로 적는다. Multi-turn은 견적서 양식-2와 같이 Torque kg·m, Thrust kgf로 적는다.",
         "요구 작동시간: '< 15'(상한), '30'(목표, ± 허용범위), '20~40'(범위).",
-        "사이징 상수: 기본은 '미지정'(SF를 더하지 않는다, 전동 가이드 p.55). 'NOAH MOV 관행' = SF 1.5, 토크 마진 10%,",
-        "  설정 토크 5% 올림, 작동시간 여유 10% (양식-2 72개 태그 재계산, 확인필요).",
-        "부족 허용오차 (%): 기본 0(엄격). 넣으면 출력이 기준보다 그 비율 안으로 모자라도 ⚠ 확인필요로 받는다(0~5%).",
-        "  NOAH는 1% 안쪽 부족을 받아 준 적이 있다(Flomatic NA028 실제 SF 1.29를 SF 1.3으로). 독립 검증도 같은 값을 쓴다.",
-        "[결정] Selected Model: 대안 가운데 고를 때 '대안' 시트의 후보 이름을 그대로 적는다. 비우면 1순위.",
-        "결과에는 ICO 원가가 들어 있다. 결과 시트를 고객에게 보내지 않는다.",
+        "MODE: ON-OFF / INCHING / MODULATING. Fail Action: 비우면 요구 없음, LAST / F/C / F/O.",
+        "꼭 있어야 하는 머리글은 Tag No와 토크 열이다. 열 순서는 바꿔도 된다(머리글로 찾는다).",
+        "선택 열 — 아래 머리글을 그대로 덧붙이면 읽는다.",
+        "  Part-turn: " + ", ".join(optional["PT"]),
+        "  Multi-turn: " + ", ".join(optional["MT"]),
+        "도구는 이 엑셀을 다시 쓰지 않는다. 고른 모델·단가는 프로젝트 파일에 남고, 결과 워크북은 화면에서 받는다.",
     ]
-    for i, l in enumerate(lines, 1):
-        g.cell(i, 1, l)
-    g.column_dimensions["A"].width = 120
+    for i, line in enumerate(lines, 1):
+        g.cell(i, 1, line)
+    g.column_dimensions["A"].width = 130
     return wb
 
 
-def fill_from_csv(wb, csv_path: Path, sheet: str):
-    ws = wb[sheet]
+def write_rows(wb: openpyxl.Workbook, kind: str, rows: Sequence[Mapping]) -> None:
+    """시트에 줄을 채운다. 줄은 {내부 이름: 값}. 머리글로 열을 찾는다(fixture 도구·시험이 쓴다)."""
+    ws = wb[W.SHEET_OF_KIND[kind]]
     header = [c.value for c in ws[1]]
-    with csv_path.open(encoding="utf-8-sig", newline="") as f:
-        for r, row in enumerate(csv.DictReader(f), start=2):
-            for k, v in row.items():
-                if k in header and v != "":
-                    try:
-                        val = float(v) if v.replace(".", "", 1).lstrip("-").isdigit() else v
-                    except ValueError:
-                        val = v
-                    ws.cell(r, header.index(k) + 1, val)
+    name = {k: h for h, k in W.COLUMNS[kind]}
+    for r, row in enumerate(rows, start=2):
+        for key, v in row.items():
+            ws.cell(r, header.index(name[key]) + 1, v)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", type=Path, default=ROOT / "templates" / "project_input.xlsx")
-    ap.add_argument("--fill-csv", type=Path)
-    ap.add_argument("--sheet", default=W.SHEET_MT)
-    ap.add_argument("--set", nargs="*", default=[], help="Project 값: key=value")
+    ap.add_argument("--out", type=Path, default=OUT)
     a = ap.parse_args(argv)
-    values = dict(x.split("=", 1) for x in a.set)
-    wb = build(values)
-    if a.fill_csv:
-        fill_from_csv(wb, a.fill_csv, a.sheet)
     a.out.parent.mkdir(parents=True, exist_ok=True)
-    wb.save(a.out)
+    build().save(a.out)
     print("저장:", a.out)
 
 

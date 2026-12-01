@@ -1,35 +1,34 @@
-"""저장소 어댑터 — 파일(CSV·엑셀·SQLite)을 도메인 객체로 바꾸고, 바뀐 칸을 파일에 쓰는 일만 한다.
+"""저장소 어댑터 — 파일(CSV·엑셀·SQLite·JSON)을 도메인 객체로 바꾸는 일만 한다.
 
 - CatalogRepository: data/catalog/*.csv → Catalog. 가격표는 PriceRepository에서 받는다.
   CSV는 모두 문자열로 읽고(`NA` 계열 코드와 `N/A`가 빈 값이 되지 않게), _schema.csv로 형을 바꾼다.
   빈 칸 = None(미확인), 'N/A' = NA(해당 없음).
 - PriceRepository: data/pricing — ICO 스냅샷 + 보충표(ico_supplement.csv) → PriceBook, 고객 배수(customer_terms.csv).
 - HistoryRepository: noah_data.db so_domestic(국내 판매) → SalesHistory. 읽기 전용으로 열고, 읽고, 바로 닫는다.
-- ProjectWorkbook: 프로젝트 워크북의 입력 시트 → InputGrid(칸 값) → Project. 해석하지 못한 칸은 추정하지 않고 오류로 모은다.
-- WorkbookWriter: 원본 바이트 + 바뀐 칸(patch) + 결과 시트 → xlsx. 입력 칸은 patch에 있는 것만 쓴다.
+- ValveWorkbook: 밸브 데이터 엑셀 → 줄 기록(LineRecord). 읽기만 한다(엑셀은 밸브 데이터 입력에만 쓴다).
+- ProjectStore: 앱 프로젝트 파일(JSON) — 일반 설정·밸브 줄·줄마다 결정. 결과 워크북은 새 파일로 쓴다.
 """
 from __future__ import annotations
 
 import csv
+import datetime as _dt
 import hashlib
 import io
 import json
 import math
 import os
+import re
 import sqlite3
 import time
+import zipfile
 from contextlib import closing
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Mapping
 
 from .domain.actuator import (NA, Catalog, Conflict, EnclosureSpec, MABase, MultiTurnActuator, NAActuator,
                               PartTurnActuator, PowerOption, PriceBook, PriceEntry, SAActuator, known)
 from .domain.pricing import CustomerTerms, PastSale, SalesHistory
-from .domain.project import (POLICY_NOAH_MOV, POLICY_UNSPECIFIED, Decision, ExReq, OpTimeReq, PowerSupply, Project,
-                             Requirement, SizingPolicy, Stem, Valve, ValveTag, motion_for, parse_control,
-                             parse_fail_action, parse_mode)
-from .domain.quantity import Thrust, Torque
+from .project_parse import LineRecord
 from . import workbook_schema as W
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -386,340 +385,219 @@ class HistoryRepository:
         return hist
 
 
-# ======================================================================  ① 프로젝트 워크북
+# ======================================================================  ① 밸브 데이터 엑셀 (가져오기만)
 class InputError(Exception):
+    """화면·명령줄에 그대로 보이는 가져오기 오류."""
+
+
+@dataclass
+class ImportedValves:
+    """엑셀에서 읽은 것. 엑셀에는 다시 쓰지 않는다 (2026-12-01 사용자 결정: 엑셀은 밸브 데이터 입력에만)."""
+    name: str
+    sha256: str
+    records: list[LineRecord]
+    settings: dict                 # 옛 워크북 Project 시트 값 → 일반 설정의 처음 값 (없으면 빈 dict)
+    decisions: dict                # 옛 [결정] 열 → {줄 열쇠: {selected, final_price}}
+    errors: list[str]
+    ignored: list[str]             # 읽지 않은 머리글 ("시트: 머리글")
+
+    def counts(self) -> dict[str, int]:
+        return {k: sum(1 for r in self.records if r.kind == k) for k in ("PT", "MT")}
+
+
+def _cell(v):
+    """엑셀 칸 값 → 프로젝트 파일(JSON)에 쓸 수 있는 값. 날짜는 ISO 글자, 빈 글자는 None."""
+    if isinstance(v, (_dt.datetime, _dt.date)):
+        return (v.date() if isinstance(v, _dt.datetime) else v).isoformat()
+    if isinstance(v, str):
+        v = v.strip()
+        return v or None
+    if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+        return None
+    return v
+
+
+class ValveWorkbook:
+    """밸브 데이터 엑셀(빈 양식 templates/valve_input.xlsx, 또는 Project 시트가 든 옛 프로젝트 워크북)을 읽는다.
+
+    - Part-turn·Multi-turn 시트의 머리글로 열을 찾는다(순서가 바뀌어도 된다). 모르는 머리글은 읽지 않고 알린다.
+    - 꼭 있어야 하는 머리글은 Tag No와 토크 열뿐이다(workbook_schema.TORQUE_KEYS).
+    - 옛 워크북의 Project 시트는 일반 설정의 처음 값으로, [결정] 열은 고른 해법·최종 단가의 처음 값으로 읽는다."""
+
+    @staticmethod
+    def read(source: Path | bytes, name: str | None = None) -> ImportedValves:
+        import openpyxl
+        from openpyxl.utils.exceptions import InvalidFileException
+        data = source if isinstance(source, bytes) else Path(source).read_bytes()
+        name = name or (Path(source).name if not isinstance(source, bytes) else "upload.xlsx")
+        try:
+            wb = openpyxl.load_workbook(io.BytesIO(data), data_only=True, read_only=True)
+        except (InvalidFileException, zipfile.BadZipFile, KeyError, OSError) as e:
+            raise InputError(f"[오류] {name}: 엑셀(.xlsx)로 읽을 수 없다 ({e})") from e
+        try:
+            errors, ignored, records, decisions = [], [], [], {}
+            for sheet in W.VALVE_SHEETS:
+                if sheet not in wb.sheetnames:
+                    continue
+                kind = W.KIND_OF_SHEET[sheet]
+                rows = [list(r) for r in wb[sheet].iter_rows(values_only=True)]
+                if not rows:
+                    continue
+                header = [" ".join(str(v).split()) if v is not None else "" for v in rows[0]]
+                known = {h: k for h, k in W.COLUMNS[kind]}
+                dec = {h: k for h, k in W.DECISION_COLUMNS}
+                idx, didx = {}, {}
+                for i, h in enumerate(header):
+                    if h in known:
+                        idx.setdefault(known[h], i)
+                    elif h in dec:
+                        didx.setdefault(dec[h], i)
+                    elif h:
+                        ignored.append(f"{sheet}: {h}")
+                if "tag" not in idx:
+                    errors.append(f"[오류] '{sheet}' 시트 머리글에 'Tag No'가 없다 — 이 시트는 읽지 않았다")
+                    continue
+                if not any(k in idx for k in W.TORQUE_KEYS[kind]):
+                    heads = " 또는 ".join(h for h, k in W.COLUMNS[kind] if k in W.TORQUE_KEYS[kind])
+                    errors.append(f"[오류] '{sheet}' 시트 머리글에 토크 열({heads})이 없다 — 이 시트는 읽지 않았다")
+                    continue
+                for r, vals in enumerate(rows[1:], start=2):
+                    v = {k: _cell(vals[i]) for k, i in idx.items() if i < len(vals) and _cell(vals[i]) is not None}
+                    d = {k: _cell(vals[i]) for k, i in didx.items() if i < len(vals) and _cell(vals[i]) is not None}
+                    if not v:
+                        continue
+                    rec = LineRecord(kind, r, v)
+                    records.append(rec)
+                    if d:
+                        decisions[rec.line_id] = d
+            settings = _legacy_settings(wb) if W.SHEET_LEGACY_PROJECT in wb.sheetnames else {}
+        finally:
+            wb.close()
+        if not records and not errors:
+            errors.append(f"[오류] {name}: Part-turn·Multi-turn 시트에 밸브 줄이 없다")
+        return ImportedValves(name, hashlib.sha256(data).hexdigest(), records, settings, decisions, errors, ignored)
+
+
+def _legacy_settings(wb) -> dict:
+    """옛 프로젝트 워크북 Project 시트(항목·값) → 일반 설정. Part-turn이 '미지정'이었으면 Part-turn 칸 값은 버린다
+    (옛 규칙: '직접 입력'일 때만 칸을 썼다)."""
+    out = {}
+    for row in wb[W.SHEET_LEGACY_PROJECT].iter_rows(values_only=True):
+        if not row or row[0] is None:
+            continue
+        key = W.LEGACY_PROJECT_LABELS.get(" ".join(str(row[0]).split()))
+        if key and len(row) > 1 and _cell(row[1]) is not None:
+            out[key] = _cell(row[1])
+    if out.pop("pt_preset", "미지정") != "직접 입력":
+        for k in ("pt_sf", "pt_margin"):
+            out.pop(k, None)
+    return out
+
+
+# ======================================================================  ①' 프로젝트 파일 (JSON)
+HOME_ENV = "ACTUATOR_SIZING_HOME"          # 앱 폴더를 바꾼다(시험). 기본 %LOCALAPPDATA%\actuator-sizing
+PROJECT_FORMAT = "actuator-sizing project"
+PROJECT_VERSION = 1
+
+
+def app_home() -> Path:
+    """앱 폴더: %LOCALAPPDATA%\\actuator-sizing (OneDrive 동기화 잠금을 피한다, docs/DESIGN.md)."""
+    env = os.environ.get(HOME_ENV)
+    if env:
+        return Path(env)
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    return Path(base) / "actuator-sizing"
+
+
+class ProjectFileError(Exception):
     pass
 
 
-@dataclass
-class InputGrid:
-    """입력 시트의 칸 값(엑셀에 저장된 계산값). sheets[시트][0]이 1행이다.
+class ProjectStore:
+    """프로젝트 파일 = 일반 설정 + 밸브 줄 + 줄마다 결정(고른 해법·최종 단가) + 가져온 엑셀 이름·sha256.
+    결과는 저장하지 않는다(같은 표·설정·줄이면 같은 결과다). 쓰기는 같은 폴더 임시 파일 → 바꿔치기."""
 
-    세션은 워크북을 연 순간 이 값을 한 번 읽고, 편집은 이 격자를 고쳐 다시 해석한다. openpyxl로 다시 저장한
-    파일은 수식 칸의 계산값을 잃으므로, 자기가 쓴 파일을 다시 읽어 값을 얻지 않는다."""
-    sheets: dict[str, list[list]]
+    def __init__(self, folder: Path | None = None):
+        self.dir = Path(folder) if folder else app_home() / "projects"
 
-    def copy(self) -> "InputGrid":
-        return InputGrid({k: [list(r) for r in v] for k, v in self.sheets.items()})
+    def new_path(self, name: str) -> Path:
+        safe = re.sub(r'[\\/:*?"<>|]', "_", " ".join(str(name).split()))[:40] or "project"
+        stamp = _dt.datetime.now().strftime("%y%m%d-%H%M%S")
+        p = self.dir / f"{safe}-{stamp}.json"
+        n = 1
+        while p.exists():
+            n += 1
+            p = self.dir / f"{safe}-{stamp}-{n}.json"
+        return p
 
-    def value(self, sheet: str, row: int, col: int):
-        rows = self.sheets.get(sheet, [])
-        if row - 1 < len(rows) and col - 1 < len(rows[row - 1]):
-            return rows[row - 1][col - 1]
-        return None
-
-    def set(self, sheet: str, row: int, col: int, value) -> None:
-        rows = self.sheets.setdefault(sheet, [])
-        while len(rows) < row:
-            rows.append([])
-        r = rows[row - 1]
-        while len(r) < col:
-            r.append(None)
-        r[col - 1] = value
-
-    def header(self, sheet: str) -> list[str]:
-        rows = self.sheets.get(sheet, [])
-        return [_txt(v) for v in rows[0]] if rows else []
-
-    def column(self, sheet: str, header: str) -> int | None:
-        """머리글 → 열 번호(1부터). 사용자가 열 순서를 바꿔도 머리글로 찾는다."""
-        h = self.header(sheet)
-        return h.index(header) + 1 if header in h else None
-
-    def rows(self, sheet: str) -> int:
-        return len(self.sheets.get(sheet, []))
-
-
-def read_grid(source: Path | bytes) -> InputGrid:
-    """입력 시트(Project, Multi-turn, Part-turn)의 칸 값만 읽는다. 결과 시트는 읽지 않는다."""
-    import openpyxl
-    wb = openpyxl.load_workbook(io.BytesIO(source) if isinstance(source, bytes) else source, data_only=True)
-    return InputGrid({name: [list(r) for r in wb[name].iter_rows(values_only=True)]
-                      for name in W.INPUT_SHEETS if name in wb.sheetnames})
-
-
-@dataclass
-class LoadedProject:
-    project: Project
-    errors: list[str] = field(default_factory=list)
-    common_power: PowerSupply | None = None
-    tag_power: dict[tuple[str, int], PowerSupply | None] = field(default_factory=dict)
-
-    def power_for(self, tag: ValveTag) -> PowerSupply | None:
-        return self.tag_power.get((tag.sheet, tag.line)) or self.common_power
-
-
-def _num(v, what, errs, where) -> float | None:
-    if v is None or (isinstance(v, str) and v.strip() == ""):
-        return None
-    try:
-        return float(str(v).replace(",", ""))
-    except ValueError:
-        errs.append(f"[오류] {where}: {what} '{v}'를 숫자로 읽을 수 없다")
-        return None
-
-
-def _txt(v) -> str:
-    return "" if v is None else " ".join(str(v).split())
-
-
-# Rising/Rotating 칸. 양식-2는 두 칸을 한 칸에 'Y / N'(rising Y, rotating N)으로 적는다. 'N / Y'는 rotating stem이다.
-_RISING = {"Y": True, "N": False, "RISING": True, "ROTATING": False, "Y/N": True, "N/Y": False}
-
-
-def _rising(v, errs, where) -> bool | None:
-    s = _txt(v).upper().replace(" ", "")
-    if s == "":
-        return None
-    if s not in _RISING:
-        errs.append(f"[오류] {where}: Rising/Rotating '{_txt(v)}'를 해석할 수 없다 (Y / N = rising, N / Y = rotating)")
-        return None
-    return _RISING[s]
-
-
-class ProjectWorkbook:
-    """프로젝트 워크북 읽기. 입력 시트(Project, Multi-turn, Part-turn)와 결정 열만 읽는다."""
-
-    def __init__(self, path: Path):
-        self.path = Path(path)
-
-    def load(self) -> LoadedProject:
-        return self.parse(read_grid(self.path))
-
-    @classmethod
-    def parse(cls, grid: InputGrid) -> LoadedProject:
-        """칸 값 → Project. 파일을 모른다(세션이 편집한 격자도 같은 길로 해석한다)."""
-        errs: list[str] = []
-        kv = cls._project_kv(grid, errs)
-        hz = int(_num(kv.get("hz"), "주파수", errs, "Project") or 60)
-        common_power = cls._parse(PowerSupply.parse, kv.get("power"), errs, "Project 공통 전원")
-        common_ex = cls._parse(ExReq.parse, kv.get("ex"), errs, "Project 공통 방폭") or ExReq()
-        common_ip = _txt(kv.get("ip")) or None
-        amb = (_num(kv.get("ambient_min"), "최저 주위온도", errs, "Project"),
-               _num(kv.get("ambient_max"), "최고 주위온도", errs, "Project"))
-        tol = (_num(kv.get("time_tol"), "작동시간 허용범위", errs, "Project") or 20) / 100
-        mt_pol = cls._policy(kv, "mt", tol, errs)
-        pt_pol = cls._policy(kv, "pt", tol, errs)
-        loaded = LoadedProject(Project(), errs, common_power)
-        tags: list[ValveTag] = []
-        for sheet, columns, kind in ((W.SHEET_MT, W.MT_COLUMNS, "MT"), (W.SHEET_PT, W.PT_COLUMNS, "PT")):
-            if sheet in grid.sheets:
-                tags += cls._rows(grid.sheets[sheet], sheet, columns, kind, common_ex, common_ip, amb, loaded, errs)
-        loaded.project = Project(customer=_txt(kv.get("customer")), attn=_txt(kv.get("attn")),
-                                 subject=_txt(kv.get("subject")), quote_ref=_txt(kv.get("quote_ref")),
-                                 date=_txt(kv.get("date")), hz=hz, policy_multi=mt_pol, policy_part=pt_pol,
-                                 tags=tuple(tags))
-        return loaded
-
-    # ------------------------------------------------------------------
     @staticmethod
-    def _parse(fn, v, errs, where):
+    def dumps(state: dict) -> bytes:
+        return json.dumps(state, ensure_ascii=False, indent=1).encode("utf-8")
+
+    @staticmethod
+    def loads(data: bytes, name: str = "") -> dict:
+        what = name or "프로젝트 파일"
         try:
-            return fn(v)
-        except ValueError as e:
-            errs.append(f"[오류] {where}: {e}")
-            return None
+            state = json.loads(data.decode("utf-8-sig"))
+        except (UnicodeDecodeError, ValueError) as e:
+            raise ProjectFileError(f"[오류] {what}: JSON으로 읽을 수 없다 ({e})") from e
+        if not isinstance(state, dict) or state.get("format") != PROJECT_FORMAT:
+            raise ProjectFileError(f"[오류] {what}: 이 도구의 프로젝트 파일이 아니다")
+        if state.get("version") != PROJECT_VERSION:
+            raise ProjectFileError(f"[오류] {what}: 프로젝트 파일 버전 {state.get('version')}을 모른다 "
+                                   f"(이 도구는 {PROJECT_VERSION})")
+        for k, empty in (("settings", {}), ("lines", []), ("decisions", {})):
+            state.setdefault(k, empty)
+        return state
 
-    @staticmethod
-    def project_rows(grid: InputGrid) -> dict[str, int]:
-        """Project 시트: 내부 이름 → 행 번호. 없는 칸(옛 워크북)은 빠진다."""
-        names = {label: key for label, key, _d, _h in W.PROJECT_FIELDS}
-        out = {}
-        for i, row in enumerate(grid.sheets.get(W.SHEET_PROJECT, []), start=1):
-            if row and row[0] in names:
-                out.setdefault(names[row[0]], i)
+    def save(self, state: dict, path: Path) -> Path:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        return write_file_atomic(path, self.dumps(state))
+
+    def load(self, path: Path) -> dict:
+        p = Path(path)
+        return self.loads(p.read_bytes(), p.name)
+
+    def recent(self, n: int = 8) -> list[dict]:
+        """최근 프로젝트: {path, name, customer, lines, saved_at}."""
+        if not self.dir.exists():
+            return []
+        out = []
+        for p in sorted((p for p in self.dir.glob("*.json") if not p.name.startswith(".")),
+                        key=lambda p: p.stat().st_mtime, reverse=True)[:n]:
+            try:
+                s = self.load(p)
+            except (ProjectFileError, OSError):
+                continue
+            out.append({"path": p, "name": s.get("name") or p.stem, "customer": s["settings"].get("customer") or "",
+                        "lines": len(s["lines"]),
+                        "saved_at": _dt.datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M")})
         return out
 
-    @classmethod
-    def _project_kv(cls, grid: InputGrid, errs) -> dict:
-        if W.SHEET_PROJECT not in grid.sheets:
-            errs.append(f"[오류] '{W.SHEET_PROJECT}' 시트가 없다")
-            return {}
-        names = {label: key for label, key, _d, _h in W.PROJECT_FIELDS}
-        kv = {}
-        for row in grid.sheets[W.SHEET_PROJECT]:
-            if row and row[0] in names:
-                kv[names[row[0]]] = row[1] if len(row) > 1 else None
-        return kv
 
-    @classmethod
-    def _policy(cls, kv, prefix, tol, errs) -> SizingPolicy:
-        """프리셋으로 정한 상수에 부족 허용오차를 얹는다. 허용오차는 프리셋과 상관없이 Project 칸에서만 온다."""
-        pol = cls._preset(kv, prefix, tol, errs)
-        what = ("Multi-turn" if prefix == "mt" else "Part-turn") + " 부족 허용오차"
-        short = _num(kv.get(f"{prefix}_shortfall_tol"), what, errs, "Project")
-        if not short:
-            return pol
-        if not 0 < short <= W.SHORTFALL_TOL_MAX_PCT:
-            errs.append(f"[오류] Project: {what} {short:g}%는 0~{W.SHORTFALL_TOL_MAX_PCT:g}% 밖이다")
-            return pol
-        return replace(pol, shortfall_tol=short / 100)
-
-    @staticmethod
-    def _preset(kv, prefix, tol, errs) -> SizingPolicy:
-        preset = _txt(kv.get(f"{prefix}_preset")) or "미지정"
-        if preset == "미지정":
-            return SizingPolicy(op_time_tol=tol)
-        if preset == "NOAH MOV 관행" and prefix == "mt":
-            return replace(POLICY_NOAH_MOV, op_time_tol=tol)
-        if preset == "직접 입력":
-            sf = _num(kv.get(f"{prefix}_sf"), "SF", errs, "Project")
-            margin = (_num(kv.get(f"{prefix}_margin"), "토크 마진", errs, "Project") or 0) / 100
-            step = _num(kv.get(f"{prefix}_step"), "설정 토크 단위", errs, "Project")
-            tm = (_num(kv.get(f"{prefix}_time_margin"), "작동시간 여유", errs, "Project") or 0) / 100
-            return SizingPolicy(name="직접 입력", sf=sf, torque_margin=margin,
-                                setting_step=(step / 100 if step else None), op_time_tol=tol, op_time_margin=tm)
-        errs.append(f"[오류] Project: 사이징 상수 '{preset}'를 모른다")
-        return POLICY_UNSPECIFIED
-
-    @classmethod
-    def _rows(cls, rows, title, columns, kind, common_ex, common_ip, amb, loaded, errs) -> list[ValveTag]:
-        header = [_txt(v) for v in rows[0]] if rows else []
-        want = [h for h, _ in columns]
-        missing = [h for h in want if h not in header]
-        if missing:
-            errs.append(f"[오류] '{title}' 시트 머리글에 없는 열: {missing}")
-            return []
-        idx = {key: header.index(h) for h, key in columns}
-        tags = []
-        for r, vals in enumerate(rows[1:], start=2):
-            def get(k, vals=vals):
-                return vals[idx[k]] if idx[k] < len(vals) else None
-            if all(get(k) in (None, "") for _, k in columns):
-                continue
-            where = f"{title} {r}행"
-            # 오류가 있어도 태그는 남기고, 결과에 오류를 함께 적는다
-            tag = cls._tag(kind, get, r, title, common_ex, common_ip, amb, errs, where, loaded)
-            if tag is not None:
-                tags.append(tag)
-        return tags
-
-    @classmethod
-    def _tag(cls, kind, get, r, sheet, common_ex, common_ip, amb, errs, where, loaded) -> ValveTag | None:
-        tagno = _txt(get("tag")) or f"{sheet} {r}행"
-        vtype = _txt(get("type"))
-        motion = motion_for(vtype)
-        if motion is None:
-            errs.append(f"[오류] {where}: 밸브 Type '{vtype}'에서 part-turn·multi-turn을 정할 수 없다")
-            return None
-        expect = "MT" if motion.name == "MULTI_TURN" else "PT"
-        if expect != kind:
-            errs.append(f"[오류] {where}: {vtype}는 {motion.value} 밸브인데 '{sheet}' 시트에 있다")
-        mode = cls._parse(parse_mode, get("mode"), errs, where) or "ON-OFF"
-        op = cls._parse(OpTimeReq.parse, get("op_time"), errs, where) or OpTimeReq("none")
-        pw = cls._parse(PowerSupply.parse, get("power"), errs, where)
-        loaded.tag_power[(sheet, r)] = pw
-        ex_txt = get("ex")
-        ex = cls._parse(ExReq.parse, ex_txt, errs, where) if _txt(ex_txt) else common_ex
-        qty = int(_num(get("qty"), "Q'ty", errs, where) or 1)
-        decision = Decision(_txt(get("selected")) or None, _num(get("final_price"), "Final Unit Price", errs, where))
-        if kind == "MT":
-            tq = _num(get("torque_kgm"), "Torque", errs, where)
-            thr = _num(get("thrust_kgf"), "Thrust", errs, where)
-            stem = Stem(drive="THREAD", size_mm=_num(get("stem_dia"), "Stem Dia", errs, where),
-                        threads=_txt(get("threads")) or None, pitch_mm=_num(get("pitch"), "PITCH", errs, where),
-                        starts=int(_num(get("start"), "Start", errs, where) or 1),
-                        rising=_rising(get("rising"), errs, where))
-            valve = Valve(vtype, motion, _txt(get("size")), _txt(get("class")), _txt(get("flange")) or None, stem,
-                          _num(get("lift"), "Lift", errs, where), _num(get("turns"), "Turns", errs, where))
-            mast = _num(get("mast_kgm"), "MAST", errs, where)
-            req = Requirement(Torque.from_kgm(tq) if tq is not None else None,
-                              Thrust.from_kgf(thr) if thr else None, op, mode, pw, common_ip, ex, amb[0], amb[1],
-                              parse_control(get("control")), "NONE", Torque.from_kgm(mast) if mast else None)
-        else:
-            tq_nm = _num(get("torque_nm"), "Torque (N.m)", errs, where)
-            tq_kgm = _num(get("torque_kgm"), "Torque (kg.m)", errs, where)
-            if tq_nm is not None and tq_kgm is not None:
-                errs.append(f"[오류] {where}: Torque를 N.m와 kg.m 둘 다 적었다. 하나만 적는다")
-            torque = Torque(tq_nm) if tq_nm is not None else (Torque.from_kgm(tq_kgm) if tq_kgm is not None else None)
-            st = _txt(get("stem_type")).upper() or None
-            stem = Stem(drive=st, size_mm=_num(get("stem_mm"), "Stem Size", errs, where))
-            angle = _num(get("angle"), "Angle", errs, where) or 90.0
-            valve = Valve(vtype, motion, _txt(get("size")), _txt(get("class")), _txt(get("flange")) or None, stem,
-                          angle_deg=angle)
-            fail = cls._parse(parse_fail_action, get("fail"), errs, where) or "NONE"
-            mast = _num(get("mast_nm"), "MAST", errs, where)
-            req = Requirement(torque, None, op, mode, pw, _txt(get("ip")) or common_ip, ex, amb[0], amb[1],
-                              parse_control(get("control")), fail, Torque(mast) if mast else None)
-        if req.torque is None:
-            errs.append(f"[오류] {where}: 요구 토크가 없다")
-        return ValveTag(r, sheet, tagno, qty, valve, req, decision, _txt(get("remark")))
-
-
-# ======================================================================  쓰기
-CellRef = tuple[str, int, int]       # (시트, 행, 열) — 1부터
-
-
+# ======================================================================  파일 쓰기 (결과 워크북·프로젝트 파일)
 class WorkbookLocked(PermissionError):
     """파일이 엑셀에 열려 있거나 쓸 수 없다 (PermissionError라 명령줄의 처리가 그대로 잡는다)."""
 
 
-class SourceChanged(Exception):
-    """연 뒤에 원본 파일이 바뀌었다 — 덮어쓰지 않는다."""
-
-
-def _check_cell_value(ref: CellRef, v) -> None:
-    if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
-        raise ValueError(f"{ref}: 칸에 쓸 수 없는 값 {v!r}")
-    if v is not None and not isinstance(v, (str, int, float)):
-        raise ValueError(f"{ref}: 칸에 쓸 수 없는 형 {type(v).__name__}")
-
-
-class WorkbookWriter:
-    """원본 바이트 + 바뀐 칸(patch) + 결과 시트 → xlsx.
-
-    입력 칸은 patch에 있는 것만 쓴다. 나머지 칸·서식·데이터 유효성은 원본 그대로다(명령줄은 patch가 0개라
-    입력 시트를 건드리지 않는다). 결과 시트는 results 콜백이 지우고 새로 쓴다."""
-
-    def __init__(self, base: bytes):
-        self.base = base
-
-    def render(self, patches: Mapping[CellRef, object] | None = None,
-               results: Callable[[object], None] | None = None, *, clear_results: bool = False):
-        import openpyxl
-        wb = openpyxl.load_workbook(io.BytesIO(self.base))
-        for ref, v in sorted((patches or {}).items()):
-            sheet, row, col = ref
-            if sheet not in wb.sheetnames:
-                raise ValueError(f"[오류] 워크북에 '{sheet}' 시트가 없다")
-            _check_cell_value(ref, v)
-            wb[sheet].cell(row, col).value = v
-        if results is not None:
-            results(wb)
-        elif clear_results:
-            for name in W.RESULT_SHEETS:
-                if name in wb.sheetnames:
-                    del wb[name]
-        return wb
-
-    def to_bytes(self, patches=None, results=None, *, clear_results: bool = False) -> bytes:
-        bio = io.BytesIO()
-        self.render(patches, results, clear_results=clear_results).save(bio)
-        return bio.getvalue()
-
-    def save(self, target: Path, patches=None, results=None, *, clear_results: bool = False,
-             expect_sha256: str | None = None) -> Path:
-        """같은 폴더의 임시 파일에 쓰고 바꿔치기한다. 실패하면 원본은 그대로다."""
-        target = Path(target)
-        if expect_sha256 and target.exists() and sha256_file(target) != expect_sha256:
-            raise SourceChanged(f"[오류] {target.name}이(가) 연 뒤에 바뀌었다(엑셀에서 저장했는지 확인). "
-                                f"덮어쓰지 않았다 — 다시 열거나 다른 이름에 저장")
-        data = self.to_bytes(patches, results, clear_results=clear_results)
-        tmp = target.with_name(f".{target.stem}.{os.getpid()}.tmp.xlsx")
-        try:
-            tmp.write_bytes(data)
-            for attempt in range(3):          # OneDrive 동기화가 잠깐 잡는 경우가 있다
-                try:
-                    os.replace(tmp, target)
-                    break
-                except PermissionError:
-                    if attempt == 2:
-                        raise
-                    time.sleep(0.3)
-        except PermissionError as e:
+def write_file_atomic(target: Path, data: bytes) -> Path:
+    """같은 폴더의 임시 파일에 쓰고 바꿔치기한다. 실패하면 원래 파일은 그대로다."""
+    target = Path(target)
+    tmp = target.with_name(f".{target.stem}.{os.getpid()}.tmp{target.suffix}")
+    try:
+        tmp.write_bytes(data)
+        for attempt in range(3):          # OneDrive 동기화가 잠깐 잡는 경우가 있다
             try:
-                tmp.unlink(missing_ok=True)
-            except OSError:
-                pass
-            raise WorkbookLocked(f"[오류] 파일이 열려 있거나 쓸 수 없다: {target} — 엑셀을 닫거나 다른 이름에 저장") from e
-        return target
+                os.replace(tmp, target)
+                break
+            except PermissionError:
+                if attempt == 2:
+                    raise
+                time.sleep(0.3)
+    except PermissionError as e:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise WorkbookLocked(f"[오류] 파일이 열려 있거나 쓸 수 없다: {target} — 엑셀을 닫거나 다른 이름에 저장") from e
+    return target

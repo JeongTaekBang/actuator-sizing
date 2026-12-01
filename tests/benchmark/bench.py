@@ -21,7 +21,8 @@ from sizing.domain.project import (POLICY_NOAH_MOV, ExReq, Motion, OpTimeReq, Po
 from sizing.domain.quantity import Torque
 from sizing.domain.verifier import verify
 from sizing.engine import SizingEngine
-from sizing.repository import CatalogRepository, ProjectWorkbook
+from sizing.project_parse import default_settings, load_project
+from sizing.repository import CatalogRepository, ValveWorkbook
 from sizing.service import policy_dict, verifier_input
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,7 +49,8 @@ class MA72Result:
 def run_ma72(repo: CatalogRepository | None = None, tol: float = 0.0) -> MA72Result:
     repo = repo or CatalogRepository()
     cat = repo.load()
-    loaded = ProjectWorkbook(FIX / "ma72_project.xlsx").load()
+    imp = ValveWorkbook.read(FIX / "ma72_project.xlsx")          # 옛 워크북: Project 시트 = 일반 설정
+    loaded = load_project({**default_settings(), **imp.settings}, imp.records, imp.decisions)
     proj = replace(loaded.project, policy_multi=replace(loaded.project.policy_multi, shortfall_tol=tol))
     exp = {r["Tag No"] + "|" + r["row"]: r for r in _rows(FIX / "ma72_expected.csv")}
     exp_list = list(exp.values())

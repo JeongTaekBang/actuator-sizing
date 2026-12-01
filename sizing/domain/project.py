@@ -304,6 +304,9 @@ POLICY_NOAH_MOV = SizingPolicy(name="NOAH MOV 관행", sf=1.5, torque_margin=0.1
 PRESETS = {p.name: p for p in (POLICY_UNSPECIFIED, POLICY_NOAH_MOV)}
 
 
+PART_TURN_FAMILIES_DEFAULT = frozenset({"NA", "SA"})
+
+
 @dataclass(frozen=True)
 class Project:
     customer: str = ""
@@ -315,6 +318,8 @@ class Project:
     policy_multi: SizingPolicy = POLICY_UNSPECIFIED
     policy_part: SizingPolicy = POLICY_UNSPECIFIED
     tags: tuple[ValveTag, ...] = ()
+    # Part-turn 밸브의 후보 계열 (AX 'Actuator selection'). 일반 설정에서 고른다. 기본 NA·SA 직결
+    pt_families: frozenset[str] = PART_TURN_FAMILIES_DEFAULT
 
     def policy_for(self, motion: Motion) -> SizingPolicy:
         return self.policy_multi if motion is Motion.MULTI_TURN else self.policy_part

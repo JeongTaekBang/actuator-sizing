@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from sizing.service import SessionError, SizingSession, SourceChanged, WorkbookLocked
+from sizing.service import SessionError, SizingSession, WorkbookLocked
 
 SESSION = "sess"
 
@@ -31,7 +31,7 @@ def act(fn, *args, ok: str | None = None, **kw):
     """콜백에서 세션을 바꾼다. 실패는 화면 맨 위에 알린다(예외로 화면이 죽지 않는다). ok의 {r}은 돌려받은 값."""
     try:
         r = fn(*args, **kw)
-    except (SessionError, WorkbookLocked, SourceChanged, PermissionError, OSError) as e:
+    except (SessionError, WorkbookLocked, PermissionError, OSError) as e:
         flash("error", str(e))
         return None
     if ok:
