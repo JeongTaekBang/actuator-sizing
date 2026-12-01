@@ -42,9 +42,17 @@ def root() -> None:
 
     async def open_project(path: str | None) -> None:
         if path:
-            await run.io_bound(session.open_project, path)
+            try:
+                await run.io_bound(session.open_project, path)
+            except Exception as err:  # noqa: BLE001 — 깨진 · 다른 형식 파일: 지금 프로젝트는 그대로 두고 알린다
+                ui.notify(f"열지 못했다: {err}", type="negative", multi_line=True)
+                return
             step_list.refresh()
             ui.navigate.to("/")
+
+    for notice in session.notices:  # 예: 시작할 때 열지 못해 건너뛴 프로젝트 파일
+        ui.notify(notice, type="warning", multi_line=True)
+    session.notices = []
 
     @ui.refreshable
     def step_list() -> None:

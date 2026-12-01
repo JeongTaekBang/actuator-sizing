@@ -1,6 +1,7 @@
 """프로젝트 파일(JSON) — 1단계 설정 · 2단계 줄 · 3단계 고른 조합 · 4단계 구성을 담는다. 결과는 열 때 다시 계산한다.
 
 폴더: `%LOCALAPPDATA%\\actuator-sizing\\projects\\` (OneDrive 밖, 동기화 잠금을 피한다). 같은 폴더 임시 파일 → 바꿔치기.
+연 파일은 같은 파일에 다시 쓴다. 새 프로젝트는 이름에서 파일 이름을 만들고, 이미 있으면 -2, -3 …을 붙인다(덮어쓰지 않는다).
 """
 
 from __future__ import annotations
@@ -8,7 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -35,10 +36,16 @@ def settings_to_json(s: Settings) -> dict[str, Any]:
     return d
 
 
+def _known(cls: type, d: dict[str, Any]) -> dict[str, Any]:
+    """다른 판에서 생긴 · 없어진 필드는 건너뛴다 — 파일 하나 때문에 열기가 깨지지 않게."""
+    names = {f.name for f in fields(cls)}
+    return {k: v for k, v in d.items() if k in names}
+
+
 def settings_from_json(d: dict[str, Any]) -> Settings:
-    d = dict(d)
-    d["safety"] = {tuple(k.split("|", 1)): SafetyFactor(**v) for k, v in d.get("safety", {}).items()}
-    d["units"] = Units(**d.get("units", {}))
+    d = _known(Settings, d)
+    d["safety"] = {tuple(k.split("|", 1)): SafetyFactor(**_known(SafetyFactor, v)) for k, v in d.get("safety", {}).items()}
+    d["units"] = Units(**_known(Units, d.get("units", {})))
     for k in ("option_cards", "actuator_ranges", "gearbox_ranges"):
         d[k] = tuple(d.get(k, ()))
     return Settings(**d)
@@ -60,6 +67,7 @@ class Project:
     handwheels: dict[str, str] = field(default_factory=dict)
     configured: bool = False  # 4단계 "구성 확정" — 설정·줄이 바뀌면 다시 확정한다
     created: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
+    path: Path | None = field(default=None, compare=False, repr=False)  # 연 파일 · 처음 저장한 파일 (JSON에는 넣지 않는다)
 
     @property
     def slug(self) -> str:
@@ -76,26 +84,42 @@ class Project:
 
     @classmethod
     def from_json(cls, d: dict[str, Any]) -> Project:
-        if d.get("format") != FORMAT:
+        if not isinstance(d, dict) or d.get("format") != FORMAT:
             raise ValueError("actuator-sizing 프로젝트 파일이 아니다")
+        if int(d.get("version", 1)) > VERSION:
+            raise ValueError(f"더 새 판(v{d.get('version')})의 프로젝트 파일이다 — 이 도구를 새로 받는다")
         return cls(name=d["name"], header=d.get("header", {}), customer=d.get("customer"),
                    settings=settings_from_json(d["settings"]), settings_applied=d.get("settings_applied", False),
-                   batch_file=d.get("batch_file"), lines=[ValveLine(**x) for x in d.get("lines", [])],
+                   batch_file=d.get("batch_file"), lines=[ValveLine(**_known(ValveLine, x)) for x in d.get("lines", [])],
                    batch_issues=d.get("batch_issues", []), batch_errors=d.get("batch_errors", []),
                    choices=d.get("choices", {}), options=d.get("options", {}),
                    handwheels=d.get("handwheels", {}), configured=d.get("configured", False), created=d.get("created", ""))
 
     def save(self, folder: Path | None = None) -> Path:
-        folder = folder or projects_dir()
-        path = folder / f"{self.slug}.json"
-        tmp = path.with_suffix(".tmp")
+        """연 파일(또는 처음 저장한 파일)에 다시 쓴다. 처음이면 빈 이름을 골라 다른 프로젝트를 덮어쓰지 않는다."""
+        folder = Path(folder) if folder else projects_dir()
+        if self.path is None or self.path.parent != folder:
+            self.path = _free_path(folder, self.slug)
+        tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.to_json(), ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, path)
-        return path
+        os.replace(tmp, self.path)
+        return self.path
 
     @classmethod
     def load(cls, path: Path) -> Project:
-        return cls.from_json(json.loads(Path(path).read_text(encoding="utf-8")))
+        project = cls.from_json(json.loads(Path(path).read_text(encoding="utf-8")))
+        project.path = Path(path)
+        return project
+
+
+def _free_path(folder: Path, stem: str) -> Path:
+    """folder/stem.json — 이미 있으면 stem-2.json, stem-3.json … (대소문자를 가리지 않는다)."""
+    taken = {p.name.lower() for p in folder.glob("*.json")}
+    name, n = f"{stem}.json", 1
+    while name.lower() in taken:
+        n += 1
+        name = f"{stem}-{n}.json"
+    return folder / name
 
 
 def recent_projects(limit: int = 10) -> list[Path]:

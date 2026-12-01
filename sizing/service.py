@@ -59,7 +59,9 @@ class SizingSession:
         self.prices: PriceBook | None = None
         self.results: dict[str, LineResult] = {}
         self._done: set[str] = set()
-        self.reload_master()
+        self._generation = 0  # 결과를 무효로 하는 변경마다 오른다 — 도는 중인 계산이 옛 입력의 결과를 들여놓지 않게(run)
+        self.notices: list[str] = []  # 화면이 한 번 알린다 (예: 열지 못한 프로젝트 파일)
+        self._read_master()
 
     # ── 프로젝트 ──
     _shared: dict[Path, SizingSession] = {}
@@ -78,9 +80,17 @@ class SizingSession:
 
     @classmethod
     def resume(cls, master_dir: Path = MASTER_DIR) -> SizingSession:
-        """가장 최근 프로젝트를 이어서 연다. 결과는 저장하지 않으므로 다시 계산한다."""
-        recent = recent_projects(1)
-        session = cls(master_dir, Project.load(recent[0]) if recent else None)
+        """가장 최근 프로젝트를 이어서 연다. 열지 못하는 파일(깨짐 · 다른 형식 · 더 새 판)은 건너뛰고 알린다 —
+        파일 하나가 앱 전체를 막지 않는다. 결과는 저장하지 않으므로 다시 계산한다."""
+        notices, project = [], None
+        for path in recent_projects():
+            try:
+                project = Project.load(path)
+                break
+            except Exception as err:  # noqa: BLE001 — 어떤 파일이든 건너뛰고 이유를 알린다
+                notices.append(f"{path.name}을 열지 못해 건너뛰었다: {err}")
+        session = cls(master_dir, project)
+        session.notices = notices
         session._recompute()
         return session
 
@@ -88,14 +98,20 @@ class SizingSession:
         if self.project.lines and self.project.settings_applied and self.catalog:
             self.run()
 
+    def _invalidate(self) -> None:
+        """결과를 버리고 세대를 올린다. 도는 중인 계산(run)은 끝나도 옛 입력으로 낸 결과를 들여놓지 않는다."""
+        self._generation += 1
+        self.results = {}
+
     def new_project(self, name: str) -> None:
         self.project = Project(name=name.strip() or "새 프로젝트")
-        self.results = {}
+        self._invalidate()
         self._done = set()
 
     def open_project(self, path: str) -> None:
-        self.project = Project.load(Path(path))
-        self.results = {}
+        project = Project.load(Path(path))  # 못 열면 여기서 멈춘다 — 지금 프로젝트는 그대로다
+        self.project = project
+        self._invalidate()
         self._done = set()
         self._recompute()
 
@@ -108,6 +124,11 @@ class SizingSession:
         return (CONFIGURATION, PRICES)
 
     def reload_master(self) -> None:
+        """0단계 [다시 읽기] — 원본이 바뀌었을 수 있으니 결과를 버리고 구성 확정도 다시 하게 한다."""
+        self._read_master()
+        self.project.configured = False
+
+    def _read_master(self) -> None:
         self.loaded = {}
         for book in self._books():
             path = self.master_dir / book.filename
@@ -119,7 +140,7 @@ class SizingSession:
                 self.loaded[name].issues.extend(issues)
         self.catalog = Catalog({n: t.rows for n, t in conf.tables.items()}) if conf and not conf.errors else None
         self.prices = PriceBook({n: t.rows for n, t in price.tables.items()}) if price and not price.errors else None
-        self.results = {}
+        self._invalidate()
 
     def master_status(self) -> list[dict[str, Any]]:
         out = []
@@ -169,7 +190,7 @@ class SizingSession:
             self.project.customer = customer or None
         self.project.settings_applied = True
         self.project.configured = False
-        self.results = {}
+        self._invalidate()
 
     # ── 2 밸브 데이터 ──
     @staticmethod
@@ -187,7 +208,7 @@ class SizingSession:
         self.project.header = {**header, **{k: v for k, v in self.project.header.items() if v}}
         self.project.choices, self.project.options, self.project.handwheels = {}, {}, {}
         self.project.configured = False
-        self.results = {}
+        self._invalidate()
         return batch.errors + batch.issues
 
     def import_batch_path(self, path: str) -> list[str]:
@@ -212,7 +233,7 @@ class SizingSession:
         self.project.lines = [replace(ln, requires_gearbox=value) if ln.line_id == line_id else ln for ln in self.project.lines]
         self.project.choices.pop(line_id, None)
         self.project.configured = False
-        self.results = {}
+        self._invalidate()
 
     # ── 3 계산 ──
     def _price_of(self, m: Match) -> float | None:
@@ -231,11 +252,18 @@ class SizingSession:
         line = next(ln for ln in self.project.lines if ln.line_id == line_id)
         return Requirement(line, self.project.settings)
 
-    def run(self) -> None:
+    def run(self) -> bool:
+        """계산한다(화면은 스레드에서 부른다). 시작할 때의 원본 · 설정 · 줄로 계산하고, 그사이 설정 · 줄 · 원본 · 프로젝트가
+        바뀌었으면(세대가 다르면) 섞인 결과를 들여놓지 않고 False를 돌려준다."""
         if not self.catalog:
             raise RuntimeError("구성 모델을 읽지 못했다 — 0단계 데이터를 확인한다")
+        generation, settings, lines = self._generation, self.project.settings, list(self.project.lines)
         matcher = Matcher(self.catalog, self._price_of)
-        self.results = {ln.line_id: matcher.match(Requirement(ln, self.project.settings)) for ln in self.project.lines}
+        results = {ln.line_id: matcher.match(Requirement(ln, settings)) for ln in lines}
+        if generation != self._generation:
+            return False
+        self.results = results
+        return True
 
     def chosen(self, line_id: str) -> Match | None:
         res = self.results.get(line_id)
@@ -249,8 +277,10 @@ class SizingSession:
         return res.best
 
     def choose(self, line_id: str, label: str) -> None:
+        """다른 조합을 고른다 — 그 줄의 옵션을 비우고, 구성 확정을 다시 하게 한다."""
         self.project.choices[line_id] = label
         self.project.options.pop(line_id, None)
+        self.project.configured = False
 
     def summary_rows(self) -> list[dict[str, Any]]:
         return [summary_row(self.sheet_line(ln.line_id)) for ln in self.project.lines]
@@ -369,7 +399,7 @@ class SizingSession:
         states: list[StepState] = []
         open_ = True
         for i, (key, title) in enumerate(STEPS):
-            done = self._step_done(key)
+            done = self._step_done(key) and open_  # 잠긴 단계는 ✓로 보이지 않는다
             states.append(StepState(i, key, title, done, open_))
             open_ = open_ and done
         return states

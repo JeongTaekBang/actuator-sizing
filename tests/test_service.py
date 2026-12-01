@@ -86,6 +86,33 @@ def test_rank_price_includes_required_options(ready: SizingSession) -> None:
     assert "HV600" in ready.selected_options("1")
 
 
+def test_run_discards_results_when_inputs_change_meanwhile(ready: SizingSession) -> None:
+    """계산(스레드)하는 동안 설정이 바뀌면 섞인 결과를 들여놓지 않는다. 다시 누르면 새 설정으로 계산한다."""
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    original = ready._price_of
+
+    def meddle(m):  # 다른 탭에서 1단계를 바꾼 것처럼
+        ready.apply_settings(ready.settings.with_(voltage_v=415.0, frequency_hz="50"))
+        return original(m)
+
+    ready._price_of = meddle
+    assert ready.run() is False and ready.results == {}
+    ready._price_of = original
+    assert ready.run() is True and ready.chosen("1").values["PowerSupplyName"] == "415-3-50"
+
+
+def test_choosing_another_combination_needs_reconfirming(ready: SizingSession) -> None:
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    ready.run()
+    ready.mark_done("configure")
+    ready.mark_done("datasheet")
+    ready.choose("1", "MA03 2.2kW 43rpm")
+    steps = ready.steps()
+    assert not steps[4].done and not steps[5].done                                    # 고른 조합이 바뀌면 구성 확정을 다시 한다
+    ready.apply_settings(ready.settings)
+    assert all(not st.done for st in ready.steps() if not st.enabled)                # 잠긴 단계는 ✓로 보이지 않는다
+
+
 def test_part_turn_worm_end_to_end(ready: SizingSession) -> None:
     """MA + 삼보 웜기어 (SJV HV-10504: 버터플라이 4,808 N·m, 10~120 s, 440 V) — 깡통 모델 · 최종 품명 · 원가 · 데이터시트."""
     ready.apply_settings(ready.settings.with_(turn_type="Part", voltage_v=440.0, stroke_time_tolerance_min_pct=(120 - 10) / 120 * 100,

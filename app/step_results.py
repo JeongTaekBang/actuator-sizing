@@ -70,9 +70,12 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
     async def calculate() -> None:
         """계산은 스레드에서 돈다 — part-turn은 줄마다 조합이 수천 개라 이벤트 루프를 막으면 연결이 끊긴다."""
         try:
-            await run.io_bound(session.run)
+            committed = await run.io_bound(session.run)
         except RuntimeError as err:
             ui.notify(str(err), type="negative")
+            return
+        if not committed:
+            ui.notify("계산하는 동안 설정 · 줄 · 원본이 바뀌어 결과를 버렸다 — [계산]을 다시 누른다", type="warning")
             return
         session.save()
         summary.refresh()
