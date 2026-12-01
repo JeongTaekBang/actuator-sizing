@@ -38,14 +38,14 @@ def test_motion_90_ok_and_ext_angle(catalog):
 def test_torque_short_fails_strict(catalog):
     # Flomatic 8in: 217 N·m × SF 1.3 = 282.1 > NA028 280 (볼트 Flomatic 6·8·12인치 BFV 460VAC 견적.md)
     v = run(TorqueThrustCheck(), catalog, pt_tag(217), "NA028", SF13)
-    assert v.status is Status.FAIL and v.message == "토크 부족 28.57 < 28.79 kg·m (0.7% 부족)"
+    assert v.status is Status.FAIL and v.message == "토크 부족 280.0 < 282.1 N·m (0.7% 부족)"
 
 
 def test_torque_short_within_tolerance_is_unverified(catalog):
     # NOAH는 실제 SF 1.29를 1.3으로 받았다 → 허용오차 1%면 확인필요 (2026-11-30 결정: 기본 0%, 프로젝트 칸)
     v = run(TorqueThrustCheck(), catalog, pt_tag(217), "NA028", SF13_TOL1)
     assert v.status is Status.UNVERIFIED
-    assert v.message.startswith("출력 28.57 < 28.79 kg·m") and "허용오차 1% 안" in v.message
+    assert v.message.startswith("출력 280.0 < 282.1 N·m") and "허용오차 1% 안" in v.message
 
 
 def test_torque_ok_and_actual_sf(catalog):

@@ -66,10 +66,13 @@ def _detail(sess, tid: str) -> None:
         c3.button("1순위로", key=f"btn_auto_{tid}", disabled=sess.stale or not d.chosen_by_user,
                   width="stretch", on_click=state.act, args=(sess.choose, tid, None),
                   kwargs={"ok": "1순위로 되돌렸다 — 독립 검증을 다시 돌렸다"})
+    if d.explanation:
+        _explanation(d.explanation)
     if d.checks:
-        st.table(pd.DataFrame(d.checks))
+        with st.expander("점검표 행별 판정", expanded=False):
+            st.table(pd.DataFrame(d.checks))
     if d.trace:
-        with st.expander("계산 근거 (손으로 따라 계산할 수 있다)"):
+        with st.expander("계산 근거 원문 (점검이 적은 줄 그대로)"):
             st.table(pd.DataFrame(d.trace))
             if d.cost:
                 st.caption(f"ICO 원가: {d.cost}")
@@ -80,6 +83,37 @@ def _detail(sess, tid: str) -> None:
         st.markdown("**가까운 탈락 후보**\n" + "\n".join(f"- {x}" for x in d.nearest))
     if d.not_evaluable:
         st.markdown("**평가 불가 (모델 표 빈 칸)**\n" + "\n".join(f"- {x}" for x in d.not_evaluable))
+
+
+NUM = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
+
+
+def _explanation(ex) -> None:
+    """산출 근거: 변수(입력·설정·모델 값, 역할) → 계산 단계 → 본품 + 구성 → 왜 이 모델인가. 글은 세션이 만든다."""
+    st.markdown("##### 산출 근거")
+    cfg = {"역할": st.column_config.TextColumn("역할", width="large"),
+           "어디서": st.column_config.TextColumn("어디서", width="medium")}
+    cols = st.columns(3)
+    for col, group in zip(cols, ("입력", "설정", "모델 값")):
+        rows = [{"이름": v.name, "값": v.value + (f" {v.flag}" if v.flag else ""), "어디서": v.where, "역할": v.role}
+                for v in ex.group(group)]
+        with col:
+            st.markdown(f"**{group}**")
+            if rows:
+                st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", column_config=cfg)
+            else:
+                st.caption("—")
+    lines = []
+    for s in ex.steps:
+        mark = NUM[s.no - 1] if s.no <= len(NUM) else f"{s.no}."
+        formula = f" = `{s.formula}`" if s.formula else ""
+        result = f" → **{s.result}**" if s.result else ""
+        role = f"  \n  <small>{s.role}</small>" if s.role else ""
+        lines.append(f"{mark} **{s.title}**{formula} : {s.calc}{result} {s.verdict}{role}")
+    st.markdown("**계산 단계**  \n" + "  \n".join(lines), unsafe_allow_html=True)
+    c1, c2 = st.columns(2)
+    c1.markdown("**본품 + 구성**\n" + "\n".join(f"- {x}" for x in ex.config))
+    c2.markdown("**왜 이 모델인가**\n" + "\n".join(f"- {x}" for x in ex.why))
 
 
 def _choose(sess, tid: str) -> None:

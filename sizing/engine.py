@@ -84,7 +84,7 @@ class SizingEngine:
         return [DirectDrive(a) for a in self.catalog.multi_turn if a.hz == hz]
 
     def evaluate(self, ctx: CheckContext) -> Candidate:
-        verdicts = tuple(c.evaluate(ctx) for c in self.checks)
+        verdicts = tuple(c.evaluate(ctx) for c in self.checks if c.applies(ctx))
         needs = tuple(dict.fromkeys(o for v in verdicts for o in v.needs_options))
         missing = tuple(dict.fromkeys(m for v in verdicts for m in v.missing))
         cost = cost_for(ctx.actuator, needs, self.catalog.price_book)

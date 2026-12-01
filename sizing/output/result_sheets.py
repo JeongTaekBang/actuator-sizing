@@ -17,6 +17,7 @@ from .. import workbook_schema as W
 from ..domain.status import Status
 from .content import (PRICE_COLUMNS, SELECTION_COLUMNS, PriceSheet, ResultRow, fmt, nearest_rejected, price_values,
                       selection_values, summary_text)
+from .explain import build_explanation
 
 BANNER = "내부용 — ICO 원가가 들어 있다. 고객에게 보내지 않는다."
 PRICE_BANNER = "내부용 — ICO 원가·고객 배수·과거 판매가가 들어 있다. 고객에게 보내지 않는다."
@@ -92,35 +93,49 @@ def _sheet_selection(wb, rows, project, catalog_note):
 
 
 def _sheet_trace(wb, rows):
+    """검증 시트 = 산출 근거 (화면 탭 3 상세와 같은 내용, explain.py): 변수(입력·설정·모델 값과 역할) → 계산 단계 →
+    본품 + 구성 → 왜 이 모델인가 → 점검표 행별 판정 → 독립 검증 → 탈락 후보."""
     ws = wb.create_sheet("검증")
     _banner(ws)
-    ws["A2"] = "태그마다 선정에 쓴 숫자를 공식·입력·출처와 함께 적는다. 손으로 따라 계산할 수 있다."
-    for col, w in zip("ABCDEF", (18, 26, 14, 60, 22, 60)):
+    ws["A2"] = ("태그마다 선정에 쓴 값이 어디서 왔고(입력·설정·모델 표) 무슨 역할을 하는지, 계산 단계를 식·숫자·출처와 함께 "
+                "적는다. 손으로 따라 계산할 수 있다.")
+    for col, w in zip("ABCDEF", (16, 24, 22, 58, 26, 60)):
         ws.column_dimensions[col].width = w
+    bold = Font(bold=True)
     r = 4
     for rr in rows:
         s = rr.selection
-        ws.cell(r, 1, f"{s.tag.tag} ({s.tag.sheet} {s.tag.line}행)").font = Font(bold=True)
-        ws.cell(r, 2, s.best.label if s.best else "선정 없음").font = Font(bold=True)
+        ws.cell(r, 1, f"{s.tag.tag} ({s.tag.sheet} {s.tag.line}행)").font = bold
+        ws.cell(r, 2, s.best.label if s.best else "선정 없음").font = bold
         ws.cell(r, 3, str(s.status)).fill = _fill(palette.STATUS[s.status])
         r += 1
+        ex = build_explanation(s)
+        if ex:
+            for v in ex.variables:
+                vals = (f"변수 · {v.group}", v.name, v.value + (f" {v.flag}" if v.flag else ""), v.where, v.role)
+                for i, x in enumerate(vals, 2):
+                    ws.cell(r, i, x)
+                r += 1
+            for st in ex.steps:
+                vals = (f"단계 {st.no}", st.title, f"{st.formula}  ⇒  {st.calc}" if st.formula else st.calc,
+                        f"{st.result} {st.verdict}".strip(), st.role + (f" [{st.source}]" if st.source else ""))
+                for i, x in enumerate(vals, 2):
+                    ws.cell(r, i, x)
+                r += 1
+            for line in ex.config:
+                ws.cell(r, 2, "본품 + 구성")
+                ws.cell(r, 4, line)
+                r += 1
+            for line in ex.why:
+                ws.cell(r, 2, "왜 이 모델인가")
+                ws.cell(r, 4, line)
+                r += 1
         if s.best:
             for v in s.best.verdicts:
-                ws.cell(r, 2, v.row.label)
+                ws.cell(r, 2, f"점검 · {v.row.label}")
                 ws.cell(r, 3, str(v.status)).fill = _fill(palette.STATUS[v.status])
                 ws.cell(r, 4, v.message)
                 ws.cell(r, 6, v.source)
-                r += 1
-                for tl in v.trace:
-                    ws.cell(r, 4, f"  {tl.label}: {tl.expr}")
-                    ws.cell(r, 5, tl.result)
-                    ws.cell(r, 6, tl.source)
-                    r += 1
-            if s.best.cost:
-                lines = ", ".join(f"{l.item} {('미확인' if l.price is None else f'{l.price:,.0f}')}" for l in s.best.cost.lines)
-                ws.cell(r, 2, "ICO 원가")
-                ws.cell(r, 4, f"{lines} = {s.best.cost.total:,.0f}" if s.best.cost.total is not None else f"{lines} (합계 미확인)")
-                ws.cell(r, 6, s.best.cost.book)
                 r += 1
         if rr.verify is not None:
             ws.cell(r, 2, "독립 검증")

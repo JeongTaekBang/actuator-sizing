@@ -57,8 +57,13 @@ def test_service_knows_no_file_formats():
     assert bad == []
 
 
-def test_content_is_pure():
-    assert [m for m, _lvl in _imports(SIZING / "output" / "content.py") if m.split(".")[0] in FORBIDDEN] == []
+@pytest.mark.parametrize("name", ["content.py", "explain.py"])
+def test_content_is_pure(name):
+    assert [m for m, _lvl in _imports(SIZING / "output" / name) if m.split(".")[0] in FORBIDDEN] == []
+
+
+def test_project_parse_knows_no_file_formats():
+    assert [m for m, _lvl in _imports(SIZING / "project_parse.py") if m.split(".")[0] in FORBIDDEN] == []
 
 
 def test_sizing_does_not_import_streamlit():

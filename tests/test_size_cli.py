@@ -88,7 +88,7 @@ def test_part_turn_cli_matches_benchmark(tmp_path, capsys):
         assert got == case.got, case.case
         assert sel[case.case]["판정"] == case.status, case.case
     # 맞는 모델이 없으면 가장 가까운 후보와 모자란 비율을 보인다 (허용오차 칸을 켤지 정할 수 있게)
-    assert "가장 가까운 후보 NA350: 토크 / 추력 — 토크 부족 357.14 < 357.63 kg·m (0.1% 부족)" in \
+    assert "가장 가까운 후보 NA350: 토크 / 추력 — 토크 부족 3,500 < 3,505 N·m (0.1% 부족)" in \
         sel["Flomatic 20in 110V (P/N 450000200)"]["문제·확인 사항"]
 
 

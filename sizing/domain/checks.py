@@ -5,6 +5,9 @@
 - 충족 / 확인필요(근거에 빈 칸·충돌·확인필요 규칙) / Clarification(요구가 비었다) / Deviation(예외로 낼 수 있다)
 - 불가(안 된다) / 평가 불가(계산에 꼭 필요한 모델 값이 비었다)
 
+계산 근거(TraceLine)에는 단계 열쇠와 계산에 들어간 값(TraceVar: 입력·설정·모델 표 어디서 왔는지)을 함께 남긴다.
+화면·결과 워크북의 '산출 근거'가 이것을 용어집(sizing/output/explain.py)과 엮어 보인다.
+토크 표시 단위: multi-turn은 견적서 양식-2와 같은 kg·m, part-turn은 밸브 데이터와 같은 N·m.
 결선·도장·문서·상업 행은 사이징과 무관해 여기서 판정하지 않는다.
 """
 from __future__ import annotations
@@ -16,10 +19,10 @@ from dataclasses import dataclass
 from .actuator import Catalog, MissingField, MultiTurnActuator, PartTurnActuator, SAActuator, known
 from .checklist import ChecklistRow as Row
 from .drive import Drive
-from .project import Motion, PowerSupply, SizingPolicy, ValveTag
+from .project import POLICY_NOAH_MOV, Motion, PowerSupply, SizingPolicy, ValveTag
 from .quantity import Thrust, Torque
 from .status import Status, worst
-from .trace import TraceLine, Verdict
+from .trace import TraceLine, TraceVar, Verdict
 
 EPS = 1e-9
 
@@ -45,6 +48,10 @@ class Check(ABC):
     @abstractmethod
     def evaluate(self, ctx: CheckContext) -> Verdict: ...
 
+    def applies(self, ctx: CheckContext) -> bool:
+        """이 후보에 이 점검을 돌리는가 (기어 조합에만 도는 점검이 있다)."""
+        return True
+
     def v(self, status: Status, message: str = "", **kw) -> Verdict:
         return Verdict(self.row, status, message, source=kw.pop("source", self.source), **kw)
 
@@ -59,6 +66,59 @@ def _opt(actuator, code: str) -> tuple[Status, str]:
     return Status.UNVERIFIED, "옵션 가능 여부·가격 미확인"
 
 
+# ---------------------------------------------------------------- 계산 근거의 값 (어디서 왔는지)
+def _nm(x: float) -> str:
+    return f"{x:,.1f}" if abs(x) < 1000 else f"{x:,.0f}"
+
+
+def tq(tag: ValveTag, t: Torque) -> str:
+    """토크 글자 (단위 없이): multi-turn kg·m 소수 둘째, part-turn N·m."""
+    return f"{t.kgm:.2f}" if tag.motion is Motion.MULTI_TURN else _nm(t.nm)
+
+
+def tq_unit(tag: ValveTag) -> str:
+    return "kg·m" if tag.motion is Motion.MULTI_TURN else "N·m"
+
+
+def tq_both(tag: ValveTag, t: Torque) -> str:
+    if tag.motion is Motion.MULTI_TURN:
+        return f"{t.kgm:.2f} kg·m ({t.nm:,.0f} N·m)"
+    return f"{_nm(t.nm)} N·m ({t.kgm:.2f} kg·m)"
+
+
+def torque_var(key: str, tag: ValveTag, t: Torque | None, origin: str, ref: str = "", source: str = "",
+               flag: str = "") -> TraceVar:
+    if t is None:
+        return TraceVar(key, None, tq_unit(tag), origin, ref, source, flag)
+    v = round(t.kgm, 3) if tag.motion is Motion.MULTI_TURN else round(t.nm, 2)
+    return TraceVar(key, v, tq_unit(tag), origin, ref, source, flag)
+
+
+def valve_torque_var(tag: ValveTag) -> TraceVar:
+    ref = "torque_kgm" if tag.motion is Motion.MULTI_TURN else "torque_nm"
+    return torque_var("valve_torque", tag, tag.req.torque, "input", ref)
+
+
+def setting_var(key: str, pol: SizingPolicy, motion: Motion, value, unit: str = "") -> TraceVar:
+    """일반 설정 값. NOAH MOV 관행이면 프리셋 칸을 가리킨다."""
+    prefix = "mt" if motion is Motion.MULTI_TURN else "pt"
+    field = {"sf": "sf", "torque_margin": "margin", "setting_step": "step", "op_time_margin": "time_margin",
+             "shortfall_tol": "shortfall_tol", "min_design": "preset"}.get(key, key)
+    ref = f"{prefix}_preset" if (pol.name == POLICY_NOAH_MOV.name and key != "shortfall_tol") else f"{prefix}_{field}"
+    if key == "op_time_tol":
+        ref = "time_tol"
+    return TraceVar(key, value, unit, "setting", ref)
+
+
+def model_var(key: str, a, column: str, value, unit: str = "", source_key: str = "torque") -> TraceVar:
+    flag = "⚠ 출처 충돌" if column in a.conflicted else ("미확인" if value is None else "")
+    return TraceVar(key, value, unit, "model", f"{a.table}|{a.key}|{column}", a.sources.get(source_key, ""), flag)
+
+
+def _max_torque_column(a) -> str:
+    return "max_torque_nm" if isinstance(a, MultiTurnActuator) else "torque_nm"
+
+
 # ---------------------------------------------------------------- 밸브: 맞는 밸브
 class MotionCheck(Check):
     """밸브의 움직임과 구동 형태가 맞는가. 나사 스템 밸브는 multi-turn, ball·butterfly·plug는 part-turn
@@ -70,7 +130,7 @@ class MotionCheck(Check):
         tag, d = ctx.tag, ctx.drive
         if tag.motion is not d.motion:
             return self.v(Status.FAIL, f"{tag.motion.value} 밸브에 {d.motion.value} 구동")
-        if d.motion is Motion.PART_TURN and tag.valve.angle_deg != 90:
+        if d.motion is Motion.PART_TURN and d.is_direct and tag.valve.angle_deg != 90:
             st, why = _opt(ctx.actuator, "EXT")
             if st is Status.FAIL:
                 return self.v(Status.FAIL, f"회전각 {tag.valve.angle_deg:g}° → EXT {why}")
@@ -83,7 +143,8 @@ class MotionCheck(Check):
 class TorqueThrustCheck(Check):
     """출력 ≥ 요구 × SF ÷ (1 − 마진). 실제 SF = 출력 ÷ 원래 요구 (볼트 견적.md: NOAH가 계산한 SF를 옮기지 않고
     다시 계산한다). 추력은 요구 × SF ≤ 최대 추력 (전동 가이드 p.55: gate valve는 토크·추력에 같은 SF).
-    multi-turn은 출력 설정 토크 %도 계산한다(SizingPolicy.setting_step)."""
+    multi-turn은 출력 설정 토크 %도 계산한다(SizingPolicy.setting_step). 설정 %는 토크 스위치 눈금 = 액추에이터의
+    카탈로그 최대 토크 기준이다(MODULATING으로 줄인 토크 기준이 아니다)."""
     row = Row.TORQUE_THRUST
     source = "전동 가이드 p.55–57, 볼트 견적.md 절차 2, SizingPolicy"
 
@@ -92,29 +153,42 @@ class TorqueThrustCheck(Check):
         raw = tag.req.torque
         cap = d.capacity(tag.req.mode)
         if cap.torque is None:
-            col = "max_torque_nm" if isinstance(a, MultiTurnActuator) else "torque_nm"
-            return self.v(Status.NOT_EVALUABLE, "최대 토크 미확인", missing=(a.missing(col),))
+            return self.v(Status.NOT_EVALUABLE, "최대 토크 미확인", missing=(a.missing(_max_torque_column(a)),))
+        unit = tq_unit(tag)
         need = pol.required_capacity(raw)
+        design = pol.design(raw)
         sf_txt = f"SF {pol.sf:g}" if pol.sf else "SF 미지정(적용 안 함)"
-        floor = (f", 최소 {pol.min_design_kgm:g} kg·m" if pol.min_design_kgm
-                 and (raw * pol.sf_value).kgm < pol.min_design_kgm else "")
-        trace = [TraceLine("요구 토크", f"{raw.kgm:.2f} kg·m × {pol.sf_value:g} ({sf_txt}{floor})",
-                           f"{pol.design(raw).kgm:.2f} kg·m")]
+        floored = bool(pol.min_design_kgm and (raw * pol.sf_value).kgm < pol.min_design_kgm)
+        floor = f", 최소 {pol.min_design_kgm:g} kg·m" if floored else ""
+        design_vars = (valve_torque_var(tag), setting_var("sf", pol, tag.motion, pol.sf))
+        if floored:
+            design_vars += (setting_var("min_design", pol, tag.motion, pol.min_design_kgm, "kg·m"),)
+        trace = [TraceLine("설계 토크", f"{tq(tag, raw)} {unit} × {pol.sf_value:g} ({sf_txt}{floor})",
+                           tq_both(tag, design), key="design", vars=design_vars)]
         if pol.torque_margin:
-            trace.append(TraceLine("선정 기준", f"{pol.design(raw).kgm:.2f} ÷ (1 − {pol.torque_margin:g})",
-                                   f"{need.kgm:.2f} kg·m ({need.nm:.0f} N·m)", pol.name))
+            trace.append(TraceLine("선정 기준", f"{tq(tag, design)} ÷ (1 − {pol.torque_margin:g})", tq_both(tag, need),
+                                   pol.name, key="need",
+                                   vars=(setting_var("torque_margin", pol, tag.motion, pol.torque_margin * 100, "%"),)))
+        col = _max_torque_column(a)
+        cap_vars = (model_var("act_max_torque", a, col, getattr(a, col), "N·m"),)
+        if cap.factor != 1:
+            enc = a.enclosure
+            cap_vars += (TraceVar("modulating_factor", cap.factor, "", "model",
+                                  f"enclosure|{enc.group if enc else a.code}|modulating_torque_factor",
+                                  enc.source if enc else "", "" if cap.confidence == "확인" else "확인필요"),)
+        enough = cap.torque.nm + EPS >= need.nm
         trace.append(TraceLine("출력 토크", f"{d.label}" + (f" × {cap.factor:g}" if cap.factor != 1 else ""),
-                               f"{cap.torque.kgm:.2f} kg·m ({cap.torque.nm:.0f} N·m)",
-                               a.sources.get("torque", "") + (f"; {cap.note}" if cap.note else "")))
+                               tq_both(tag, cap.torque), a.sources.get("torque", "") + (f"; {cap.note}" if cap.note else ""),
+                               key="capacity", vars=cap_vars, ok=enough))
         data = {"capacity": cap.torque, "need": need, "actual_sf": cap.torque.nm / raw.nm if raw.nm else None}
-        trace.append(TraceLine("실제 SF", f"{cap.torque.nm:.0f} ÷ {raw.nm:.0f} N·m",
-                               f"{data['actual_sf']:.2f}" if data["actual_sf"] else "-"))
+        trace.append(TraceLine("실제 SF", f"{tq(tag, cap.torque)} ÷ {tq(tag, raw)} {unit}",
+                               f"{data['actual_sf']:.2f}" if data["actual_sf"] else "-", key="actual_sf"))
         status, notes = Status.OK, []
-        if cap.torque.nm + EPS < need.nm:
+        if not enough:
             short = 1 - cap.torque.nm / need.nm
             if short > pol.shortfall_tol + EPS:
                 # 몇 % 모자란지 적는다: 프로젝트의 부족 허용오차를 켤지 사람이 정할 수 있게
-                return self.v(Status.FAIL, f"토크 부족 {cap.torque.kgm:.2f} < {need.kgm:.2f} kg·m ({short:.1%} 부족)",
+                return self.v(Status.FAIL, f"토크 부족 {tq(tag, cap.torque)} < {tq(tag, need)} {unit} ({short:.1%} 부족)",
                               trace=tuple(trace), data=data)
             status = Status.UNVERIFIED
             notes.append(f"기준보다 {short:.1%} 부족 — 허용오차 {pol.shortfall_tol:.0%} 안")
@@ -124,38 +198,52 @@ class TorqueThrustCheck(Check):
         if {"max_torque_nm", "torque_nm"} & a.conflicted:
             status = Status.UNVERIFIED
             notes.append("토크표 출처 충돌 (conflicts.csv)")
-        # 출력 설정 토크 (multi-turn 토크 스위치)
-        ratio = pol.setting_ratio(raw, cap.torque) if isinstance(a, MultiTurnActuator) else None
-        if ratio is not None:
-            data["setting_ratio"] = ratio
-            data["setting_torque"] = cap.torque * ratio
-            trace.append(TraceLine("출력 설정 토크", f"올림({pol.design(raw).kgm:.2f} ÷ {cap.torque.kgm:.2f}, "
-                                   f"{pol.setting_step:.0%})", f"{ratio:.0%} = {(cap.torque * ratio).kgm:.2f} kg·m"))
-        # MAST: 설정 토크(없으면 최대 토크) ≤ 밸브 MAST (전동 가이드 p.56–57)
+        # 출력 설정 토크 (multi-turn 토크 스위치): 눈금은 카탈로그 최대 토크 기준
+        if isinstance(a, MultiTurnActuator) and d.is_direct and known(a.max_torque_nm):
+            full = Torque(a.max_torque_nm)
+            ratio = pol.setting_ratio(raw, full)
+            if ratio is not None:
+                data["setting_ratio"] = ratio
+                data["setting_torque"] = full * ratio
+                trace.append(TraceLine("출력 설정 토크", f"올림({design.kgm:.2f} ÷ {full.kgm:.2f}, {pol.setting_step:.0%})",
+                                       f"{ratio:.0%} = {(full * ratio).kgm:.2f} kg·m", key="setting",
+                                       vars=(setting_var("setting_step", pol, tag.motion, pol.setting_step * 100, "%"),)))
+        # MAST: 설정 토크(없으면 출력 토크) ≤ 밸브 MAST (전동 가이드 p.56–57)
         if tag.req.mast is not None:
             lim = data.get("setting_torque") or cap.torque
-            trace.append(TraceLine("MAST", f"{lim.kgm:.2f} ≤ {tag.req.mast.kgm:.2f} kg·m"))
-            if lim.nm > tag.req.mast.nm + EPS:
+            over = lim.nm > tag.req.mast.nm + EPS
+            trace.append(TraceLine("MAST", f"{tq(tag, lim)} ≤ {tq(tag, tag.req.mast)} {unit}", key="mast",
+                                   vars=(torque_var("mast", tag, tag.req.mast, "input",
+                                                    "mast_kgm" if tag.motion is Motion.MULTI_TURN else "mast_nm"),),
+                                   ok=not over))
+            if over:
                 return self.v(Status.FAIL, "MAST 초과", trace=tuple(trace), data=data)
         # 추력 (multi-turn)
         if isinstance(a, MultiTurnActuator) and tag.req.thrust and tag.req.thrust.kn > 0:
             mx = d.max_thrust(tag.valve)
-            design = tag.req.thrust * pol.sf_value
+            design_t = tag.req.thrust * pol.sf_value
             if mx is None:
                 base = a.base_for(tag.valve.flange)
                 miss = (a.missing("max_thrust_kn"),) if base is not None else ()
                 return self.v(Status.NOT_EVALUABLE, "최대 추력 미확인", missing=miss, trace=tuple(trace), data=data)
-            trace.append(TraceLine("추력", f"{design.kgf:,.0f} kgf ({design.kn:.1f} kN) ≤ {mx.kn:g} kN",
-                                   "", "GECK-Ver.A p.7 최대 추력"))
-            if design.kn > mx.kn + EPS:
-                over = design.kn / mx.kn - 1
-                if over > pol.shortfall_tol + EPS:
-                    return self.v(Status.FAIL, f"추력 부족 {design.kn:.1f} > {mx.kn:g} kN ({over:.1%} 초과)",
+            over = design_t.kn > mx.kn + EPS
+            base = a.base_for(tag.valve.flange)
+            trace.append(TraceLine("추력", f"{design_t.kgf:,.0f} kgf ({design_t.kn:.1f} kN) ≤ {mx.kn:g} kN", "",
+                                   "GECK-Ver.A p.7 최대 추력", key="thrust",
+                                   vars=(TraceVar("thrust", round(tag.req.thrust.kgf, 1), "kgf", "input", "thrust_kgf"),
+                                         TraceVar("max_thrust", mx.kn, "kN", "model",
+                                                  f"actuator_ma_base|{a.model} {base.flange if base else ''}|max_thrust_kn",
+                                                  base.source if base else "")),
+                                   ok=not over))
+            if over:
+                o = design_t.kn / mx.kn - 1
+                if o > pol.shortfall_tol + EPS:
+                    return self.v(Status.FAIL, f"추력 부족 {design_t.kn:.1f} > {mx.kn:g} kN ({o:.1%} 초과)",
                                   trace=tuple(trace), data=data)
                 status = Status.UNVERIFIED
-                notes.append(f"추력이 최대보다 {over:.1%} 많다 — 허용오차 {pol.shortfall_tol:.0%} 안")
-        cmp = "≥" if cap.torque.nm + EPS >= need.nm else "<"     # 허용오차 안으로 모자라면 '<'
-        msg = f"출력 {cap.torque.kgm:.2f} {cmp} {need.kgm:.2f} kg·m, 실제 SF {data['actual_sf']:.2f}"
+                notes.append(f"추력이 최대보다 {o:.1%} 많다 — 허용오차 {pol.shortfall_tol:.0%} 안")
+        cmp = "≥" if enough else "<"     # 허용오차 안으로 모자라면 '<'
+        msg = f"출력 {tq(tag, cap.torque)} {cmp} {tq(tag, need)} {unit}, 실제 SF {data['actual_sf']:.2f}"
         if notes:
             msg += " — " + "; ".join(notes)
         return self.v(status, msg, trace=tuple(trace), data=data)
@@ -168,6 +256,30 @@ class OpTimeCheck(Check):
     row = Row.OP_TIME
     source = "전동 가이드 p.60–61, SizingPolicy"
 
+    @staticmethod
+    def _time_lines(tag, d) -> list[TraceLine]:
+        """작동시간 앞 단계: multi-turn 직결은 회전수(lift ÷ (pitch × start))."""
+        v = tag.valve
+        a = d.actuator
+        if d.is_direct and isinstance(a, MultiTurnActuator) and v.turns_given is None and v.turns is not None:
+            return [TraceLine("회전수", f"{v.lift_mm:g} ÷ ({v.stem.pitch_mm:g} × {v.stem.starts or 1})",
+                              f"{v.turns:.2f} turns", key="turns",
+                              vars=(TraceVar("lift", v.lift_mm, "mm", "input", "lift"),
+                                    TraceVar("pitch", v.stem.pitch_mm, "mm", "input", "pitch"),
+                                    TraceVar("starts", v.stem.starts or 1, "", "input", "start")))]
+        return []
+
+    @staticmethod
+    def _time_vars(tag, d, hz) -> tuple[TraceVar, ...]:
+        a = d.actuator
+        if isinstance(a, PartTurnActuator):
+            col = f"op_time_{hz}hz_s"
+            return (model_var("op_time_catalog", a, col, a.op_time_s(hz), "초"),)
+        out = (model_var("rpm", a, "rpm", a.rpm, "rpm"),)
+        if tag.valve.turns_given is not None:
+            out = (TraceVar("turns", tag.valve.turns_given, "turns", "input", "turns"),) + out
+        return out
+
     def evaluate(self, ctx):
         tag, d, pol = ctx.tag, ctx.drive, ctx.policy
         op = d.operating_time(tag.valve, ctx.hz)
@@ -175,15 +287,25 @@ class OpTimeCheck(Check):
             if op.missing:
                 return self.v(Status.NOT_EVALUABLE, op.formula, missing=op.missing)
             return self.v(Status.CLARIFY, op.formula)
-        trace = [TraceLine("작동시간", op.formula, f"{op.seconds:.1f}초")]
+        trace = self._time_lines(tag, d)
         data = {"op_time_s": op.seconds}
         req = tag.req.op_time
+        line = TraceLine("작동시간", op.formula, f"{op.seconds:.1f}초", key="op_time", vars=self._time_vars(tag, d, ctx.hz))
         if req.kind == "none":
-            return self.v(Status.OK, f"{op.seconds:.1f}초 (요구 없음)", trace=tuple(trace), data=data)
+            return self.v(Status.OK, f"{op.seconds:.1f}초 (요구 없음)", trace=tuple(trace + [line]), data=data)
         lo, hi = pol.op_time_window(req)
         rng = f"{'' if lo is None else f'{lo:.1f}'}~{'' if hi is None else f'{hi:.1f}'}초"
-        trace.append(TraceLine("허용 구간", f"요구 {req.raw}" + (f", 여유 {pol.op_time_margin:.0%}" if req.kind == 'max' and pol.op_time_margin else ""), rng))
-        if (lo is not None and op.seconds < lo - EPS) or (hi is not None and op.seconds > hi + EPS):
+        inside = not ((lo is not None and op.seconds < lo - EPS) or (hi is not None and op.seconds > hi + EPS))
+        win_vars = [TraceVar("op_time_req", req.raw, "", "input", "op_time")]
+        if req.kind == "max" and pol.op_time_margin:
+            win_vars.append(setting_var("op_time_margin", pol, tag.motion, pol.op_time_margin * 100, "%"))
+        if req.kind == "target":
+            win_vars.append(setting_var("op_time_tol", pol, tag.motion, pol.op_time_tol * 100, "%"))
+        trace.append(TraceLine("허용 구간", f"요구 {req.raw}" + (f", 여유 {pol.op_time_margin:.0%}"
+                                                              if req.kind == 'max' and pol.op_time_margin else ""),
+                               rng, key="op_window", vars=tuple(win_vars)))
+        trace.append(TraceLine(line.label, line.expr, line.result, key=line.key, vars=line.vars, ok=inside))
+        if not inside:
             return self.v(Status.FAIL, f"{op.seconds:.1f}초, 허용 {rng}", trace=tuple(trace), data=data)
         st = Status.UNVERIFIED if op.confidence != "확인" else Status.OK
         return self.v(st, f"{op.seconds:.1f}초 (허용 {rng})", trace=tuple(trace), data=data)
@@ -206,6 +328,9 @@ class MountingCheck(Check):
         neutral: list[Status] = []   # 순위에 쓰지 않는 상태 (스템 Deviation)
         flanges = d.output_flanges(v)
         flange_cols = {"flange_std", "flange_alt", "flanges"}
+        fl_vars = (TraceVar("valve_flange", v.flange, "", "input", "flange"),
+                   TraceVar("act_flanges", "/".join(flanges) if flanges else None, "", "model",
+                            f"{a.table}|{a.key}|flanges", a.sources.get("mount", "")))
         if not v.flange:
             statuses.append(Status.CLARIFY)
             msgs.append("밸브 플랜지 미입력" + (f" (액추에이터: {'/'.join(flanges)})" if flanges else ""))
@@ -214,8 +339,13 @@ class MountingCheck(Check):
             msgs.append(f"{v.flange}: 액추에이터 플랜지 미확인")
             missing.append(a.missing("flange_std" if isinstance(a, PartTurnActuator) else "flange"))
         elif v.flange not in flanges:
-            return self.v(Status.FAIL, f"플랜지 불일치: 밸브 {v.flange}, 액추에이터 {'/'.join(flanges)}")
+            trace.append(TraceLine("플랜지", f"밸브 {v.flange} ∈ {'/'.join(flanges)}", "없다", key="flange",
+                                   vars=fl_vars, ok=False))
+            return self.v(Status.FAIL, f"플랜지 불일치: 밸브 {v.flange}, 액추에이터 {'/'.join(flanges)}",
+                          trace=tuple(trace))
         else:
+            trace.append(TraceLine("플랜지", f"밸브 {v.flange} ∈ {'/'.join(flanges)}", "있다", key="flange",
+                                   vars=fl_vars, ok=True))
             if flange_cols & a.conflicted:
                 statuses.append(Status.UNVERIFIED)
                 msgs.append(f"{v.flange} (플랜지 출처 충돌 → NOAH 확인)")
@@ -237,9 +367,15 @@ class MountingCheck(Check):
                     statuses.append(Status.FAIL)
                     msgs.append(f"스템 {lim.basis}")
             else:
-                trace.append(TraceLine("스템", f"{s.size_mm:g} mm ≤ {lim.limit_mm:g} mm ({lim.basis})"))
-                if s.size_mm > lim.limit_mm + EPS:
-                    if d.motion is Motion.MULTI_TURN:
+                over = s.size_mm > lim.limit_mm + EPS
+                trace.append(TraceLine("스템", f"{s.size_mm:g} mm ≤ {lim.limit_mm:g} mm ({lim.basis})", key="stem",
+                                       vars=(TraceVar("stem_size", s.size_mm, "mm", "input",
+                                                      "stem_dia" if tag.motion is Motion.MULTI_TURN else "stem_mm"),
+                                             TraceVar("stem_limit", lim.limit_mm, "mm", "model", lim.basis,
+                                                      a.sources.get("mount", ""))),
+                                       ok=not over))
+                if over:
+                    if d.motion is Motion.MULTI_TURN or not d.is_direct:
                         return self.v(Status.FAIL, f"스템 {s.size_mm:g} > {lim.limit_mm:g} mm ({lim.basis})",
                                       trace=tuple(trace))
                     neutral.append(Status.DEVIATION)

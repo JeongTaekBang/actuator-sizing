@@ -26,6 +26,7 @@ from .domain.status import Status
 from .domain.verifier import VerifyResult, verify
 from .engine import Selection, SizingEngine
 from .output import catalog_status
+from .output.explain import Explanation, build_explanation
 from .output.content import (PRICE_COLUMNS, SELECTION_COLUMNS, PriceSheet, ResultRow, nearest_rejected, price_values,
                              problems, selection_values, summary_text, verify_text)
 from .output.result_sheets import results_workbook_bytes
@@ -264,6 +265,7 @@ class TagDetail:
     nearest: list[str]
     not_evaluable: list[str]
     problems: list[str]
+    explanation: Explanation | None = None     # 산출 근거 (변수·계산 단계·본품+구성·왜 이 모델인가)
 
 
 @dataclass(frozen=True)
@@ -716,7 +718,7 @@ class SizingSession:
               for c in s.not_evaluable[:5]]
         return TagDetail(tid, s.tag.tag, s.tag.sheet, s.tag.line, str(s.status), b.label if b else None,
                          s.chosen_by_user, checks, trace, cost, ver, verify_text(rr.verify), choices, nearest, ne,
-                         problems(rr))
+                         problems(rr), build_explanation(s))
 
     def choose(self, tid: str, label: str | None) -> Selection:
         """대안 고르기: 그 태그의 결정만 바꿔 그 태그만 다시 고르고, 독립 검증·가격을 다시 낸다. None = 1순위로.
