@@ -13,8 +13,9 @@ NOAH 전동 액추에이터 사이징 → 선정 검증 → 국내 견적서 도
 | 0 | 저장소 정리, 환경 | 끝 |
 | 1 | NA·SA·MA 직결: 모델 테이블 → 선정 → 검증 → 결과 시트, 빈 칸 요청 워크북, 벤치마크, 시험 | 끝 (2026-11-30). NOAH 질문 회신 대기 |
 | 2 | 가격(ICO 스냅샷·보충표·고객 배수·과거가), Streamlit 화면 | 끝 (2026-11-30) |
-| 3 | 국내 견적서 (xlsx·PDF) | 다음 |
-| 4 | SR·MS, 삼보 기어박스 조합 | 예정 |
+| 2.5 | 앱 중심 구조(밸브 엑셀은 가져오기만, 프로젝트 파일), MA + 삼보 웜기어 조합, 산출 근거, 에스제이브이 견적 검증 | 끝 (2026-12-01). NOAH·SJV·삼보 질문 회신 대기 |
+| 3 | 데이터시트·국내 견적서 (xlsx·PDF) | 다음 (상업 조건 확인 뒤) |
+| 4 | SR·MS, 베벨 기어 조합 | 예정 |
 | 5 | 회신으로 빈 칸 채우기 | 계속 |
 
 ## 폴더
@@ -40,6 +41,7 @@ legacy/          옛 VBA 도구
 $py = "$env:LOCALAPPDATA\miniconda3\envs\actuator-sizing\python.exe"
 & $py -X utf8 -m pytest                       # 시험 (Excel이 필요한 시험은 -m excel)
 & $py -X utf8 size.py <밸브 데이터.xlsx | 프로젝트.json> [--settings 설정.json] [--out 결과.xlsx]
+& $py -X utf8 size.py tests\fixtures\sjv_valves.xlsx --settings tests\fixtures\sjv_settings.json   # 예: 에스제이브이 15대
 & $py -X utf8 -m tests.benchmark.bench        # → output/benchmark/report.md
 & $py -X utf8 gaps.py                         # → output/catalog_status_YYMMDD.xlsx
 ```

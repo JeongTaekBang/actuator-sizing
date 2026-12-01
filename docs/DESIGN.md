@@ -51,11 +51,11 @@
 
 | 층 | 무엇 | 위치 | 언제 바뀌나 |
 |---|---|---|---|
-| ① 입력 | 프로젝트 워크북의 입력 시트(밸브, 요구, 사이징 상수, 결정 열) | 사용자가 둔 곳. 빈 양식은 `templates/project_input.xlsx` | 건마다 |
+| ① 입력 | 밸브 데이터 엑셀(Part-turn·Multi-turn 시트, 가져오기만 한다) + 앱 프로젝트 파일(JSON: 일반 설정·줄 편집·고른 모델·최종 단가) | 엑셀은 사용자가 둔 곳(빈 양식 `templates/valve_input.xlsx`), 프로젝트는 `%LOCALAPPDATA%\actuator-sizing\projects\` | 건마다 |
 | ② 모델 정보 테이블 | NOAH·삼보 제품 사양. 고객·가격과 무관 | `data/catalog/*.csv` | 카탈로그가 바뀌거나 회신으로 빈 칸이 찰 때 |
 | ③ 가격 테이블 | ICO 스냅샷, 보충 단가, 고객 배수. 과거가는 DB 읽기 | `data/pricing/` | 가격표 개정, 회신, 고객 조건이 바뀔 때 |
 | ④ 판단 | 사이징 공식, 점검, 순위, 검증 | `sizing/domain/`, `sizing/engine.py` | 규칙이나 볼트 근거가 바뀔 때 |
-| ⑤ 출력 | 결과 시트, 견적서 | `sizing/output/`, `templates/quotation_rck.xlsx` | 양식이 바뀔 때 |
+| ⑤ 출력 | 결과 워크북(새 파일), 산출 근거, (다음) 데이터시트·견적서 | `sizing/output/`, `templates/` | 양식이 바뀔 때 |
 | ⑥ 화면 | Streamlit | `app/` | 쓰는 방식이 바뀔 때 |
 
 - 화면과 명령줄은 `SizingSession` 하나만 부른다. 판단·가격 계산을 화면 코드에 넣지 않는다.
@@ -80,24 +80,34 @@ sizing/domain/actuator.py   Actuator(abstract: code, family, flanges, weight, pr
                              │   ├ SA  방폭은 X 모델, SCP는 L 모델, 24V AC·DC 겸용, 1상만
                              │   └ SR  F/C·F/O가 없으면 Clarification
                              └ MultiTurnActuator(kw, phase, hz, rpm, max_torque, rated_torque, max_thrust, stem_bore_max)
-sizing/domain/gearbox.py    Gearbox(abstract) → WormGearbox · MultiTurnGearbox
-sizing/domain/drive.py      Drive(abstract): output_torque · operating_time · output_flanges · max_stem · max_thrust · parts
+sizing/domain/gearbox.py    WormGearbox (삼보 SBWG: 기어비 · MA · 최대 입력 · 최대 출력 · Turns to close · 스템 보어 · 플랜지).
+                            MultiTurnGearbox(베벨: turns × 기어비, 추력 정격)는 4단계
+sizing/domain/drive.py      Drive(abstract): capacity · operating_time · output_flanges · stem_limit · max_thrust · parts
                              ├ DirectDrive
-                             └ GearedDrive  (액추에이터 최대 토크 ≤ 기어박스 최대 입력, 플랜지 일치, 웜은 multi-turn만)
-sizing/domain/checks.py     선정에 영향을 주는 8개 점검: Motion · TorqueThrust · OpTime · Mounting · Power ·
-                            Enclosure(IP·방폭·주위온도) · Control(Duty·제어 옵션) · FailSafe.
+                             └ GearedDrive(MultiTurnActuator, WormGearbox) — MA + 웜기어를 part-turn 밸브에 쓴다.
+                               출력 = min(액추에이터 최대 토크 × (MODULATING 0.5), 기어 최대 입력) × MA, 기어 최대 출력 이하
+                               (무엇이 묶는지 binding에 적는다). 작동시간 = Turns to close × 회전각/90 ÷ rpm × 60.
+                               플랜지·스템 한도 = 기어 출력. 점검과 엔진 거르기가 같은 식(geared_numbers)을 쓴다
+sizing/domain/checks.py     선정에 영향을 주는 9개 점검: Motion · TorqueThrust · OpTime · Mounting · Gearbox(기어 조합만) ·
+                            Power · Enclosure(IP·방폭·주위온도) · Control(Duty·제어 옵션) · FailSafe.
                             나머지 점검표 행(결선·도장·문서·상업)은 사이징과 무관해 판정하지 않는다
-sizing/domain/ranking.py    RankingPolicy (아래)
-sizing/domain/trace.py      CalcTrace (계산 근거 줄)
-sizing/domain/verifier.py   SizingVerifier — 하드 제약 5개만 엔진과 다른 코드로 다시 계산한다
-sizing/domain/pricing.py    CostBreakdown · CustomerTerms · PastSale · SalesHistory · PriceProposal · PriceSummary
-                            (PriceBook은 actuator.py에 있다)
-sizing/engine.py            SizingEngine.select(tag) → Selection(best, alternatives, rejected, not_evaluable)
-sizing/repository.py        CatalogRepository · PriceRepository · ProjectWorkbook(read_grid + parse) · HistoryRepository
-                            · WorkbookWriter(원본 바이트 + 바뀐 칸 + 결과 시트)
-sizing/service.py           SizingSession: open · load · run · choose · set_price · apply_edits · set_project_values · save
-sizing/output/              content.py(시트·화면이 같이 쓰는 내용) · result_sheets.py(openpyxl) · catalog_status.py(빈 칸 상태)
-                            · quotation.py(QuotationContent + xlwings 렌더러, 3단계) · excel_com.py
+sizing/domain/ranking.py    RankingPolicy — 이름 붙은 순위 값(components)과 그 키 (아래)
+sizing/domain/trace.py      TraceVar(입력·설정·모델 값, 단위, 출처, 표시) · TraceLine(단계 열쇠, 변수, 식, 결과)
+sizing/domain/verifier.py   SizingVerifier — 하드 제약만 엔진과 다른 코드로 다시 계산한다. 직결 5개(토크·추력·작동시간·
+                            플랜지·스템), 기어 조합 7개(+ 기어 입력 한도·설정 출력). 견적에 적힌 설정 %도 받는다
+sizing/domain/pricing.py    CostBreakdown(본품 + 옵션 + 기어박스) · CustomerTerms · PastSale · SalesHistory · PriceProposal ·
+                            PriceSummary (PriceBook은 actuator.py에 있다)
+sizing/engine.py            SizingEngine.select(tag, project) → Selection(best, alternatives, rejected, not_evaluable, screened).
+                            후보 = 고른 Part-turn 계열(NA·SA 직결, MA + 웜기어). 기어 조합은 확실히 안 되는 것만 평가 전에
+                            거르고 이유별로 센다. 거른 조합도 이름으로 고를 수 있다(drive_for_label)
+sizing/project_parse.py     일반 설정 + 밸브 줄 기록 + 결정 → Project (순수, 줄마다 오류·확인)
+sizing/repository.py        CatalogRepository · PriceRepository · ValveWorkbook(밸브 엑셀 읽기만) · ProjectStore(프로젝트 JSON)
+                            · HistoryRepository
+sizing/service.py           SizingSession: new_project · import_excel · open_project · set_settings · apply_line_edits · run ·
+                            detail · choose · set_price · export_results_bytes
+sizing/output/              content.py(시트·화면이 같이 쓰는 내용) · explain.py(산출 근거: 용어집 VARS·STEPS + build_explanation)
+                            · result_sheets.py(openpyxl) · catalog_status.py(빈 칸 상태)
+                            · (다음) 데이터시트 · quotation.py(QuotationContent + xlwings 렌더러) · excel_com.py
 ```
 
 **판정 상태 (`status.py` 한 곳)**
@@ -122,51 +132,56 @@ sizing/output/              content.py(시트·화면이 같이 쓰는 내용) �
 
 **순위 (`RankingPolicy`) — 가설로 시작해 벤치마크로 맞춘다**
 - 판정 수준이 언제나 먼저다(충족 > 확인필요 > Clarification > Deviation). 판정은 순위용 상태(`rank_status`)를 쓴다. part-turn 스템 Deviation은 순위에 쓰지 않는다. 스템 때문에 액추에이터를 키우지 않기 때문이다(bracket·coupling은 조립 쪽 scope, 볼트 견적.md).
-- part-turn: ICO 원가가 낮은 쪽 → 토크가 작은 쪽 → 필요 없는 기능(PCU·SCP·방폭형)이 적은 쪽 → 직결.
-- multi-turn: 필요 없는 기능 → 작은 모델 → 작은 kW → 느린 rpm → 직결. "느린 rpm"은 작동시간 여유를 둔 허용 구간 안에서 고른다.
+- 그다음 직결이 기어 조합보다 먼저다.
+- part-turn 직결: ICO 원가가 낮은 쪽 → 토크가 작은 쪽 → 필요 없는 기능(PCU·SCP·방폭형)이 적은 쪽.
+- part-turn 기어 조합(MA + 웜기어): 필요 없는 기능 → 기어 최대 출력이 작은 쪽 → 작은 모델 → 작은 kW → 느린 rpm → 긴 작동시간 → 이름. 볼트 `기어박스.md`의 순서(밸브 토크로 기어 크기 → 입력 토크로 액추에이터 → 작동시간으로 rpm)를 따른다. 같은 크기의 기본형(M)과 -1SM은 최대 출력이 같아 액추에이터·rpm이 가른다. 에스제이브이 15대로 고정한 가설이다(`tests/test_sjv.py`).
+- multi-turn: 필요 없는 기능 → 작은 모델 → 작은 kW → 느린 rpm. "느린 rpm"은 작동시간 여유를 둔 허용 구간 안에서 고른다.
+- 순위 값은 이름을 붙여 내놓는다(`components`). 화면의 "왜 이 모델인가"가 1·2순위가 처음 갈린 값을 같은 이름으로 읽는다.
 - NOAH는 같은 MA01 0.2 kW에서도 43 rpm(26개)과 24.5 rpm(11개)을 나눠 골랐다. 72개 태그로 맞춰 보니 "작동시간 ≤ 상한 × 0.9 가운데 가장 느린 것"이었다. 작동시간 ÷ 상한은 NOAH가 고른 rpm에서 최대 87.9%(행 57–62)였다. 같은 모델·kW에서 토크가 맞는 더 느린 rpm(NOAH가 버린 쪽)에서는 최소 92.6%였다(2026-11-30 재계산).
 - MA·MS·기어박스 ICO는 비어 있어 가격만으로 순위를 정할 수 없다. ICO의 MA03 행(0원, 비고 Temporary)은 가격으로 보지 않는다.
 
 ## 사이징 상수 (`SizingPolicy`)
 
 - **기본값은 "미지정"이다.** 전동 가이드 p.55는 SF를 지정될 때만 더하라고 하고, 볼트 `토크.md`도 SF 이중 적용을 경고한다.
-- 사용자가 Project 시트에서 직접 넣거나 프리셋을 고른다:
+- 화면 탭 1 일반 설정의 사이징 상수 표(Part-turn·Multi-turn 줄)에서 직접 넣거나 프리셋을 고른다. 명령줄은 `--settings 설정.json`이다. 옛 워크북의 Project 시트는 가져올 때 처음 값으로만 읽는다:
   - **NOAH MOV 관행** (multi-turn): SF 1.5, 토크 마진 10%(÷0.9), 출력 설정 토크 5% 단위 올림, 작동시간 여유 10%('< N'을 N × 0.9로 본다), 설계 토크 최소 2 kg·m. 뒤의 둘은 1단계에서 72개 태그로 새로 찾았다. 14줄이 2 kg·m로 손 덮어쓰기였다.
 - 규칙:
   - 선정 조건: `최대 토크 ≥ 요구 토크 × SF ÷ (1 − 마진)`.
   - 추력은 `요구 추력 × SF ≤ 최대 추력`이고 마진은 넣지 않는다. 양식-2에는 Thrust ×1.5 열만 있고 마진 열이 없기 때문이다. 확인필요로 시작한다.
 - **부족 허용오차** (`shortfall_tol`, 2026-11-30 사용자 결정):
-  - 기본은 0%(엄격)다. Project 시트의 `Multi-turn 부족 허용오차 (%)`·`Part-turn 부족 허용오차 (%)` 칸으로 건마다 켠다. 범위는 0~5%다.
+  - 기본은 0%(엄격)다. 일반 설정의 Multi-turn·Part-turn `부족 허용오차 (%)` 칸으로 건마다 켠다. 범위는 0~5%다.
   - 켜면 출력이 기준보다 그 비율 안으로 모자라거나 추력이 그만큼 넘쳐도 불가가 아니라 확인필요가 된다. 독립 검증기도 같은 값을 쓴다.
   - 근거: NOAH는 1% 안쪽 부족을 받아 준 적이 있다(볼트 Flomatic 견적: NA028 실제 SF 1.29, NA350 1.298을 SF 1.3으로). 같은 NOAH가 MOV에서는 0.08% 부족한 MA02 0.75 kW를 버리고 1.5 kW를 골랐다(행 14). 그래서 기본값으로 켜지 않는다.
   - 불가 사유에는 몇 % 모자란지를 적는다. 맞는 모델이 없으면 가장 가까운 후보도 적는다. 허용오차를 켤지 사람이 정하게 하기 위해서다.
-- 출력 설정 토크 %는 multi-turn에만 계산한다(MA·MS 토크 스위치).
+- 출력 설정 토크 %는 MA·MS 토크 스위치가 있는 조합(multi-turn 직결, MA + 웜기어)에 계산한다. 눈금은 액추에이터 카탈로그 최대 토크다. MODULATING이어도 50%로 줄인 토크를 눈금으로 쓰지 않는다(2026-12-01에 고쳤다 — 전에는 MODULATING MA 직결의 설정 %가 두 배로 나왔다).
+  - multi-turn: `올림(요구 × SF ÷ 최대 토크, 단위)`. 기어 조합: `올림(밸브 토크 × SF ÷ MA ÷ 최대 토크, 단위)`. 토크 마진은 선정 조건에만 넣고 설정에는 넣지 않는다(양식-2 71/72, SJV 원 견적과 같다).
+  - 단위가 비면 올림 없이 계산하고 그렇게 적는다.
 - 근거: 양식-2 72개 태그 재계산(2026-11-24).
   - 72개 모두 선정 조건을 만족한다.
   - 설정 %는 `올림(요구 × SF ÷ 최대 토크, 5%)`과 71개가 맞는다.
   - 예외 1건은 MA02 1.5 kW 19 rpm으로, 65.06%를 65%로 적었다. 0.1%p 안쪽을 내림한 것으로 보이지만 추정이다. 벤치마크에서 허용오차로 다루고 NOAH에 확인한다.
-- part-turn 프리셋은 NOAH 관행을 확인하기 전까지 두지 않는다.
+- part-turn 프리셋은 NOAH 관행을 확인하기 전까지 두지 않는다. SJV 견적의 'Torque X1'·'10% 토크 마진'은 '직접 입력'(SF 1.0, 마진 10%, 단위 5%)으로 넣었다.
 - MAST(선택 입력)가 있으면 상한도 본다: 설정 토크·기어 출력 ≤ MAST (전동 가이드 p.56–57).
 - 이 관행은 볼트에 없는 새 사실이라 1단계를 마칠 때 볼트 저장을 제안한다.
 
-## 데이터 입력 — 프로젝트 워크북 하나 (견적서 양식-2의 입력 칸)
+## 데이터 입력 — 밸브 데이터 엑셀 + 프로젝트 파일 (2026-12-01 사용자 결정)
 
-- **입력 시트**(사용자가 쓰고 도구는 읽기만 한다)
-  - `Project`: 머리말(고객, ATTN, 제목, 견적번호), 사이징 상수, 공통 사양
-  - `Multi-turn`: 양식-2 Quotation 시트 11~12행의 입력 열을 같은 이름·순서·단위로 쓴다.
-    - Ser. No., Tag No, Pattern
-    - Type, Class, Size(DN), Lift, Diff. Press., Temp
-    - Stem Dia, Threads/Hand, PITCH, Start, Rising/Rotating
-    - Thrust(kgf), Torque(kg·m), Required Operating time(`< 15` 같은 표기 허용)
-    - MODE
-    - 오른쪽 끝에 수량, 밸브 플랜지, 공통과 다른 전원·방폭, MAST, 비고를 덧붙인다.
-  - `Part-turn`: 같은 틀에 행정 열 대신 밸브 플랜지(ISO 5211), 스템 형태·크기, 회전각, fail action을 둔다. **초안을 보여 드리고 확정한다.**
-  - **결정 열**(입력 시트 오른쪽 끝): 선택 모델(대안으로 바꿀 때), 최종 단가. 도구가 다시 읽는 것은 이 열뿐이다.
-- **결과 시트**(도구가 매번 새로 쓰고 다시 읽지 않는다): `선정`(양식-2 오른쪽 Actuator 열 + 실제 SF·필요 옵션·ICO 원가·판정·독립 검증), `검증`(계산 근거, 가까운 탈락 후보), `대안`(후보 순위), `빈 칸`(선정에 걸린 모델 표 빈 칸). `가격` 시트는 2단계에 더한다.
-  - 결과 시트에는 ICO와 배수가 들어가므로 "내부용 — 고객 송부 금지"를 적는다.
-- 파일이 엑셀에 열려 있으면 덮어쓰지 않고 알린다.
-- 화면의 자동 저장은 `%LOCALAPPDATA%\actuator-sizing\autosave\`에 한다(OneDrive 동기화 잠금을 피한다).
-- 사이징 상수의 원본은 Project 시트다. 사이드바에서 고친 값은 그 시트에 다시 쓴다.
+- **밸브 데이터 엑셀** (가져오기만 한다. 도구는 이 엑셀에 다시 쓰지 않는다). 빈 양식은 `templates/valve_input.xlsx`(`tools/make_input_template.py`, 열 정의는 `sizing/workbook_schema.py`).
+  - **시트가 분류한다**: `Part-turn`·`Multi-turn`. Type이 시트와 어긋나면 확인 메시지만 남기고 그 시트대로 계산한다.
+  - 빈 양식 열 (필수 = Tag No + 토크)
+    - Part-turn: Tag No · Q'ty · Type · Size (DN) · Torque (N.m) · Required Operating time (sec) · MODE · Fail Action · Valve Flange (ISO 5211) · Stem Type · Stem Size (mm) · Remark
+    - Multi-turn: Tag No · Q'ty · Type · Size (DN) · Torque (kg.m) · Thrust (kgf) · Lift (mm) · Stem Dia (mm) · PITCH (mm) · Start · Rising/Rotating · Required Operating time (sec) · MODE · Valve Flange (ISO 5210) · Remark. 양식-2 Quotation 시트 11~12행의 이름·단위를 따른다.
+  - 그 밖의 열은 머리글이 있으면 읽는다: Ser. No., Class, Pattern, Diff. Press., Temp, Threads, Turns, Angle, MAST, PT Torque (kg.m), **구성 열**(줄마다 일반 설정과 다른 전원·방폭·IP·제어 옵션·Fail Action — AX Actuator details).
+  - 옛 프로젝트 워크북(Project 시트가 있는 것, fixture `ma72_project.xlsx`)은 가져올 때 Project 시트 값을 일반 설정의 처음 값으로 읽는다.
+- **프로젝트 파일** (`%LOCALAPPDATA%\actuator-sizing\projects\*.json`, 형식 이름 `actuator-sizing project`, 버전 1)
+  - 일반 설정, 밸브 줄(가져온 값 + 화면에서 고친 값), 줄마다 고른 모델·최종 단가, 가져온 엑셀 이름·sha256.
+  - 바뀔 때마다 자동 저장한다(같은 폴더 임시 파일 → 바꿔치기). OneDrive 밖이라 동기화 잠금을 피한다. 화면에서 열기·올리기·내려받기를 한다.
+  - 결과는 저장하지 않고 열 때 다시 돈다(같은 입력 → 같은 결과).
+  - 환경 변수 `ACTUATOR_SIZING_HOME`이 앱 폴더를 바꾼다(시험).
+- **일반 설정** (AX General 탭 자리): 견적 머리말(고객·ATTN·제목·견적번호), 새 줄 기본값(전원·주파수·IP·방폭·주위온도), Part-turn 계열(NA 직결 · SA 직결 · MA + 웜기어(삼보 SBWG) — 기본 NA·SA), Multi-turn 계열(MA 직결), 사이징 상수 표(위 "사이징 상수").
+- **결과 워크북** (도구가 새 파일로 쓴다): `선정`·`검증`(산출 근거)·`대안`·`빈 칸`·`가격`. 화면 [결과 워크북 받기], 명령줄 `size.py … --out`.
+  - ICO와 배수가 들어가므로 "내부용 — 고객 송부 금지"를 적는다. 파일이 엑셀에 열려 있으면 덮어쓰지 않고 알린다.
+- 2026-11-24 계획의 "프로젝트 워크북 하나(입력 시트 + 결정 열 + 결과 시트)"와 2단계의 "사본에서 작업 · [원래 파일에 저장]"은 이 구조로 바뀌었다(아래 "2.5단계에서 계획과 달라진 점").
 
 ## 모델 정보 테이블 (② `data/catalog/`)
 
@@ -242,17 +257,22 @@ sizing/output/              content.py(시트·화면이 같이 쓰는 내용) �
 
 ## 사이징 검증
 
-1. **계산 근거** (`검증` 시트, 화면의 펼치기). 태그마다 공식·입력·결과·출처를 한 줄씩 적는다. 예:
-   - 토크 23.9 × 1.5 = 35.85 kg·m
-   - ÷ 0.9 = 39.83 ≤ MA02 1.5 kW 19 rpm 최대 55.10 (Rev G)
-   - turns = 35.6 ÷ (6 × 1) = 5.93
-   - 작동시간 = 5.93 ÷ 19 × 60 = 18.7초 (요구 < 30)
-   - 설정 35.85 ÷ 55.10 = 65.06% → 올림 규칙으로는 70%, NOAH 실선정은 65% (예외 표시)
-   - 탈락 후보는 이유를 한 줄씩 적는다.
-2. **독립 검증기**: 최종 선택(사용자가 바꾼 것 포함)을 하드 제약 5개로 엔진과 다른 코드로 다시 계산한다. 견적서를 만들기 전에 반드시 통과해야 한다.
-   - 5개는 토크, 추력, 작동시간, 플랜지, 스템이다.
-   - 스템은 multi-turn만 본다. part-turn 스템 초과는 bracket으로 풀 수 있어 Deviation이다.
-   - 기어 입력 한도는 4단계(GearedDrive)에서 더한다.
+1. **산출 근거** (화면 탭 3 상세, 결과 워크북 `검증` 시트). 사이징하는 사람이 변수마다 무슨 역할을 했는지 읽게 한다.
+   - 변수: 입력(밸브 입력 탭 어느 줄·열) / 설정(일반 설정 어느 칸) / 모델 값(표·키·열 + `*_source`, 출처 충돌·빈 칸이면 ⚠) — 이름·값·어디서·역할
+   - 계산 단계: 단계·식·대입·결과·판정·역할. 숫자는 도메인이 낸 값(`TraceLine`)만 쓴다. 이름·식·역할 글은 `sizing/output/explain.py` 용어집(`VARS`·`STEPS`) 한 곳에 둔다. 모든 단계 열쇠에 용어집 항목이 있는지 시험이 본다.
+   - 본품 + 구성: 본품(NA028 / MA01 0.4kW 19rpm), 기어(SBWG-35-1SM), 필요 옵션과 그 이유, ICO 원가 줄
+   - 왜 이 모델인가: 1·2순위가 처음 갈린 순위 값, 가까운 탈락(기어·모델별로 묶어), 평가 전에 거른 조합 수(이유별)
+   - 계산 근거 원문(점검이 적은 줄 그대로)도 펼쳐 볼 수 있다. 예:
+      - 토크 23.9 × 1.5 = 35.85 kg·m
+      - ÷ 0.9 = 39.83 ≤ MA02 1.5 kW 19 rpm 최대 55.10 (Rev G)
+      - turns = 35.6 ÷ (6 × 1) = 5.93
+      - 작동시간 = 5.93 ÷ 19 × 60 = 18.7초 (요구 < 30)
+      - 설정 35.85 ÷ 55.10 = 65.06% → 올림 규칙으로는 70%, NOAH 실선정은 65% (예외 표시)
+      - 탈락 후보는 이유를 한 줄씩 적는다.
+2. **독립 검증기**: 최종 선택(사용자가 바꾼 것 포함)을 하드 제약으로 엔진과 다른 코드로 다시 계산한다. 원본 표 행(`raw_tables`)을 직접 읽고 `quantity`만 import한다(구조 시험). 견적서를 만들기 전에 반드시 통과해야 한다.
+   - 직결 5개: 토크, 추력, 작동시간, 플랜지, 스템. 스템은 multi-turn만 본다. part-turn 스템 초과는 bracket으로 풀 수 있어 Deviation이다.
+   - 기어 조합 7개: 위 5개(밸브 쪽 출력, 기어 출력 플랜지, 기어 스템 보어) + 기어 입력 한도(설정 토크 ≤ 기어 최대 입력) + 설정 출력(설정에서의 밸브 쪽 출력 ≤ 기어 최대 출력).
+   - 견적에 적힌 설정 %(`setting_pct`)를 넘기면 그 값으로 검증하고, 설정 출력이 설계 토크보다 작은지도 본다(토크 스위치가 밸브 토크 전에 끊긴다). SJV NOAH 최종은 15대 모두 여기서 걸린다.
    - 플랜지 불일치는 엔진에서도 불가다(볼트 MRC Global (UK) 견적: 토크가 맞아도 플랜지로 NA019를 뺐다).
 3. **모델 테이블 점검** (옮겨 적기 오류는 검증기로는 잡히지 않는다): 인코딩, 열 집합, 자료형, 키 중복, 크기가 커질수록 토크도 커지는지, 같은 모델에서 rpm이 올라갈수록 토크가 줄거나 같은지.
 4. **벤치마크** (`tests/benchmark/`, 입력과 정답은 `tests/fixtures/`에 CSV 스냅샷으로 둔다)
@@ -262,19 +282,20 @@ sizing/output/              content.py(시트·화면이 같이 쓰는 내용) �
      - ③ 설정 %가 같은지
      - 일치율과 다른 줄의 이유를 보고서로 낸다.
    - **part-turn 정답 CSV**: 국내 수량이 가장 많은 SA·NA의 실선정 사례다(2026 국내 SO: SA 4,874대, NA 2,556, MA 526, MS 86, SR 17). 입력, 기대 모델, 출처를 적는다. 출처는 볼트 케이스(Flomatic BFV, Proval NA028 등)와 양식-3(에스솔루션 SR50)이다.
-   - **기어 조합**: `po_domestic`의 MA·MS + SBWG 실주문. 표가 비어 있는 동안은 평가 불가가 정답이다.
+   - **기어 조합 — 에스제이브이 수원 EPC** (버터플라이 15대, MA + 삼보 웜기어, `tests/test_sjv.py`, 보고서 3절): 도구 선정·설정 %를 고정하고, NOAH 최종(발주 정리 1125)과 다른 줄은 이유를 단정한다. NOAH 조합은 도구 점검으로 평가하고 견적에 적힌 설정 %까지 독립 검증한다. 입력은 `tools/extract_sjv_fixture.py`가 볼트의 견적 파일에서 만든다(읽기만 한다). MS·MA + 베벨 실주문은 4단계.
 
 ## 화면 (⑥ Streamlit)
 
 - `run_app.bat` → `http://localhost:8510`. 회사 PC 안에서만 돈다(`.streamlit/config.toml`: localhost). 8501은 이 PC에서 Windows(System, http.sys)가 잡고 있다.
-- 화면은 사본에서 작업한다(2026-11-30 사용자 결정): 경로 입력이나 업로드로 연 워크북을 자동 저장 폴더에 복사하고, 바뀔 때마다 그 사본에 입력·결정을 쓴다. 원본은 [원래 파일에 저장]을 눌러야 바뀐다. 연 뒤 원본이 바뀌었거나 엑셀에 열려 있으면 쓰지 않고 알린다. 새로고침 뒤에는 "최근 자동 저장 사본"에서 이어서 연다.
-- **사이드바**: 프로젝트, 사이징 상수(프리셋 선택), 공통 사양, 데이터 상태(빈 칸 수를 부서별로, ICO 버전, DB 동기화일), [사이징 실행]
+- 흐름은 AX(RQM) 전동 사이징 툴과 같다(볼트 Inside Sales Guide 노트 Appendix 4, 가이드 p.97–104): 일반 설정 → 엑셀 가져오기 → 줄 편집 → 실행 → 결과·대안 → (다음) 데이터시트·견적서.
+- **사이드바**: 프로젝트(새로·최근 열기·올리기·내려받기, 자동 저장 시각), [사이징 실행], [결과 워크북 받기], 자료 상태(빈 칸 수를 부서별로, ICO 버전, DB 동기화일)
 - **탭**
-  1. 입력: 워크북 불러오기·빈 양식 받기, Part-turn / Multi-turn 하위 탭(`st.data_editor`). 밸브 종류로 자동 분류하고 맞지 않는 줄을 표시한다.
-  2. 결과: 상태 아이콘, 대안 고르기(고르면 검증기가 다시 돈다), 계산 근거, 탈락·평가 불가 이유
-  3. 가격: ICO, 과거가, 제안가, 최종 단가 편집, 합계·마진
-  4. 검증·출력: 검증 결과 → "확인하고 진행" → [견적서 만들기]
+  1. 일반 설정: 폼 단위 [적용]. 지금 설정을 말로 한 줄 보여 준다(예: "Part-turn 계열: MA + 웜기어 (삼보 SBWG) — 직접 입력 (SF 1 · 토크 마진 10% · 설정 단위 5%) → 기준 = 토크 × 1 ÷ 0.9").
+  2. 밸브 입력: 엑셀 가져오기·빈 양식 받기, Part-turn / Multi-turn 편집기(밸브 열 + 구성 열). 줄마다 오류·확인을 표시한다.
+  3. 사이징 결과: 판정 개수, 태그 표(행을 누르면 상세). 상세 = 요약 → 후보 고르기(목록 + 이름 직접 입력 — 거른 기어 조합도) → 산출 근거 → 점검표 행 → 계산 근거 원문 → 독립 검증 → 가까운 탈락. 고르면 그 태그만 다시 고르고 독립 검증을 다시 돌린다.
+  4. 가격: ICO, 과거가, 제안가, 최종 단가 편집, 합계·마진
   5. 모델 테이블: 색칠된 표 보기, 부서별 거르기, 요청 워크북 받기
+  - (다음) 검증·출력: 검증 결과 → "확인하고 진행" → [데이터시트]·[견적서 만들기]
 - PDF는 `quote.py`를 별도 프로세스로 부른다. `sys.executable`로 실행하고 timeout을 두고, 남은 EXCEL.EXE를 정리한다. noahAutomation `noah_gui.py` 방식과 같다.
 
 ## 견적서
@@ -312,13 +333,18 @@ sizing/output/              content.py(시트·화면이 같이 쓰는 내용) �
 - **멈춤 지점**: 화면을 같이 클릭해 본다.
 - **끝 (2026-11-30)**: 시험 412개. 내장 브라우저에서 part-turn·ma72 워크북으로 끝까지 돌렸고, 사용자와 화면을 같이 보며 과거가를 옵션까지 맞추기로 정했다(docs/PROGRESS.md).
 
-**3단계 — 견적서**
-- 상업 조건 확인 → 양식 초안 확정 → `QuotationContent`·렌더러·`quote.py` → 탭 4 → 실제 PDF 확인
+**2.5단계 — 앱 중심 구조 · 웜기어 조합 · 산출 근거 (2026-12-01)**
+- 사용자 방향(2026-12-01): 엑셀은 밸브 데이터를 넣는 데만 쓴다. Streamlit이 사이징 전부를 하고 (다음에) 견적서·데이터시트까지 낸다. 엔진은 액추에이터·기어박스·가격 표를 DB로 읽는다(CSV 유지 + 화면·엑셀 보기). 액추에이터는 AX 사이징 툴처럼 본품 + 구성으로 나온다. 프로젝트는 앱 프로젝트 파일(JSON)이다.
+- 커밋: 앱 중심 구조 → 산출 근거 → 삼보 웜기어 표 → 웜기어 조합 → 기어 조합 결과·가격 → SJV 예제 → 문서
+- **끝 (2026-12-01)**: 시험 518개. 에스제이브이 견적 15대로 검증했다(docs/PROGRESS.md). 벤치마크 1·2의 숫자는 그대로다.
+
+**3단계 — 데이터시트·견적서**
+- 상업 조건 확인 → 양식 초안 확정 → `QuotationContent`·데이터시트 내용 객체·렌더러·`quote.py` → 검증·출력 탭 → 실제 PDF 확인
 
 **4단계 — 나머지 표와 기어 조합**
-- 표: `actuator_sr`, `actuator_ms`, 전기(SR·MA·MS), 삼보 웜·다회전(주문 실적 크기만, 두 번 옮겨 적기)
-- 코드: `WormGearbox`, `MultiTurnGearbox`, `GearedDrive`
-- 기어 조합 벤치마크를 넣는다.
+- 표: `actuator_sr`, `actuator_ms`, 전기(SR·MA·MS), 삼보 다회전(베벨, 주문 실적 크기만, 두 번 옮겨 적기). 웜기어 표(`gearbox_worm` 30행)는 2.5단계에 넣었다.
+- 코드: `MultiTurnGearbox`(MS·MA + 베벨 → multi-turn 밸브). `WormGearbox`·`GearedDrive`(MA + 웜)는 2.5단계에 넣었다.
+- 기어 조합 벤치마크: 웜은 SJV로 넣었다. 베벨은 실주문으로 넣는다.
 
 **5단계 — 빈 칸 채우기 (계속)**
 - `gaps.py --import`: 회신 워크북의 빈 칸만 채운다. 바뀔 칸을 보여 주고 확인받는다. 값이 다르면 `conflicts.csv`로 보낸다.
@@ -337,7 +363,8 @@ sizing/output/              content.py(시트·화면이 같이 쓰는 내용) �
 | 작동시간(기본 12"/분, 5초) | 전동 가이드 p.60–61, `전동 액추에이터.md` |
 | turns = lift ÷ (pitch × start) | 전동 가이드 p.70–71, 양식-2 X열 |
 | part-turn 직결 한도 | 계열별 카탈로그 최대값(NA350 V2는 3,500 Nm 직결). 전동 가이드 p.77의 3,000 Nm은 IQT 기준이라 쓰지 않는다 |
-| 기어박스(MA, 입력 회전, 입력 한도, 순서) | `3_Resources/제품/기어박스.md`, 전동 가이드 p.80–86 |
+| 기어박스(MA, 입력 회전, 입력 한도, 순서) | `3_Resources/제품/기어박스.md`, 전동 가이드 p.80–86, IW Mk2 p.7. 웜기어 값은 삼보산업 카다로그 2020 p.194–201 |
+| MODULATING 50% | GECK-Ver.A p.6 토크 테이블 주석 (MA·NA, 기어 조합은 액추에이터 쪽에 적용) |
 | 플랜지·스템 | `ISO 5211.md`, `ISO 5210.md`, `스템.md`, `Noah NA.md` 플랜지·스템 최대치, `견적.md` 점검표. multi-turn은 thrust base 보어 기준 |
 | NA·SA·SR 규칙 | 각 `Noah ….md`의 상위와 다른 점, 선정 포인트·제약. modulating 50%, EXT 작동시간 같은 규칙은 확인필요로 둔다 |
 | 가격 쌓기 | `Noah ICO 가격표와 옵션.md` |
@@ -384,11 +411,25 @@ sizing/output/              content.py(시트·화면이 같이 쓰는 내용) �
 - 과거가는 계획(같은 모델로만 맞추고 품명을 보인다)에서 같은 구성만 요약하는 것으로 바꿨다(사용자가 화면을 같이 보며 정했다). 실데이터에서 NA015 기본형 판매 113건의 중앙값은 480,000원이다(같은 모델 전체로 보면 681,000원). PCU+LCU는 1,100,000원으로 모두 같다.
 - 커밋은 계획의 넷 대신 셋이다. 가격·이력과 세션이 같은 파일(`repository.py`·`service.py`)을 고쳐 따로 나누면 중간 커밋이 깨진다.
 
+## 2.5단계에서 계획과 달라진 점 (2026-12-01)
+- **입력 엑셀에 쓰지 않는다.** Project 시트·결정 열·결과 시트를 입력 워크북에 쓰던 것과 작업 사본·patch·[원래 파일에 저장]·원본 바뀜 검사(`WorkbookWriter`의 patch 경로, `InputGrid`, `SourceChanged`)를 없앴다. 일반 설정·줄 편집·고른 모델·최종 단가는 프로젝트 파일에 있고, 결과 워크북은 새 파일로 낸다. 옛 워크북은 가져올 때 Project 시트를 일반 설정의 처음 값으로 읽는다 → 벤치마크 숫자가 그대로다.
+- **빈 양식**은 `templates/valve_input.xlsx`다(옛 `project_input.xlsx`는 지웠다). 시트가 분류하고, 필수는 Tag No와 토크뿐이다.
+- **Part-turn 계열**을 일반 설정에서 고른다: NA 직결 · SA 직결 · MA + 웜기어(삼보 SBWG). 기본은 NA·SA라 예전 결과가 그대로다.
+- **웜기어 판정** (`GearboxCheck`, 점검표 "기계: 기어박스·연장축·분리설치" 행, 볼트 `기어박스.md`·전동 가이드 p.80–81·86·IW Mk2 p.7)
+  - 입력 한도 3단계: 액추에이터 카탈로그 최대 토크 ≤ 기어 최대 입력 → ✅ / 넘지만 설정 토크 ≤ 최대 입력 → ⚠ 확인필요(토크 스위치로 보호, NOAH 관행 — NOAH 확인) / 설정 토크 > 최대 입력 → ❌.
+  - 설정에서의 밸브 쪽 출력 > 기어 최대 출력 → ❌. 작동시간 < 5초 → ⚠(전동 p.61). 회전각 90° ± 5° 밖 → ⚠. 요구 IP·방폭이 있는데 기어 값이 비면 → ⚠(삼보 요청, 순위에는 쓰지 않는다).
+  - 액추에이터 ↔ 기어 입력 플랜지·축은 판정하지 않는다(삼보 p.20 M·O·V 형식은 note). "MA ±10%", "최대 출력에 안전율 포함"은 설명에만 적는다.
+- **엔진 거르기**: MA + 웜기어는 태그마다 약 5,700 조합이다(후보 하나 약 78 µs). 확실히 안 되는 조합(기어 최대 출력 부족, 액추에이터 토크 부족, 작동시간 구간 밖, 기어 입력 한도 초과, 설정 출력이 기어 최대 출력 초과)과 순위 뒤쪽 통과 조합(앞 40개 + 입력 한도 충족 앞 15개만 평가)을 평가 전에 거르고 이유별로 센다. 가까운 탈락은 평가해 남긴다. `SizingEngine(screen=False)`는 다 평가한다 — 시험이 1순위·대안 앞 10개가 같은지 본다(합성 태그 8종, SJV 3종). SJV 15대는 1.3초다.
+- **결과 열**: 선정 시트·화면 표에 `Gear Box`, `설정 시 밸브 쪽 출력 (N·m)`을 더했다(22열). 기어 조합의 Model = 액추에이터, Torque = 밸브 쪽 출력, OUTPUT SETTING TORQUE = 액추에이터 토크 스위치, Number of Turn = 기어 입력 회전수.
+- **원가·과거가**: 원가에 기어박스 줄을 더한다(보충표 SBWG 값이 비어 합계 미확인). 기어 조합의 과거가는 같은 기어박스가 품명에 든 판매를 비교한다.
+- **화면 후보 목록**은 최적안 + 대안 20 + 가까운 탈락 5 + 평가 불가 5다. 그 밖(거른 기어 조합 포함)은 이름을 적어 고른다.
+- SJV fixture(실견적)는 시험과 같은 커밋에 넣었다(계획의 ②·⑦을 하나로). 커밋 전에 저장소가 비공개인지 다시 확인했다(로그인 없는 조회 404, 2026-12-01).
+
 ## 검증 (테스트와 확인)
 - **도메인 단위 시험**: 환산(9.8), turns, 작동시간 세 가지 표기, `SizingPolicy`(72개 재현), Drive, 점검마다 상태별 예, `CostBreakdown`. 예상값에는 볼트 노트·쪽수를 단다.
 - **구조 시험**: domain의 import 금지, `NA`·`N/A`·빈 칸·0을 구분해 읽는지, 스키마 점검, ②·③ 정합성(한 방향은 오류, 반대 방향은 경고)
 - **검증기 시험**: 일부러 틀린 선택(토크 부족, 시간 초과, 플랜지 불일치, 스템 초과, 기어 입력 초과)을 모두 잡는다. 엔진이 고른 결과는 모두 통과한다.
-- **벤치마크**: MA 72개, part-turn 정답, (4단계) 기어 조합. 일치율과 차이 목록
+- **벤치마크**: MA 72개, part-turn 정답, 기어 조합(SJV 15대). 일치율과 차이 목록
 - **협업 표시 시험**: 모든 열에 제공 부서가 있다. 빈 칸 색이 맞다. 요청 시트 줄 수와 빈 칸 수가 같다. import는 빈 칸만 채운다.
 - **양식 시험**: openpyxl로 견적 양식의 머리말, 합계 행, 인쇄 영역을 확인한다(`@pytest.mark.excel` 제외 부분)
 - **끝까지 돌려 보기 (2·3단계)**

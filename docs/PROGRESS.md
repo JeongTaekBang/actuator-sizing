@@ -1,8 +1,43 @@
 # 진행 메모 — 다음 작업자가 이어서 볼 것
 
-마지막 갱신: 2026-11-30 (2단계 끝 — 사용자와 화면을 같이 보고 마쳤다. 다음은 3단계)
+마지막 갱신: 2026-12-01 (2.5단계 끝 — 앱 중심 구조 · 웜기어 조합 · 산출 근거 · 에스제이브이 예제. 다음은 데이터시트·견적서)
+
+## 2.5단계 — 앱 중심 구조 · 웜기어 조합 · 산출 근거 (2026-12-01)
+- **사용자 요청**: 에스제이브이(SJV) 수원 EPC 견적을 예로 검증하고, 결과가 어떻게 나왔는지(변수마다 역할)를 화면에 보인다. 입력 양식은 part-turn·multi-turn을 나눠 필수 정보만 두고, 전압·SF·계열은 화면에서 정한다.
+  - 계획을 돌려보내며 정한 방향: 엑셀은 밸브 데이터 입력에만 쓴다. 사이징·결과·(다음) 견적서·데이터시트는 화면에서 낸다. 모델·기어·가격 표를 DB로 읽는다. 액추에이터는 AX 사이징 툴처럼 본품 + 구성으로 나온다.
+  - 사용자 답: 표는 CSV 유지 + 화면·엑셀 보기 / 프로젝트는 앱 프로젝트 파일(JSON) / 이번 범위는 구조·사이징(웜기어 포함)·근거·SJV까지. 데이터시트·견적서는 상업 조건을 확인한 뒤에 한다.
+- **한 것** (docs/DESIGN.md "2.5단계에서 계획과 달라진 점")
+  - 앱 중심 구조: 밸브 데이터 엑셀(가져오기만) + 프로젝트 파일(`%LOCALAPPDATA%\actuator-sizing\projects\`, 자동 저장). 탭 1 일반 설정 · 2 밸브 입력 · 3 사이징 결과 · 4 가격 · 5 모델 테이블. 명령줄 `--settings 설정.json`. 빈 양식 `templates/valve_input.xlsx`.
+  - 산출 근거: 변수(입력·설정·모델 값 — 어디서·역할) → 계산 단계 → 본품 + 구성 → 왜 이 모델인가. 화면 탭 3 상세와 결과 워크북 `검증` 시트에 같은 내용이 나온다.
+  - 삼보 웜기어 표 `data/catalog/gearbox_worm.csv` 30행: 카다로그 2020 p.194–201을 두 번 옮겨 적어 대조했다(`data/sources/sambo_worm_transcription.md`). SJV 견적 기어박스 BACK DATA와 같다.
+  - 웜기어 조합(MA + SBWG): GearedDrive, GearboxCheck(입력 한도 3단계), 엔진 거르기(SJV 15대 1.3초), 이름으로 고르기, 독립 검증기 기어 경로(견적에 적힌 설정 %도 검증).
+  - 결과 열 `Gear Box`·`설정 시 밸브 쪽 출력 (N·m)`, 원가에 기어박스 줄, 같은 기어박스가 든 과거 판매.
+  - SJV 예제 `tests/test_sjv.py`와 벤치마크 3절.
+- **시험** 518개(2단계 끝 412 → 이번 단계 518). 벤치마크 1·2의 숫자는 그대로다.
+
+## 에스제이브이 수원 EPC 검증 (2026-12-01)
+- 원본(볼트 `1_Projects\수원 EPC\에스제이브이`, 읽기만): `견적\Origin_세진밸브 확인 1R_0922.xlsm`(원 견적 `Quotation`, 1R `Quotation-1R 확인_0922 (2)`), `에스제이브이_수원 EPC_발주 정리_1125.xlsx`(NOAH 최종). `tools/extract_sjv_fixture.py`가 `tests/fixtures/sjv_valves.xlsx`·`sjv_settings.json`·`sjv_noah.csv`를 만든다(가격은 옮기지 않았다).
+- 일반 설정: 440V 3상 60Hz, IP68, Part-turn 계열 MA + 웜기어, SF 1.0 · 토크 마진 10% · 설정 단위 5%(견적의 'Torque X1'·'10% 토크 마진').
+- **맞는 것**: MA 최대 토크(Rev G) = 견적 TORQUE BACK DATA. 기어 값 = 견적 기어박스 BACK DATA = 삼보 카다로그. 작동시간 = Turns to close(기어비 ÷ 4) ÷ rpm × 60은 원 요구 10~120초 안이다. 원 견적의 큰 오류 둘은 1R에서 고쳐졌다(HV-10511 SBWG-05-1SM → SBWG-55-1SM, HV-10808·10818 MA01 0.2 kW 토크 칸 150 N·m → Rev G 75).
+- **도구 결과**: 15대 모두 독립 검증을 통과한다. 판정은 모두 ❓인데, 밸브 플랜지가 비어서다(견적에 없다). 나머지 ⚠는 MA 토크표 출처 충돌, 기어 IP68 미확인(삼보), 기어 입력 한도를 토크 스위치로 보호(NOAH 확인), MODULATING 옵션 미확인이다.
+
+| 태그 | MODE | 밸브 토크 (N·m) | 도구 (설정) | NOAH 최종 (설정) | 다른 이유 |
+|---|---|---|---|---|---|
+| HV-10504·10514·10556·26012, FV-10516 | ON-OFF·INCHING | 4,808 | MA01 0.4kW 19rpm + SBWG-35-1SM (80%) | MA01 0.75kW 19rpm + SBWG-35-1SM (60%) | 0.75 kW(180 N·m) > 기어 최대 입력 150.4 → 토크 스위치로만 보호(⚠). 0.4 kW(150 N·m)로 150 × 40.6 = 6,090 ≥ 5,342 N·m |
+| HV-10511 | ON-OFF | 19,075 | MA02 1.5kW 24.5rpm + SBWG-55-1SM (65%) | 같은 조합 (60%) | 설정만 다르다 |
+| HV-10808·10818·10828 | ON-OFF | 540 | MA01 0.2kW 19rpm + SBWG-0M (55%) | 같은 조합 (45%) | 설정만 다르다 |
+| FCV-10554·10557 | MODULATING | 4,808 | MA02 0.75kW 19rpm + SBWG-35-1SM (35%) | MA01 0.75kW 19rpm + SBWG-35-1SM (60%) | MODULATING 50%: 90 × 40.6 = 3,654 < 5,342 N·m (❌) |
+| FCV-26013·26014 | MODULATING | 1,152 | MA01 0.4kW 19rpm + SBWG-01-1SM (30%) | MA01 0.2kW 19rpm + SBWG-01-1SM (45%) | MODULATING 50%: 37.5 × 27.8 = 1,042.5 < 1,280 N·m (❌) |
+| FCV-26001·26002 | MODULATING | 6,060 | MA02 0.75kW 24.5rpm + SBWG-04-1SM (40%, 102.9초) | MA01 0.75kW 19rpm + SBWG-35-1SM (75%) | 기어 최대 출력 6,100 < 6,060 ÷ 0.9 = 6,733 N·m(ON-OFF로 쳐도 ❌) + MODULATING 50% |
+
+- NOAH 최종을 견적에 적힌 설정 %까지 독립 검증하면 15대 모두 '설정 출력'에서 걸린다. 설정에서의 밸브 쪽 출력이 밸브 토크의 81~98%다(예: HV-10504 180 × 60% × 40.6 = 4,385 < 4,808 N·m). '토크'는 MODULATING 6대만 걸린다. 1R도 15대 모두 '설정 출력'에서 걸린다. 원 견적은 HV-10504·HV-26012(70%)만 통과한다.
+- 변경 요구 작동시간 40~120초를 넣으면 DN300 3대만 바뀐다: MA01 0.2kW 19rpm + SBWG-00-1SM(80:1, 63.2초, 30%). SBWG-0M(36:1)은 28.4초라 못 맞춘다. 나머지 12대는 그대로다.
+- 화면에서 FCV-26001에 NOAH 조합을 이름으로 고르면 ❌이고, 독립 검증은 토크·기어 입력 한도·설정 출력에서 불충족이다.
+- 원 견적 AB칸(액추에이터 토크)이 Rev G와 다른 줄은 HV-10808·10818(150 N·m, Rev G 75)과 FCV-10557(150 N·m, Rev G 180)이다.
 
 ## 2단계 — 가격과 화면 (2026-11-30)
+> 아래 SizingSession·화면 설명은 2단계 때 모습이다. 2.5단계에서 작업 사본·Project 시트 쓰기를 없애고 프로젝트 파일로 바꿨다.
+
 - **가격 표** (`data/pricing/`)
   - `ico_supplement.csv` 42키: MA 모델 × kW 22, MS01·MS02, 삼보 기어박스 18(po_domestic 주문 표기). 가격은 빈 칸 = NOAH 영업 요청. `tools/make_ico_supplement.py`.
   - `customer_terms.csv`: 기본(`*`) 배수 1.25. 고객별 줄은 더하면 된다.
@@ -25,8 +60,10 @@
    - 시험 412개.
 
 ## 아직 정할 것 (사용자)
-1. 화면에서 고친 뒤 [원래 파일에 저장]을 쓸지, 늘 [결과 워크북 받기]로 받을지.
+1. ~~화면에서 고친 뒤 [원래 파일에 저장]을 쓸지~~ → 2.5단계에서 정했다: 엑셀은 읽기만 하고, 결과는 결과 워크북으로 받는다.
 2. 고객별 배수가 있는 고객이 있으면 `customer_terms.csv`에 줄을 더한다.
+3. 데이터시트·견적서의 상업 조건: VAT 별도 표기, 유효기간, 납기, 결제·인도 조건, 견적번호 규칙, RCK 머리말(회사명·주소·연락처·직인).
+4. NOAH 회신 뒤: 기어 입력 한도를 넘는 액추에이터를 토크 스위치로 보호하는 조합(지금 ⚠)을 그대로 받을지.
 
 ## NOAH 영업에 보낼 것
 - 빈 칸 요청 워크북(`gaps.py` → `output/catalog_status_YYMMDD.xlsx`, 화면 탭 5 [요청 워크북 받기])의 "NOAH 영업 요청" 시트 42칸: MA 모델 × kW 22, MS01·MS02, 삼보 기어박스 18의 ICO 단가. 회신은 `data/pricing/ico_supplement.csv`의 `price_krw`·`source`에 채운다.
@@ -56,7 +93,7 @@
   - 불가 사유에 몇 % 모자란지 적는다. 맞는 모델이 없으면 가장 가까운 후보도 적는다.
   - 허용오차 안으로 모자란 경우 메시지를 `≥`가 아니라 `<`로 적는다.
 
-## 벤치마크 결과 (2026-11-30 — 11-24와 같다)
+## 벤치마크 결과 (2026-12-01 — 1·2는 11-24와 같다)
 | | 허용오차 0% | 1% |
 |---|---|---|
 | MA 72개: 독립 검증 통과 | 72/72 | 72/72 |
@@ -65,6 +102,7 @@
 | part-turn 정답 10건 일치 | 6/10 | 8/10 |
 
 - 0%에서 NOAH와 모델이 다른 줄은 양식-2 행 54–62다. 설정 %가 다른 줄은 행 14다.
+- SJV 15대(보고서 3절): 도구 선정 독립 검증 15/15, NOAH 최종과 같은 조합 4/15, NOAH 최종(설정 % 포함) 독립 검증 0/15. `tests/test_sjv.py`가 고정한다.
 - 1%에서는 행 14가 MA02 0.75 kW로 바뀐다.
 - `tests/test_benchmark.py`가 이 숫자와 줄 목록을 고정한다. 바뀌면 이유를 확인하고 시험과 이 표를 같이 고친다.
 
@@ -88,7 +126,23 @@
    - 0.1%p 안쪽은 내리는 규칙이 있는가, 손으로 고친 것인가?
 4. **Rev G 토크표(2024.08.19)가 현행인가?** GECK p.6 토크표와 다르다(conflicts.csv). 베이스 최대 토크(GECK p.7)도 Rev G보다 낮다.
 5. **MOV 사이징 관행 확인**: 양식-2에서 찾은 작동시간 여유 10%와 설계 토크 최소 2 kg·m가 NOAH의 정한 규칙인가?
+6. **SJV 웜기어 입력 한도**: MA01 0.75 kW(180 N·m) + SBWG-35-1SM(최대 입력 150.4 N·m)처럼 기어 최대 입력보다 큰 액추에이터를 토크 스위치로 보호하는 것이 NOAH 관행인가? 0.4 kW(150 N·m)로도 토크가 되는데 0.75 kW를 고른 이유(전류·속도·재고)는? 도구는 이 경우를 ⚠로 둔다(볼트 `기어박스.md`·전동 가이드 p.81·IW Mk2 p.7은 "액추에이터 토크 ≤ 기어 최대 입력"). 더 작은 MA가 없어 도구 1순위도 이 ⚠인 줄이 있다(DN300 MA01 0.2 kW 75 > SBWG-0M 58.1 N·m 등).
+7. **MODULATING 50%** (GECK-Ver.A p.6 주석)를 웜기어 조합에도 쓰는가? NOAH 최종 MODULATING 6대는 쓰지 않았다(FCV-10554·10557·26013·26014·26001·26002).
+8. **FCV-26001·26002**: SBWG-35-1SM 최대 출력 6,100 N·m = 밸브 6,060 × 1.007로 10% 마진(6,733)을 못 넘는다. NOAH 가격표의 자체 검증 칸도 이 두 줄만 FALSE인데 발주는 그대로다. 도구는 MA02 0.75 kW 24.5 rpm + SBWG-04-1SM(10,400 N·m, 102.9초)을 고른다.
+9. **토크 스위치 설정 %**: 최종 60%·45%·75%는 어떤 규칙인가? 원 견적(30·55·65·70·85%)·1R(50·55·61·65·81%)과 다르고, 최종은 15대 모두 설정에서의 밸브 쪽 출력이 밸브 토크보다 작다. 도구는 올림(밸브 토크 × SF ÷ MA ÷ 최대 토크, 5%)이다.
+10. **HV-10511 품명**: NOAH 가격표 품명은 SBWG-05-1SM인데 값은 55-1SM이다. 발주 정리는 55-1SM → 발주서 품명을 확인한다.
 - 같이 보낼 것: 빈 칸 요청 워크북 `output/catalog_status_261130.xlsx`의 "NOAH 기술 요청" 시트(189칸)와 "출처 충돌" 시트(4건).
+
+## SJV에 확인할 것 (NOAH 영업을 거쳐)
+1. 밸브 토크(4,808·19,075·540·1,152·6,060 N·m)가 필요 토크인가, 허용 최대(MAST)인가? NOAH 최종 설정은 모두 밸브 토크보다 작은 값에서 끊는다.
+2. 변경 요구 작동시간 40~120초가 확정인가? 그러면 DN300 3대가 SBWG-00-1SM으로 바뀐다(NOAH 비고: 승인 도서 때 다시 본다).
+3. 밸브 플랜지(ISO 5211)·스템: 기어 출력 플랜지(SBWG-0M F10/F07, SBWG-01-1SM F14/F12/F10, SBWG-35-1SM·04-1SM F25/F20/F16, SBWG-55-1SM F30/F25)와 맞춘다. 지금 15대가 모두 ❓인 이유다.
+
+## 삼보에 물을 것
+1. NOAH 발주 표기 ↔ 카다로그 이름(SBWG-35-1SM ↔ SBWG-35-1S, SBWG-0M ↔ SBWG-0): `M`이 전동(M·O·V) 조합이라는 것은 추정이다(볼트 `기어박스.md`에도 확인 필요).
+2. 외함 등급(IP)·방폭: 기술 데이터 표에 없다. SJV는 IP68이다.
+3. 카다로그 Remark "최대 출력 토크에 안전율 포함", "MA ±10%"의 뜻: 도구는 자동으로 적용하지 않고 설명에만 적는다.
+4. 입력 플랜지·축(p.20 M·O·V 형식)과 MA 출력 플랜지가 맞는지: 도구는 판정하지 않는다.
 
 ## 볼트 저장 제안 (볼트는 이 저장소에서 읽기만 한다 → 볼트 세션에서 저장)
 - `3_Resources/제품/Noah MA.md`에 "NOAH MOV 사이징 관행"을 더한다.
@@ -99,26 +153,31 @@
   - NOAH가 고른 MA05(행 57–62)는 GECK p.7 최대 추력을 1.04% 넘는다. 토크가 0.08% 모자란 MA02 0.75 kW(행 14)는 고르지 않았다. 이유는 NOAH에 묻는 중이다.
 - `Noah MA.md`·`Noah NA.md`·`Noah SA.md`의 "관련 자료"에 도구 경로 `<NOAH>\actuatorSizing`(사이징·검증, 모델 정보 테이블 `data/catalog`)을 적는다.
 - `Noah NA.md`: `actuatorSizing/data/sources/noah_torque_tables.md`의 NA 값 몇 칸은 GECK-Ver.A p.18과 다르다. 출처로 쓰지 않는다(GECK p.18과 PDF 텍스트 층이 칸마다 맞는다).
+- `3_Resources/제품/기어박스.md`: 삼보 웜기어 표(`data/catalog/gearbox_worm.csv`, 카다로그 2020 p.194–201) 경로, 입력 한도 3단계(✅ / 토크 스위치로 보호 ⚠ / ❌), 순서(기어 크기 → 액추에이터 → rpm). 1_Projects 수원 EPC 에스제이브이 노트에 위 검증 결과(확인필요, NOAH 질문 중).
 
-## 다음 — 3단계 (견적서)
-- 시작 전에 사용자에게 확인받는다: VAT 별도 표기, 유효기간, 납기, 결제·인도 조건, 견적번호 규칙, RCK 머리말(회사명·주소·연락처·직인).
-- 양식 초안(`templates/quotation_rck.xlsx`)을 먼저 보여 드리고 확정 → `QuotationContent`·렌더러·`quote.py` → 탭 4(검증·출력: "확인하고 진행" → [견적서 만들기]) → 실제 PDF 확인.
-- 견적서는 불가가 하나라도 있거나 독립 검증이 불충족이면 만들지 않는다. 최종 단가가 빈 줄도 막는다(2단계의 `PriceSummary.final_missing`).
+## 다음 — 3단계 (데이터시트·견적서)
+- 시작 전에 사용자에게 확인받는다: 위 "아직 정할 것" 3(상업 조건).
+- 데이터시트: AX 데이터시트처럼 줄마다 요구 / 성능 / 해법(본품 + 구성 + 기어). 양식 초안을 먼저 보여 드리고 확정한다.
+- 견적서: 양식 초안(`templates/quotation_rck.xlsx`) 확정 → `QuotationContent`·렌더러·`quote.py` → 검증·출력 탭("확인하고 진행" → [견적서 만들기]) → 실제 PDF 확인.
+- 견적서는 불가가 하나라도 있거나 독립 검증이 불충족이면 만들지 않는다. 최종 단가가 빈 줄도 막는다(`PriceSummary.final_missing`).
 - 남은 빈틈:
   - SA 실선정 정답 사례(정답 CSV에 없다)
-  - 기어 조합 벤치마크(4단계)
+  - MS·MA + 베벨 기어 조합(4단계)
+  - NOAH·SJV·삼보 회신 반영(위 질문)
 
 ## 실행
 ```powershell
 $py = "$env:LOCALAPPDATA\miniconda3\envs\actuator-sizing\python.exe"
 & $py -X utf8 -m pytest
 .\run_app.bat                                       # 화면 → http://localhost:8510
-& $py -X utf8 size.py tests\fixtures\part_turn_project.xlsx --out output\part_turn_result.xlsx
+& $py -X utf8 size.py tests\fixtures\sjv_valves.xlsx --settings tests\fixtures\sjv_settings.json --out output\sjv_result.xlsx
+& $py -X utf8 size.py tests\fixtures\part_turn_project.xlsx --settings tests\fixtures\part_turn_settings.json --out output\part_turn_result.xlsx
 & $py -X utf8 size.py tests\fixtures\ma72_project.xlsx --out output\ma72_result.xlsx
 & $py -X utf8 -m tests.benchmark.bench
 & $py -X utf8 gaps.py
 & $py -X utf8 tools\make_ico_supplement.py         # MA 표·주문 실적이 바뀐 뒤 (채운 가격은 그대로 둔다)
 & $py -X utf8 tools\make_part_turn_fixture.py      # 정답 CSV를 고친 뒤
 & $py -X utf8 tools\make_input_template.py         # workbook_schema.py를 고친 뒤
+& $py -X utf8 tools\extract_sjv_fixture.py         # 볼트의 SJV 견적이 바뀐 뒤 (원본은 읽기만 한다)
 ```
-- 화면의 작업 사본은 `%LOCALAPPDATA%\actuator-sizing\autosave\`에 쌓인다(사본마다 원본 경로를 적은 `.json`). 지우지 않는다. 2026-11-30 브라우저 확인 때 시험 워크북 사본 4개가 생겼다.
+- 화면 프로젝트는 `%LOCALAPPDATA%\actuator-sizing\projects\`에 자동 저장된다. 2단계의 작업 사본 폴더 `autosave\`는 더 쓰지 않는다(지우지 않았다).
