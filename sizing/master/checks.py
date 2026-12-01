@@ -226,11 +226,12 @@ def _values(conf: _Book, prices: _Book | None) -> None:
 
 
 def check(conf: LoadedWorkbook, prices: LoadedWorkbook | None = None) -> dict[str, list[Issue]]:
-    """원본 이름(configuration · prices) → 더할 오류 · 경고. 읽기 오류가 있는 원본이 있으면 아무것도 보지 않는다."""
-    if conf.errors or (prices is not None and prices.errors):
+    """원본 이름(configuration · prices) → 더할 오류 · 경고. 읽기 오류가 있는 원본은 그 원본만 건너뛴다 —
+    가격 파일이 깨져도 구성 모델 점검(끊긴 참조 = 오류)은 한다 (리뷰 반영 2026-12-02)."""
+    if conf.errors:
         return {}
     c = _Book(conf)
-    p = _Book(prices) if prices is not None else None
+    p = _Book(prices) if prices is not None and not prices.errors else None
     books = [c] + ([p] if p else [])
     _references(c, p)
     _sources(c, books)

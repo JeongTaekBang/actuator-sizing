@@ -135,3 +135,33 @@ def test_replace_owned_keeps_other_rows_and_order(blank: Path) -> None:
     upsert(ACTUATOR_RANGES, [{"range": "MS", "description": "바꿈"}], blank)
     rows = read_workbook(blank, CONFIGURATION).table(ACTUATOR_RANGES.name).rows
     assert [(r["range"], r["description"]) for r in rows] == [("MA", "새 설명"), ("MS", "바꿈")]
+
+
+def test_tools_keep_hand_values(blank: Path, capsys: pytest.CaptureFixture) -> None:
+    """도구를 다시 돌려도(--force) 손 값이 남는다 — 회신으로 채운 칸, 정한 충돌, 손으로 더한 행 (리뷰 반영 2026-12-02)."""
+    from sizing.master.schema import ACTUATOR_RANGES, CONFLICTS
+    write_rows(blank, ACTUATOR_RANGES, [{"range": "MA", "description": "회신으로 채운 설명"},
+                                        {"range": "MA-X", "description": "손으로 더한 행"}])
+    replace_owned(ACTUATOR_RANGES, [{"range": "MA", "name_external": "Noah MA"}], lambda r: r["range"].startswith("MA"), blank)
+    rows = {r["range"]: (r["name_external"], r["description"]) for r in read_workbook(blank, CONFIGURATION).table("ActuatorRanges").rows}
+    assert rows == {"MA": ("Noah MA", "회신으로 채운 설명"), "MA-X": (None, "손으로 더한 행")}
+    assert "MA-X: 도구가 만들지 않는 행" in capsys.readouterr().out
+    write_rows(blank, CONFLICTS, [{"sheet": "Gearboxes", "row_key": "SB-V5HM", "column": "ratio", "status": "decided",
+                                   "decided": "p.53을 쓴다"}])
+    upsert(CONFLICTS, [{"sheet": "Gearboxes", "row_key": "SB-V5HM", "column": "ratio", "value_a": "6.55556", "status": "open"}], blank)
+    c = read_workbook(blank, CONFIGURATION).table("Conflicts").rows[0]
+    assert (c["status"], c["decided"], c["value_a"]) == ("decided", "p.53을 쓴다", "6.55556")   # 정한 충돌은 다시 열지 않는다
+
+
+def test_failed_replace_leaves_no_temp_file(blank: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """원본이 엑셀에 열려 있어 바꿔치기가 실패해도 임시 파일(.configuration.tmp.xlsx)이 남지 않는다."""
+    import sizing.master.writer as writer
+    from sizing.master.schema import ACTUATOR_RANGES
+
+    def locked(src, dst):
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(writer.os, "replace", locked)
+    with pytest.raises(PermissionError, match="열려 있으면"):
+        write_rows(blank, ACTUATOR_RANGES, [{"range": "MA"}])
+    assert not list(blank.parent.glob(".*.tmp.xlsx"))

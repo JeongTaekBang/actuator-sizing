@@ -55,11 +55,18 @@ def add_validations(ws, sheet: Sheet) -> None:
 
 
 def _save(wb, path: Path) -> None:
+    """백업 → 같은 폴더 임시 파일 → 바꿔치기. 바꿔치기가 실패하면(엑셀 · OneDrive가 잡고 있다) 임시 파일을 지운다 —
+    남은 임시 파일(.prices.tmp.xlsx)이 원본 폴더에 쌓이거나 커밋되지 않게."""
     backup(path)
     tmp = path.with_name(f".{path.stem}.tmp{path.suffix}")
-    wb.save(tmp)
-    wb.close()
-    os.replace(tmp, path)
+    try:
+        wb.save(tmp)
+        wb.close()
+        os.replace(tmp, path)
+    except PermissionError as err:
+        raise PermissionError(f"{path.name}을 쓰지 못했다 — 엑셀 등에서 열려 있으면 닫고 다시 한다 ({err})") from err
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def sync_header(path: Path, sheet: Sheet) -> list[str]:

@@ -170,6 +170,10 @@ class SizingSession:
                 for g in checks.blanks(self.loaded.values())]
 
     def accept_master(self) -> None:
+        """두 원본을 함께 받아들인다 — 하나라도 오류가 있으면 아무것도 적지 않는다(반쯤 받아들인 기록이 남지 않게)."""
+        bad = [f"{lw.book.filename} 오류 {len(lw.errors)}개" for lw in self.loaded.values() if lw.errors]
+        if bad:
+            raise ValueError(", ".join(bad) + " — 고친 뒤 불러온다")
         for lw in self.loaded.values():
             registry.accept(lw)
 

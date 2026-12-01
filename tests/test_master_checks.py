@@ -138,6 +138,27 @@ def test_real_master_is_consistent() -> None:
     assert providers == {"NOAH 기술", "NOAH 영업", "삼보"}
 
 
+def test_price_read_error_keeps_configuration_checks_and_accept_is_all_or_nothing(tmp_path: Path) -> None:
+    """가격 파일에 읽기 오류가 있어도 구성 모델 점검은 한다(끊긴 참조는 그대로 ✗). [불러오기]는 둘 다 아니면 하나도 적지 않는다."""
+    from openpyxl import load_workbook
+    master = tmp_path / "master"
+    master.mkdir()
+    for name in ("configuration.xlsx", "prices.xlsx"):
+        shutil.copy(ROOT / "master" / name, master / name)
+    upsert(schema.COUPLINGS, [{"coupling": "MA99 F10 THRUST", "owner": "MA99", "flange": "F10", "coupling_type": "thrust",
+                               "source": "MA-KR-2025 p.9"}], master / "configuration.xlsx")
+    wb = load_workbook(master / "prices.xlsx")
+    ws = wb["GearboxPrices"]
+    ws.cell(row=1, column=ws.max_column + 1, value="helper")       # 정의에 없는 열 → 가격 파일 읽기 오류
+    wb.save(master / "prices.xlsx")
+    s = SizingSession(master_dir=master)
+    conf = next(w for w in s.master_status() if w["workbook"] == "configuration.xlsx")
+    assert conf["state"] == "✗" and any("MA99" in e for e in conf["errors"])
+    with pytest.raises(ValueError, match="오류"):
+        s.accept_master()
+    assert all(w["accepted_at"] is None for w in SizingSession(master_dir=master).master_status())
+
+
 def test_broken_reference_blocks_accept(tmp_path: Path) -> None:
     """원본에 끊긴 참조가 생기면 0단계가 ✗가 되고 [불러오기]가 막힌다. 계산도 하지 않는다."""
     master = tmp_path / "master"

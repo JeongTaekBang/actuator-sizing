@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT))
 
 from sizing.master import schema  # noqa: E402
 from sizing.master.reader import read_workbook  # noqa: E402
-from sizing.master.writer import write_rows  # noqa: E402
+from tools.master_rows import upsert  # noqa: E402
 
 SOURCE = Path(r"C:\rotork-work\1_Projects\수원 EPC\에스제이브이\견적\Origin_세진밸브 확인 1R_0922.xlsm")
 SHEET = "가격 BACK DATA"
@@ -96,16 +96,21 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     data = read_back_data()
     current = read_workbook(MASTER, schema.PRICES)
+    failed = False
     for name, rows in data.items():
         if args.only and name != args.only:
             continue
         sheet = schema.PRICES.sheet(name)
+        errors = [str(e) for e in current.errors if e.sheet == name]
+        if errors:  # 머리글이 깨진 시트는 빈 표로 읽힌다 — 그대로 쓰면 손 값을 잃는다
+            print(f"읽기 오류가 있어 쓰지 않는다: {name}\n  " + "\n  ".join(errors))
+            failed = True
+            continue
         if current.table(name).rows and not args.force:
             print(f"값이 있어 건너뜀: {name} — 다시 쓰려면 --force")
             continue
-        write_rows(MASTER, sheet, rows)
-        print(f"씀: {name} {len(rows)}행")
-    return 0
+        upsert(sheet, rows, MASTER)  # 손으로 더한 행 · 손 값은 지킨다 (tools/master_rows.py)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

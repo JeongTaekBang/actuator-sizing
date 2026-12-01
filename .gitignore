@@ -8,6 +8,8 @@
 !master/*.xlsx
 !templates/*.xlsx
 !tests/fixtures/*.xlsx
+# ...but never a temp file left by an interrupted master write (.prices.tmp.xlsx holds prices)
+master/.*.tmp.xlsx
 
 # Generated output (datasheets, reports) and backups of master workbooks
 /output/
