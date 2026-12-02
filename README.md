@@ -23,7 +23,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 
 ## 폴더
 ```
-master/          원본 엑셀: configuration.xlsx(SST 카드) · prices.xlsx
+master/          원본 엑셀: sizing.xlsx(액추에이터 · 기어박스) · configuration.xlsx(옵션) · prices.xlsx
 sizing/domain/   판단 (순수 코드)
 sizing/master/   원본 읽기·점검·변경 기록
 sizing/output/   데이터시트

@@ -1,6 +1,6 @@
 # MA 옮겨 적기 기록 (2026-12-01)
 
-이 폴더의 CSV는 PDF 표를 옮겨 적은 기록이다. 원본은 `master/configuration.xlsx`이고, 값은 `tools/build_ma_master.py`가
+이 폴더의 CSV는 PDF 표를 옮겨 적은 기록이다. 원본은 `master/sizing.xlsx`(옵션은 `configuration.xlsx`)이고, 값은 `tools/build_ma_master.py`가
 이 기록과 Rev G 엑셀에서 처음 한 번 넣었다. 이후 값 고치기는 원본 엑셀에서 한다.
 
 ## 출처

@@ -1,6 +1,6 @@
 # 삼보 기어박스 옮겨 적기 기록 — 웜 SBWG (2026-12-01) · 베벨 SB-V (2026-12-02)
 
-이 폴더의 CSV는 삼보 카탈로그 표를 옮겨 적은 기록이다. 원본은 `master/configuration.xlsx`이다.
+이 폴더의 CSV는 삼보 카탈로그 표를 옮겨 적은 기록이다. 원본은 `master/sizing.xlsx`이다.
 `tools/build_worm_master.py`(웜)와 `tools/build_bevel_master.py`(베벨)가 이 기록에서 Gearboxes 시트를 처음 한 번 채웠다.
 이후 값은 원본 엑셀에서 고친다. 베벨은 아래 "베벨 기어 (SB-V · SB-V-H)" 절에 있다.
 

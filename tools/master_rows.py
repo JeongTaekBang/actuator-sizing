@@ -1,5 +1,7 @@
-"""원본 엑셀(master/*.xlsx)의 시트에 값을 옮겨 넣는 도구들이 같이 쓰는 것.
+"""원본 엑셀(master/*.xlsx)의 시트에 값을 옮겨 넣는 도구들이 같이 쓰는 것 — 행 바꾸기와 도구의 틀(`MasterTool`).
 
+- 도구 하나 = `MasterTool` 하위 클래스 하나(MA · MS · 웜 · 베벨 · 가격). 도구는 "어느 시트에 어떤 행을 쓰는가"(tables)와
+  "어느 행이 자기 것인가"(owned)만 정한다. 건너뛰기 · 손 값 지키기 · 열 끼우기 · 원본 폴더(--master)는 틀이 한다.
 - 도구마다 자기 행만 바꾼다. 다른 도구가 넣은 행(다른 계열 · 다른 기어)은 그대로 둔다.
   - `upsert`: 키가 같은 행만 바꾸거나 더한다 (Sources · Options · Flanges · Conflicts 같은 공유 시트, 가격 시트).
   - `replace_owned`: 이 도구의 행(owned)을 새 행으로 바꾼다 (계열 · 크기 단위 시트). 새 행은 이 도구의 행이 처음 있던
@@ -14,7 +16,9 @@
 
 from __future__ import annotations
 
+import argparse
 import sys
+from abc import ABC, abstractmethod
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -24,18 +28,11 @@ sys.path.insert(0, str(ROOT))
 
 from sizing.master import schema  # noqa: E402
 from sizing.master.reader import read_workbook  # noqa: E402
-from sizing.master.writer import write_rows  # noqa: E402
+from sizing.master.writer import sync_header, write_rows  # noqa: E402
 
 MASTER_DIR = ROOT / "master"
-MASTER = MASTER_DIR / "sizing.xlsx"  # 사이징 원본 (액추에이터 · 기어박스) — 다른 원본의 시트는 path_of가 찾는다
 DECIDED = "decided"
 SHOWN = 50  # 찍는 줄 수
-
-
-def stop_v1_tool(tool: str) -> None:
-    """원본이 v2(사이징 · 구성 · 가격 세 파일)로 바뀌었다(2026-12-02). v1 시트 · 열을 쓰는 도구는 v2로 고칠 때까지(P3)
-    돌지 않는다 — v2 시트에 v1 행을 쓰면 키(크기 + 플랜지)가 비거나 열이 어긋나 원본을 망친다."""
-    raise SystemExit(f"{tool}: 원본이 v2로 바뀌었다 — 이 도구는 v2로 고친 뒤(P3) 쓴다 (docs/DESIGN.md '객체지향 재구성')")
 
 
 def _book(sheet: schema.Sheet) -> schema.Workbook:
@@ -133,3 +130,79 @@ def replace_owned(sheet: schema.Sheet, new: list[dict], owned: Callable[[dict], 
     for r in ordered:
         keyed[_key(sheet, r)] = r
     _write(sheet, keyed, len(new), path, said)
+
+
+Rows = list[dict[str, Any]]
+
+
+class MasterTool(ABC):
+    """원본에 값을 옮기는 도구 하나. 하위 클래스는 `tables`(쓸 시트와 행, 쓰는 순서대로)와 `owned`(자기 행)만 정한다.
+
+    - 자기 행: `owned(sheet)`가 함수면 그 행이 이 도구의 것이다(계열 · 크기 · 기어 종류 시트) → `replace_owned`.
+      None이면 공유 시트(Sources · Conflicts · Options · 가격 …)라 이 도구가 쓰는 키의 행만 자기 것이다 → `upsert`.
+    - 자기 행이 이미 있는 시트는 --force 없이 건너뛴다(손으로 고친 원본을 지우지 않게). --force여도 손 값은 지킨다.
+    - 쓰기 전에 시트 머리를 정의에 맞춘다(`sync_header` — 정의에 새로 생긴 열을 제자리에 끼운다).
+    - 읽기 오류가 있는 시트는 쓰지 않고 알린 뒤 다음 시트로 간다. 하나라도 그랬으면 끝에 1을 돌려준다.
+    - 원본 폴더는 --master로 바꾼다 — 사본에 --force로 돌려 바뀐 칸을 보는 점검(tests/test_tools.py).
+    """
+
+    def __init__(self, master_dir: Path = MASTER_DIR, force: bool = False) -> None:
+        self.master_dir = Path(master_dir)
+        self.force = force
+        self.failed = False
+
+    @abstractmethod
+    def tables(self) -> list[tuple[schema.Sheet, Rows]]:
+        """쓸 시트와 행 — 쓰는 순서대로. 행 순서는 시트에 놓일 순서다."""
+
+    def owned(self, sheet: schema.Sheet) -> Callable[[dict], bool] | None:
+        """이 도구의 행을 가리는 함수. None = 공유 시트(키로 바꾼다)."""
+        return None
+
+    def path(self, sheet: schema.Sheet) -> Path:
+        return self.master_dir / _book(sheet).filename
+
+    def current(self, sheet: schema.Sheet) -> Rows:
+        return current_rows(sheet, self.path(sheet))
+
+    def write(self, sheet: schema.Sheet, rows: Rows) -> None:
+        path = self.path(sheet)
+        owned = self.owned(sheet)
+        keys = {_key(sheet, r) for r in rows}
+        try:
+            added = sync_header(path, sheet)
+            if added:
+                print(f"{sheet.name} 열을 끼웠다: {added}")
+            mine = [r for r in self.current(sheet) if (owned(r) if owned else _key(sheet, r) in keys)]
+        except (RuntimeError, ValueError) as err:  # 정의에 없는 열 · 읽기 오류 — 빈 표로 읽고 쓰면 값을 잃는다
+            print(f"쓰지 않는다: {sheet.name} — {err}")
+            self.failed = True
+            return
+        if mine and not self.force:
+            print(f"값이 있어 건너뜀: {sheet.name} (이 도구의 행 {len(mine)}개) — 다시 쓰려면 --force")
+            return
+        if owned is None:
+            upsert(sheet, rows, path)
+        else:
+            replace_owned(sheet, rows, owned, path)
+
+    def run(self) -> int:
+        for sheet, rows in self.tables():
+            self.write(sheet, rows)
+        return 1 if self.failed else 0
+
+    @classmethod
+    def add_arguments(cls, parser: argparse.ArgumentParser) -> None:
+        """도구만의 인자 (예: 가격 --only)."""
+
+    @classmethod
+    def from_args(cls, args: argparse.Namespace) -> MasterTool:
+        return cls(args.master, args.force)
+
+    @classmethod
+    def main(cls, argv: list[str] | None = None, doc: str | None = None) -> int:
+        parser = argparse.ArgumentParser(description=(doc or cls.__doc__ or "").strip().splitlines()[0])
+        parser.add_argument("--force", action="store_true", help="이 도구의 행이 이미 있어도 다시 쓴다 (손 값은 지킨다)")
+        parser.add_argument("--master", type=Path, default=MASTER_DIR, help="원본 폴더 (기본: 저장소 master/)")
+        cls.add_arguments(parser)
+        return cls.from_args(parser.parse_args(argv)).run()

@@ -223,7 +223,7 @@ ICO 2026에는 MA·MS·기어 가격이 없어 쓰지 않는다.
 
 ### 코드 배치
 ```
-master/            ②③ configuration.xlsx · prices.xlsx · sources/(옮겨 적기 대조 기록)
+master/            ②③ sizing.xlsx · configuration.xlsx · prices.xlsx · sources/(옮겨 적기 대조 기록)
 sizing/domain/     ④ units · status · catalog · requirement · matching · configuration · pricing · trace
 sizing/master/     ②③ schema · reader(엑셀 → 표 → 점검) · registry(불러온 기록·변경 기록) · writer(카드 가져오기)
 sizing/batch.py    ① SST Batch 양식 (58열, 단위 칸)
@@ -545,11 +545,29 @@ tests/
 - **0단계**: 옛 승인본이 v1이면 새 구조로 옮겨 칸마다 비교하고 "구조 v1→v2 · 값 변경 N칸"을 보인다. [불러오기] 한 번이면 새 구조로 적고 ✓다.
   - [불러오기]는 원본 셋을 한 기록으로 적는다 — state.json을 끝에 한 번만 쓴다. 잇달아 세 번 바꿔치기하다가 Windows 파일 잠금(PermissionError)에 걸린 일이 시험에서 한 번 있었다.
   - 이 PC의 승인본(2026-12-02 03:23)은 HV600 전원 옵션 열(dcbec49) 전이다. 그래서 configuration에 OptionRules R3 한 행만 New로 보이고, 다른 값 변경은 0칸이다.
-- **도구**: `build_ma_master` · `build_worm_master` · `build_bevel_master` · `make_request_forms`는 v1 시트 · 열을 쓰므로 P3에서 v2로 고칠 때까지 돌지 않게 막았다(`master_rows.stop_v1_tool`). `build_ms_master`(ActuatorRanges) · `build_prices`(가격)는 시트가 그대로라 돈다. `master_rows`는 시트가 든 원본 파일을 스스로 찾는다.
+- **도구**: P2에서는 v1 시트를 쓰는 도구(MA · 웜 · 베벨 · 회신 양식)를 막아 두었다. P3에서 v2로 고쳤다(아래).
+
+**P3 — 도구 v2 · 회신 양식을 스키마에서**
+- **도구 = `MasterTool` 하위 클래스** (`tools/master_rows.py`)
+  - MaTool · MsTool · PricesTool, 그리고 삼보 틀 `GearboxTool`(`tools/sambo.py`)의 WormTool · BevelTool.
+  - 도구는 `tables`(쓸 시트와 행)와 `owned`(자기 행)만 정한다. 건너뛰기 · 손 값 지키기 · 열 끼우기(`sync_header`) · 원본 폴더(`--master`)는 틀이 한다.
+  - 공유 시트(Sources · Conflicts · Options · 가격)의 자기 행은 이 도구가 쓰는 키의 행이다. 그래서 웜 도구가 처음 돌 때 Sources에 MA 출처가 있어도 SAMBO-2020 행을 더한다.
+  - 읽을 수 없는 시트(정의에 없는 열 · 읽기 오류)는 쓰지 않고 알린 뒤 다음 시트로 간다. 하나라도 그러면 끝에 1을 돌려준다.
+- **점검**: 원본 사본에 모든 도구를 `--force`로 돌리면 바뀐 칸 0, 행 순서도 같다(`tests/test_tools.py`). 원문서(Rev G · 견적 워크북)가 없는 PC에서는 건너뛴다.
+- **회신 양식** (`tools/make_request_forms.py`)
+  - 원본 시트 꼴 시트(Actuators · ActuatorSpeeds · Gearboxes · 가격 셋)와 질문 시트로 만든다.
+  - 원본 시트 꼴은 시트 이름 · 1행 열 키 · 줄 순서가 원본과 같다. 그래서 회신의 노란 칸을 원본의 같은 칸으로 옮기면 된다.
+  - 노란 칸 = 그 열의 채울 곳(schema provider)이 받는 곳이고 원본에서 빈 칸(미확인)인 칸, 그리고 더할 줄의 빈 키다. N/A = 해당 없음(종류에 없는 열 포함).
+  - 삼보 양식은 출처 열을 빼고 메모 열을 비운 비고 칸으로 둔다 — NOAH 가격 · 내부 출처를 보내지 않는다.
+  - 영업 양식은 가격이 없는 옵션 12개를 모두 묻는다(25번 EXP · HV600 포함).
+  - 메일 초안(`docs/requests`)의 시트 이름을 바꾸고 25 · 26번을 더했다.
+- **남은 것**
+  - 회신 가져오기 도구는 아직 없다. 노란 칸을 손으로 옮기고 0단계에서 [불러오기]한다(P9 카드 가져오기 · 내보내기).
+  - starts/hour가 ON-OFF와 MODULATING에서 다를 수 있다. 지금 `max_starts_per_hour`는 ON-OFF 한 열이고, MODULATING 값은 질문 D-1로 받는다. Starts 경고(P8)에서 열을 나눌지 정한다.
 
 ## 확인할 것 (NOAH · 삼보 · 사용자)
 - 2–22번을 받는 곳별로 묶은 메일 초안: `docs/requests/2026-12-02_확인요청.md` (NOAH 기술 · NOAH 영업 · 삼보). 엑셀 회신 양식은 `tools/make_request_forms.py`가 `output/requests/`에 만든다. 회신을 받으면 원본에 넣고 번호를 닫는다.
-- 25 · 26번(리뷰 반영)은 메일 초안에 아직 없다 — 보내기 전에 더한다.
+- 25 · 26번(리뷰 반영)은 2026-12-02 P3에서 메일 초안에 더했다(메일 2 4 · 메일 1 A-3).
 
 1. ~~`Conflicts` 3건: GECK p.6 이전 판 대신 현행 MA 카탈로그·Rev G를 쓰는 것~~ — 사용자 확인 2026-12-01
 2. Thrust 베이스의 최대 토크

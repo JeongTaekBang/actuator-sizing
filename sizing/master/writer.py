@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import shutil
+from collections.abc import Sequence
 from copy import copy
 from datetime import datetime
 from pathlib import Path
@@ -19,7 +20,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
 from sizing.domain.values import NA
-from sizing.master.schema import FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, LIST_SEP, NOT_APPLICABLE, Sheet
+from sizing.master.schema import FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, LIST_SEP, NOT_APPLICABLE, Column, Sheet
 
 MAX_ROWS = 2000  # 허용값 드롭다운을 거는 마지막 행 (tools/make_master_templates.py와 같다)
 
@@ -43,9 +44,10 @@ def backup(path: Path) -> Path:
     return target
 
 
-def add_validations(ws, sheet: Sheet) -> None:
-    """허용값(enum) 열에 드롭다운을 건다 — 빈 양식(tools/make_master_templates.py)과 sync_header가 같이 쓴다."""
-    for j, col in enumerate(sheet.columns, start=1):
+def add_validations(ws, sheet: Sheet, columns: Sequence[Column] | None = None) -> None:
+    """허용값(enum) 열에 드롭다운을 건다 — 빈 양식(tools/make_master_templates.py) · sync_header · 회신 양식이 같이 쓴다.
+    columns: 시트에 놓인 열 (회신 양식처럼 일부 열만 놓았을 때). 없으면 정의의 열 전부."""
+    for j, col in enumerate(columns if columns is not None else sheet.columns, start=1):
         if col.dtype == "enum":
             letter = get_column_letter(j)
             dv = DataValidation(type="list", formula1='"' + ",".join((*col.allowed, NOT_APPLICABLE)) + '"', allow_blank=True)

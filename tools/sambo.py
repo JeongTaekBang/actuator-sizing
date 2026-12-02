@@ -1,8 +1,9 @@
-"""삼보 기어박스 값을 원본 엑셀로 옮기는 도구(build_worm_master · build_bevel_master)가 같이 쓰는 것.
+"""삼보 기어박스 값을 원본 엑셀(sizing.xlsx Gearboxes)로 옮기는 도구의 틀 `GearboxTool`과 같이 쓰는 것.
 
 - 원문서(읽기만): 삼보산업 카다로그 2020, NOAH 견적 워크북 `기어박스 BACK DATA`.
 - 옮겨 적은 기록: `master/sources/sambo_2020/`.
-- 시트를 바꿀 때는 그 도구의 행만 넣거나 바꾸고 다른 행은 둔다(`upsert`, tools/master_rows.py). 읽기 오류가 있는 시트는 쓰지 않는다.
+- 도구 = `GearboxTool` 하위 클래스: 웜(build_worm_master.WormTool) · 베벨(build_bevel_master.BevelTool).
+  이 도구의 행은 그 종류(gear_type)의 기어다. 다른 종류의 행은 그대로 둔다(tools/master_rows.py). 읽기 오류가 있는 시트는 쓰지 않는다.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from __future__ import annotations
 import csv
 import re
 import sys
+from abc import abstractmethod
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -19,14 +21,13 @@ sys.path.insert(0, str(ROOT))
 
 from sizing.master import schema  # noqa: E402
 from sizing.master.reader import read_workbook  # noqa: E402
-from tools.master_rows import MASTER, current_rows, upsert  # noqa: E402,F401 (도구들이 여기서 가져간다)
+from tools.master_rows import MasterTool, Rows  # noqa: E402
 
 NOAH = Path(r"C:\Users\Jeongtaek.Bang\OneDrive - Rotork plc\바탕 화면\업무\NOAH ACTUATION")
 CATALOGUE = NOAH / "Archived" / "3PST" / "야탑 미팅-20251216" / "111" / "삼보산업 카다로그 2020.pdf"
 BACK = Path(r"C:\rotork-work\1_Projects\수원 EPC\에스제이브이\견적\Origin_세진밸브 확인 1R_0922.xlsm")
 BACK_SHEET = "기어박스 BACK DATA"
 SRC = ROOT / "master" / "sources" / "sambo_2020"
-PRICES = ROOT / "master" / "prices.xlsx"
 SRC_ID = "SAMBO-2020"
 
 SOURCE_ROW = {
@@ -105,7 +106,8 @@ def read_back_data(kind: str, path: Path = BACK) -> dict[str, dict]:
     return out
 
 
-def price_names(prefix: str, path: Path = PRICES) -> list[str]:
+def price_names(prefix: str, path: Path) -> list[str]:
+    """가격 BACK DATA(prices.xlsx GearboxPrices)에 있는 그 종류의 기어 이름."""
     return [r["gearbox"] for r in read_workbook(path, schema.PRICES).table("GearboxPrices").rows
             if str(r["gearbox"]).startswith(prefix)]
 
@@ -123,3 +125,34 @@ def check_back(name: str, values: dict[str, float], back: dict[str, dict], page:
     if diff:
         return f"NOAH-BACK-2024 기어박스 BACK DATA {b['row']}행 ({', '.join(diff)}만 다름 — Conflicts)"
     return f"NOAH-BACK-2024 기어박스 BACK DATA {b['row']}행 (같음)"
+
+
+class GearboxTool(MasterTool):
+    """삼보 기어 한 종류(웜 · 베벨)를 sizing.xlsx Gearboxes로 옮기는 도구의 틀.
+
+    - 넣는 기어: NOAH가 쓰는 이름만 — BACK DATA의 그 종류 행 + 가격 BACK DATA(prices.xlsx GearboxPrices)에만 있는 이름.
+    - 이 도구의 행 = 그 종류(gear_type)의 기어. 출처 행(SAMBO-2020)과 출처 충돌(Conflicts)은 키로 바꾼다.
+    - 하위 클래스는 종류 · 품명 앞 · BACK DATA 형식과 `gearboxes`(기어 행) · `conflicts`(문서끼리 다른 칸)만 정한다.
+    """
+
+    kind: str       # Gearboxes.gear_type ("worm" · "bevel")
+    back_kind: str  # BACK DATA L열 형식 ("WORM" · "BEVEL")
+    prefix: str     # 품명 앞 ("SBWG" · "SB-V")
+
+    def owned(self, sheet: schema.Sheet):
+        if sheet.name == schema.GEARBOXES.name:
+            return lambda r: r.get("gear_type") == self.kind
+        return None
+
+    def tables(self) -> list[tuple[schema.Sheet, Rows]]:
+        back = read_back_data(self.back_kind)
+        rows = self.gearboxes(back, price_names(self.prefix, self.path(schema.GEARBOX_PRICES)))
+        return [(schema.GEARBOXES, rows), (schema.SOURCES, [SOURCE_ROW]), (schema.CONFLICTS, self.conflicts(rows, back))]
+
+    @abstractmethod
+    def gearboxes(self, back: dict[str, dict], priced: list[str]) -> Rows:
+        """기어 행 — BACK DATA 이름 다음에 가격에만 있는 이름 순서로."""
+
+    @abstractmethod
+    def conflicts(self, rows: Rows, back: dict[str, dict]) -> Rows:
+        """문서끼리 다른 칸 (값 칸은 기술 자료를 썼다)."""

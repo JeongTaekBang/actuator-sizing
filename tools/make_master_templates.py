@@ -1,4 +1,4 @@
-"""빈 원본 엑셀(master/configuration.xlsx · master/prices.xlsx)을 schema.py 정의대로 만든다.
+"""빈 원본 엑셀(master/sizing.xlsx · configuration.xlsx · prices.xlsx)을 schema.py 정의대로 만든다.
 
 이미 있는 파일은 덮어쓰지 않는다(값이 든 원본을 지우지 않기 위해서다). 시트를 고치려면 schema.py를 고치고
 새 폴더에 만들어 비교한다.

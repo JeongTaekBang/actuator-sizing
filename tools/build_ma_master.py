@@ -1,19 +1,22 @@
-"""MA 값을 원문서에서 master/configuration.xlsx로 옮긴다 (2단계, 처음 한 번).
+"""MA 값을 원문서에서 원본 엑셀로 옮긴다 — sizing.xlsx(모델 · 토크표 · 플랜지 · 출처)와 configuration.xlsx(옵션 · 옵션 규칙).
 
 - ActuatorSpeeds: Rev G 토크 상향표 엑셀(`Table 1 (2)`)을 기계로 읽는다. `Table 1`의 MAX 값과 칸마다 맞는지 확인한다.
   같은 칸(회전수 쌍)의 토크는 50 Hz·60 Hz에 같이 쓰인다(표 머리 "50 / 60").
-- Sources · ActuatorRanges: 이 파일에 적은 값.
-- PDF 표(카탈로그)는 두 번 옮겨 적어 대조한 기록 `master/sources/*.csv`에서 읽는다.
+- Actuators: 모델 = 크기 + 출력 플랜지(MA04는 F25 · F30 두 행). 베이스(thrust · key) · 핸들 · 전원 · 듀티 · 외함 · 방폭을
+  모델 행의 열 묶음으로 적는다. 크기 단위 값(핸들 · 듀티 · 무게 …)은 같은 크기의 모델 행에 같이 들어간다.
+- Options · OptionRules(구성 = 분칠): 계열 전체에 적힌 옵션(available_for = MA, 크기별 제한 없음 = not_for N/A)과
+  옵션을 붙이는 규칙(Modulating → PCU · Explosionproof → EXP · 옵션 전압 → HV600).
+- Sources · ActuatorRanges · Flanges · Conflicts: 이 파일에 적은 값.
+- PDF 표(카탈로그)는 두 번 옮겨 적어 대조한 기록 `master/sources/ma_2025/*.csv`에서 읽는다.
 
 MA 행이 이미 있는 시트는 덮어쓰지 않는다(사용자가 고친 원본을 지우지 않기 위해서다). 다시 만들려면 --force.
---force여도 MA 행만 바꾼다 — 다른 계열(MS)·기어 행은 그대로 둔다(tools/master_rows.py).
+--force여도 MA 행 · 이 도구의 키만 바꾸고 손 값은 지킨다 — 다른 계열(MS) · 기어 행은 그대로 둔다(tools/master_rows.py).
 
-    python -X utf8 tools/build_ma_master.py [--force]
+    python -X utf8 tools/build_ma_master.py [--force] [--master DIR]
 """
 
 from __future__ import annotations
 
-import argparse
 import re
 import sys
 from pathlib import Path
@@ -25,7 +28,7 @@ sys.path.insert(0, str(ROOT))
 
 from sizing.domain.values import NA  # noqa: E402
 from sizing.master import schema  # noqa: E402
-from tools.master_rows import current_rows, replace_owned, stop_v1_tool, upsert  # noqa: E402
+from tools.master_rows import MasterTool, Rows  # noqa: E402
 
 NOAH = Path(r"C:\Users\Jeongtaek.Bang\OneDrive - Rotork plc\바탕 화면\업무\NOAH ACTUATION")
 MEETING = NOAH / "Archived" / "3PST" / "야탑 미팅-20251216" / "111"
@@ -101,7 +104,7 @@ def read_revg(path: Path = REVG) -> list[dict]:
                     rows.append({
                         "size": model, "phase": "3", "motor_kw": kw, "frequency_hz": hz, "rpm": rpm,
                         "max_torque_nm": mx, "rated_torque_nm": rt if rt else None,
-                        "torque_source": f"REVG-2024 Table 1 (2) {i + 1}행", "note": f"Rev G 코드 {code}",
+                        "source": f"REVG-2024 Table 1 (2) {i + 1}행", "note": f"Rev G 코드 {code}",
                     })
             i += 3
             continue
@@ -120,43 +123,57 @@ def _csv(name: str) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def actuators() -> list[dict]:
-    flanges: dict[str, list[str]] = {}
-    for r in _csv("ma_base_catalogue.csv"):
-        flanges.setdefault(r["model"], []).append(r["flange_iso5210"])
-    return [{"size": size, "range": "MA", "flanges": tuple(fl), "mount_source": MA_BASE,
-             "duty_rating": "S2-15분 (ON-OFF), S4-35% 최대토크 대비 50% (MODULATING)", "enclosure_std": "IP68",
-             "ambient_min_c": -20, "ambient_max_c": 70, "weight_kg": None, "spec_source": MA_SPEC,
-             "note": "무게는 MA 카탈로그·GECK에 없다 (NOAH 기술)"} for size, fl in flanges.items()]
+SUPPLY = {  # MA-KR-2025 p.4 표준 사양 — 카탈로그는 옵션 전압을 '500 ~ 600VAC' 범위로 적었다
+    "phases": ("3",), "frequencies": ("50", "60"),
+    "volts_std": ("220", "230", "240", "380", "400", "415", "440", "460", "480"),
+    "volts_option": ("500", "525", "550", "575", "600"), "supply_source": MA_SPEC,
+}
+SUPPLY_OPTION = "HV600"  # 옵션 전압에 붙이는 옵션 (OptionRules supply=option)
+TOP_SOURCE = "GECK-A p.7; MA-KR-2025 p.4"  # 탑 핸들은 MA01 · 02에만 있다 — 없는 크기도 같은 쪽이 근거다
+NOTES = {
+    "size": "무게는 MA 카탈로그·GECK에 없다 (NOAH 기술)",
+    "side": "사이드 핸들 = 표준(⊛). 지름은 문서에 없다",
+    "top": "MA01·02만 탑 핸들",
+    "supply": "카탈로그는 '500 ~ 600VAC' 범위로 적었다 — 사이 값을 행으로 나눴다 (HV600 옵션)",
+    "thrust": "Thrust 베이스: Thrust 베이스 최대 토크는 문서에 없다 (NOAH 기술). 표의 최대토크 열은 Non-Thrust(Key) 옆 값이다. "
+              "단서: 양식-2(NOAH 25-2633)는 MA01 0.4kW 150 N·m·MA02 2.2kW 540 N·m를 Thrust 베이스로 골랐다",
+    "key": "Key 베이스: 최대토크는 표에서 Non-Thrust(Key) 바로 옆 열이다",
+}
 
 
-def couplings() -> list[dict]:
+def _ratio(text: str) -> float:
+    """'14.3:1' → 14.3"""
+    return float(text.split(":")[0])
+
+
+def models() -> Rows:
+    """모델(크기 + 출력 플랜지)마다 한 행 — 베이스 표(p.9) 한 줄이 모델 하나다.
+
+    베이스 표 열 순서: Non-Thrust 최대사이즈(Key) | 최대토크 | 트러스트 최대사이즈(Screw) | 최대 추력 → 최대토크는 Key 베이스,
+    최대 추력은 Thrust 베이스의 값으로 읽는다. Thrust 베이스의 토크 한도 · 최소 치수는 문서에 없다(빈 칸 = 미확인).
+    핸들(GECK-A p.7)은 크기 단위라 같은 크기의 모델 행에 같이 들어간다. 탑 핸들이 없는 크기는 N/A다."""
+    wheels = {r["model"]: r for r in _csv("ma_base_geck_handle.csv")}
     rows = []
-    # 표 열 순서: Non-Thrust 최대사이즈(Key) | 최대토크 | 트러스트 최대사이즈(Screw) | 최대 추력 → 최대토크는 Non-Thrust,
-    # 최대 추력은 Thrust 베이스의 값으로 읽는다. Thrust 베이스의 토크 한도는 문서에 없다(빈 칸 = 미확인).
-    for r in _csv("ma_base_catalogue.csv"):
-        common = {"owner": r["model"], "flange": r["flange_iso5210"], "source": MA_BASE}
-        rows.append({"coupling": f"{r['model']} {r['flange_iso5210']} THRUST", "coupling_type": "thrust",
-                     "max_dim_mm": float(r["thrust_max_size_screw"]), "min_dim_mm": None, "key_or_thread": "Screw",
-                     "max_torque_nm": None, "max_thrust_kn": float(r["max_thrust_kn"]),
-                     "note": "Thrust 베이스 최대 토크는 문서에 없다 (NOAH 기술). 표의 최대토크 열은 Non-Thrust(Key) 옆 값이다. "
-                             "단서: 양식-2(NOAH 25-2633)는 MA01 0.4kW 150 N·m·MA02 2.2kW 540 N·m를 Thrust 베이스로 골랐다",
-                     **common})
-        rows.append({"coupling": f"{r['model']} {r['flange_iso5210']} NON-THRUST", "coupling_type": "non-thrust",
-                     "max_dim_mm": float(r["nonthrust_max_size_key"]), "min_dim_mm": None, "key_or_thread": "Key",
-                     "max_torque_nm": float(r["max_torque_nm"]), "max_thrust_kn": "N/A",
-                     "note": "최대토크는 표에서 Non-Thrust(Key) 바로 옆 열이다", **common})
-    return rows
-
-
-def handwheels() -> list[dict]:
-    rows = []
-    for r in _csv("ma_base_geck_handle.csv"):
-        rows.append({"size": r["model"], "hw_type": "side", "standard": "Y", "ratio": float(r["side_handle_ratio"].split(":")[0]),
-                     "diameter_mm": None, "source": "GECK-A p.7", "note": "사이드 핸들 = 표준(⊛). 지름은 문서에 없다"})
-        if r["top_handle_ratio"] != "-":
-            rows.append({"size": r["model"], "hw_type": "top", "standard": "N", "ratio": float(r["top_handle_ratio"].split(":")[0]),
-                         "diameter_mm": None, "source": "GECK-A p.7; MA-KR-2025 p.4", "note": "MA01·02만 탑 핸들"})
+    for b in _csv("ma_base_catalogue.csv"):
+        size, h = b["model"], wheels[b["model"]]
+        has_top = h["top_handle_ratio"] != "-"
+        notes = [NOTES["size"], NOTES["side"], *([NOTES["top"]] if has_top else []), NOTES["supply"], NOTES["thrust"], NOTES["key"]]
+        rows.append({
+            "size": size, "flange": b["flange_iso5210"], "range": "MA",
+            "thrust_max_kn": float(b["max_thrust_kn"]), "thrust_stem_max_mm": float(b["thrust_max_size_screw"]),
+            "thrust_stem_min_mm": None, "thrust_max_torque_nm": None,
+            "key_bore_max_mm": float(b["nonthrust_max_size_key"]), "key_bore_min_mm": None,
+            "key_max_torque_nm": float(b["max_torque_nm"]), "base_source": MA_BASE,
+            "hw_side_ratio": _ratio(h["side_handle_ratio"]), "hw_side_diameter_mm": None, "hw_side_source": "GECK-A p.7",
+            "hw_top_ratio": _ratio(h["top_handle_ratio"]) if has_top else NA, "hw_top_diameter_mm": None if has_top else NA,
+            "hw_top_source": TOP_SOURCE, "hw_standard": "side",
+            **SUPPLY,
+            "duty_rating": "S2-15분 (ON-OFF), S4-35% 최대토크 대비 50% (MODULATING)", "ip": "IP68",
+            "ambient_min_c": -20, "ambient_max_c": 70, "weight_kg": None, "spec_source": MA_SPEC,
+            "exp": "Y", "exp_source": "GECK-A p.6",
+            "max_starts_per_hour": None, "max_turns": None, "limits_source": None,
+            "note": "; ".join(notes),
+        })
     return rows
 
 
@@ -183,26 +200,24 @@ CONDITIONS = {"EXP": "S2-15분 정격", "PCU": "최대 토크의 50% 미만으�
               "TCB": "Globe 300 mm/min 이상, Gate 600 mm/min 이상 권장"}
 
 
-def options() -> list[dict]:
-    return [{"option": c, "group": g, "name_ko": n, "description": d, "source": s} for c, g, n, d, s in OPTIONS]
+def options() -> Rows:
+    """MA 옵션 — 계열 전체에 적힌 옵션이다. 크기별 제한은 문서에 없다(not_for = N/A, 쓸 수 없는 크기 없음)."""
+    return [{"option": c, "group": g, "name_ko": n, "description": d, "available_for": ("MA",), "not_for": NA,
+             "condition": CONDITIONS.get(c), "source": src, "note": "계열 전체에 적힌 옵션 — 크기별 제한은 문서에 없다"}
+            for c, g, n, d, src in OPTIONS]
 
 
-def availability(sizes: list[str]) -> list[dict]:
-    return [{"size": size, "option": c, "available": "Y", "condition": CONDITIONS.get(c), "source": s,
-             "note": "계열 전체에 적힌 옵션 — 크기별 제한은 문서에 없다"} for size in sizes for c, _g, _n, _d, s in OPTIONS]
-
-
-def supplies() -> list[dict]:
-    rows = []
-    for v in (220, 230, 240, 380, 400, 415, 440, 460, 480):
-        for hz in ("50", "60"):
-            rows.append({"range": "MA", "voltage_v": v, "phase": "3", "frequency_hz": hz, "availability": "표준", "option": NA,
-                         "source": MA_SPEC})
-    for v in (500, 525, 550, 575, 600):
-        for hz in ("50", "60"):
-            rows.append({"range": "MA", "voltage_v": v, "phase": "3", "frequency_hz": hz, "availability": "옵션", "option": "HV600",
-                         "source": MA_SPEC, "note": "카탈로그는 '500 ~ 600VAC' 범위로 적었다 — 사이 값을 행으로 나눴다 (HV600 옵션)"})
-    return rows
+def option_rules() -> Rows:
+    """옵션을 붙이는 규칙 (configuration OptionRules) — 근거는 그 옵션의 출처 · 표준 사양 쪽."""
+    source = {c: src for c, _g, _n, _d, src in OPTIONS}
+    return [
+        {"rule": "R1", "when": "duty=Modulating", "option": "PCU", "reason": "모듈레이팅 듀티는 비례제어(PCU)로 돈다",
+         "source": source["PCU"], "note": None},
+        {"rule": "R2", "when": "enclosure=Explosionproof", "option": "EXP", "reason": "방폭 외함 요구",
+         "source": source["EXP"], "note": None},
+        {"rule": "R3", "when": "supply=option", "option": SUPPLY_OPTION, "reason": "옵션 전압 (Actuators.volts_option)",
+         "source": MA_SPEC, "note": None},
+    ]
 
 
 ISO5210 = [("F05", 20, 10), ("F07", 40, 20), ("F10", 100, 40), ("F12", 250, 70), ("F14", 400, 100), ("F16", 700, 150),
@@ -225,54 +240,41 @@ CONFLICTS = [
     {"sheet": "Actuators", "row_key": "*", "column": "duty_rating",
      "value_a": "S2-15분 (ON-OFF), S4-35% (MODULATING)", "source_a": MA_SPEC, "value_b": "S2 30분", "source_b": "GECK-A p.6",
      "status": "decided", "decided": "MA 카탈로그 2025를 쓴다 — 문서 날짜 기준, 사용자 확인 2026-12-01"},
-    {"sheet": "PowerSupplies", "row_key": "MA|500|3|*", "column": "availability",
+    {"sheet": "Actuators", "row_key": "MA*", "column": "volts_option",
      "value_a": "옵션 (500~600VAC)", "source_a": MA_SPEC, "value_b": "표준 (220~500VAC), 옵션 525~600VAC", "source_b": "GECK-A p.6",
      "status": "decided", "decided": "MA 카탈로그 2025를 쓴다 — 문서 날짜 기준, 사용자 확인 2026-12-01"},
 ]
 
 
-def _is_ma(*fields: str):
-    """이 도구의 행: 계열이 MA이거나 크기·붙는 곳이 MA로 시작한다."""
-    return lambda r: any(str(r.get(f) or "").startswith("MA") for f in fields)
+def _is_ma(field: str):
+    """이 도구의 행: 계열 · 크기가 MA로 시작한다."""
+    return lambda r: str(r.get(field) or "").startswith("MA")
 
 
-OWNED = {  # 시트 → 이 도구의 행. 없으면 공유 시트(키로 바꾼다)
-    "ActuatorRanges": _is_ma("range"), "ActuatorSpeeds": _is_ma("size"), "Actuators": _is_ma("size"),
-    "Couplings": _is_ma("owner"), "ManualHandwheels": _is_ma("size"), "OptionAvailability": _is_ma("size"),
-    "PowerSupplies": _is_ma("range"),
-}
+class MaTool(MasterTool):
+    """MA 값을 원문서에서 원본 엑셀(sizing · configuration)로 옮긴다."""
 
+    OWNED = {"ActuatorRanges": "range", "ActuatorSpeeds": "size", "Actuators": "size"}  # 시트 → 이 도구의 행을 가리는 열
 
-def _write(sheet: schema.Sheet, rows: list[dict], force: bool) -> None:
-    owned = OWNED.get(sheet.name)
-    current = [r for r in current_rows(sheet) if owned is None or owned(r)]
-    if current and not force:
-        print(f"값이 있어 건너뜀: {sheet.name} ({len(current)}행) — 다시 쓰려면 --force")
-        return
-    if owned is None:
-        upsert(sheet, rows)
-    else:
-        replace_owned(sheet, rows, owned)
+    def owned(self, sheet: schema.Sheet):
+        field = self.OWNED.get(sheet.name)
+        return _is_ma(field) if field else None
+
+    def tables(self) -> list[tuple[schema.Sheet, Rows]]:
+        return [
+            (schema.SOURCES, SOURCES),
+            (schema.ACTUATOR_RANGES, RANGES),
+            (schema.ACTUATOR_SPEEDS, read_revg()),
+            (schema.ACTUATORS, models()),
+            (schema.FLANGES, flanges()),
+            (schema.CONFLICTS, CONFLICTS),
+            (schema.OPTIONS, options()),
+            (schema.OPTION_RULES, option_rules()),
+        ]
 
 
 def main(argv: list[str] | None = None) -> int:
-    stop_v1_tool("build_ma_master")
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--force", action="store_true")
-    args = parser.parse_args(argv)
-    acts = actuators()
-    _write(schema.SOURCES, SOURCES, args.force)
-    _write(schema.ACTUATOR_RANGES, RANGES, args.force)
-    _write(schema.ACTUATOR_SPEEDS, read_revg(), args.force)
-    _write(schema.ACTUATORS, acts, args.force)
-    _write(schema.COUPLINGS, couplings(), args.force)
-    _write(schema.MANUAL_HANDWHEELS, handwheels(), args.force)
-    _write(schema.OPTIONS, options(), args.force)
-    _write(schema.OPTION_AVAILABILITY, availability([a["size"] for a in acts]), args.force)
-    _write(schema.POWER_SUPPLIES, supplies(), args.force)
-    _write(schema.FLANGES, flanges(), args.force)
-    _write(schema.CONFLICTS, CONFLICTS, args.force)
-    return 0
+    return MaTool.main(argv, __doc__)
 
 
 if __name__ == "__main__":

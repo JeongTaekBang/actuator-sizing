@@ -1,4 +1,4 @@
-"""삼보 베벨기어(SB-V · SB-V-H) 값을 master/configuration.xlsx의 Gearboxes 시트로 옮긴다 (4단계, 처음 한 번).
+"""삼보 베벨기어(SB-V · SB-V-H) 값을 master/sizing.xlsx의 Gearboxes 시트로 옮긴다 (4단계에 처음 넣었다).
 
 - 값: 삼보산업 카다로그 2020 기술 자료(p.184–191)를 두 번 옮겨 적은 기록 `master/sources/sambo_2020/bevel_technical_data.csv`.
 - 대조 1: NOAH 견적 워크북 `기어박스 BACK DATA`(볼트, 읽기만)의 베벨 행마다 비 · 최대 추력 · 최대 출력 · MA · 최대 입력이
@@ -11,20 +11,19 @@
 - 스템·보어: 기술 자료 Bore Diameter (Stem, Max)의 TW → stem_max_mm(나사 스템, rising stem), KEY → bore_max_mm(키 보어).
   키 크기는 메모에 적는다.
 - 외함 등급: p.29(V)·p.53(V-H) Feature "completely O-Ring sealed … meet Ip67 class" → IP67. (웜 쪽 p.103·105에는 이 문구가 없다)
-- 빈 칸으로 두는 것 (카탈로그에 없다): 입력 플랜지·축(M·O·V 치수표가 없다), 무게(수동 조작 선정표 p.29·53 값만 있어
-  메모에 적는다). 베벨의 Turns to close는 N/A(회전수는 밸브 turns × 비).
+- 빈 칸으로 두는 것 (카탈로그에 없다): 입력 플랜지·축(M·O·V 치수표가 없다), 최대 입력 회전수, 무게(수동 조작 선정표
+  p.29·53 값만 있어 메모에 적는다). 베벨의 Turns to close는 N/A(웜에만 있는 열 — 회전수는 밸브 turns × 비).
 - 선정표(p.29·53)와 기술 자료가 다른 칸은 Conflicts에 open으로 적는다. 값 칸은 기술 자료를 쓴다.
-- Combinations는 비워 둔다: 어느 MA가 어느 SB-V 입력에 맞는지 문서에 없다 → 엔진이 조합마다 ⚠ "미확인 (삼보)".
-- 처음 돌릴 때 Gearboxes 시트에 stem_max_mm 열이 없으면 제자리에 끼운다(writer.sync_header).
+- 짝(어느 MA가 어느 SB-V 입력에 맞는가)은 표가 없다 — 입력 플랜지 · 축이 차면 계산한다. 그때까지 엔진은 조합마다 ⚠ "미확인 (삼보)".
+- 정의에 새로 생긴 열은 쓰기 전에 제자리에 끼운다(도구의 틀 MasterTool이 writer.sync_header로 한다).
 
 베벨 행이 이미 있으면 건너뛴다. 다시 만들려면 --force. 어느 시트든 이 도구의 행만 넣거나 바꾸고 다른 행(웜 등)은 둔다.
 
-    python -X utf8 tools/build_bevel_master.py [--force]
+    python -X utf8 tools/build_bevel_master.py [--force] [--master DIR]
 """
 
 from __future__ import annotations
 
-import argparse
 import re
 import sys
 from pathlib import Path
@@ -33,12 +32,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from sizing.domain.values import NA  # noqa: E402
-from sizing.master import schema  # noqa: E402
-from sizing.master.writer import sync_header  # noqa: E402
-from tools.master_rows import stop_v1_tool  # noqa: E402
 from tools.sambo import (  # noqa: E402
-    MASTER, SOURCE_ROW, SRC_ID, bore, catalogue_model, check_back, current_rows, flange_note, flanges, price_names, ratio,
-    read_back_data, read_csv, upsert,
+    SRC_ID, GearboxTool, bore, catalogue_model, check_back, flange_note, flanges, ratio, read_csv,
 )
 
 TECH = "bevel_technical_data.csv"
@@ -115,7 +110,7 @@ def gearboxes(back: dict[str, dict], priced: list[str]) -> list[dict]:
             "ratio": values["ratio"], "mech_advantage": values["mech_advantage"],
             "max_input_torque_nm": values["max_input_nm"], "max_output_torque_nm": values["max_output_nm"],
             "max_thrust_kn": values["max_thrust_kn"], "turns_to_close": NA, "perf_source": perf,
-            "input_flange": None, "input_shaft": None, "output_flanges": flanges(t["mounting_flange"]),
+            "max_input_rpm": None, "input_flange": None, "input_shaft_mm": None, "output_flanges": flanges(t["mounting_flange"]),
             "bore_max_mm": key_mm, "stem_max_mm": float(t["bore_tw"]), "weight_kg": None, "ip": "IP67",
             "mount_source": f"{SRC_ID} p.{t['page']}; 외함 p.{FEATURE_PAGE[series(model)]} Feature", "note": ". ".join(note),
         })
@@ -180,24 +175,20 @@ def merged(rows: list[dict]) -> list[dict]:
     return list(out.values())
 
 
+class BevelTool(GearboxTool):
+    """삼보 베벨기어(SB-V · SB-V-H) 값을 sizing.xlsx Gearboxes로 옮긴다."""
+
+    kind, back_kind, prefix = "bevel", "BEVEL", "SB-V"
+
+    def gearboxes(self, back: dict[str, dict], priced: list[str]) -> list[dict]:
+        return gearboxes(back, priced)
+
+    def conflicts(self, rows: list[dict], back: dict[str, dict]) -> list[dict]:
+        return merged(back_conflicts(rows, back) + conflicts(rows))
+
+
 def main(argv: list[str] | None = None) -> int:
-    stop_v1_tool("build_bevel_master")
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--force", action="store_true")
-    args = parser.parse_args(argv)
-    added = sync_header(MASTER, schema.GEARBOXES)
-    if added:
-        print(f"Gearboxes 열을 끼웠다: {added}")
-    back = read_back_data("BEVEL")
-    rows = gearboxes(back, price_names("SB-V"))
-    existing = [r for r in current_rows(schema.GEARBOXES) if r.get("gear_type") == "bevel"]
-    if existing and not args.force:
-        print(f"값이 있어 건너뜀: Gearboxes 베벨 {len(existing)}행 — 다시 쓰려면 --force")
-        return 0
-    upsert(schema.GEARBOXES, rows)
-    upsert(schema.SOURCES, [SOURCE_ROW])
-    upsert(schema.CONFLICTS, merged(back_conflicts(rows, back) + conflicts(rows)))
-    return 0
+    return BevelTool.main(argv, __doc__)
 
 
 if __name__ == "__main__":

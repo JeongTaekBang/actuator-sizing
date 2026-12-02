@@ -6,9 +6,10 @@
   PCU · MODULATING은 F열 200,000(같은 값). Mechanical Indicator는 오른쪽 표(모델별).
 - 기어박스: GEAR BOX 표의 삼보 웜(SBWG, 3단계)과 베벨(SB-V, 4단계). F열 원가와 "기어박스 20% UP" 배율(1.2).
 
-값이 이미 있는 시트는 덮어쓰지 않는다. 다시 만들려면 --force. 한 시트만 다시 쓰려면 --only 시트이름.
+이 도구의 키(크기 × kW · 옵션 · 기어 · 항목 · 고객)가 이미 있는 시트는 덮어쓰지 않는다. 다시 만들려면 --force
+(손 값은 지킨다). 한 시트만 다시 쓰려면 --only 시트이름.
 
-    python -X utf8 tools/build_prices.py [--force] [--only GearboxPrices]
+    python -X utf8 tools/build_prices.py [--force] [--only GearboxPrices] [--master DIR]
 """
 
 from __future__ import annotations
@@ -24,12 +25,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from sizing.master import schema  # noqa: E402
-from sizing.master.reader import read_workbook  # noqa: E402
-from tools.master_rows import upsert  # noqa: E402
+from tools.master_rows import MasterTool, Rows  # noqa: E402
 
 SOURCE = Path(r"C:\rotork-work\1_Projects\수원 EPC\에스제이브이\견적\Origin_세진밸브 확인 1R_0922.xlsm")
 SHEET = "가격 BACK DATA"
-MASTER = ROOT / "master" / "prices.xlsx"
 SRC_ID = "NOAH-BACK-2024 가격 BACK DATA"
 
 
@@ -89,28 +88,28 @@ def read_back_data(path: Path = SOURCE) -> dict[str, list[dict]]:
     return {"Meta": meta, "ActuatorPrices": actuators, "OptionPrices": options, "GearboxPrices": gearboxes, "Customers": customers}
 
 
+class PricesTool(MasterTool):
+    """MA·MS · 옵션 · 삼보 기어 가격을 NOAH 견적 워크북 가격 BACK DATA에서 prices.xlsx로 옮긴다."""
+
+    def __init__(self, master_dir: Path, force: bool = False, only: str | None = None) -> None:
+        super().__init__(master_dir, force)
+        self.only = only
+
+    @classmethod
+    def add_arguments(cls, parser: argparse.ArgumentParser) -> None:
+        parser.add_argument("--only", choices=[s.name for s in schema.PRICES.sheets], help="이 시트만 쓴다")
+
+    @classmethod
+    def from_args(cls, args: argparse.Namespace) -> PricesTool:
+        return cls(args.master, args.force, args.only)
+
+    def tables(self) -> list[tuple[schema.Sheet, Rows]]:
+        return [(schema.PRICES.sheet(name), rows) for name, rows in read_back_data().items()
+                if not self.only or name == self.only]
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--force", action="store_true")
-    parser.add_argument("--only", choices=[s.name for s in schema.PRICES.sheets])
-    args = parser.parse_args(argv)
-    data = read_back_data()
-    current = read_workbook(MASTER, schema.PRICES)
-    failed = False
-    for name, rows in data.items():
-        if args.only and name != args.only:
-            continue
-        sheet = schema.PRICES.sheet(name)
-        errors = [str(e) for e in current.errors if e.sheet == name]
-        if errors:  # 머리글이 깨진 시트는 빈 표로 읽힌다 — 그대로 쓰면 손 값을 잃는다
-            print(f"읽기 오류가 있어 쓰지 않는다: {name}\n  " + "\n  ".join(errors))
-            failed = True
-            continue
-        if current.table(name).rows and not args.force:
-            print(f"값이 있어 건너뜀: {name} — 다시 쓰려면 --force")
-            continue
-        upsert(sheet, rows, MASTER)  # 손으로 더한 행 · 손 값은 지킨다 (tools/master_rows.py)
-    return 1 if failed else 0
+    return PricesTool.main(argv, __doc__)
 
 
 if __name__ == "__main__":

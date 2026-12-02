@@ -118,9 +118,9 @@ v1(configuration.xlsx 시트 14개)에서 옮겼다 — 값 칸 5,482개를 장�
 | 파일 · 시트 | 행 | 무엇 | 채운 도구 | 상태 |
 |---|---|---|---|---|
 | sizing · ActuatorRanges | 2 | MA, MS(틀) | build_ma · build_ms | MS 값은 NOAH 회신 뒤 |
-| sizing · Actuators | 7 | 모델 = 크기 + 출력 플랜지 (MA04는 F25 · F30). 베이스(thrust · key) · 핸들 · 전원 · 듀티 · 외함 · 방폭 · starts · turns | build_ma (P3까지 멈춤) | 무게 · 핸들 지름 · 베이스 최소 치수 · starts · turns 빈 칸. "최대토크"의 뜻 확인 중 |
+| sizing · Actuators | 7 | 모델 = 크기 + 출력 플랜지 (MA04는 F25 · F30). 베이스(thrust · key) · 핸들 · 전원 · 듀티 · 외함 · 방폭 · starts · turns | build_ma | 무게 · 핸들 지름 · 베이스 최소 치수 · starts · turns 빈 칸. "최대토크"의 뜻 확인 중 |
 | sizing · ActuatorSpeeds | 378 | MA × kW × 50/60 Hz × rpm → 최대 · 정격 토크 (Rev G) | build_ma | ✅ |
-| sizing · Gearboxes | 55 | 웜 SBWG 32 · 베벨 SB-V 23 (종류에만 있는 열은 다른 종류에서 N/A) | build_worm · build_bevel (P3까지 멈춤) | 입력 플랜지 · 축 · 최대 입력 rpm · 무게 빈 칸 |
+| sizing · Gearboxes | 55 | 웜 SBWG 32 · 베벨 SB-V 23 (종류에만 있는 열은 다른 종류에서 N/A) | build_worm · build_bevel | 입력 플랜지 · 축 · 최대 입력 rpm · 무게 빈 칸 |
 | sizing · Flanges | 12 | ISO 5210 한도 | build_ma | ✅ |
 | sizing · Sources · Conflicts | 7 · 7 | 문서 목록, 문서끼리 다른 칸(3 결정 · 4 open) — 세 파일 어디든 가리킨다 | 각 도구 | ✅ |
 | configuration · Options | 15 | MA 옵션, 쓸 수 있는 계열 · 크기(available_for = MA), 예외(not_for = N/A) | build_ma | ✅ |
@@ -131,7 +131,11 @@ v1(configuration.xlsx 시트 14개)에서 옮겼다 — 값 칸 5,482개를 장�
 - 조합(액추에이터 × 기어)은 표가 없다 — 계산한다. 짝(모델 key 베이스 ↔ 기어 입력 플랜지 · 축)은 값이 차면 계산한다(P4). 지금은 비어 기어 조합이 모두 ⚠다.
 
 - **옮겨 적은 기록:** `master/sources/` — `ma_2025/`, `sambo_2020/`(웜 · 베벨, 두 번 읽기 + 글리프 대조), `ms/`(문서 비교와 요청 목록).
-- **도구가 원본을 바꾸는 방식:** 모든 원본 도구는 자기 행만 바꾼다(`tools/master_rows.py`). 원본을 바꾸기 전에 `master/_backup/`에 사본을 남기고, 정의에 새로 생긴 열은 `writer.sync_header`가 제자리에 끼운다.
+- **도구가 원본을 바꾸는 방식:** 도구 하나 = `MasterTool` 하위 클래스 하나(`tools/master_rows.py`, 삼보는 `GearboxTool`).
+  - 자기 행만 바꾸고, 자기 행이 이미 있으면 `--force` 없이 건너뛰고, 손 값을 지킨다.
+  - 원본을 바꾸기 전에 `master/_backup/`에 사본을 남기고, 정의에 새로 생긴 열은 `writer.sync_header`가 제자리에 끼운다.
+  - `--master DIR`로 사본에 돌린다. 원본 사본에 모든 도구를 `--force`로 돌려도 바뀐 칸 0이다(시험).
+- **회신 양식:** `tools/make_request_forms.py`가 원본 정의로 만든다 — 원본 시트 꼴(노란 칸 = 묻는 빈 칸) + 질문 시트.
 - **무결성 점검** (`sizing/master/checks.py`, DB의 외래 키 · 값 제약에 해당)
   - 스키마 선언(참조 · 행 참조 · 덮기 · 종류별 열 · 출처가 덮는 열)에서 끌어낸다.
   - 같은 원본 안의 전체-부분 · 짝 관계가 끊기면 오류다 → [불러오기]를 막는다.
@@ -168,23 +172,24 @@ actuatorSizing/
 │  └─ output/                     ⑤ content.py(값) · datasheet.py(엑셀)
 ├─ app/                           ⑥ shell.py + step_data · settings · valves · results · configure · datasheet
 ├─ tools/                         원본에 값 옮기기 · 인수 시험 자료 뽑기 · 회신 양식
-│  ├─ build_ma_master · build_worm_master · build_bevel_master · build_ms_master · build_prices
-│  ├─ sambo.py · master_rows.py   삼보 공통 · 자기 행만 바꾸기 · 손 값 지키기
+│  ├─ build_ma_master · build_worm_master · build_bevel_master · build_ms_master · build_prices   도구 (MasterTool 하위 클래스)
+│  ├─ master_rows.py · sambo.py   도구의 틀 MasterTool(자기 행 · 손 값 · --force · --master) · 삼보 틀 GearboxTool
 │  ├─ extract_form2 · sjv · sabiya_fixture   인수 시험 자료 (원본은 읽기만)
 │  ├─ make_master_templates · make_request_forms
 │  └─ migrate_master · engine_snapshot   원본 구조 옮기기 · 엔진 출력 스냅숏(순수 구조 단계의 회귀 비교)
-└─ tests/                         시험 221개 (아래) · acceptance.py(인수 시험 공용 입력) · fixtures/
+└─ tests/                         시험 228개 (아래) · acceptance.py(인수 시험 공용 입력) · fixtures/
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 221개 통과)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 228개 통과)
 
 | 시험 | 지키는 것 |
 |---|---|
 | `test_structure.py` | 층 규칙: domain은 순수, app은 service만 부른다, kgf 9.8은 units.py 한 곳, 상대 import 없음, sizing · app은 실주문 자료를 읽지 않는다, 출력 내용은 렌더러를 모른다 |
 | `test_schema.py` · `test_master_io.py` | 시트 정의, 빈 칸 · N/A · 0, 키 중복, 변경 기록, 원자적 쓰기(실패해도 임시 파일 없음), 열 끼우기, 자기 행만 바꾸기 · 손 값 지키기 |
 | `test_master_checks.py` | 무결성 점검: 같은 원본 안 끊긴 참조는 오류 · 불러오기 막힘(가격 파일이 깨져도), 불러오기는 셋 다 아니면 하나도 안 적음, 다른 원본 참조 · 덮기 · 종류별 열 · 값 규칙 · 출처 · Conflicts는 경고, 못 읽은 원본은 건너뜀, 채울 곳별 빈 칸 |
+| `test_tools.py` | 원본 도구: 사본에 모두 --force → 바뀐 칸 0 · 순서 같음, --force 없이는 건너뜀, 읽을 수 없는 시트는 쓰지 않음, --master 밖은 안 건드림. 회신 양식: 원본 시트 꼴, 빈 칸만 노란 칸, 삼보 양식에 가격 · 내부 출처 없음 |
 | `test_migration_v2.py` | 원본 v1 → v2: 값 칸 5,482개가 모두 처분됨, 합칠 값이 다르면 멈춤, 엔진이 같은 Catalog를 봄, 쓴 파일을 다시 읽으면 같음, --check 뒤 원본이 바뀌면 --write 거부 |
 | `test_domain.py` | 규칙마다 작은 예: 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원(HV600) · 웜 · 베벨 · 직결 우선 · 줄별 지정 · MAST(stall) · 베이스 한도 ⚠ · PCU · Match torque only · 출처 충돌 · Included % |
 | `test_batch.py` | Batch 가져오기: % 서식 SF, 못 읽는 숫자 · 병합 칸 · Line ID 중복은 2단계를 막는다 |
@@ -235,8 +240,8 @@ flowchart LR
 | 영역 | 기능 | 상태 | 비고 · 다음 |
 |---|---|---|---|
 | 원본 | 읽기 · 점검 · 불러온 기록 · 칸 단위 변경 기록 · 자동 ✓ | ✅ | `sizing/master/` |
-| 구조 | 객체지향 재구성 (P0–P10, 2026-12-02~) | ◐ | P2까지: 원본 v2 세 파일 · 스키마에서 끌어낸 점검 · 엔진은 binding으로 그대로. 다음 P3 도구 v2 · 요청 양식 |
-| 원본 | 원문서 → 원본 옮기기 도구 (MA · 웜 · 베벨 · MS 틀 · 가격) | ✅ | 자기 행만 바꾸고 손 값을 지킨다 (2026-12-02) |
+| 구조 | 객체지향 재구성 (P0–P10, 2026-12-02~) | ◐ | P3까지: 원본 v2 세 파일 · 스키마에서 끌어낸 점검 · 도구 v2(MasterTool) · 회신 양식을 스키마에서. 엔진은 binding으로 그대로. 다음 P4 도메인 객체 |
+| 원본 | 원문서 → 원본 옮기기 도구 (MA · 웜 · 베벨 · MS 틀 · 가격) | ✅ | MasterTool 하위 클래스. 자기 행만 바꾸고 손 값을 지킨다. 사본에 다시 돌려도 바뀐 칸 0 (2026-12-02) |
 | 원본 | 무결성 점검 (시트 사이 참조 · 값 규칙 · 채울 곳별 빈 칸) | ✅ | 2026-12-02. 끊긴 참조는 불러오기를 막는다 |
 | 원본 | 0단계 카드별 엑셀 내보내기 · 가져오기 (SST Data Admin) | ○ | 설계만 있다. NOAH · 삼보 회신을 넣을 때 쓰면 좋다 |
 | 입력 | SST Batch 가져오기(단위 칸) · 빈 양식 | ✅ | |
