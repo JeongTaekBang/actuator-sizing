@@ -583,6 +583,20 @@ tests/
   - 계산에 쓰는 수는 객체마다 한 번만 바꿔 둔다(cached_property). 전원 전압은 숫자 집합으로 둔다.
   - 같은 PC에서 번갈아 잰 CPU 시간은 SABIYA −2–+3%, SJV +1–+5%다. 이 PC는 클럭이 오르내려 같은 코드도 2배까지 달라, 바로 붙여 잰 짝만 비교했다.
 
+**P5 — 규칙 객체 · 평가 결과 · 성능 값 · 순위**
+- **판정은 규칙 객체가 낸다** (`sizing/domain/rules.py`)
+  - RQM Warning마다 규칙 하나: ActuatorTorque · GearData(평가할 수 있는가) · SeatingTorque · GearboxInput · ModulatingTorque · Thrust · StrokeTime · Pairing · BaseDimension · StemDimension · OutputFlange · PowerSupply · Enclosure · Starts · Mast · SourceConflict.
+  - 성능 값을 채우는 걸음(CombinationValues · RequiredOptions · RankPrice)도 같은 차례에 있다.
+  - 규칙은 쓰이는 조합(kinds: 직결 · 기어)과 요구 조건(applies)을 스스로 안다. `STEPS` 차례가 곧 판정 · 계산 근거 줄의 차례다.
+  - 규칙을 빼거나 바꿔 끼울 수 있다(`Matcher(steps=…)`). 판정 이름은 `CheckName`(RQM Warnings) 상수다.
+- **평가 결과 `Evaluation`은 바뀌지 않는다**(frozen). 순위(`Ranking`, `ranking.py`)는 순위를 붙인 새 결과를 낸다. 옛 이름 `Match`는 별칭으로 남겼다(P10에서 정리).
+- **성능 값 `Performance`는 타입 있는 필드다.** `as_sst()`가 SST 이름(CbRatedTorque …)으로 내고, 빈 값(None)은 뺀다. 화면 · 데이터시트가 쓰는 `values`가 이것이다.
+  - 전에는 값이 없으면 이름이 아예 없거나 None이었다. 이제는 늘 빠진다. 그래서 화면 계산 근거의 값 목록에 None 줄이 보이지 않는다.
+- 확인필요 규칙(근거 · confidence)은 P7에서 더한다.
+- **점검**: 엔진 스냅숏이 P0와 한 칸도 다르지 않다.
+- **속도**: 함수 호출 수는 P4보다 3–4% 많고, 옛 엔진(P3)과 견주면 양식-2 −7% · SABIYA +2%다.
+  - 줄인 것: 성능 값 객체를 평가마다 한 번만 만든다(순위 가격은 쌓는 중인 값을 바로 읽는다). 요구에 따라 갈리는 규칙만 쓰일지 묻는다. 밸브 쪽 정격은 한 번만 계산한다.
+
 ## 확인할 것 (NOAH · 삼보 · 사용자)
 - 2–22번을 받는 곳별로 묶은 메일 초안: `docs/requests/2026-12-02_확인요청.md` (NOAH 기술 · NOAH 영업 · 삼보). 엑셀 회신 양식은 `tools/make_request_forms.py`가 `output/requests/`에 만든다. 회신을 받으면 원본에 넣고 번호를 닫는다.
 - 25 · 26번(리뷰 반영)은 2026-12-02 P3에서 메일 초안에 더했다(메일 2 4 · 메일 1 A-3).

@@ -220,7 +220,7 @@ def test_worm_combination_values() -> None:
     # 액추에이터 min(150, Non-Thrust 138) → 기어 입력 한도 71.8 → × MA 27.8 = 1996 (≤ 최대 출력 2000)
     assert m.values["CbRatedTorque"] == pytest.approx(71.8 * 27.8)
     assert m.values["StrokeTimeResult"] == pytest.approx(22 / 19 * 60)                 # Turns to close ÷ rpm × 60
-    assert m.values["GearboxRatio"] == 88 and m.values["CbWeight"] is None             # MA 무게 미확인이면 합계도 미확인
+    assert m.values["GearboxRatio"] == 88 and m.performance.weight is None             # MA 무게 미확인이면 합계도 미확인
     gear_checks = [c for c in m.checks if c.name == "Gearbox"]
     assert [c.status for c in gear_checks] == [Status.CHECK]                           # 138 > 71.8 → 토크 스위치 설정
     assert m.status is Status.CHECK
@@ -489,3 +489,43 @@ def test_range_without_values_is_reported_not_guessed() -> None:
     assert any(i.startswith("MS: ") and "NOAH 최신 MS 토크표 대기" in i for i in res.input_issues)
     assert {m.speed.size[:2] for m in res.matches + res.rejected} == {"MA"}
     assert not any(i.startswith("MA: ") for i in res.input_issues)
+
+
+# ── P5: 규칙 객체 · 평가 결과 · 성능 값 · 순위 ──
+def test_performance_speaks_sst_names() -> None:
+    """성능 값은 타입 있는 필드다. as_sst()가 SST 이름으로 내고, 빈 값(None)은 뺀다."""
+    from dataclasses import fields
+
+    from sizing.domain.evaluation import Performance
+    assert {f.name for f in fields(Performance)} == set(Performance.SST)                 # 필드마다 SST 이름이 있다
+    p = Performance(rated_torque=138.0, stroke_time=None, required_options=())
+    assert p.as_sst() == {"CbRatedTorque": 138.0, "RequiredOptions": ()}
+
+
+def test_evaluation_is_immutable_and_ranking_makes_new_results(catalog) -> None:
+    import dataclasses
+
+    from sizing.domain.ranking import Ranking
+    r = req(stroke_time_s=None)
+    res = Matcher(catalog).match(r)
+    best = res.best
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        best.rank = "9"                                                                  # 평가 결과는 바뀌지 않는다
+    again = Ranking(r).order([dataclasses.replace(e, rank="") for e in res.matches])
+    assert [e.rank for e in again] == [e.rank for e in res.matches]                     # 순위는 새 결과로 붙는다
+    assert best.performance.rated_torque == best.values["CbRatedTorque"]
+
+
+def test_rules_are_objects_in_one_order() -> None:
+    """판정은 규칙 객체가 낸다 — 규칙 이름은 RQM Warning 이름이고, 차례(STEPS)가 판정 · 계산 근거 줄의 차례다.
+    규칙을 빼면 그 판정이 나오지 않는다(규칙을 바꿔 끼울 수 있다)."""
+    from sizing.domain.evaluation import CheckName
+    from sizing.domain.rules import STEPS, Mast, Rule
+    names = {v for k, v in vars(CheckName).items() if k.isupper()}
+    assert all(s.name in names for s in STEPS if isinstance(s, Rule))
+    r = req(mast_torque_nm=500.0)
+    with_mast = by_label(Matcher(Catalog(SIZING, CONFIGURATION)).match(r), "MA02 0.75kW 19rpm")
+    without = by_label(Matcher(Catalog(SIZING, CONFIGURATION), steps=tuple(s for s in STEPS if not isinstance(s, Mast))).match(r),
+                       "MA02 0.75kW 19rpm")
+    assert any(c.name == "MAST" for c in with_mast.checks) and not any(c.name == "MAST" for c in without.checks)
+    assert [t.label for t in with_mast.trace][-1] == "Stall (MAST 비교)"

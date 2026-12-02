@@ -4,14 +4,14 @@
 - `GearedDrive`: MA·MS 모델 + 삼보 기어. 액추에이터는 non-thrust(key) 베이스로 기어 입력축을 돌린다(MA 카탈로그 2025 p.9).
   기어 종류(웜 part-turn · 베벨 multi-turn)의 차이는 기어박스 하위 클래스(catalog.py)가 안다.
 - 조합은 계산만 한다: 밸브 쪽 정격 · 깎지 않은 정격 · 모듈레이팅 정격 · stall 배수 · 입력 회전수 · 추력 · 스템 한도 ·
-  플랜지 · 무게 · 미리 거르기. 판정과 계산 근거 줄은 Matcher가 이 값으로 낸다(matching.py).
+  플랜지 · 무게 · 미리 거르기 · 조합에서 바로 나오는 성능 값. 판정과 계산 근거 줄은 규칙(rules.py)이 이 값으로 낸다.
 """
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from sizing.domain.catalog import MATE_NO, ActuatorModel, Base, Gearbox, Speed, fmt, num, shown
 from sizing.domain.requirement import Requirement
@@ -28,6 +28,8 @@ class Combination(ABC):
     flange_note: str
 
     gearbox: ClassVar[Gearbox | None] = None
+    kind: ClassVar[str]           # "direct" | "geared" — 규칙이 어느 조합에 쓰이는지 (rules.Step.kinds)
+    stroke_source: ClassVar[str]  # 작동시간 식의 근거
 
     @property
     @abstractmethod
@@ -91,12 +93,32 @@ class Combination(ABC):
         """평가 전에 거를 이유 (이유별로 센다). 확실히 안 될 때만 — 값이 비면 거르지 않고 평가에 맡긴다."""
         return None
 
+    @abstractmethod
+    def modulating_expr(self, actuator_torque: float) -> tuple[str, int]:
+        """모듈레이팅 정격의 계산 근거 식과 보이는 소수 자리."""
+
+    @abstractmethod
+    def thrust_support(self) -> tuple[str, str, str | None]:
+        """추력을 받는 곳 — (이름, 한도가 비었을 때의 말, 출처)."""
+
+    @property
+    @abstractmethod
+    def flange_owner(self) -> str:
+        """밸브 쪽 출력 플랜지를 내는 것 (액추에이터 크기 · 기어 이름)."""
+
+    @abstractmethod
+    def performance_values(self, coupling_type: str) -> dict[str, Any]:
+        """조합에서 바로 나오는 성능 값 (Performance 필드 이름 → 값) — 평가를 시작할 수 있을 때 넣는다."""
+
 
 @dataclass(frozen=True)
 class DirectDrive(Combination):
     """Multi-turn 직결 — 작동시간 = 밸브 turns ÷ rpm × 60 (ISG p.69–70), 추력 · 스템은 베이스가 받는다."""
 
     coupling_type: str
+
+    kind: ClassVar[str] = "direct"
+    stroke_source: ClassVar[str] = "ISG-2026 p.69–70"
 
     @property
     def base(self) -> Base:
@@ -126,12 +148,30 @@ class DirectDrive(Combination):
     def output_rpm(self) -> float | None:
         return self.speed.rpm
 
+    def modulating_expr(self, actuator_torque: float) -> tuple[str, int]:
+        return f"{fmt(actuator_torque)} × 50%", 1
+
+    def thrust_support(self) -> tuple[str, str, str | None]:
+        return "베이스", f"{self.speed.size} 베이스 최대 추력이 비었다 (NOAH 기술)", self.base.source
+
+    @property
+    def flange_owner(self) -> str:
+        return self.speed.size
+
+    def performance_values(self, coupling_type: str) -> dict[str, Any]:
+        a, _g, total = self.weights()
+        return {"output_rpm": self.speed.rpm, "actuator_rpm": self.speed.rpm, "gearbox_ratio": 1.0,
+                "actuator_weight": a, "weight": total, "flange": self.model.flange}
+
 
 @dataclass(frozen=True)
 class GearedDrive(Combination):
     """액추에이터 + 삼보 기어: 밸브 쪽 정격 = min(min(액추에이터 토크, 기어 최대 입력) × MA, 기어 최대 출력) (ISG p.80–81)."""
 
     gearbox: Gearbox  # type: ignore[assignment]  # 기어 조합에서는 늘 있다
+
+    kind: ClassVar[str] = "geared"
+    stroke_source: ClassVar[str] = "ISG-2026 p.80–81"
 
     @property
     def base(self) -> Base:
@@ -181,6 +221,28 @@ class GearedDrive(Combination):
     def weights(self) -> tuple[float | None, float | None, float | None]:
         a, g = num(self.model.weight_kg), num(self.gearbox.weight_kg)
         return a, g, (a + g) if a is not None and g is not None else None
+
+    def modulating_expr(self, actuator_torque: float) -> tuple[str, int]:
+        g = self.gearbox
+        return f"min({fmt(actuator_torque)} × 50% × MA {fmt(g.ma)}, {fmt(g.output_limit)})", 0
+
+    def thrust_support(self) -> tuple[str, str, str | None]:
+        g = self.gearbox
+        return g.name, f"{g.name} 최대 추력이 비었다 (삼보)", g.perf_source
+
+    @property
+    def flange_owner(self) -> str:
+        return self.gearbox.name
+
+    def performance_values(self, coupling_type: str) -> dict[str, Any]:
+        g = self.gearbox
+        limit, _what, coupling = g.stem_limit(coupling_type)
+        a, gw, total = self.weights()
+        return {"gearbox_name": g.name, "gearbox_ratio": g.ratio_value, "gearbox_ma": g.ma,
+                "gearbox_rated_torque": g.output_limit, "actuator_rpm": self.speed.rpm, "output_rpm": self.output_rpm,
+                "gearbox_rated_thrust": g.thrust_capacity() if g.takes_thrust else None,
+                "coupling_type": coupling, "coupling_max_dimension": num(limit),
+                "actuator_weight": a, "gearbox_weight": gw, "weight": total, "flange": ", ".join(g.output_flanges) or None}
 
     def screen(self, req: Requirement) -> str | None:
         """확실히 안 되는 조합을 평가 전에 거른다. 토크는 모터 최대로 본다 — 베이스 '최대토크'는 뜻이 확인필요라

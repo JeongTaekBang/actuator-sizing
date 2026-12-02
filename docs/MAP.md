@@ -82,7 +82,8 @@ flowchart LR
 
 엔진은 원본 v2 행에서 객체를 만든다: 액추에이터 모델(크기 + 플랜지, 베이스 · 핸들 · 전원), 기어박스(웜 · 베벨 하위 클래스),
 조합(직결 `DirectDrive` · 기어 `GearedDrive`). 기어 종류의 차이(입력 회전수 · 추력 · 스템 · 최소 시간)는 기어박스 객체가,
-조합의 계산(정격 · 작동시간 · 한도 · 미리 거르기)은 조합 객체가 안다. Matcher는 판정 · 계산 근거 · 순위를 낸다.
+조합의 계산(정격 · 작동시간 · 한도 · 미리 거르기)은 조합 객체가 안다. 판정은 RQM Warning마다 규칙 객체(`rules.py`)가 차례로 내고,
+결과는 바뀌지 않는 `Evaluation`(성능 값 `Performance` = SST Cb*)이다. 순위는 `ranking.py`가 매긴다.
 
 ```mermaid
 flowchart TB
@@ -91,9 +92,9 @@ flowchart TB
     C -->|"Multi · Yes/Any"| BEV["GearedDrive: 모델(key 베이스) × 속도 × BevelGearbox"]
     C -->|"Part · Yes/Any"| WRM["GearedDrive: 모델(key 베이스) × 속도 × WormGearbox"]
     BEV & WRM --> SCR["미리 거르기 (GearedDrive.screen)<br/>짝 · 토크 · 추력 · 최소 시간 · 시간 구간 (이유별로 센다)"]
-    DIR & SCR --> EV["평가: 점검(RQM Warnings) + 계산 근거 + Cb* 값"]
+    DIR & SCR --> EV["평가: 규칙 차례(STEPS) → 판정 + 계산 근거 + 성능 값 (Evaluation)"]
     EV --> OK{"판정"}
-    OK -->|"✅ ⚠ ❓"| RANK["순위: 가격 오름차순(SST)<br/>Any면 직결 묶음 먼저<br/>같은 가격은 요구 시간에 가까운 것"]
+    OK -->|"✅ ⚠ ❓"| RANK["순위 (Ranking): 가격 오름차순(SST)<br/>Any면 직결 묶음 먼저<br/>같은 가격은 요구 시간에 가까운 것"]
     OK -->|"❌ ⬜"| REJ["탈락 목록 (이유)"]
     RANK --> BEST["1순위 = 깡통 모델"]
 ```
@@ -167,7 +168,10 @@ actuatorSizing/
 │  │  ├─ catalog.py               원본 v2 행 → 객체: ActuatorModel(Base · Handwheel · SupplyRange) · Speed · Gearbox(Worm · Bevel) · Option
 │  │  ├─ combination.py           조합 DirectDrive · GearedDrive — 정격 · 작동시간 · 한도 · 무게 · 미리 거르기
 │  │  ├─ requirement.py           Settings(1단계) + ValveLine(2단계) → Requirement
-│  │  ├─ matching.py              후보 · 거르기 · 점검 · 계산 근거 · 순위
+│  │  ├─ matching.py              후보 · 미리 거르기 · 규칙 돌리기 (Matcher)
+│  │  ├─ rules.py                 규칙 객체 — RQM Warning마다 하나, STEPS 차례 = 판정 · 계산 근거 차례
+│  │  ├─ evaluation.py            Evaluation(바뀌지 않는 결과) · Performance(SST Cb*) · Check · TraceLine
+│  │  ├─ ranking.py               순위 (SST 가격 순 · 동순위 "=n" · 직결 먼저)
 │  │  ├─ configuration.py         옵션 · 막힘 · 최종 품명 · 원가 줄
 │  │  └─ pricing.py               가격표 · 원 단위 반올림 · 고객 배수
 │  ├─ master/                     ②③ schema(시트 · 열 · 관계 정의 한 곳) · reader · checks(참조 · 값 규칙 · 빈 칸) · registry(불러온 기록)
@@ -182,12 +186,12 @@ actuatorSizing/
 │  ├─ extract_form2 · sjv · sabiya_fixture   인수 시험 자료 (원본은 읽기만)
 │  ├─ make_master_templates · make_request_forms
 │  └─ migrate_master · engine_snapshot   원본 구조 옮기기 · 엔진 출력 스냅숏(순수 구조 단계의 회귀 비교)
-└─ tests/                         시험 232개 (아래) · acceptance.py(인수 시험 공용 입력) · fixtures/
+└─ tests/                         시험 241개 (아래) · acceptance.py(인수 시험 공용 입력) · fixtures/
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 232개 통과)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 241개 통과)
 
 | 시험 | 지키는 것 |
 |---|---|
@@ -196,7 +200,7 @@ actuatorSizing/
 | `test_master_checks.py` | 무결성 점검: 같은 원본 안 끊긴 참조는 오류 · 불러오기 막힘(가격 파일이 깨져도), 불러오기는 셋 다 아니면 하나도 안 적음, 다른 원본 참조 · 덮기 · 종류별 열 · 값 규칙 · 출처 · Conflicts는 경고, 못 읽은 원본은 건너뜀, 채울 곳별 빈 칸 |
 | `test_tools.py` | 원본 도구: 사본에 모두 --force → 바뀐 칸 0 · 순서 같음, --force 없이는 건너뜀, 읽을 수 없는 시트는 쓰지 않음, --master 밖은 안 건드림. 회신 양식: 원본 시트 꼴, 빈 칸만 노란 칸, 삼보 양식에 가격 · 내부 출처 없음 |
 | `test_migration_v2.py` | 원본 v1 → v2: 값 칸 5,482개가 모두 처분됨, 합칠 값이 다르면 멈춤, 엔진이 같은 Catalog를 봄, 쓴 파일을 다시 읽으면 같음, --check 뒤 원본이 바뀌면 --write 거부 |
-| `test_domain.py` | 규칙마다 작은 예(v2 꼴 원본): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원(HV600) · 웜 · 베벨 · 직결 우선 · 줄별 지정 · MAST(stall) · 베이스 한도 ⚠ · PCU · Match torque only · 출처 충돌 · Included %. 객체: 짝(mates) · 기어 종류의 규칙 · 전원 목록 · 옵션 가능 여부 |
+| `test_domain.py` | 규칙마다 작은 예(v2 꼴 원본): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원(HV600) · 웜 · 베벨 · 직결 우선 · 줄별 지정 · MAST(stall) · 베이스 한도 ⚠ · PCU · Match torque only · 출처 충돌 · Included %. 객체: 짝(mates) · 기어 종류의 규칙 · 전원 목록 · 옵션 가능 여부 · 규칙 차례와 바꿔 끼우기 · 바뀌지 않는 결과 · SST 이름 |
 | `test_batch.py` | Batch 가져오기: % 서식 SF, 못 읽는 숫자 · 병합 칸 · Line ID 중복은 2단계를 막는다 |
 | `test_project.py` | 프로젝트 파일: 같은 이름도 덮어쓰지 않음, 연 파일에 다시 씀, 깨진 파일은 건너뛰고 알림 |
 | `test_service.py` | 0→5단계 끝까지: 게이트(직결) · 웜 · 베벨 · 데이터시트 칸 · 필요 옵션 순위 가격 · 계산 중 변경 · 프로젝트 저장 · 다시 열기 |
@@ -245,7 +249,7 @@ flowchart LR
 | 영역 | 기능 | 상태 | 비고 · 다음 |
 |---|---|---|---|
 | 원본 | 읽기 · 점검 · 불러온 기록 · 칸 단위 변경 기록 · 자동 ✓ | ✅ | `sizing/master/` |
-| 구조 | 객체지향 재구성 (P0–P10, 2026-12-02~) | ◐ | P4까지: 원본 v2 세 파일 · 스키마에서 끌어낸 점검 · 도구 v2(MasterTool) · 회신 양식을 스키마에서 · 도메인 객체(모델 · 기어박스 하위 클래스 · 조합). 다음 P5 규칙 객체 |
+| 구조 | 객체지향 재구성 (P0–P10, 2026-12-02~) | ◐ | P5까지: 원본 v2 세 파일 · 스키마에서 끌어낸 점검 · 도구 v2(MasterTool) · 회신 양식을 스키마에서 · 도메인 객체(모델 · 기어박스 하위 클래스 · 조합) · 규칙 객체 · 바뀌지 않는 평가 결과 · 순위. 다음 P6 구성 층 · 가격 · 서비스 |
 | 원본 | 원문서 → 원본 옮기기 도구 (MA · 웜 · 베벨 · MS 틀 · 가격) | ✅ | MasterTool 하위 클래스. 자기 행만 바꾸고 손 값을 지킨다. 사본에 다시 돌려도 바뀐 칸 0 (2026-12-02) |
 | 원본 | 무결성 점검 (시트 사이 참조 · 값 규칙 · 채울 곳별 빈 칸) | ✅ | 2026-12-02. 끊긴 참조는 불러오기를 막는다 |
 | 원본 | 0단계 카드별 엑셀 내보내기 · 가져오기 (SST Data Admin) | ○ | 설계만 있다. NOAH · 삼보 회신을 넣을 때 쓰면 좋다 |

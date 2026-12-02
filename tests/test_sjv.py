@@ -62,7 +62,7 @@ def _noah_match(s: SizingSession, r: dict, req: Requirement) -> Match:
     speed = next(sp for sp in cat.speeds_for(r["noah_model"], "3", "60")
                  if sp.motor_kw == float(r["noah_kw"]) and sp.rpm == float(r["noah_rpm"]))
     model = cat.models_of(r["noah_model"])[0]
-    return Matcher(cat, s._price_of).evaluate(Match(GearedDrive(model, speed, "", cat.gearboxes[r["noah_gearbox"]])), req)
+    return Matcher(cat, s._price_of).evaluate(GearedDrive(model, speed, "", cat.gearboxes[r["noah_gearbox"]]), req)
 
 
 @pytest.fixture(scope="module")
