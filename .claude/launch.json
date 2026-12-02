@@ -4,7 +4,7 @@
     {
       "name": "actuator-sizing",
       "runtimeExecutable": "C:/Users/Jeongtaek.Bang/AppData/Local/miniconda3/envs/actuator-sizing/python.exe",
-      "runtimeArgs": ["-X", "utf8", "main.py"],
+      "runtimeArgs": ["-X", "utf8", "main.py", "--no-browser"],
       "port": 8510
     }
   ]

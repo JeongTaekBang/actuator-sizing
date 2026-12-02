@@ -1,12 +1,28 @@
 """화면 연기 시험 — 브라우저 없이 NiceGUI user_simulation으로 돈다."""
 
+import runpy
+import sys
+from pathlib import Path
+
 import pytest
 from nicegui import ui
 from nicegui.testing import user_simulation
 
 from app.shell import root
 
+ROOT = Path(__file__).resolve().parents[1]
+
 pytestmark = pytest.mark.anyio
+
+
+@pytest.mark.parametrize(("args", "show"), [([], True), (["--no-browser"], False)])
+def test_run_app_opens_browser_unless_preview(args: list[str], show: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    """run_app.bat(= main.py)은 서버가 뜨면 브라우저를 연다(README "실행"). 내장 미리보기(.claude/launch.json)만 --no-browser로 끈다."""
+    runs: list[dict] = []
+    monkeypatch.setattr(ui, "run", lambda *_, **kwargs: runs.append(kwargs))
+    monkeypatch.setattr(sys, "argv", ["main.py", *args])
+    runpy.run_path(str(ROOT / "main.py"), run_name="__main__")
+    assert [kwargs["show"] for kwargs in runs] == [show]
 
 
 async def test_shell_lists_six_steps_and_data_cards() -> None:

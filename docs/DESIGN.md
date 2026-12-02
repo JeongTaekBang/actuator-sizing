@@ -281,7 +281,8 @@ tests/
   - Batch: 단위 칸 환산, 데이터시트 왕복
   - 화면: NiceGUI `User` 시험
   - 인수 시험: 양식-2 72대, SJV 15대
-- 내장 브라우저: `.claude/launch.json`의 NiceGUI 설정(8510)으로 띄운다.
+- 내장 브라우저: `.claude/launch.json`의 NiceGUI 설정(8510, `--no-browser` — 사용자 브라우저는 열지 않는다)으로 띄운다.
+  `run_app.bat`은 서버가 뜨면 기본 브라우저를 연다.
   - 차례: 0단계 카드 ✓ → 1단계 → 2단계 Batch 올리기 → 3단계 깡통 모델 → 4단계 구성·가격 → 5단계 데이터시트를 받아 SST 열과 비교
   - 원본 한 칸을 고쳐 ⚠와 변경 기록이 나오는지 본다.
 - 명령줄 `size.py batch.xlsx --out datasheet.xlsx`가 화면과 같은 결과를 내는지 본다.

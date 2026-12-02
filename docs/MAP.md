@@ -188,12 +188,12 @@ actuatorSizing/
 │  ├─ extract_form2 · sjv · sabiya_fixture   인수 시험 자료 (원본은 읽기만)
 │  ├─ make_master_templates · make_request_forms
 │  └─ migrate_master · engine_snapshot   원본 구조 옮기기 · 엔진 출력 스냅숏(순수 구조 단계의 회귀 비교)
-└─ tests/                         시험 252개 (아래) · acceptance.py(인수 시험 공용 입력) · fixtures/
+└─ tests/                         시험 254개 (아래) · acceptance.py(인수 시험 공용 입력) · fixtures/
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 252개 통과)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 254개 통과)
 
 | 시험 | 지키는 것 |
 |---|---|
@@ -206,7 +206,7 @@ actuatorSizing/
 | `test_batch.py` | Batch 가져오기: % 서식 SF, 못 읽는 숫자 · 병합 칸 · Line ID 중복은 2단계를 막는다 |
 | `test_project.py` | 프로젝트 파일: 같은 이름도 덮어쓰지 않음, 연 파일에 다시 씀, 깨진 파일은 건너뛰고 알림 |
 | `test_service.py` | 0→5단계 끝까지: 게이트(직결) · 웜 · 베벨 · 데이터시트 칸 · 순위 가격은 사이징 물건만 · 견적(배수 · 수량) · 계산 중 변경 · 자동 저장 · 1단계 폼 · 다시 열기 |
-| `test_app.py` | 화면(NiceGUI user_simulation) |
+| `test_app.py` | 화면(NiceGUI user_simulation), run_app은 서버가 뜨면 브라우저를 연다(내장 미리보기만 `--no-browser`) |
 | `test_form2.py` | 인수: NOAH 견적서 양식-2 72대 → 63대 같음, 다른 9대는 이유와 함께 고정 |
 | `test_sjv.py` | 인수: 에스제이브이 버터플라이 15대(웜) → 3대 같음, 나머지 이유 고정 |
 | `test_sabiya.py` | 인수: 삼신 SABIYA2 46줄(베벨 5) → 20줄 같음, 33줄 같은 가격, 13줄 이유 고정 |
