@@ -24,6 +24,7 @@ from sizing.domain.catalog import Catalog, fmt  # noqa: E402
 from sizing.domain.values import known  # noqa: E402
 from sizing.master import schema  # noqa: E402
 from sizing.master.reader import read_workbook  # noqa: E402
+from tools.master_rows import stop_v1_tool  # noqa: E402
 from tools.sambo import BACK, catalogue_model  # noqa: E402
 
 OUT = ROOT / "output" / "requests"
@@ -162,6 +163,7 @@ def sambo(cat: Catalog) -> Workbook:
 
 
 def main() -> int:
+    stop_v1_tool("make_request_forms")
     cat = _catalog()
     OUT.mkdir(parents=True, exist_ok=True)
     for name, wb in ((f"{DATE}_NOAH기술_회신양식.xlsx", noah_tech(cat)), (f"{DATE}_NOAH영업_회신양식.xlsx", noah_sales(cat)),

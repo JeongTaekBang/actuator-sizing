@@ -35,6 +35,7 @@ sys.path.insert(0, str(ROOT))
 from sizing.domain.values import NA  # noqa: E402
 from sizing.master import schema  # noqa: E402
 from sizing.master.writer import sync_header  # noqa: E402
+from tools.master_rows import stop_v1_tool  # noqa: E402
 from tools.sambo import (  # noqa: E402
     MASTER, SOURCE_ROW, SRC_ID, bore, catalogue_model, check_back, current_rows, flange_note, flanges, price_names, ratio,
     read_back_data, read_csv, upsert,
@@ -180,6 +181,7 @@ def merged(rows: list[dict]) -> list[dict]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    stop_v1_tool("build_bevel_master")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)

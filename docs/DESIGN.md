@@ -125,6 +125,8 @@ ICO 2026에는 MA·MS·기어 가격이 없어 쓰지 않는다.
 ## 설계
 
 ### 원본 엑셀 — 구성 모델 1 + 가격 1 (재검토 결과)
+> **2026-12-02부터 원본은 v2 세 파일(사이징 · 구성 · 가격)이다** — 아래 '객체지향 재구성' 절. 이 절의 표는 v1이다(P10에서 다시 쓴다).
+
 **왜 3개(가격·액추에이터·기어박스)에서 바꿨나**
 - SST는 데이터를 출처가 아니라 **엔티티(카드)**로 나누고, 카드마다 가져오기·내보내기와 변경 기록을 둔다.
 - 3개로 나누면 Combinations(액추에이터 × 기어)·Exclusions(규칙)가 두 파일에 걸친다.
@@ -513,6 +515,37 @@ tests/
 - 원본 쓰기가 실패하면 임시 파일을 지운다. `.gitignore`가 `master/.*.tmp.xlsx`를 무시한다.
 
 **남은 것** — 리뷰의 작은 버그 · 놓친 것(RQM 경고 4종, 핸들 회전수 · 림풀, 행정 길이 → turns, 탈락 이유 보이기, 외함 IP, 데이터시트 칸, 카드 가져오기, 명령줄, 구조 시험 보강)은 아직이다. 같은 가격 안의 속도 순서는 23번이다.
+
+## 객체지향 재구성 — 원본 v2 (2026-12-02, 진행 중)
+사용자 요청: 코드와 데이터를 유지보수하기 쉽게 객체 단위로. 계획 P0–P10, 단계마다 커밋한다. 순수 구조 단계는 엔진 스냅숏
+(`tools/engine_snapshot.py`, `output/golden/`, git 무시)과 한 칸도 다르면 안 된다.
+
+**사용자가 정한 데이터 원칙 (2026-12-02)**
+- 사이징 원본은 액추에이터 · 기어박스 두 물건의 정보다. NOAH(기어는 삼보)가 이 양식만 채우면 사이징이 된다 — 빈 칸이 곧 요청 목록이고, 정합성도 이 표에서 본다.
+- 옵션은 모델을 고른 뒤 구성 단계에서 붙인다("분칠"). 사이징 원본에 넣지 않는다.
+- 가격은 사이징 물건의 이름(크기 × kW, 기어)으로 매긴다. 순위 가격 = 액추에이터 + 기어 — 옵션을 넣은 dcbec49는 P6에서 되돌린다.
+- 파일은 셋(사이징 · 구성 · 가격), 저장은 엑셀 → 메모리 객체다(SQLite 안 씀). Actuators 한 행 = 모델 = 크기 + 출력 플랜지.
+- 조합(액추에이터 × 기어)과 옵션 가능 여부는 계산하고, 예외만 적는다.
+
+**P2 — 원본을 v2로 옮겼다**
+| 파일 | 시트 (행) | 무엇 |
+|---|---|---|
+| `sizing.xlsx` | ActuatorRanges 2 · Actuators 7 · ActuatorSpeeds 378 · Gearboxes 55 · Flanges 12 · Sources 7 · Conflicts 7 | 사이징 원본. 모델 행에 베이스(thrust · key) · 핸들 · 전원(상 · Hz · 표준/옵션 전압) · 듀티 · 외함 · 방폭 · starts · turns 열 묶음과 묶음별 출처 |
+| `configuration.xlsx` | Options 15 · OptionRules 3 · Exclusions 0 | 구성(분칠). 옵션의 쓸 수 있는 계열 · 크기와 예외, 옵션을 붙이는 규칙, 함께 못 쓰는 옵션 |
+| `prices.xlsx` | 그대로 | 관계(가격 → 속도 · 기어)와 덮기만 스키마에 선언했다 |
+
+- **장부** (`tools/migrate_master.py`, `output/migrations/v2/ledger.csv`): v1 값 칸 5,482개가 하나씩 처분됐다 — 옮김 4,683 · 합침 708 · 계산으로 대체 56 · 구조상 N/A 25 · 규칙으로 10. 합칠 값이 서로 다르면 멈추게 했고, 멈춘 곳은 없었다. 옛 원본 사본은 `master/_backup/`.
+  - 합침: Couplings 14행 · ManualHandwheels 8행 → 모델 행의 열, PowerSupplies 28행 → 목록 열(계열 안에서 격자가 온전한지 확인), OptionAvailability 90행(모두 Y) → `available_for = MA`, `not_for = N/A`(쓸 수 없는 크기 없음).
+  - 새로 생긴 규칙: OptionRules R1 Modulating → PCU · R2 Explosionproof → EXP(코드 `required_option_codes`에 있던 규칙), R3 옵션 전압 → HV600(PowerSupplies.option).
+  - MA04는 플랜지 F25 · F30 두 모델이다. 크기 단위 값(핸들 · 무게 · 듀티 …)은 두 행에 같이 들어간다.
+- **엔진은 그대로다.** `sizing/master/binding.py`가 v2 행을 엔진이 받던 v1 꼴로 펼친다(P4에서 객체 만들기로 바뀐다). 양식-2 · SJV · SABIYA 엔진 출력과 데이터시트가 P0 스냅숏과 한 칸도 다르지 않다.
+- **점검은 스키마 선언에서 끌어낸다** (`checks.py`): 같은 원본 안 전체-부분(part) · 짝(assoc) 관계가 끊기면 오류, 기준표 찾기 · 출처 인용 · 다른 원본으로 가는 관계는 경고(같은 값은 한 줄로 묶는다). 종류에 없는 열(웜의 최대 추력)에 값이 있으면 경고. 못 읽은 원본을 가리키는 참조 · 출처 id · Conflicts는 건너뛴다.
+  - 지금 원본: 오류 0, 경고 5(F20 플랜지 9행 · MS01–03 가격 3 · 가격 없는 기어 14).
+  - 빈 칸: NOAH 기술 35 → 51(MA04 두 행에 겹친 값 +2, 새 열 max_starts_per_hour · max_turns +14), 삼보 197 → 252(새 열 max_input_rpm +55), NOAH 영업 4 그대로.
+- **0단계**: 옛 승인본이 v1이면 새 구조로 옮겨 칸마다 비교하고 "구조 v1→v2 · 값 변경 N칸"을 보인다. [불러오기] 한 번이면 새 구조로 적고 ✓다.
+  - [불러오기]는 원본 셋을 한 기록으로 적는다 — state.json을 끝에 한 번만 쓴다. 잇달아 세 번 바꿔치기하다가 Windows 파일 잠금(PermissionError)에 걸린 일이 시험에서 한 번 있었다.
+  - 이 PC의 승인본(2026-12-02 03:23)은 HV600 전원 옵션 열(dcbec49) 전이다. 그래서 configuration에 OptionRules R3 한 행만 New로 보이고, 다른 값 변경은 0칸이다.
+- **도구**: `build_ma_master` · `build_worm_master` · `build_bevel_master` · `make_request_forms`는 v1 시트 · 열을 쓰므로 P3에서 v2로 고칠 때까지 돌지 않게 막았다(`master_rows.stop_v1_tool`). `build_ms_master`(ActuatorRanges) · `build_prices`(가격)는 시트가 그대로라 돈다. `master_rows`는 시트가 든 원본 파일을 스스로 찾는다.
 
 ## 확인할 것 (NOAH · 삼보 · 사용자)
 - 2–22번을 받는 곳별로 묶은 메일 초안: `docs/requests/2026-12-02_확인요청.md` (NOAH 기술 · NOAH 영업 · 삼보). 엑셀 회신 양식은 `tools/make_request_forms.py`가 `output/requests/`에 만든다. 회신을 받으면 원본에 넣고 번호를 닫는다.

@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT))
 
 from sizing.domain.values import NA  # noqa: E402
 from sizing.master import schema  # noqa: E402
-from tools.master_rows import current_rows, replace_owned, upsert  # noqa: E402
+from tools.master_rows import current_rows, replace_owned, stop_v1_tool, upsert  # noqa: E402
 
 NOAH = Path(r"C:\Users\Jeongtaek.Bang\OneDrive - Rotork plc\바탕 화면\업무\NOAH ACTUATION")
 MEETING = NOAH / "Archived" / "3PST" / "야탑 미팅-20251216" / "111"
@@ -256,6 +256,7 @@ def _write(sheet: schema.Sheet, rows: list[dict], force: bool) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    stop_v1_tool("build_ma_master")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)

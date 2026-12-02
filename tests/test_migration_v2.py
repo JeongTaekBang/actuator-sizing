@@ -4,17 +4,21 @@
 """
 
 import copy
+import json
 import shutil
 from pathlib import Path
 
 import pytest
 
 from sizing.domain.catalog import Catalog
-from sizing.master import schema_v2 as v2
+from sizing.domain.values import NA
+from sizing.master import schema as v2
 from sizing.master.binding import engine_tables
 from sizing.master.migrations import schema_v1 as v1s
 from sizing.master.migrations.v2 import MigrationError, translate
+from sizing.master import registry
 from sizing.master.reader import read_workbook, to_json_value
+from sizing.service import SizingSession
 from tools import migrate_master
 from tools.make_master_templates import build
 
@@ -47,6 +51,7 @@ def test_models_and_options(v1) -> None:
     assert [(r["when"], r["option"]) for r in out["configuration"]["OptionRules"]] == [
         ("duty=Modulating", "PCU"), ("enclosure=Explosionproof", "EXP"), ("supply=option", "HV600")]
     assert all(o["available_for"] == ("MA",) for o in out["configuration"]["Options"])
+    assert all(o["not_for"] is NA for o in out["configuration"]["Options"])     # 크기별 행이 모두 Y — 쓸 수 없는 크기는 없다
 
 
 def test_engine_sees_the_same_catalog(v1) -> None:
@@ -122,3 +127,53 @@ def test_write_refuses_if_master_changed_after_check(tmp_path: Path) -> None:
         f.write(b"\0")
     assert migrate_master.main(["--write", "--master", str(master), "--out", str(out)]) == 2
     assert not (master / "sizing.xlsx").exists()
+
+
+def _migrated_master(tmp_path: Path) -> Path:
+    master = tmp_path / "master"
+    master.mkdir()
+    shutil.copy(FIXTURE, master / "configuration.xlsx")
+    out = tmp_path / "out"
+    assert migrate_master.main(["--check", "--master", str(master), "--out", str(out)]) == 0
+    assert migrate_master.main(["--write", "--master", str(master), "--out", str(out)]) == 0
+    return master
+
+
+def _status(master: Path) -> dict[str, dict]:
+    return {w["workbook"]: w for w in SizingSession(master_dir=master).master_status()}
+
+
+def test_old_v1_record_is_compared_in_the_new_layout(tmp_path: Path) -> None:
+    """0단계: 지난번 불러온 원본이 v1이면 새 구조로 옮겨 칸마다 비교한다 — 구조만 바뀌었으면 값 변경 0칸.
+    옮긴 뒤 고친 칸은 그대로 보인다. [불러오기] 한 번이면 새 구조로 적고 ✓다."""
+    from openpyxl import load_workbook
+
+    registry.accept(read_workbook(FIXTURE, v1s.CONFIGURATION))          # 옛 승인본 (v1 한 파일)
+    master = _migrated_master(tmp_path)
+    st = _status(master)
+    for name in ("sizing.xlsx", "configuration.xlsx"):
+        assert (st[name]["state"], st[name]["layout_from"], st[name]["changed_cells"], st[name]["changed_rows"]) == ("⚠", 1, 0, 0)
+    wb = load_workbook(master / "sizing.xlsx")
+    ws = wb["Actuators"]
+    col = v2.ACTUATORS.keys.index("weight_kg") + 1
+    ws.cell(row=3, column=col, value=21.5)                                # 옮긴 뒤 회신으로 한 칸을 채웠다
+    wb.save(master / "sizing.xlsx")
+    st = _status(master)
+    assert (st["sizing.xlsx"]["changed_cells"], st["configuration.xlsx"]["changed_cells"]) == (1, 0)
+    s = SizingSession(master_dir=master)
+    s.accept_master()                                                     # prices.xlsx가 없는 사본 — 있는 둘만 적는다
+    st = _status(master)
+    assert [(st[n]["state"], st[n]["layout_from"]) for n in ("sizing.xlsx", "configuration.xlsx")] == [("✓", None)] * 2
+
+
+def test_record_from_before_the_power_option_column(tmp_path: Path) -> None:
+    """PowerSupplies.option 열(HV600, 2026-12-02 리뷰 반영) 전에 불러온 기록도 옮겨 비교한다 — 그 열에서 온 규칙 R3만 New다."""
+    registry.accept(read_workbook(FIXTURE, v1s.CONFIGURATION))
+    snap = registry.home() / "master" / "snapshots" / "configuration.json"
+    old = json.loads(snap.read_text(encoding="utf-8"))
+    old["PowerSupplies"] = [{k: v for k, v in r.items() if k != "option"} for r in old["PowerSupplies"]]
+    snap.write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
+    st = _status(_migrated_master(tmp_path))
+    assert (st["sizing.xlsx"]["changed_cells"], st["sizing.xlsx"]["changed_rows"]) == (0, 0)
+    changes = [c for s in st["configuration.xlsx"]["sheets"] for c in s["changes"]]
+    assert [(c["kind"], c["key"]) for c in changes] == [("New", "R3")]

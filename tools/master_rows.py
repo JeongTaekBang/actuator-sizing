@@ -26,17 +26,30 @@ from sizing.master import schema  # noqa: E402
 from sizing.master.reader import read_workbook  # noqa: E402
 from sizing.master.writer import write_rows  # noqa: E402
 
-MASTER = ROOT / "master" / "configuration.xlsx"
+MASTER_DIR = ROOT / "master"
+MASTER = MASTER_DIR / "sizing.xlsx"  # 사이징 원본 (액추에이터 · 기어박스) — 다른 원본의 시트는 path_of가 찾는다
 DECIDED = "decided"
 SHOWN = 50  # 찍는 줄 수
 
 
+def stop_v1_tool(tool: str) -> None:
+    """원본이 v2(사이징 · 구성 · 가격 세 파일)로 바뀌었다(2026-12-02). v1 시트 · 열을 쓰는 도구는 v2로 고칠 때까지(P3)
+    돌지 않는다 — v2 시트에 v1 행을 쓰면 키(크기 + 플랜지)가 비거나 열이 어긋나 원본을 망친다."""
+    raise SystemExit(f"{tool}: 원본이 v2로 바뀌었다 — 이 도구는 v2로 고친 뒤(P3) 쓴다 (docs/DESIGN.md '객체지향 재구성')")
+
+
 def _book(sheet: schema.Sheet) -> schema.Workbook:
-    return next(b for b in (schema.CONFIGURATION, schema.PRICES) if any(s.name == sheet.name for s in b.sheets))
+    return next(b for b in schema.WORKBOOKS if any(s.name == sheet.name for s in b.sheets))
 
 
-def current_rows(sheet: schema.Sheet, path: Path = MASTER) -> list[dict]:
+def path_of(sheet: schema.Sheet) -> Path:
+    """시트가 든 원본 파일 (sizing.xlsx · configuration.xlsx · prices.xlsx)."""
+    return MASTER_DIR / _book(sheet).filename
+
+
+def current_rows(sheet: schema.Sheet, path: Path | None = None) -> list[dict]:
     """원본 시트의 행. 시트에 읽기 오류가 있으면 멈춘다(빈 표로 읽고 덮어쓰면 값을 잃는다)."""
+    path = path or path_of(sheet)
     loaded = read_workbook(path, _book(sheet))
     errors = [str(e) for e in loaded.errors if e.sheet == sheet.name]
     if errors:
@@ -83,8 +96,9 @@ def _write(sheet: schema.Sheet, keyed: dict[tuple, dict], new_count: int, path: 
         print(f"  … {len(said) - SHOWN}건 더")
 
 
-def upsert(sheet: schema.Sheet, new: list[dict], path: Path = MASTER) -> None:
+def upsert(sheet: schema.Sheet, new: list[dict], path: Path | None = None) -> None:
     """시트의 다른 행은 두고, 키가 같은 행은 손 값을 지키며 바꾸고, 없는 행은 더한다."""
+    path = path or path_of(sheet)
     keyed = {_key(sheet, r): r for r in current_rows(sheet, path)}
     said: list[str] = []
     for r in new:
@@ -94,10 +108,11 @@ def upsert(sheet: schema.Sheet, new: list[dict], path: Path = MASTER) -> None:
     _write(sheet, keyed, len(new), path, said)
 
 
-def replace_owned(sheet: schema.Sheet, new: list[dict], owned: Callable[[dict], bool], path: Path = MASTER) -> None:
+def replace_owned(sheet: schema.Sheet, new: list[dict], owned: Callable[[dict], bool], path: Path | None = None) -> None:
     """이 도구의 행(owned가 참인 행)을 새 행으로 바꾼다(손 값은 지킨다). 다른 행은 그대로 둔다.
     새 행은 이 도구의 행이 처음 있던 자리에 넣는다(없으면 끝) — 다시 돌려도 시트의 행 순서가 바뀌지 않는다.
     이 도구의 행인데 새 행에 없는 것(손으로 더한 행 · 옛 행)은 지우지 않고 그 뒤에 두며 알린다."""
+    path = path or path_of(sheet)
     for r in new:
         if not owned(r):
             raise ValueError(f"{sheet.name}: 이 도구의 행이 아닌 것을 쓰려 한다 — {_key(sheet, r)}")

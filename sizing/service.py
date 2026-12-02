@@ -18,8 +18,9 @@ from sizing.domain.matching import LineResult, Match, Matcher
 from sizing.domain.pricing import PriceBook, won
 from sizing.domain.requirement import REQUIRES_GEARBOX, Requirement, SafetyFactor, Settings, Units  # noqa: F401 (화면이 쓴다)
 from sizing.master import checks, registry
+from sizing.master.binding import engine_tables
 from sizing.master.reader import LoadedWorkbook, read_workbook
-from sizing.master.schema import CONFIGURATION, PRICES, Workbook
+from sizing.master.schema import WORKBOOKS, Workbook
 from sizing.output.content import SheetLine, match_row, summary_row
 from sizing.output.datasheet import datasheet_bytes
 from sizing.project import Project, recent_projects
@@ -121,7 +122,7 @@ class SizingSession:
 
     # ── 0 데이터 ──
     def _books(self) -> tuple[Workbook, ...]:
-        return (CONFIGURATION, PRICES)
+        return WORKBOOKS  # 사이징(sizing.xlsx) · 구성(configuration.xlsx) · 가격(prices.xlsx)
 
     def reload_master(self) -> None:
         """0단계 [다시 읽기] — 원본이 바뀌었을 수 있으니 결과를 버리고 구성 확정도 다시 하게 한다."""
@@ -134,12 +135,14 @@ class SizingSession:
             path = self.master_dir / book.filename
             if path.exists():
                 self.loaded[book.name] = read_workbook(path, book)
-        conf, price = self.loaded.get("configuration"), self.loaded.get("prices")
-        if conf:  # 시트 사이 점검 (참조 · 값 규칙) — 오류는 불러오기를 막는다 (sizing/master/checks.py)
-            for name, issues in checks.check(conf, price).items():
-                self.loaded[name].issues.extend(issues)
-        self.catalog = Catalog({n: t.rows for n, t in conf.tables.items()}) if conf and not conf.errors else None
-        self.prices = PriceBook({n: t.rows for n, t in price.tables.items()}) if price and not price.errors else None
+        # 시트 · 원본 사이 점검 (참조 · 값 규칙) — 오류는 불러오기를 막는다 (sizing/master/checks.py)
+        for name, issues in checks.check(self.loaded).items():
+            self.loaded[name].issues.extend(issues)
+        rows = {n: {s: t.rows for s, t in lw.tables.items()} for n, lw in self.loaded.items() if not lw.errors}
+        # 엔진은 사이징 원본(액추에이터 · 기어박스)과 구성 원본(옵션)을 엔진 꼴로 펼친 표를 받는다 (sizing/master/binding.py)
+        self.catalog = (Catalog(engine_tables(rows["sizing"], rows["configuration"]))
+                        if "sizing" in rows and "configuration" in rows else None)
+        self.prices = PriceBook(rows["prices"]) if "prices" in rows else None
         self._invalidate()
 
     def master_status(self) -> list[dict[str, Any]]:
@@ -154,6 +157,9 @@ class SizingSession:
             out.append({
                 "workbook": book.filename, "title": book.title, "state": st.state, "path": st.path,
                 "sha256": st.file_sha256[:12], "accepted_at": st.accepted_at, "errors": [str(e) for e in lw.errors],
+                "layout_from": st.layout_from, "layout": book.layout,
+                "changed_cells": sum(len(c.cells) for s in st.sheets for c in s.changes),
+                "changed_rows": sum(1 for s in st.sheets for c in s.changes if c.kind != "Modified"),
                 "warnings": [str(i) for i in lw.issues if i.level == checks.WARN],
                 "sheets": [{"name": s.name, "card": book.sheet(s.name).card, "rows": s.rows, "state": s.state, **s.counts(),
                             "changes": [{"kind": c.kind, "key": " | ".join(str(k) for k in c.key),
@@ -170,12 +176,11 @@ class SizingSession:
                 for g in checks.blanks(self.loaded.values())]
 
     def accept_master(self) -> None:
-        """두 원본을 함께 받아들인다 — 하나라도 오류가 있으면 아무것도 적지 않는다(반쯤 받아들인 기록이 남지 않게)."""
+        """원본들을 함께 받아들인다 — 하나라도 오류가 있으면 아무것도 적지 않는다(반쯤 받아들인 기록이 남지 않게)."""
         bad = [f"{lw.book.filename} 오류 {len(lw.errors)}개" for lw in self.loaded.values() if lw.errors]
         if bad:
             raise ValueError(", ".join(bad) + " — 고친 뒤 불러온다")
-        for lw in self.loaded.values():
-            registry.accept(lw)
+        registry.accept(*self.loaded.values())  # 기록(state.json)은 한 번에 쓴다
 
     @property
     def data_ready(self) -> bool:

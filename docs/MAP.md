@@ -23,7 +23,8 @@ flowchart LR
         T2["build_prices"]
     end
     subgraph MASTER["master/ (source of truth)"]
-        M1["configuration.xlsx (SST 카드)"]
+        M1["sizing.xlsx (액추에이터 · 기어박스)"]
+        M4["configuration.xlsx (옵션 = 분칠)"]
         M2["prices.xlsx"]
         M3["sources/ (옮겨 적은 기록)"]
     end
@@ -47,7 +48,7 @@ flowchart LR
 | 층 | 어디 | 하는 일 | 지키는 규칙 |
 |---|---|---|---|
 | ① 입력 | `sizing/batch.py`, `sizing/project.py` | SST Batch 엑셀을 읽는다(단위 칸 환산). 프로젝트를 `%LOCALAPPDATA%\actuator-sizing\projects`에 저장한다 | 입력 엑셀은 가져오기만 한다 |
-| ② 구성 모델 | `master/configuration.xlsx` | SST Data Admin 카드: Actuator · Gearbox · Manual handwheel · Options · Combinations · Exclusions + 참조 표 | 원문서 값만 넣는다. 빈 칸 = 미확인, N/A = 해당 없음 |
+| ② 사이징 · 구성 원본 | `master/sizing.xlsx` · `master/configuration.xlsx` | 사이징 = 액추에이터 모델(크기 + 플랜지) · 토크표 · 기어박스 · 플랜지 · 출처. 구성 = 옵션 · 옵션 규칙 · 배제(모델을 고른 뒤 붙이는 분칠) | 원문서 값만 넣는다. 빈 칸 = 미확인, N/A = 해당 없음. 조합 · 옵션 가능 여부는 계산하고 예외만 적는다 |
 | ③ 가격 | `master/prices.xlsx` | 액추에이터 · 옵션 · 기어 원가, 고객 배수 | 가격표 이름 · 날짜 · 원본을 적는다 |
 | ④ 판단 | `sizing/domain/` | 요구 → 후보 조합 → 점검 → 순위 → 구성 · 원가 | 순수 코드. 파일 · 화면 라이브러리를 import하지 않는다(시험이 막는다) |
 | ⑤ 출력 | `sizing/output/` | 내용 객체(content)와 엑셀 렌더러(datasheet)를 나눈다 | SST Table 58열 |
@@ -110,29 +111,33 @@ flowchart TB
 
 ---
 
-## 4. 데이터 지도 — 원본 엑셀 (2026-12-02)
+## 4. 데이터 지도 — 원본 엑셀 v2 세 파일 (2026-12-02)
 
-| 시트 (SST 카드) | 행 | 무엇 | 채운 도구 | 상태 |
+v1(configuration.xlsx 시트 14개)에서 옮겼다 — 값 칸 5,482개를 장부로 하나씩 처분했다(DESIGN "객체지향 재구성").
+
+| 파일 · 시트 | 행 | 무엇 | 채운 도구 | 상태 |
 |---|---|---|---|---|
-| ActuatorRanges | 2 | MA, MS(틀) | build_ma · build_ms | MS 값은 NOAH 회신 뒤 |
-| Actuators | 6 | MA01–06 플랜지 · 듀티 · 외함 | build_ma | 무게 빈 칸 |
-| ActuatorSpeeds | 378 | MA × kW × 50/60 Hz × rpm → 최대 · 정격 토크 (Rev G) | build_ma | ✅ |
-| Couplings | 14 | MA 베이스(thrust · non-thrust) 치수 · 한도 | build_ma | "최대토크"의 뜻 확인 중 |
-| ManualHandwheels | 8 | 사이드 · 탑 핸들 비 | build_ma | 지름 빈 칸 |
-| Options · OptionAvailability | 15 · 90 | MA 옵션과 크기별 가능 여부 | build_ma | ✅ |
-| Gearboxes | 55 | 웜 SBWG 32 · 베벨 SB-V 23 | build_worm · build_bevel | 입력 플랜지 · 무게 빈 칸 |
-| Combinations | 0 | 액추에이터 × 기어 붙는 짝 | — | ⏳ NOAH · 삼보 회신 |
-| Exclusions | 0 | "A면 B 불가" 규칙 | — | 문서에서 찾은 규칙 없음 |
-| Flanges · PowerSupplies | 12 · 28 | ISO 5210 한도, MA 전원 | build_ma | ✅ |
-| Sources · Conflicts | 7 · 7 | 문서 목록, 문서끼리 다른 칸(3 결정 · 4 open) | 각 도구 | ✅ |
+| sizing · ActuatorRanges | 2 | MA, MS(틀) | build_ma · build_ms | MS 값은 NOAH 회신 뒤 |
+| sizing · Actuators | 7 | 모델 = 크기 + 출력 플랜지 (MA04는 F25 · F30). 베이스(thrust · key) · 핸들 · 전원 · 듀티 · 외함 · 방폭 · starts · turns | build_ma (P3까지 멈춤) | 무게 · 핸들 지름 · 베이스 최소 치수 · starts · turns 빈 칸. "최대토크"의 뜻 확인 중 |
+| sizing · ActuatorSpeeds | 378 | MA × kW × 50/60 Hz × rpm → 최대 · 정격 토크 (Rev G) | build_ma | ✅ |
+| sizing · Gearboxes | 55 | 웜 SBWG 32 · 베벨 SB-V 23 (종류에만 있는 열은 다른 종류에서 N/A) | build_worm · build_bevel (P3까지 멈춤) | 입력 플랜지 · 축 · 최대 입력 rpm · 무게 빈 칸 |
+| sizing · Flanges | 12 | ISO 5210 한도 | build_ma | ✅ |
+| sizing · Sources · Conflicts | 7 · 7 | 문서 목록, 문서끼리 다른 칸(3 결정 · 4 open) — 세 파일 어디든 가리킨다 | 각 도구 | ✅ |
+| configuration · Options | 15 | MA 옵션, 쓸 수 있는 계열 · 크기(available_for = MA), 예외(not_for = N/A) | build_ma | ✅ |
+| configuration · OptionRules | 3 | Modulating → PCU · Explosionproof → EXP · 옵션 전압 → HV600 | 옮기기 | ✅ |
+| configuration · Exclusions | 0 | 함께 쓸 수 없는 옵션 | — | 문서에서 찾은 규칙 없음 |
 | prices: Meta · ActuatorPrices · OptionPrices · GearboxPrices · Customers | 6 · 30 · 8 · 41 · 1 | 가격 BACK DATA(2024-02-15), 기본 배수 1.25 | build_prices | 빈 가격 18건(기어 14 · MS 4) |
+
+- 조합(액추에이터 × 기어)은 표가 없다 — 계산한다. 짝(모델 key 베이스 ↔ 기어 입력 플랜지 · 축)은 값이 차면 계산한다(P4). 지금은 비어 기어 조합이 모두 ⚠다.
 
 - **옮겨 적은 기록:** `master/sources/` — `ma_2025/`, `sambo_2020/`(웜 · 베벨, 두 번 읽기 + 글리프 대조), `ms/`(문서 비교와 요청 목록).
 - **도구가 원본을 바꾸는 방식:** 모든 원본 도구는 자기 행만 바꾼다(`tools/master_rows.py`). 원본을 바꾸기 전에 `master/_backup/`에 사본을 남기고, 정의에 새로 생긴 열은 `writer.sync_header`가 제자리에 끼운다.
 - **무결성 점검** (`sizing/master/checks.py`, DB의 외래 키 · 값 제약에 해당)
-  - 구성 모델 안의 끊긴 참조는 오류다 → [불러오기]를 막는다.
-  - 가격 참조 · 출처 · Conflicts · 값 규칙은 경고다.
-  - 빈 칸은 채울 곳별로 센다. 지금은 오류 0, 경고 5, 빈 칸 NOAH 기술 35 · 영업 4 · 삼보 197이다.
+  - 스키마 선언(참조 · 행 참조 · 덮기 · 종류별 열 · 출처가 덮는 열)에서 끌어낸다.
+  - 같은 원본 안의 전체-부분 · 짝 관계가 끊기면 오류다 → [불러오기]를 막는다.
+  - 기준표 찾기 · 출처 인용 · 다른 원본으로 가는 관계(가격 → 속도 · 기어), 출처 · Conflicts · 값 규칙은 경고다.
+  - 빈 칸은 채울 곳별로 센다. 지금은 오류 0, 경고 5, 빈 칸 NOAH 기술 51 · 영업 4 · 삼보 252다.
+- **원본 구조 옮기기:** `tools/migrate_master.py --check | --write` (v1 → v2). 0단계는 옛 승인본을 새 구조로 옮겨 칸마다 비교한다.
 
 ---
 
@@ -147,7 +152,7 @@ actuatorSizing/
 │  ├─ DESIGN.md                   설계 원문 · 단계마다 정한 것 · 리뷰 반영 · 확인할 것 26
 │  ├─ sst.md · rqm.md             SST · AX2009 RQM에서 확인한 것
 │  └─ requests/                   NOAH · 삼보 확인 요청 초안
-├─ master/                        ②③ 원본 엑셀 + sources/ 옮겨 적은 기록
+├─ master/                        ②③ 원본 엑셀 세 개(sizing · configuration · prices) + sources/ 옮겨 적은 기록
 ├─ sizing/
 │  ├─ domain/                     ④ 판단 (순수)
 │  │  ├─ values.py · status.py · units.py   N/A · 판정 · 단위(kgf 9.8은 여기만)
@@ -156,7 +161,8 @@ actuatorSizing/
 │  │  ├─ matching.py              후보 · 거르기 · 점검 · 계산 근거 · 순위
 │  │  ├─ configuration.py         옵션 · 막힘 · 최종 품명 · 원가 줄
 │  │  └─ pricing.py               가격표 · 원 단위 반올림 · 고객 배수
-│  ├─ master/                     ②③ schema(시트 · 열 정의 한 곳) · reader · checks(참조 · 값 규칙 · 빈 칸) · registry(불러온 기록) · writer
+│  ├─ master/                     ②③ schema(시트 · 열 · 관계 정의 한 곳) · reader · checks(참조 · 값 규칙 · 빈 칸) · registry(불러온 기록)
+│  │                              · writer · binding(v2 행 → 엔진 표) · migrations/(v1 정의 · v1 → v2 옮기기와 장부)
 │  ├─ batch.py · project.py       ① SST Batch 양식 · 프로젝트 JSON
 │  ├─ service.py                  SizingSession — 화면이 부르는 한 곳
 │  └─ output/                     ⑤ content.py(값) · datasheet.py(엑셀)
@@ -165,19 +171,21 @@ actuatorSizing/
 │  ├─ build_ma_master · build_worm_master · build_bevel_master · build_ms_master · build_prices
 │  ├─ sambo.py · master_rows.py   삼보 공통 · 자기 행만 바꾸기 · 손 값 지키기
 │  ├─ extract_form2 · sjv · sabiya_fixture   인수 시험 자료 (원본은 읽기만)
-│  └─ make_master_templates · make_request_forms
-└─ tests/                         시험 173개 (아래)
+│  ├─ make_master_templates · make_request_forms
+│  └─ migrate_master · engine_snapshot   원본 구조 옮기기 · 엔진 출력 스냅숏(순수 구조 단계의 회귀 비교)
+└─ tests/                         시험 221개 (아래) · acceptance.py(인수 시험 공용 입력) · fixtures/
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 173개 통과)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 221개 통과)
 
 | 시험 | 지키는 것 |
 |---|---|
-| `test_structure.py` | 층 규칙: domain은 순수, app은 service만 부른다, kgf 9.8은 units.py 한 곳 |
+| `test_structure.py` | 층 규칙: domain은 순수, app은 service만 부른다, kgf 9.8은 units.py 한 곳, 상대 import 없음, sizing · app은 실주문 자료를 읽지 않는다, 출력 내용은 렌더러를 모른다 |
 | `test_schema.py` · `test_master_io.py` | 시트 정의, 빈 칸 · N/A · 0, 키 중복, 변경 기록, 원자적 쓰기(실패해도 임시 파일 없음), 열 끼우기, 자기 행만 바꾸기 · 손 값 지키기 |
-| `test_master_checks.py` | 무결성 점검: 끊긴 참조는 오류 · 불러오기 막힘(가격 파일이 깨져도), 불러오기는 둘 다 아니면 하나도 안 적음, 가격 참조 · 값 규칙 · 출처 · Conflicts는 경고, 채울 곳별 빈 칸 |
+| `test_master_checks.py` | 무결성 점검: 같은 원본 안 끊긴 참조는 오류 · 불러오기 막힘(가격 파일이 깨져도), 불러오기는 셋 다 아니면 하나도 안 적음, 다른 원본 참조 · 덮기 · 종류별 열 · 값 규칙 · 출처 · Conflicts는 경고, 못 읽은 원본은 건너뜀, 채울 곳별 빈 칸 |
+| `test_migration_v2.py` | 원본 v1 → v2: 값 칸 5,482개가 모두 처분됨, 합칠 값이 다르면 멈춤, 엔진이 같은 Catalog를 봄, 쓴 파일을 다시 읽으면 같음, --check 뒤 원본이 바뀌면 --write 거부 |
 | `test_domain.py` | 규칙마다 작은 예: 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원(HV600) · 웜 · 베벨 · 직결 우선 · 줄별 지정 · MAST(stall) · 베이스 한도 ⚠ · PCU · Match torque only · 출처 충돌 · Included % |
 | `test_batch.py` | Batch 가져오기: % 서식 SF, 못 읽는 숫자 · 병합 칸 · Line ID 중복은 2단계를 막는다 |
 | `test_project.py` | 프로젝트 파일: 같은 이름도 덮어쓰지 않음, 연 파일에 다시 씀, 깨진 파일은 건너뛰고 알림 |
@@ -227,6 +235,7 @@ flowchart LR
 | 영역 | 기능 | 상태 | 비고 · 다음 |
 |---|---|---|---|
 | 원본 | 읽기 · 점검 · 불러온 기록 · 칸 단위 변경 기록 · 자동 ✓ | ✅ | `sizing/master/` |
+| 구조 | 객체지향 재구성 (P0–P10, 2026-12-02~) | ◐ | P2까지: 원본 v2 세 파일 · 스키마에서 끌어낸 점검 · 엔진은 binding으로 그대로. 다음 P3 도구 v2 · 요청 양식 |
 | 원본 | 원문서 → 원본 옮기기 도구 (MA · 웜 · 베벨 · MS 틀 · 가격) | ✅ | 자기 행만 바꾸고 손 값을 지킨다 (2026-12-02) |
 | 원본 | 무결성 점검 (시트 사이 참조 · 값 규칙 · 채울 곳별 빈 칸) | ✅ | 2026-12-02. 끊긴 참조는 불러오기를 막는다 |
 | 원본 | 0단계 카드별 엑셀 내보내기 · 가져오기 (SST Data Admin) | ○ | 설계만 있다. NOAH · 삼보 회신을 넣을 때 쓰면 좋다 |

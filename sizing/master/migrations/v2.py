@@ -2,7 +2,7 @@
 
 `translate(v1) → (v2, ledger)`
 - v1 = {시트: [행]}: reader가 읽은 값(빈 칸 None · N/A는 NA · 목록은 튜플)이나 불러온 기록의 JSON 꼴("N/A" 글자 · 목록).
-- v2 = {"sizing": {시트: [행]}, "configuration": {시트: [행]}}. 행은 v2 정의(schema_v2)의 열을 모두 갖는다.
+- v2 = {"sizing": {시트: [행]}, "configuration": {시트: [행]}}. 행은 v2 정의(sizing/master/schema.py)의 열을 모두 갖는다.
 - 장부(Ledger)는 v1에서 값이 있는 칸마다 처분 하나를 적는다. 처분: 옮김 · 합침 · 계산으로 대체(같은지 확인) ·
   구조상 N/A(N/A인지 확인) · 규칙으로(데이터 규칙 행이 된다). 칸 하나라도 처분이 없거나 둘이면 멈춘다.
 - 합칠 값이 서로 다르면(같은 모델의 베이스 출처, 같은 계열의 전원 격자 …) MigrationError로 멈춘다 — 버리지 않는다.
@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from sizing.domain.values import NA
-from sizing.master import schema_v2 as v2
+from sizing.master import schema as v2
 from sizing.master.migrations import schema_v1 as v1s
 from sizing.master.schema import NOT_APPLICABLE, Sheet
 
@@ -171,7 +171,7 @@ def _supply(led: Ledger, rows: list[Row]) -> tuple[dict[str, Row], dict[str, str
         kinds = {v: next(iter(a)) for v, a in avail.items()}
         if any(k not in ("표준", "옵션") for k in kinds.values()):
             raise MigrationError(f"PowerSupplies {rng}: 가능 여부 '표준' · '옵션'만 목록으로 옮긴다 (불가 N은 목록에 없으면 된다)")
-        opt = {r["option"] for r in rs if r["availability"] == "옵션"}
+        opt = {r.get("option") for r in rs if r["availability"] == "옵션" and not (_blank(r.get("option")) or _na(r.get("option")))}
         if len(opt) > 1:
             raise MigrationError(f"PowerSupplies {rng}: 옵션 전압의 옵션이 여럿이다 {opt}")
         by_num = (lambda v: float(v))
@@ -336,7 +336,8 @@ def _options(led: Ledger, v1: dict[str, list[Row]]) -> list[Row]:
             raise MigrationError(f"OptionAvailability {code}: 크기마다 조건이 다르다 {conds}")
         new = _empty(v2.OPTIONS)
         new.update(option=code, group=o.get("group"), name_ko=o.get("name_ko"), description=o.get("description"),
-                   available_for=tuple(available) or None, not_for=tuple(ns) or None,
+                   # 크기별 행이 있는데 N이 없으면 '쓸 수 없는 크기'는 없다(N/A = 해당 없음). 행이 없으면 미확인(빈 칸)
+                   available_for=tuple(available) or None, not_for=tuple(ns) or (NA if rows else None),
                    condition=next(iter(conds)) if conds else None,
                    source=_join([o.get("source")] + [r.get("source") for r in rows]),
                    note=_join([o.get("note")] + [r.get("note") for r in rows]))

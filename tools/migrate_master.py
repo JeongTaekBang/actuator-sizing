@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from sizing.master import schema_v2 as v2  # noqa: E402
+from sizing.master import schema as v2  # noqa: E402
 from sizing.master.migrations import schema_v1 as v1s  # noqa: E402
 from sizing.master.migrations.v2 import Ledger, MigrationError, translate  # noqa: E402
 from sizing.master.reader import file_sha256, read_workbook, to_json_value  # noqa: E402

@@ -14,8 +14,9 @@ async def test_shell_lists_six_steps_and_data_cards() -> None:
         await user.open("/")
         for title in ("데이터", "기본 설정", "밸브 데이터", "계산 · 깡통 모델", "구성 · 최종 모델", "데이터시트"):
             await user.should_see(title)
-        await user.should_see("configuration.xlsx — 구성 모델 (SST Data Admin 카드)")
-        await user.should_see("prices.xlsx — 가격")
+        await user.should_see("sizing.xlsx — 사이징 원본 — 액추에이터 · 기어박스 (NOAH · 삼보가 채운다)")
+        await user.should_see("configuration.xlsx — 구성 (분칠) — 사이징 뒤 붙이는 옵션 · 규칙 · 배제")
+        await user.should_see("prices.xlsx — 가격 — 사이징 물건의 이름(키)으로")
         await user.should_see("아직 불러오지 않았다 — 내용을 보고 [불러오기]를 누른다")
 
 

@@ -21,7 +21,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 | 층 | 위치 | 규칙 |
 |---|---|---|
 | ① 입력 | SST Batch 엑셀 + 프로젝트 JSON(`%LOCALAPPDATA%\actuator-sizing\projects`) | 입력 엑셀은 가져오기만 한다 |
-| ② 구성 모델 | `master/configuration.xlsx` (시트 = SST 카드 + 참조 표 · Sources · Conflicts) | NOAH·삼보 원문서 값만 채운다. 모르는 값은 빈 칸 |
+| ② 사이징 · 구성 원본 | `master/sizing.xlsx`(액추에이터 · 기어박스 · 참조 표 · Sources · Conflicts) + `master/configuration.xlsx`(옵션 = 분칠) | NOAH·삼보 원문서 값만 채운다. 모르는 값은 빈 칸 |
 | ③ 가격 | `master/prices.xlsx` | 가격표 이름·날짜·원본을 적는다 |
 | ④ 판단 | `sizing/domain/` | 순수 코드. openpyxl·pandas·nicegui를 import하지 않는다(시험이 막는다) |
 | ⑤ 출력 | `sizing/output/` | 내용 객체와 엑셀 렌더러를 나눈다 |

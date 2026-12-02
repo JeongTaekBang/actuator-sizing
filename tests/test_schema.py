@@ -6,21 +6,27 @@ import pytest
 from openpyxl import load_workbook
 
 from sizing.master.schema import (
-    CONFIGURATION, FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, PRICES, PROVIDERS, WORKBOOKS, Sheet,
+    CONFIGURATION, FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, PRICES, PROVIDERS, SIZING, WORKBOOKS, Sheet,
 )
 from tools import make_master_templates
 
 ALL_SHEETS = [s for book in WORKBOOKS for s in book.sheets]
-SST_CARDS = {"Actuator", "Gearbox", "Manual handwheel", "Options", "Combinations", "Exclusions"}
 
 
-def test_configuration_has_every_sst_card() -> None:
-    assert {s.card for s in CONFIGURATION.sheets} >= SST_CARDS
+def test_three_workbooks_by_object() -> None:
+    """사이징 원본은 두 물건(액추에이터 · 기어박스)과 참조 · 출처뿐이다. 옵션은 사이징 뒤 붙이는 구성(분칠) 원본에,
+    가격은 가격 원본에 둔다 (사용자 결정 2026-12-02). 조합(SST Combinations)은 계산한다 — 시트가 없다."""
+    assert [b.filename for b in WORKBOOKS] == ["sizing.xlsx", "configuration.xlsx", "prices.xlsx"]
+    assert all(b.layout == 2 for b in WORKBOOKS)
+    assert {s.card for s in SIZING.sheets} == {"Actuator", "Gearbox", "참조", "메타"}
+    assert {s.card for s in CONFIGURATION.sheets} == {"Options", "Exclusions"}
+    assert not any(s.name in ("Combinations", "Couplings", "ManualHandwheels", "PowerSupplies", "OptionAvailability")
+                   for s in ALL_SHEETS)
 
 
-def test_prices_live_apart_from_configuration() -> None:
+def test_prices_live_apart() -> None:
     assert all(s.card == "가격" for s in PRICES.sheets)
-    assert not any(c.use == "price" for s in CONFIGURATION.sheets for c in s.columns)
+    assert not any(c.use == "price" for b in (SIZING, CONFIGURATION) for s in b.sheets for c in s.columns)
 
 
 @pytest.mark.parametrize("sheet", ALL_SHEETS, ids=lambda s: s.name)

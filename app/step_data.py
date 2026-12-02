@@ -1,4 +1,6 @@
-"""0 데이터 — SST Data Admin처럼 원본 엑셀 두 개를 카드(시트)마다 보인다: ✓ · ⚠ 바뀜 · ✗ 오류, 변경 기록.
+"""0 데이터 — SST Data Admin처럼 원본 엑셀 세 개(사이징 · 구성 · 가격)를 시트마다 보인다: ✓ · ⚠ 바뀜 · ✗ 오류, 변경 기록.
+
+원본 구조가 바뀌었으면(v1 → v2) 옛 승인본을 새 구조로 옮겨 비교한 결과를 맨 위에 보인다 — 값 변경 0칸이면 구조만 바뀐 것이다.
 
 점검(sizing/master/checks.py): 끊긴 참조는 오류(불러오기를 막는다), 값 규칙 · 가격 참조는 경고, 빈 칸은 채울 곳별로 센다.
 """
@@ -25,9 +27,15 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
                     ui.icon(ICON[wb["state"]], color=COLOR[wb["state"]], size="md")
                     ui.label(f"{wb['workbook']} — {wb['title']}").classes("text-h6")
                 ui.label(wb["path"]).classes("text-caption text-grey-7")
+                if wb.get("layout_from"):
+                    moved = (f"구조 v{wb['layout_from']}→v{wb['layout']} · 값 변경 {wb['changed_cells']}칸"
+                             + (f" · 행 추가 · 삭제 {wb['changed_rows']}개" if wb["changed_rows"] else ""))
+                    ui.label(moved).classes("text-subtitle2 text-warning")
+                    ui.label("지난번 불러온 원본(v1)을 새 구조로 옮겨 지금 파일과 칸마다 비교했다. "
+                             "아래 변경 기록을 보고 [불러오기]를 한 번 누른다.").classes("text-caption")
                 if wb.get("accepted_at"):
                     ui.label(f"불러온 때 {wb['accepted_at']} · sha256 {wb.get('sha256', '')}").classes("text-caption")
-                elif wb["state"] != "✗":
+                elif wb["state"] != "✗" and not wb.get("layout_from"):
                     ui.label("아직 불러오지 않았다 — 내용을 보고 [불러오기]를 누른다").classes("text-caption text-warning")
                 for err in wb["errors"][:20]:
                     ui.label(err).classes("text-negative text-caption")
@@ -41,7 +49,7 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
                     rows = [{"card": s["card"], "sheet": s["name"], "rows": s["rows"], "state": STATE_KO[s["state"]],
                              "new": s["New"], "modified": s["Modified"], "deleted": s["Deleted"]} for s in wb["sheets"]]
                     cols = [{"name": k, "label": l, "field": k, "align": "left"} for k, l in
-                            (("card", "SST 카드"), ("sheet", "시트"), ("rows", "행"), ("state", "지난번과"), ("new", "New"),
+                            (("card", "묶음"), ("sheet", "시트"), ("rows", "행"), ("state", "지난번과"), ("new", "New"),
                              ("modified", "Modified"), ("deleted", "Deleted"))]
                     ui.table(columns=cols, rows=rows, row_key="sheet").props("dense flat").classes("w-full")
                     changes = [dict(c, sheet=s["name"]) for s in wb["sheets"] for c in s["changes"]]
@@ -76,7 +84,8 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
         ui.notify("불러왔다 — 다음 실행 때 원본이 같으면 자동으로 ✓", type="positive")
         reload()
 
-    ui.label("원본(source of truth)은 저장소 master 폴더의 엑셀 두 개다. 엑셀에서 고친 뒤 [다시 읽기] → 바뀐 칸을 보고 [불러오기].")\
+    ui.label("원본(source of truth)은 저장소 master 폴더의 엑셀 세 개다 — 사이징(액추에이터 · 기어박스) · 구성(옵션) · 가격. "
+             "엑셀에서 고친 뒤 [다시 읽기] → 바뀐 칸을 보고 [불러오기].")\
         .classes("text-body2 q-mb-sm")
     with ui.row():
         ui.button("다시 읽기", icon="refresh", on_click=reload).props("outline")

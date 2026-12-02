@@ -18,11 +18,12 @@ def test_six_steps_in_rqm_order() -> None:
 
 def test_master_needs_accept_once_then_auto_check() -> None:
     s = SizingSession()
-    assert [w["state"] for w in s.master_status()] == ["⚠", "⚠"], "처음에는 불러온 기록이 없다"
+    assert [w["workbook"] for w in s.master_status()] == ["sizing.xlsx", "configuration.xlsx", "prices.xlsx"]
+    assert [w["state"] for w in s.master_status()] == ["⚠", "⚠", "⚠"], "처음에는 불러온 기록이 없다"
     assert [st.enabled for st in s.steps()] == [True, False, False, False, False, False]
     s.accept_master()
     again = SizingSession()
-    assert [w["state"] for w in again.master_status()] == ["✓", "✓"]
+    assert [w["state"] for w in again.master_status()] == ["✓", "✓", "✓"]
     assert [st.enabled for st in again.steps()][:2] == [True, True]
 
 
