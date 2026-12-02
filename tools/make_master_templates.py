@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT))
 from sizing.master.schema import (  # noqa: E402
     FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, PROVIDERS, USE_LABELS, WORKBOOKS, Sheet, Workbook,
 )
-from sizing.master.writer import add_validations  # noqa: E402
+from sizing.master.writer import add_validations, excel_value  # noqa: E402
 
 CARD_COLORS = {
     "Actuator": "2D788C", "Gearbox": "6A5ACD", "Manual handwheel": "8B6914", "Options": "2E8B57",
@@ -75,13 +75,18 @@ def _sheet(ws, sheet: Sheet) -> None:
     ws.freeze_panes = ws.cell(row=FIRST_DATA_ROW, column=1)
 
 
-def build(book: Workbook, path: Path) -> None:
+def build(book: Workbook, path: Path, tables: dict[str, list[dict]] | None = None) -> None:
+    """정의대로 원본 파일을 만든다. tables를 주면 3행부터 값을 채운다(원본 구조 옮기기 — tools/migrate_master.py)."""
     wb = XlWorkbook()
     readme = wb.active
     readme.title = "README"
     _readme(readme, book)
     for sheet in book.sheets:
-        _sheet(wb.create_sheet(sheet.name), sheet)
+        ws = wb.create_sheet(sheet.name)
+        _sheet(ws, sheet)
+        for i, row in enumerate((tables or {}).get(sheet.name, [])):
+            for j, col in enumerate(sheet.columns, start=1):
+                ws.cell(row=FIRST_DATA_ROW + i, column=j, value=excel_value(row.get(col.key)))
     path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(path)
 

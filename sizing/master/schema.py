@@ -35,6 +35,22 @@ USE_LABELS = {
 }
 
 
+RefKind = Literal["part", "assoc", "lookup", "cite"]
+
+
+@dataclass(frozen=True)
+class Ref:
+    """관계 — 이 열의 값(목록이면 항목마다)이 다른 시트 열의 값 가운데 있어야 한다. targets 중 하나에만 있으면 된다.
+
+    kind: part(전체-부분) · assoc(짝) · lookup(기준표 찾기) · cite(출처 인용). 점검 수준은 `level_of`가 한 번에 정한다.
+    allow: 언제나 되는 값 (예: "*" = 모든 크기).
+    """
+
+    targets: tuple[str, ...]  # "Sheet.column"
+    kind: RefKind = "assoc"
+    allow: tuple[str, ...] = ()
+
+
 @dataclass(frozen=True)
 class Column:
     key: str
@@ -44,11 +60,38 @@ class Column:
     allowed: tuple[str, ...] = ()
     use: Use = "check"
     provider: str = ""
+    ref: Ref | None = None
+    applies_to: tuple[str, ...] = ()  # 시트의 종류 열(kind_column) 값 — 그 종류에만 있는 열. 다른 종류는 N/A
+    covers: tuple[str, ...] = ()      # 출처 열(*_source)이 덮는 열 — 그 열에 값이 있는데 출처가 비면 경고
 
     @property
     def header_label(self) -> str:
-        """엑셀 2행에 쓰는 설명 (단위를 붙인다)."""
-        return f"{self.label} ({self.unit})" if self.unit else self.label
+        """엑셀 2행에 쓰는 설명 (단위 · 가리키는 곳 · 해당 종류를 붙인다)."""
+        out = f"{self.label} ({self.unit})" if self.unit else self.label
+        if self.ref:
+            out += " → " + " · ".join(self.ref.targets)
+        if self.applies_to:
+            out += f" [{' · '.join(self.applies_to)}만]"
+        return out
+
+
+@dataclass(frozen=True)
+class Cover:
+    """거꾸로 덮기 — 다른 시트(source)의 행마다 이 시트에 같은 값(columns)의 행이 있어야 한다 (예: 속도마다 가격 행)."""
+
+    source: str
+    columns: tuple[str, ...]
+    what: str
+
+
+@dataclass(frozen=True)
+class RowRef:
+    """여러 열 관계 — 이 시트의 (columns) 값 묶음이 target 시트의 (target_columns) 값 묶음 가운데 있어야 한다."""
+
+    columns: tuple[str, ...]
+    target: str
+    target_columns: tuple[str, ...]
+    kind: RefKind = "assoc"
 
 
 @dataclass(frozen=True)
@@ -58,6 +101,9 @@ class Sheet:
     title: str
     key: tuple[str, ...]
     columns: tuple[Column, ...]
+    kind_column: str | None = None  # 종류 열 (예: Gearboxes.gear_type) — applies_to가 이 값을 본다
+    covers: tuple[Cover, ...] = ()
+    row_refs: tuple[RowRef, ...] = ()
 
     @property
     def keys(self) -> tuple[str, ...]:
@@ -76,6 +122,7 @@ class Workbook:
     filename: str
     title: str
     sheets: tuple[Sheet, ...]
+    layout: int = 1  # 원본 구조 판 (v1 = 시트 14개 한 파일, v2 = 사이징 · 구성 · 가격 세 파일)
 
     def sheet(self, name: str) -> Sheet:
         for s in self.sheets:
@@ -86,29 +133,31 @@ class Workbook:
 
 # ── 열 만들기 도우미 ──────────────────────────────────────────────
 
-def key(name: str, label: str, dtype: DType = "text", allowed: tuple[str, ...] = (), unit: str = "") -> Column:
-    return Column(name, label, dtype, unit, allowed, "key")
+def key(name: str, label: str, dtype: DType = "text", allowed: tuple[str, ...] = (), unit: str = "",
+        ref: Ref | None = None) -> Column:
+    return Column(name, label, dtype, unit, allowed, "key", ref=ref)
 
 
-def num(name: str, label: str, unit: str = "", use: Use = "check", provider: str = NOAH_TECH) -> Column:
-    return Column(name, label, "number", unit, (), use, provider)
+def num(name: str, label: str, unit: str = "", use: Use = "check", provider: str = NOAH_TECH,
+        applies_to: tuple[str, ...] = ()) -> Column:
+    return Column(name, label, "number", unit, (), use, provider, applies_to=applies_to)
 
 
-def text(name: str, label: str, use: Use = "check", provider: str = NOAH_TECH) -> Column:
-    return Column(name, label, "text", "", (), use, provider)
+def text(name: str, label: str, use: Use = "check", provider: str = NOAH_TECH, ref: Ref | None = None) -> Column:
+    return Column(name, label, "text", "", (), use, provider, ref=ref)
 
 
 def enum(name: str, label: str, allowed: tuple[str, ...], use: Use = "check", provider: str = NOAH_TECH) -> Column:
     return Column(name, label, "enum", "", allowed, use, provider)
 
 
-def listed(name: str, label: str, use: Use = "check", provider: str = NOAH_TECH) -> Column:
-    return Column(name, label + f" ('{LIST_SEP}'로 나눈다)", "list", "", (), use, provider)
+def listed(name: str, label: str, use: Use = "check", provider: str = NOAH_TECH, ref: Ref | None = None) -> Column:
+    return Column(name, label + f" ('{LIST_SEP}'로 나눈다)", "list", "", (), use, provider, ref=ref)
 
 
-def source(name: str = "source", what: str = "") -> Column:
+def source(name: str = "source", what: str = "", covers: tuple[str, ...] = ()) -> Column:
     label = "출처 (Sources id + 쪽)" + (f" — {what}" if what else "")
-    return Column(name, label, "text", "", (), "meta")
+    return Column(name, label, "text", "", (), "meta", covers=covers)
 
 
 def note() -> Column:
