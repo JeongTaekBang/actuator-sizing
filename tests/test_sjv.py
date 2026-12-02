@@ -15,19 +15,16 @@ NOAH 조건을 1단계 설정으로 옮긴 것:
 이 목록은 엔진 규칙이나 원본 값이 바뀌면 같이 바뀐다. 바뀌면 이유를 확인하고 이 시험과 docs/DESIGN.md를 같이 고친다.
 """
 
-import csv
-from pathlib import Path
-
 import pytest
 
 from sizing.domain.matching import Match, Matcher
-from sizing.domain.requirement import Requirement, ValveLine
+from sizing.domain.requirement import Requirement
 from sizing.domain.status import Status
 from sizing.service import SizingSession
+from tests import acceptance
 
-FIXTURE = Path(__file__).parent / "fixtures" / "sjv_worm.csv"
-ORIGINAL_MIN_PCT = (120 - 10) / 120 * 100   # "10~120"
-CHANGED_MIN_PCT = (120 - 40) / 120 * 100    # "40~120"
+ORIGINAL_MIN_PCT = acceptance.SJV_ORIGINAL_MIN_PCT   # "10~120"
+CHANGED_MIN_PCT = acceptance.SJV_CHANGED_MIN_PCT     # "40~120"
 
 MA01_SB35 = "MA01 0.75kW 19rpm / SBWG-35-1SM"
 EXPECTED_DIFF = {
@@ -42,12 +39,11 @@ EXPECTED_DIFF = {
 
 
 def _rows() -> list[dict]:
-    with open(FIXTURE, encoding="utf-8-sig") as f:
-        return list(csv.DictReader(f))
+    return acceptance.rows("sjv_worm")
 
 
 def _noah(r: dict) -> str:
-    return f"{r['noah_model']} {float(r['noah_kw']):g}kW {float(r['noah_rpm']):g}rpm / {r['noah_gearbox']}"
+    return acceptance.sjv_noah(r)
 
 
 @pytest.fixture(scope="module")
@@ -56,12 +52,7 @@ def session() -> SizingSession:
 
 
 def _req(s: SizingSession, r: dict, min_pct: float = ORIGINAL_MIN_PCT, duty: str = "Isolating") -> Requirement:
-    settings = s.settings.with_(turn_type="Part", duty=duty, voltage_v=440.0, phase="3", frequency_hz="60",
-                                gearbox_ranges=("SBWG",), stroke_time_tolerance_min_pct=min_pct,
-                                stroke_time_tolerance_max_pct=0.0, safety={})
-    line = ValveLine(line_id=r["tag"], valve_tag=r["tag"], seating_torque_nm=float(r["torque_nm"]), stroke_time_s=120.0,
-                     sf_torque_pct=0.0)
-    return Requirement(line, settings)
+    return Requirement(acceptance.sjv_line(r), acceptance.sjv_settings(s.settings, min_pct, duty))
 
 
 def _noah_match(s: SizingSession, r: dict, req: Requirement) -> Match:

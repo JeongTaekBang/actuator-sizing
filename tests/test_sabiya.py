@@ -14,18 +14,12 @@ NOAH 선정이 엔진의 1순위 가격 묶음 안에 있는 줄을 따로 센�
 이 숫자와 다른 줄 목록은 엔진 규칙이나 원본 값이 바뀌면 같이 바뀐다. 바뀌면 이유를 확인하고 이 시험과 docs/DESIGN.md를 같이 고친다.
 """
 
-import csv
-import re
-from pathlib import Path
-
 import pytest
 
 from sizing.domain.matching import Matcher
-from sizing.domain.requirement import Requirement, ValveLine
-from sizing.domain.units import KGF_N
+from sizing.domain.requirement import Requirement
 from sizing.service import SizingSession
-
-FIXTURE = Path(__file__).parent / "fixtures" / "sabiya_ma.csv"
+from tests import acceptance
 
 # NOAH와 다른 줄: (NOAH 선정, 엔진 1순위) — 같은 가격 안에서 속도만 다른 13줄은 빼고 적는다 (확인필요 — NOAH 기술에 물을 것)
 EXPECTED_DIFF = {
@@ -44,25 +38,15 @@ NOAH_FAILS = {"5": "Low thrust", "11": "Stroke time", "12": "Stroke time", "13":
 
 
 def _rows() -> list[dict]:
-    with open(FIXTURE, encoding="utf-8-sig") as f:
-        return list(csv.DictReader(f))
+    return acceptance.rows("sabiya_ma")
 
 
 def _noah(r: dict) -> str:
-    return f"{r['noah_model']} {float(r['noah_kw']):g}kW {float(r['noah_rpm']):g}rpm" + (f" / {r['noah_gearbox']}" if r["noah_gearbox"] else "")
+    return acceptance.sabiya_noah(r)
 
 
 def _req(s: SizingSession, r: dict, line_gearbox: bool = True) -> Requirement:
-    lo, hi = (float(x) for x in re.findall(r"[\d.]+", r["required_time"]))
-    settings = s.settings.with_(voltage_v=415.0, phase="3", frequency_hz="50", stroke_time_tolerance_min_pct=(hi - lo) / hi * 100,
-                                stroke_time_tolerance_max_pct=0.0, requires_gearbox="Any")
-    line = ValveLine(line_id=r["ser_no"], valve_tag=r["tag"], seating_torque_nm=float(r["torque_kgm"]) * KGF_N,
-                     seating_thrust_kn=float(r["thrust_kgf"]) * KGF_N / 1000, coupling_type="thrust",
-                     coupling_dimension_mm=float(r["stem_dia_mm"]),
-                     number_of_turns=float(r["lift_mm"]) / (float(r["pitch_mm"]) * float(r["start"])),
-                     stroke_time_s=hi, sf_torque_pct=50.0, sf_thrust_pct=50.0,
-                     requires_gearbox="Yes" if line_gearbox and r["noah_gearbox"] else None)
-    return Requirement(line, settings)
+    return acceptance.sabiya_requirement(s.settings, r, line_gearbox)
 
 
 @pytest.fixture(scope="module")

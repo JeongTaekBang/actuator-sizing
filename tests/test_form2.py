@@ -10,18 +10,12 @@ NOAH 조건을 1단계 설정으로 옮긴 것:
 이 숫자와 다른 줄 목록은 엔진 규칙이 바뀌면 같이 바뀐다. 바뀌면 이유를 확인하고 이 시험과 docs/DESIGN.md를 같이 고친다.
 """
 
-import csv
-from pathlib import Path
-
 import pytest
 
 from sizing.domain.matching import Matcher
-from sizing.domain.requirement import Requirement, ValveLine
-from sizing.domain.units import KGF_N
+from sizing.domain.requirement import Requirement
 from sizing.service import SizingSession
-from tools.extract_form2_fixture import parse_time
-
-FIXTURE = Path(__file__).parent / "fixtures" / "form2_ma.csv"
+from tests import acceptance
 
 # NOAH와 다른 줄과 이유 (확인필요 — NOAH 기술에 물을 것)
 EXPECTED_DIFF = {
@@ -31,27 +25,18 @@ EXPECTED_DIFF = {
 
 
 def _rows() -> list[dict]:
-    with open(FIXTURE, encoding="utf-8-sig") as f:
-        return list(csv.DictReader(f))
+    return acceptance.rows("form2_ma")
 
 
 @pytest.fixture(scope="module")
 def picks() -> dict[str, tuple[str, str]]:
     s = SizingSession()
-    settings = s.settings.with_(voltage_v=380.0, frequency_hz="60", stroke_time_tolerance_min_pct=100.0,
-                                stroke_time_tolerance_max_pct=-10.0)
+    settings = acceptance.form2_settings(s.settings)
     matcher = Matcher(s.catalog, s._price_of)
     out = {}
     for r in _rows():
-        _, hi = parse_time(r["required_time"])
-        line = ValveLine(line_id=r["ser_no"], seating_torque_nm=float(r["torque_kgm"]) * KGF_N,
-                         seating_thrust_kn=float(r["thrust_kgf"]) * KGF_N / 1000, coupling_type="thrust",
-                         coupling_dimension_mm=float(r["stem_dia_mm"]),
-                         number_of_turns=float(r["lift_mm"]) / (float(r["pitch_mm"]) * float(r["start"])),
-                         stroke_time_s=hi, sf_torque_pct=(1.5 / 0.9 - 1) * 100, sf_thrust_pct=50.0)
-        best = matcher.match(Requirement(line, settings)).best
-        noah = f"{r['noah_model']} {float(r['noah_kw']):g}kW {float(r['noah_rpm']):g}rpm"
-        out[r["ser_no"]] = (noah, best.label if best else "없음")
+        best = matcher.match(Requirement(acceptance.form2_line(r), settings)).best
+        out[r["ser_no"]] = (acceptance.form2_noah(r), best.label if best else "없음")
     return out
 
 

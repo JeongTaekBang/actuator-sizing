@@ -14,6 +14,11 @@ DOMAIN_FORBIDDEN = {"openpyxl", "pandas", "nicegui", "xlwings", "sqlite3", "stre
 APP_ALLOWED_LOCAL = ("app", "sizing.service")
 
 
+def _allowed(name: str, prefixes: tuple[str, ...]) -> bool:
+    """모듈 이름이 접두어와 같거나 그 아래다 (예: 'app' · 'app.shell' — 'application'은 아니다)."""
+    return any(name == p or name.startswith(p + ".") for p in prefixes)
+
+
 def _py_files(*dirs: str) -> list[Path]:
     return sorted(p for d in dirs for p in (ROOT / d).rglob("*.py"))
 
@@ -44,12 +49,32 @@ def test_app_calls_only_service(path: Path) -> None:
         top = name.split(".")[0]
         if top in sys.stdlib_module_names or top == "nicegui":
             continue
-        assert name.startswith(APP_ALLOWED_LOCAL), f"{path.name}: 화면은 sizing.service만 부른다 ({name})"
+        assert _allowed(name, APP_ALLOWED_LOCAL), f"{path.name}: 화면은 sizing.service만 부른다 ({name})"
 
 
 def test_kgf_constant_lives_in_units_only() -> None:
-    pattern = re.compile(r"(?<![\d.])9\.8(0665)?(?![\d])")
+    """9.8 · 9.80665 · 9.81 · 0.0098 같은 kgf 환산 상수는 units.py 한 곳에만 있다."""
+    pattern = re.compile(r"(?<![\d.])(9\.8\d*|0\.0098\d*)(?![\d])")
     allowed = ROOT / "sizing" / "domain" / "units.py"
     offenders = [p.relative_to(ROOT).as_posix() for p in _py_files("sizing", "app", "tools")
                  if p != allowed and pattern.search(p.read_text(encoding="utf-8"))]
     assert offenders == []
+
+
+@pytest.mark.parametrize("path", _py_files("sizing", "app") + [ROOT / "main.py"], ids=lambda p: p.relative_to(ROOT).as_posix())
+def test_no_relative_imports(path: Path) -> None:
+    """상대 import는 층 검사를 피해 간다 — 쓰지 않는다."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    assert not [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level > 0]
+
+
+def test_sizing_and_app_never_read_order_fixtures() -> None:
+    """실주문 · 실견적(양식-2 · SJV · SABIYA)은 인수 시험 자료다 — 엔진 · 화면은 시험 자료를 읽지 않는다 (CLAUDE.md)."""
+    offenders = [p.relative_to(ROOT).as_posix() for p in _py_files("sizing", "app")
+                 if re.search(r"fixtures|form2_ma|sjv_worm|sabiya_ma|tests\.acceptance", p.read_text(encoding="utf-8"))]
+    assert offenders == []
+
+
+def test_output_content_has_no_renderer() -> None:
+    """출력 층은 내용 객체(content)와 엑셀 렌더러(datasheet)를 나눈다 — content는 openpyxl을 모른다."""
+    assert not [n for n in _imports(ROOT / "sizing" / "output" / "content.py") if n.split(".")[0] == "openpyxl"]
