@@ -81,7 +81,7 @@ def test_e4_product_options_on_e1(e1: SizingSession) -> None:
     assert [(line.item, line.price_krw) for line in item.cost.lines] == [("MA02 2.2kW", 2397000), ("PCU", 200000)]
     prop = e1.proposal("1")
     assert (prop["total"], prop["multiplier"], prop["proposal"]) == (2597000, 1.25, 3246250)
-    assert any(p.startswith("PCU(비례제어)는 최대 토크의 50%로 선정한다") for p in item.problems)
+    assert any(p.startswith("PCU: 모듈레이팅 정격(최대 토크의 50%)으로 선정한다 — 270 < 501 N·m") for p in item.problems)
 
 
 # ── E2: SJV HV-10808 — 버터플라이 540 N·m, "10 ~ 120 s", 440 V 60 Hz, 기어 계열 SBWG, Torque X1 ──

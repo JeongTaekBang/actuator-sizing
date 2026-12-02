@@ -1,4 +1,4 @@
-"""1단계 기본 설정 화면의 고를 거리 · 폼 ↔ Settings 바꾸기 (화면은 묶기만 한다).
+"""Batch settings(기본 설정)의 고를 거리 · 폼 ↔ Settings 바꾸기 (화면은 묶기만 한다).
 
 AX2009 RQM General 탭(docs/rqm.md) + SST Inputs 패널(docs/sst.md). 폼은 화면 위젯이 그대로 묶는 평평한 dict다.
 """
@@ -13,7 +13,7 @@ from sizing.domain.requirement import SafetyFactor, Settings, Units
 
 TURNS = ("Part", "Multi", "Linear")
 DUTIES = ("Isolating", "Modulating")
-CARD_GROUPS = ("control", "signal", "fieldbus")  # 1단계 Control type 카드로 고르는 옵션 묶음
+CARD_GROUPS = ("control", "signal", "fieldbus")  # Control type 카드로 고르는 옵션 묶음
 HEADER_KEYS = ("quote_number", "revision", "customer", "description", "assignee")
 AUTO = "자동"
 
@@ -21,11 +21,11 @@ AUTO = "자동"
 def choices(catalog: Catalog | None, options: OptionCatalog | None, settings: Settings) -> dict[str, Any]:
     """고를 거리: 전압(고른 계열이 받는 것) · 옵션 카드 · 출력 플랜지 · 계열 · 기어 계열."""
     return {
-        "voltages": catalog.voltages(settings.actuator_ranges) if catalog else [],
+        "voltages": catalog.voltages(settings.actuator_ranges or catalog.default_ranges()) if catalog else [],
         "option_cards": {o.code: f"{o.code} — {o.name}" for o in options.options.values() if o.group in CARD_GROUPS}
         if options else {},
         "flanges": [""] + catalog.output_flanges() if catalog else [""],
-        "ranges": list(catalog.ranges) if catalog else ["MA"],
+        "ranges": list(catalog.ranges) if catalog else [],
         "gearbox_ranges": sorted({g.series for g in catalog.gearboxes.values() if g.series}) if catalog else [],
     }
 

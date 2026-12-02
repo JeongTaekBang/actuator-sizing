@@ -2,7 +2,10 @@
 
 > **다시 짓기 진행 중 (2026-12-02, 사용자 승인)** — 원본을 상속 구조(계열 → 크기 → 모델) + 시험으로 검증한 예제 몇 줄로 다시 짓고,
 > 엔진이 제품 사실을 데이터에서 읽게 하고, 화면을 SST 배치 격자로 바꾼다. 옛 상태는 태그 `v2.6`.
-> **P1b까지 반영:**
+> **P2까지 반영:**
+> - 엔진이 제품 사실을 데이터에서 읽는다(P2): 모듈레이팅 비율 · stall 배수 · max starts/h · 기어 방폭 · 계열 외부 이름 ·
+>   기본 선택 계열 · Item name 제어 표기(옵션 item_name_token, 계열 default_control) · 모듈레이팅 정격 점검(옵션 modulating_rating).
+>   빈 칸 경고의 꼬리표는 그 물건의 제조사다. 값이 온 곳은 "계열 MA — 출처"처럼 보인다. 가상 제조사로 도는 일반성 시험이 있다.
 > - 옮겨 적기 도구 · `master/sources/` · `migrations/` · `docs/requests/` · 실주문 대량 인수 시험을 지웠다(P1a).
 > - 원본 v3(P1b): sizing.xlsx = ActuatorRanges → ActuatorSizes → Actuators(모델) + ActuatorSpeeds, GearboxRanges →
 >   WormGearboxes · BevelGearboxes, Flanges, Overrides. 출처는 행마다 source 한 칸, Sources · Conflicts는 없다.

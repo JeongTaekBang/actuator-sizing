@@ -90,7 +90,7 @@ def match_row(m: Match) -> dict[str, Any]:
     v = m.values
     return {
         "rank": m.rank, "warn": "⚠" if m.warnings else "", "status": str(m.status),
-        "range": "Noah " + m.speed.size[:2] + (" / " + (m.gearbox.series or "") if m.gearbox else ""),
+        "range": (m.model.range_name or "") + (" / " + (m.gearbox.series or "") if m.gearbox else ""),
         "matching_result": m.label, "torque": _shown(v.get("CbRatedTorque")),
         "pct_seating": round(v["RatedTorqueSafetyFactorResult"]) if v.get("RatedTorqueSafetyFactorResult") else None,
         "thrust": v.get("CbRatedThrust") if isinstance(v.get("CbRatedThrust"), (int, float)) else None,

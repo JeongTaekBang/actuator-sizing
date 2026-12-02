@@ -20,7 +20,7 @@ from sizing.domain.evaluation import Check, CheckName, Evaluation, Performance, 
 from sizing.domain.requirement import Requirement
 from sizing.domain.status import Status
 
-MAST_STALL_FACTORS = (1.5, 2.0)  # ISG p.56–57: MAST와 비교하는 stall 배수 — IQ·CKc 1.5, 비지능형 2. MA는 미확인
+ISG_STALL_BAND = (1.5, 2.0)  # ISG p.56–57: MAST와 비교하는 stall 배수 — IQ·CKc 1.5, 비지능형 2. 계열 값(stall_factor)이 비면 이 띠로 본다
 
 
 
@@ -121,7 +121,7 @@ class ActuatorTorque(Rule):
         sp, base = ctx.combo.speed, ctx.combo.base
         motor_t = sp.torque
         if motor_t is None:
-            ctx.check(self.name, Status.NOT_EVALUABLE, f"{sp.label} 최대 토크가 비었다 (NOAH 기술)", sp.source)
+            ctx.check(self.name, Status.NOT_EVALUABLE, f"{sp.label} 최대 토크가 비었다 ({ctx.combo.model.who})", sp.source)
             ctx.stopped = True
             return
         base_t = base.torque_limit
@@ -130,7 +130,8 @@ class ActuatorTorque(Rule):
                     f"모터 최대 {fmt(motor_t)}" + (f", {base.name} 최대 {fmt(base_t)} 중 작은 값" if base_t is not None else ""),
                     f"{fmt(act_t)} N·m", sp.source)
         if base_t is None:
-            ctx.check(self.name, Status.CHECK, f"{base.name} 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH 기술)", base.source)
+            ctx.check(self.name, Status.CHECK, f"{base.name} 최대 토크 미확인 — 모터 최대 토크로 봤다 ({ctx.combo.model.who})",
+                      base.source)
         ctx.actuator_torque, ctx.motor_torque = act_t, motor_t
 
 
@@ -143,9 +144,9 @@ class GearData(Rule):
 
     def apply(self, ctx: Evaluating) -> None:
         g = ctx.combo.gearbox
-        missing = [n for n, x in (("MA", g.ma), ("최대 출력", g.output_limit), g.turn_basis()) if x is None]
+        missing = [n for n, x in (("기계적 이득(MA)", g.ma), ("최대 출력", g.output_limit), g.turn_basis()) if x is None]
         if missing:
-            ctx.check(self.name, Status.NOT_EVALUABLE, f"{g.name} {', '.join(missing)}가 비었다 (삼보)", g.source)
+            ctx.check(self.name, Status.NOT_EVALUABLE, f"{g.name} {', '.join(missing)}가 비었다 ({g.who})", g.source)
             ctx.stopped = True
             return
         ctx.explain("밸브 쪽 정격 (CbRatedTorque)",
@@ -201,7 +202,7 @@ class GearboxInput(Rule):
         g, need = ctx.combo.gearbox, ctx.req.required_seating_torque_nm
         g_in, ma = g.input_limit, g.ma
         if g_in is None:
-            ctx.check(self.name, Status.CHECK, f"{g.name} 최대 입력 토크 미확인 (삼보)", g.source)
+            ctx.check(self.name, Status.CHECK, f"{g.name} 최대 입력 토크 미확인 ({g.who})", g.source)
             return
         if need is not None:
             need_in = need / ma
@@ -215,13 +216,14 @@ class GearboxInput(Rule):
 
 
 class ModulatingTorque(Rule):
-    """모듈레이팅 정격 ≥ 모듈레이팅 요구 (MA 카탈로그 2025 p.4 각주: 비례제어는 최대 토크의 50% 미만으로 선정).
+    """모듈레이팅 정격 ≥ 모듈레이팅 요구. 모듈레이팅 정격 = 최대 토크 × 계열의 모듈레이팅 비율(계열 값, 예: MA 50 % —
+    MA 카탈로그 2025 p.4 각주). 비율이 비면 기본값을 지어내지 않고 ⚠다.
     모듈레이팅 요구는 줄 값(0도 실제 0), 비면 시팅 요구다. % of Modulating의 분모는 SF를 넣기 전 밸브 값이다."""
 
     name = CheckName.LOW_TORQUE
 
     def apply(self, ctx: Evaluating) -> None:
-        req = ctx.req
+        req, model = ctx.req, ctx.combo.model
         mod_rated = ctx.combo.modulating_torque(ctx.actuator_torque)
         ctx.perf["rated_modulating_torque"] = mod_rated
         if not req.modulating_duty:
@@ -230,14 +232,19 @@ class ModulatingTorque(Rule):
         mod_need = req.required_seating_torque_nm if mod is None else mod
         if mod_need is None:
             return
+        source = model.spec.source("modulating_torque_pct")
+        if mod_rated is None:
+            ctx.check(self.name, Status.CHECK, f"{model.range_name} 모듈레이팅 정격 비율 미확인 ({model.who})", source)
+            return
         expr, digits = ctx.combo.modulating_expr(ctx.actuator_torque)
         rated = f"{mod_rated:.{digits}f}"
-        ctx.explain("모듈레이팅 정격", expr, f"{rated} N·m", "MA-KR-2025 p.4")
+        ctx.explain("모듈레이팅 정격", expr, f"{rated} N·m", source)
         line = req.line
         ctx.perf["modulating_pct"] = _pct(mod_rated, line.seating_torque_nm if line.modulating_torque_nm is None
                                           else line.modulating_torque_nm)
         status = Status.OK if mod_rated >= mod_need else Status.FAIL
-        ctx.check(self.name, status, f"모듈레이팅 {rated} {'≥' if status is Status.OK else '<'} {mod_need:.1f} N·m", "MA-KR-2025 p.4")
+        sign = "≥" if status is Status.OK else "<"
+        ctx.check(self.name, status, f"모듈레이팅 {rated} {sign} {mod_need:.1f} N·m", source)
 
 
 # ── 추력 · 시간 · 치수 · 플랜지 ─────────────────────────────────
@@ -324,7 +331,7 @@ class Pairing(Rule):
         sp, g = ctx.combo.speed, ctx.combo.gearbox
         mate = ctx.combo.model.mates(g)
         if mate == MATE_UNKNOWN:
-            ctx.check(self.name, Status.CHECK, f"{sp.size} + {g.name} 입력 플랜지·축이 맞는지 미확인 (삼보)")
+            ctx.check(self.name, Status.CHECK, f"{sp.size} + {g.name} 입력 플랜지·축이 맞는지 미확인 ({g.who})")
         elif mate == MATE_NO:
             ctx.check(self.name, Status.FAIL, f"{sp.size} + {g.name}은 붙일 수 없다 — 입력 플랜지·축이 key 베이스와 다르다",
                       g.source)
@@ -343,7 +350,7 @@ class BaseDimension(Rule):
         base = ctx.combo.base
         mx, mn = base.dim_max, base.dim_min
         if mx is None:
-            ctx.check(self.name, Status.CHECK, f"{base.name} 최대 치수 미확인 (NOAH 기술)")
+            ctx.check(self.name, Status.CHECK, f"{base.name} 최대 치수 미확인 ({ctx.combo.model.who})")
             return
         ok = dim <= mx and (mn is None or dim >= mn)
         status = Status.OK if ok else (Status.CHECK if ctx.req.settings.match_torque_only else Status.FAIL)
@@ -365,7 +372,7 @@ class StemDimension(Rule):
         limit, what, _coupling = g.stem_limit(ctx.req.coupling_type)
         limit = num(limit)
         if limit is None:
-            ctx.check(self.name, Status.CHECK, f"{g.name} {what} 미확인 (삼보)")
+            ctx.check(self.name, Status.CHECK, f"{g.name} {what} 미확인 ({g.who})")
             return
         ok = dim <= limit
         status = Status.OK if ok else (Status.CHECK if ctx.req.settings.match_torque_only else Status.FAIL)
@@ -393,11 +400,11 @@ class OutputFlange(Rule):
             ctx.check(self.name, Status.FAIL, f"{want} ≠ {', '.join(offered) or '미확인'}")
 
 
-# ── 전원 · 외함 · starts · MAST · 출처 충돌 ─────────────────────
+# ── 전원 · 외함 · starts · MAST ───────────────────────────────
 
 class PowerSupply(Rule):
-    """전원 (SST PowerSupplyName 380-3-60): 모델의 표준 · 옵션 전압 · 상 · 주파수 (MA 카탈로그 2025 p.4).
-    옵션 전압이면 모델은 받는다 — 붙일 옵션(구성 원본 OptionRules supply=option, 예: HV600)은 구성 단계가 붙인다."""
+    """전원 (SST PowerSupplyName 380-3-60): 모델이 계열에서 물려받은 표준 · 옵션 전압 · 상 · 주파수.
+    옵션 전압이면 모델은 받는다 — 붙일 옵션(OptionRules supply=option, 예: HV600)은 Product options가 붙인다."""
 
     name = CheckName.POWER_SUPPLY
 
@@ -413,16 +420,16 @@ class PowerSupply(Rule):
         if avail == "N":
             ctx.check(self.name, Status.FAIL, f"{name}은 {model.range} 전원 사양에 없다")
         elif avail is None:
-            ctx.check(self.name, Status.CHECK, f"{name} 가능 여부 미확인 (NOAH 기술)", supply.source)
+            ctx.check(self.name, Status.CHECK, f"{name} 가능 여부 미확인 ({model.who})", supply.source)
         elif avail == "옵션":
-            ctx.check(self.name, Status.OK, f"{name} 옵션 전압 — 구성 단계에서 옵션을 붙인다", supply.source)
+            ctx.check(self.name, Status.OK, f"{name} 옵션 전압 — Product options에서 옵션을 붙인다", supply.source)
         else:
             ctx.check(self.name, Status.OK, f"{name} {avail}", supply.source)
 
 
 class Enclosure(Rule):
-    """외함: 방폭 요구면 모델이 방폭(Ex d)으로 나와야 한다 — 사이징 원본 Actuators.exp (GECK-A p.6). 방폭 옵션(EXP)은
-    구성 단계가 붙인다. 기어의 방폭 여부는 삼보 확인 전까지 ⚠."""
+    """외함: 방폭 요구면 모델이 방폭(Ex d)으로 나와야 한다 — 계열 값 exp를 물려받는다. 기어는 기어 계열 값 exp.
+    비면 ⚠(미확인). 방폭 옵션(EXP)은 Product options가 붙인다."""
 
     name = CheckName.ENCLOSURE
 
@@ -434,12 +441,15 @@ class Enclosure(Rule):
         exp = model.exp if known(model.exp) else None
         ctx.check(self.name, {"Y": Status.OK, "N": Status.FAIL}.get(exp, Status.CHECK),
                   f"방폭(Ex d) {exp or '미확인'} ({model.size})", model.exp_source)
-        if ctx.combo.gearbox is not None:
-            ctx.check(self.name, Status.CHECK, f"{ctx.combo.gearbox.name} 방폭 여부 미확인 (삼보)")
+        g = ctx.combo.gearbox
+        if g is not None:
+            g_exp = g.exp if known(g.exp) else None
+            ctx.check(self.name, {"Y": Status.OK, "N": Status.FAIL}.get(g_exp, Status.CHECK),
+                      f"방폭 {g_exp or '미확인'} ({g.name})" + ("" if g_exp else f" — {g.who}"), g.spec.source("exp"))
 
 
 class Starts(Rule):
-    """Starts: 요구 시동 횟수 — MA 최대 starts/hour가 원본에 없어(NOAH 기술) 지금은 ⚠."""
+    """Starts: 요구 시동 횟수 ≤ 계열(또는 Overrides)의 최대 starts/h (ISG p.15–17). 비면 ⚠(미확인)."""
 
     name = CheckName.STARTS
 
@@ -447,13 +457,21 @@ class Starts(Rule):
         return bool(ctx.req.settings.min_starts_per_hour)
 
     def apply(self, ctx: Evaluating) -> None:
-        ctx.check(self.name, Status.CHECK,
-                  f"요구 {fmt(ctx.req.settings.min_starts_per_hour)}회/h — MA 최대 starts/hour 미확인 (NOAH 기술)")
+        need, model = ctx.req.settings.min_starts_per_hour, ctx.combo.model
+        have = num(model.max_starts_per_hour)
+        source = model.spec.source("max_starts_per_hour")
+        if have is None:
+            ctx.check(self.name, Status.CHECK, f"요구 {fmt(need)}회/h — {model.range_name} 최대 starts/h 미확인 ({model.who})", source)
+        elif have >= need:
+            ctx.check(self.name, Status.OK, f"{fmt(have)} ≥ {fmt(need)}회/h", source)
+        else:
+            ctx.check(self.name, Status.FAIL, f"{fmt(have)} < {fmt(need)}회/h", source)
 
 
 class Mast(Rule):
-    """MAST (ISG p.56–57): multi-turn은 오작동 때 정격의 140% 이상에서 stall할 수 있어 MAST와는 stall을 비교한다
-    (IQ·CKc 1.5배, 비지능형 2배). MA의 배수는 확인하지 못했다 → 2배로도 MAST 안이면 ✅, 아니면 ⚠ 확인필요.
+    """MAST (ISG p.56–57): multi-turn은 오작동 때 정격의 140% 이상에서 stall할 수 있어 MAST와는 stall을 비교한다.
+    stall 배수는 계열 값(stall_factor)이다. 비면 ISG의 띠(IQ·CKc 1.5배, 비지능형 2배)로 보고, 2배로도 MAST 안이면 ✅,
+    아니면 ⚠ 확인필요. 배수를 알면 그 배수로 보고, 넘으면 ⚠(토크 스위치 설정 · 밸브메이커 확인).
 
     stall = 모터 최대 토크(× 기어 MA). 베이스 · 기어 출력 한도는 stall을 막지 못하므로 깎지 않는다.
     MAST 추력은 stall 토크가 낼 추력(밸브 추력 × stall ÷ 밸브 토크)과 비교한다."""
@@ -465,13 +483,18 @@ class Mast(Rule):
         return line.mast_torque_nm is not None or line.mast_thrust_kn is not None
 
     def apply(self, ctx: Evaluating) -> None:
-        line = ctx.req.line
+        line, model = ctx.req.line, ctx.combo.model
         motor_t, ma = ctx.combo.speed.torque, ctx.combo.stall_ma
         if motor_t is None or ma is None:
             return
-        lo, hi = (motor_t * ma * f for f in MAST_STALL_FACTORS)
+        factor = num(model.stall_factor)
+        band = (factor, factor) if factor is not None else ISG_STALL_BAND
+        lo, hi = (motor_t * ma * f for f in band)
         gear = f" × MA {fmt(ma)}" if ctx.combo.gearbox else ""
-        ctx.explain("Stall (MAST 비교)", f"모터 최대 {fmt(motor_t)}{gear} × 1.5–2", f"{lo:.0f}–{hi:.0f} N·m", "ISG-2026 p.56–57")
+        times = fmt(factor) if factor is not None else "1.5–2"
+        source = model.spec.source("stall_factor") if factor is not None else "ISG-2026 p.56–57"
+        ctx.explain("Stall (MAST 비교)", f"모터 최대 {fmt(motor_t)}{gear} × {times}",
+                    f"{lo:.0f} N·m" if lo == hi else f"{lo:.0f}–{hi:.0f} N·m", source)
         checks = []
         if line.mast_torque_nm is not None:
             checks.append(("N·m", lo, hi, line.mast_torque_nm))
@@ -480,11 +503,14 @@ class Mast(Rule):
             checks.append(("kN", lo * per_nm, hi * per_nm, line.mast_thrust_kn))
         for unit, s_lo, s_hi, mast in checks:
             if s_hi <= mast:
-                ctx.check(self.name, Status.OK, f"stall 최대 {s_hi:.1f} ≤ MAST {fmt(mast)} {unit}", "ISG-2026 p.56–57")
+                ctx.check(self.name, Status.OK, f"stall 최대 {s_hi:.1f} ≤ MAST {fmt(mast)} {unit}", source)
+            elif factor is None:
+                ctx.check(self.name, Status.CHECK,
+                          f"stall {s_lo:.1f}–{s_hi:.1f} {unit} (1.5–2배, {model.range_name} 배수 미확인) > MAST {fmt(mast)} {unit} — "
+                          "토크 스위치 설정과 밸브메이커 확인 (확인필요)", source)
             else:
                 ctx.check(self.name, Status.CHECK,
-                          f"stall {s_lo:.1f}–{s_hi:.1f} {unit} (1.5–2배, MA 배수 미확인) > MAST {fmt(mast)} {unit} — "
-                          "토크 스위치 설정과 밸브메이커 확인 (확인필요)", "ISG-2026 p.56–57")
+                          f"stall {s_hi:.1f} {unit} > MAST {fmt(mast)} {unit} — 토크 스위치 설정과 밸브메이커 확인", source)
 
 
 class RankPrice(Step):

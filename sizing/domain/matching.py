@@ -1,12 +1,13 @@
 """조합 거르기와 순위 — SST Matching (docs/sst.md)과 AX2009 RQM Warnings (docs/rqm.md).
 
 - 후보 = 조합(SST Combination, combination.py). 두 가지다.
-  - `DirectDrive`: Multi-turn 밸브에 MA·MS 모델을 바로 단다 (thrust 또는 non-thrust 베이스)
-  - `GearedDrive`: MA·MS 모델 + 삼보 기어 — 베벨은 Multi-turn 밸브(ISG p.81, p.84–85, 추력과 스템은 기어가 받는다),
-    웜은 Part-turn 밸브(ISG p.80–81). 기어 조합에서 액추에이터는 non-thrust 베이스로 기어 입력축을 돌린다(MA 카탈로그 2025 p.9).
+  - `DirectDrive`: Multi-turn 밸브에 액추에이터 모델을 바로 단다 (thrust 또는 non-thrust 베이스)
+  - `GearedDrive`: 액추에이터 모델 + 기어 — 베벨은 Multi-turn 밸브(ISG p.81, p.84–85, 추력과 스템은 기어가 받는다),
+    웜은 Part-turn 밸브(ISG p.80–81). 기어 조합에서 액추에이터는 non-thrust 베이스로 기어 입력축을 돌린다.
+- 계열: 줄의 Actuator ranges, 비우면 원본의 기본 선택 계열(Catalog.default_ranges). 엔진은 계열 이름을 모른다.
 - 평가 = 규칙(rules.py)을 차례로 돌려 판정 · 계산 근거 · 성능 값을 낸 바뀌지 않는 결과(evaluation.py).
 - 순위 = ranking.py (SST: 순위 가격 오름차순, 같으면 동순위 "=n"; Requires gearbox가 Any면 통과한 직결 묶음이 먼저).
-- Requires gearbox(SST `a_requires_gearbox`, 줄 값 또는 1단계 값): Yes = 기어 조합만, No = 직결만, Any = 둘 다 평가한다.
+- Requires gearbox(SST `a_requires_gearbox`, 줄 값 또는 Batch settings 값): Yes = 기어 조합만, No = 직결만, Any = 둘 다 평가한다.
 - 조합 값은 SST `Cb*` 이름으로 계산한다. 표에 저장하지 않는다(CLAUDE.md).
 """
 
@@ -35,10 +36,14 @@ class Matcher:
         self._steps = {kind: tuple((s, s.conditional) for s in steps if kind in s.kinds) for kind in ("direct", "geared")}
 
     # ── 후보 ──
+    def ranges(self, req: Requirement) -> tuple[str, ...]:
+        """고른 계열 — 비우면 원본의 기본 선택 계열."""
+        return tuple(req.settings.actuator_ranges) or self.catalog.default_ranges()
+
     def _models(self, req: Requirement) -> list[tuple[ActuatorModel, str]]:
-        """고른 계열의 모델과 결과 이름에 붙일 플랜지 (같은 크기에 모델이 둘 이상일 때만 — MA04 F25 · F30)."""
+        """고른 계열의 모델과 결과 이름에 붙일 플랜지 (같은 크기에 모델이 둘 이상일 때만 — 예: 플랜지가 둘인 크기)."""
         return [(m, m.flange if len(self.catalog.models_of(m.size)) > 1 else "")
-                for m in self.catalog.models_in(req.settings.actuator_ranges)]
+                for m in self.catalog.models_in(self.ranges(req))]
 
     def candidates(self, req: Requirement) -> tuple[list[Combination], Counter]:
         s = req.settings
@@ -81,19 +86,19 @@ class Matcher:
     def input_issues(self, req: Requirement) -> list[str]:
         out = []
         s = req.settings
-        for r in s.actuator_ranges:
+        for r in self.ranges(req):
             if not any(self.catalog.speeds_for(m.size, s.phase, s.frequency_hz) for m in self.catalog.models_in([r])):
                 rng = self.catalog.ranges.get(r)
                 why = f" ({rng.description})" if rng and rng.description else ""
-                out.append(f"{r}: 구성 모델에 {s.phase}상 {s.frequency_hz} Hz 크기 · 속도 값이 없어 이 계열은 후보가 없다{why}")
+                out.append(f"{r}: 원본에 {s.phase}상 {s.frequency_hz} Hz 크기 · 속도 값이 없어 이 계열은 후보가 없다{why}")
         if req.line.seating_torque_nm is None:
             out.append("Valve required torque가 없다")
         if req.required_turn_type == "Multi" and req.line.number_of_turns is None:
             out.append("Turns가 없다 — 작동시간을 계산할 수 없다")
         if req.required_turn_type == "Part" and req.requires_gearbox == "No":
-            out.append("Part-turn 밸브에 MA·MS를 쓰려면 기어박스가 필요하다 — Requires gearbox가 No다")
+            out.append("Part-turn 밸브는 기어박스가 필요하다 — Requires gearbox가 No다")
         if req.required_turn_type == "Linear":
-            out.append("Linear는 이 도구의 범위 밖이다 (MA Linear kit은 나중)")
+            out.append("Linear는 이 도구의 범위 밖이다")
         return out
 
     def evaluate(self, combo: Combination, req: Requirement) -> Evaluation:

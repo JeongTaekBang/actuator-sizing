@@ -1,7 +1,7 @@
 """조합 (SST Combination) — 액추에이터 모델 · 속도 [+ 삼보 기어박스]가 밸브 쪽에서 내는 값.
 
-- `DirectDrive`: Multi-turn 밸브에 MA·MS 모델을 바로 단다 — 요구 커플링 형식의 베이스(thrust · non-thrust)로.
-- `GearedDrive`: MA·MS 모델 + 삼보 기어. 액추에이터는 non-thrust(key) 베이스로 기어 입력축을 돌린다(MA 카탈로그 2025 p.9).
+- `DirectDrive`: Multi-turn 밸브에 액추에이터 모델을 바로 단다 — 요구 커플링 형식의 베이스(thrust · non-thrust)로.
+- `GearedDrive`: 액추에이터 모델 + 기어. 액추에이터는 non-thrust(key) 베이스로 기어 입력축을 돌린다(ISG p.80–81).
   기어 종류(웜 part-turn · 베벨 multi-turn)의 차이는 기어박스 하위 클래스(catalog.py)가 안다.
 - 조합은 계산만 한다: 밸브 쪽 정격 · 깎지 않은 정격 · 모듈레이팅 정격 · stall 배수 · 입력 회전수 · 추력 · 스템 한도 ·
   플랜지 · 무게 · 미리 거르기 · 조합에서 바로 나오는 성능 값. 판정과 계산 근거 줄은 규칙(rules.py)이 이 값으로 낸다.
@@ -15,8 +15,6 @@ from typing import Any, ClassVar
 
 from sizing.domain.catalog import MATE_NO, ActuatorModel, Base, Gearbox, Speed, fmt, num, shown
 from sizing.domain.requirement import Requirement
-
-MODULATING_TORQUE_FACTOR = 0.5  # MA 카탈로그 2025 p.4 각주: 비례제어 모델은 최대 토크의 50% 미만으로 선정
 
 
 @dataclass(frozen=True)
@@ -46,9 +44,10 @@ class Combination(ABC):
     def rated_torque(self, actuator_torque: float) -> float:
         """밸브 쪽 정격 (CbRatedTorque) — 액추에이터 토크(베이스 한도로 깎은 값 또는 모터 최대)에서."""
 
-    def modulating_torque(self, actuator_torque: float) -> float:
-        """모듈레이팅 정격 — 액추에이터 토크의 50% (MA 카탈로그 2025 p.4 각주)."""
-        return actuator_torque * MODULATING_TORQUE_FACTOR
+    def modulating_torque(self, actuator_torque: float) -> float | None:
+        """모듈레이팅 정격 — 액추에이터 토크 × 계열의 모듈레이팅 비율(예: MA 50 %). 비율이 비면 None(미확인)."""
+        f = self.model.modulating_factor
+        return None if f is None else actuator_torque * f
 
     @property
     @abstractmethod
@@ -149,10 +148,10 @@ class DirectDrive(Combination):
         return self.speed.rpm
 
     def modulating_expr(self, actuator_torque: float) -> tuple[str, int]:
-        return f"{fmt(actuator_torque)} × 50%", 1
+        return f"{fmt(actuator_torque)} × {fmt(self.model.modulating_torque_pct)}%", 1
 
     def thrust_support(self) -> tuple[str, str, str | None]:
-        return "베이스", f"{self.speed.size} 베이스 최대 추력이 비었다 (NOAH 기술)", self.base.source
+        return "베이스", f"{self.speed.size} 베이스 최대 추력이 비었다 ({self.model.who})", self.base.source
 
     @property
     def flange_owner(self) -> str:
@@ -185,9 +184,10 @@ class GearedDrive(Combination):
     def rated_torque(self, actuator_torque: float) -> float:
         return min(self.usable_input(actuator_torque) * self.gearbox.ma, self.gearbox.output_limit)
 
-    def modulating_torque(self, actuator_torque: float) -> float:
-        """액추에이터 토크의 50%를 기어로 올린다 (MA 카탈로그 2025 p.4 각주)."""
-        return self.rated_torque(actuator_torque * MODULATING_TORQUE_FACTOR)
+    def modulating_torque(self, actuator_torque: float) -> float | None:
+        """액추에이터 모듈레이팅 정격(토크 × 계열 비율)을 기어로 올린다. 비율이 비면 None."""
+        f = self.model.modulating_factor
+        return None if f is None else self.rated_torque(actuator_torque * f)
 
     @property
     def stall_ma(self) -> float | None:
@@ -224,11 +224,11 @@ class GearedDrive(Combination):
 
     def modulating_expr(self, actuator_torque: float) -> tuple[str, int]:
         g = self.gearbox
-        return f"min({fmt(actuator_torque)} × 50% × MA {fmt(g.ma)}, {fmt(g.output_limit)})", 0
+        return f"min({fmt(actuator_torque)} × {fmt(self.model.modulating_torque_pct)}% × MA {fmt(g.ma)}, {fmt(g.output_limit)})", 0
 
     def thrust_support(self) -> tuple[str, str, str | None]:
         g = self.gearbox
-        return g.name, f"{g.name} 최대 추력이 비었다 (삼보)", g.source
+        return g.name, f"{g.name} 최대 추력이 비었다 ({g.who})", g.source
 
     @property
     def flange_owner(self) -> str:
@@ -271,4 +271,4 @@ class GearedDrive(Combination):
         return None
 
 
-__all__ = ["Combination", "DirectDrive", "GearedDrive", "MODULATING_TORQUE_FACTOR"]
+__all__ = ["Combination", "DirectDrive", "GearedDrive"]

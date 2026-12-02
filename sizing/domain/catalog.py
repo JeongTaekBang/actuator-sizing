@@ -65,9 +65,14 @@ def items(v: Any) -> tuple:
 
 # ── 상속 ─────────────────────────────────────────────────────────
 
+LEVELS = {"ActuatorRanges": "계열", "ActuatorSizes": "크기", "Actuators": "모델", "GearboxRanges": "기어 계열",
+          "WormGearboxes": "웜기어", "BevelGearboxes": "베벨기어"}
+
+
 @dataclass(frozen=True)
 class Origin:
-    """값이 온 곳 — 원본 시트 · 행 키 · 출처. override = Overrides 행이 덮은 값."""
+    """값이 온 곳 — 원본 시트 · 행 키 · 출처. override = Overrides 행이 덮은 값. 계산 근거 · 판정 출처에 그대로 보인다
+    (예: "계열 MA — MA 카탈로그 2025 p.4", "크기 MA02 (Overrides) — NOAH 회신")."""
 
     sheet: str
     key: str
@@ -75,7 +80,7 @@ class Origin:
     override: bool = False
 
     def __str__(self) -> str:
-        where = f"{self.key} (Overrides)" if self.override else self.key
+        where = f"{LEVELS.get(self.sheet, self.sheet)} {self.key}" + (" (Overrides)" if self.override else "")
         return f"{where} — {self.source}" if self.source else where
 
 
@@ -289,6 +294,17 @@ class ActuatorModel:
     def maker(self) -> Any:
         return self.actuator_range.maker if self.actuator_range else None
 
+    @property
+    def who(self) -> str:
+        """빈 칸을 채울 곳 — 판정 문구의 꼬리표 (계열의 제조사)."""
+        return str(self.maker) if known(self.maker) else "제조사"
+
+    @property
+    def modulating_factor(self) -> float | None:
+        """모듈레이팅 정격 = 최대 토크 × 이 비율 (계열 값 modulating_torque_pct). 비면 None — 기본값을 지어내지 않는다."""
+        pct = num(self.spec["modulating_torque_pct"])
+        return None if pct is None else pct / 100
+
     @cached_property
     def supply(self) -> SupplyRange:
         s = self.spec
@@ -422,6 +438,11 @@ class Gearbox(ABC):
     @property
     def maker(self) -> Any:
         return self.gearbox_range.maker if self.gearbox_range else None
+
+    @property
+    def who(self) -> str:
+        """빈 칸을 채울 곳 — 판정 문구의 꼬리표 (기어 계열의 제조사)."""
+        return str(self.maker) if known(self.maker) else "제조사"
 
     @property
     def ip(self) -> Any:
@@ -601,6 +622,11 @@ class Catalog:
                               for r in _rows(sizing, "Flanges")}
 
     # ── 찾기 ──
+    def default_ranges(self) -> tuple[str, ...]:
+        """새 배치에서 고르는 계열 — 원본의 default_selected = Y. 하나도 없으면 모든 계열."""
+        chosen = tuple(name for name, r in self.ranges.items() if r.default_selected == "Y")
+        return chosen or tuple(self.ranges)
+
     def models_in(self, ranges: Iterable[str]) -> list[ActuatorModel]:
         wanted = set(ranges)
         return [m for m in self.models if m.range in wanted]

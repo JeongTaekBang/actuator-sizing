@@ -53,7 +53,7 @@ class Settings:
     stroke_time_tolerance_min_pct: float = 50.0
     stroke_time_tolerance_max_pct: float = 50.0
     max_rim_pull_n: float | None = None
-    actuator_ranges: tuple[str, ...] = ("MA",)
+    actuator_ranges: tuple[str, ...] = ()  # 비우면 원본의 기본 선택 계열 (Catalog.default_ranges)
     gearbox_ranges: tuple[str, ...] = ()
     requires_gearbox: str = "Any"
     match_torque_only: bool = False

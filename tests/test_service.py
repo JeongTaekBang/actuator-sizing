@@ -210,7 +210,8 @@ def test_settings_form_round_trip() -> None:
     assert (form["voltage_v"], form["option_cards"], form["quote_number"], form["customer"]) == (440.0, ["PCU"], "Q-1", "고객A")
     before = s.settings
     s.apply_settings_form(form, sf)
-    assert s.settings == before and s.project.customer == "고객A"
+    assert s.settings == before.with_(actuator_ranges=s.catalog.default_ranges()) and s.project.customer == "고객A"
+    assert form["actuator_ranges"] == ["MA"]                                          # 비워 둔 계열은 원본의 기본 선택(MA)으로 보인다
     choices = s.settings_choices()
     assert 380.0 in choices["voltages"] and "PCU" in choices["option_cards"] and "F14" in choices["flanges"]
 

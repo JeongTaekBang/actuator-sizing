@@ -4,9 +4,11 @@
 사이징 엔진은 옵션을 모른다 — 순위 가격도 액추에이터 + 기어로만 매긴다.
 - `OptionCatalog`: 옵션(쓸 수 있는 계열 · 크기 available_for · not_for), 옵션을 붙이는 규칙(OptionRules),
   함께 쓸 수 없는 옵션(Exclusions).
-- `Configurator`: 기본 옵션 = 줄의 Control type + 규칙이 붙이는 옵션(Modulating → PCU · Explosionproof → EXP · 옵션 전압 →
-  HV600). 고를 수 있는 옵션 · 막힘 · Item name · 원가 줄을 낸다. 품명 꼴은 NOAH 관례 `MA01/0.75kW/43RPM/ON-OFF/SBWG-35-1SM`
-  (볼트 `3_Resources/제품/기어박스.md`) — 정식 주문 코드 체계는 없다(확인필요).
+- `Configurator`: 기본 옵션 = 줄의 Control type + 규칙이 붙이는 옵션(OptionRules: 예 Modulating → PCU · Explosionproof →
+  EXP · 옵션 전압 → HV600). 고를 수 있는 옵션 · 막힘 · Item name · 원가 줄을 낸다.
+- Item name 꼴은 NOAH 관례 `크기/kW/RPM/제어/옵션…/기어` (볼트 `3_Resources/제품/기어박스.md`) — 정식 주문 코드 체계는 없다(확인필요).
+  제어 자리는 고른 옵션의 Item name 표기(Options.item_name_token, 예: PCU → MODULATING)이고, 없으면 계열의 기본 제어 표기
+  (ActuatorRanges.default_control, 예: ON-OFF)다. 표기가 없는 옵션은 코드로 붙는다. 코드는 옵션 이름을 모른다.
 """
 
 from __future__ import annotations
@@ -20,9 +22,6 @@ from sizing.domain.evaluation import Evaluation
 from sizing.domain.pricing import Bom, CostBreakdown, PriceBook
 from sizing.domain.requirement import Requirement
 
-MODE_OPTIONS = {"INCHING": "INCHING", "PCU": "MODULATING"}
-
-
 @dataclass(frozen=True)
 class Option:
     code: str
@@ -33,6 +32,8 @@ class Option:
     available_for: Any = None  # 계열 · 크기 목록 (빈 칸 = 미확인)
     not_for: Any = None        # 쓸 수 없는 크기 (N/A = 없다)
     condition: str | None = None
+    item_name_token: str | None = None  # Item name의 제어 자리 표기 (예: PCU → MODULATING). 없으면 코드로 붙는다
+    modulating_rating: Any = None       # Y = 이 옵션은 모듈레이팅 정격(최대 토크 × 계열 비율)으로 다시 본다
 
     def availability(self, model: ActuatorModel) -> str | None:
         """'Y' · 'N' · None(미확인) — 쓸 수 없는 크기가 먼저다."""
@@ -87,7 +88,8 @@ class OptionCatalog:
 
     def __init__(self, configuration: Tables) -> None:
         self.options = {r["option"]: Option(r["option"], r.get("group"), r.get("name"), r.get("description"), r.get("source"),
-                                            listed(r.get("available_for")), listed(r.get("not_for")), r.get("condition"))
+                                            listed(r.get("available_for")), listed(r.get("not_for")), r.get("condition"),
+                                            r.get("item_name_token"), r.get("modulating_rating"))
                         for r in _rows(configuration, "Options")}
         self.rules = [OptionRule(r["rule"], r.get("when"), r.get("option"), r.get("reason"), r.get("source"))
                       for r in _rows(configuration, "OptionRules")]
@@ -135,7 +137,7 @@ class Configurator:
         self.prices = prices
 
     def defaults(self, req: Requirement, evaluation: Evaluation | None = None) -> set[str]:
-        """기본 옵션 = 1단계 옵션 카드 + 규칙이 붙이는 옵션(구성 원본 OptionRules)."""
+        """기본 옵션 = Control type 카드 + 규칙이 붙이는 옵션(OptionRules)."""
         on = set(req.settings.option_cards) | self.catalog.triggered(req, evaluation)
         return {o for o in on if o in self.catalog.options}
 
@@ -168,22 +170,30 @@ class Configurator:
             if avail == "N":
                 problems.append(f"{code}: {size}에서 쓸 수 없다")
             elif avail is None:
-                problems.append(f"{code}: {size} 가능 여부 미확인 (NOAH 기술)")
+                problems.append(f"{code}: {size} 가능 여부 미확인 ({model.who})")
         for code, why in self.blocked(options).items():
             if code in options:
                 problems.append(f"{code}: 함께 쓸 수 없다 — {why}")
-        if "PCU" in options and not req.modulating_duty:
-            # 엔진이 낸 모듈레이팅 정격(액추에이터 50%를 기어로 올린 값)과 모듈레이팅 요구(비면 시팅 요구)를 비교한다
+        modulating = [c for c in sorted(options) if c in self.catalog.options and self.catalog.options[c].modulating_rating == "Y"]
+        if modulating and not req.modulating_duty:
+            # 엔진이 낸 모듈레이팅 정격(액추에이터 토크 × 계열 비율을 기어로 올린 값)과 모듈레이팅 요구(비면 시팅 요구)를 비교한다
             mod_rated = evaluation.performance.rated_modulating_torque
             mod_need = req.required_modulating_torque_nm
             if mod_need is None:
                 mod_need = req.required_seating_torque_nm
-            if mod_rated is not None and mod_need is not None and mod_rated < mod_need:
-                problems.append(f"PCU(비례제어)는 최대 토크의 50%로 선정한다: 모듈레이팅 정격 {mod_rated:.0f} < {mod_need:.0f} N·m — "
-                                "줄의 Duty를 Modulating으로 바꿔 다시 Match한다 (MA-KR-2025 p.4)")
-        mode = next((MODE_OPTIONS[o] for o in ("PCU", "INCHING") if o in options), "ON-OFF")
-        extra = [o for o in sorted(options) if o not in MODE_OPTIONS]
+            pct = model.modulating_torque_pct
+            if mod_rated is None:
+                problems.append(f"{', '.join(modulating)}: {model.range_name} 모듈레이팅 정격 비율 미확인 ({model.who})")
+            elif mod_need is not None and mod_rated < mod_need:
+                problems.append(f"{', '.join(modulating)}: 모듈레이팅 정격(최대 토크의 {fmt(pct)}%)으로 선정한다 — "
+                                f"{mod_rated:.0f} < {mod_need:.0f} N·m. 줄의 Duty를 Modulating으로 바꿔 다시 Match한다 "
+                                f"({model.spec.source('modulating_torque_pct')})")
+        tokens = [self.catalog.options[c].item_name_token for c in sorted(options)
+                  if c in self.catalog.options and self.catalog.options[c].item_name_token]
+        default_control = model.actuator_range.default_control if model.actuator_range else None
+        mode = tokens[0] if tokens else default_control
+        extra = [c for c in sorted(options) if not (c in self.catalog.options and self.catalog.options[c].item_name_token)]
         gearbox = evaluation.gearbox.name if evaluation.gearbox else None
-        parts = [size, f"{fmt(kw)}kW", f"{fmt(speed.rpm)}RPM", mode, *extra, *([gearbox] if gearbox else [])]
+        parts = [size, f"{fmt(kw)}kW", f"{fmt(speed.rpm)}RPM", *([mode] if mode else []), *extra, *([gearbox] if gearbox else [])]
         cost = self.prices.cost(Bom(size, kw, gearbox, tuple(sorted(options)), model.range))
         return FinalModel(evaluation, tuple(sorted(options)), handwheel, "/".join(parts), cost, problems)

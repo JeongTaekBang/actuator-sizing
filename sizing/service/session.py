@@ -164,8 +164,11 @@ class SizingSession:
         return forms.choices(self.catalog, self.options, self.settings)
 
     def settings_form(self) -> tuple[dict[str, Any], dict[tuple[str, str], dict]]:
-        """1단계 폼과 안전율 표 (화면이 그대로 묶는다)."""
-        return forms.form_of(self.settings, dict(self.project.header), self.project.customer)
+        """1단계 폼과 안전율 표 (화면이 그대로 묶는다). 계열을 비워 두었으면 원본의 기본 선택 계열을 보인다."""
+        s = self.settings
+        if not s.actuator_ranges and self.catalog:
+            s = s.with_(actuator_ranges=self.catalog.default_ranges())
+        return forms.form_of(s, dict(self.project.header), self.project.customer)
 
     def apply_settings_form(self, form: dict[str, Any], sf: dict[tuple[str, str], dict]) -> None:
         settings, header, customer = forms.settings_of(self.settings, form, sf)

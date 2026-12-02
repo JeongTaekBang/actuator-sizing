@@ -22,7 +22,8 @@ SIZING = sizing(
     [speed("MA01", 0.2, 19, 75), speed("MA01", 0.4, 19, 150), speed("MA01", 0.4, 43, 101), speed("MA02", 0.75, 19, 390)],
 )
 CONFIGURATION = {
-    "Options": [{"option": "PCU", "group": "control", "available_for": ("MA",)},
+    "Options": [{"option": "PCU", "group": "control", "available_for": ("MA",), "item_name_token": "MODULATING",
+                 "modulating_rating": "Y"},
                 {"option": "EXP", "group": "enclosure", "available_for": ("MA",)},
                 {"option": "SCP", "group": "control"}],                                  # 쓸 수 있는 크기 미확인
     "OptionRules": [{"rule": "R1", "when": "duty=Modulating", "option": "PCU"},
@@ -449,7 +450,8 @@ def test_overrides_change_only_that_child_and_say_where_from() -> None:
     cat = Catalog(tables)
     ma01, ma02 = cat.models_of("MA01")[0], cat.models_of("MA02")[0]
     assert ma01.supply.std_volts == {380.0} and ma02.supply.std_volts == {400.0}              # 크기 MA02만 바뀌었다
-    assert str(ma01.spec.origin("volts_std")) == "MA — R" and ma02.spec.origin("volts_std").override
+    assert str(ma01.spec.origin("volts_std")) == "계열 MA — R"
+    assert str(ma02.spec.origin("volts_std")) == "크기 MA02 (Overrides) — NOAH 회신"
     assert (ma01.weight_kg, ma02.weight_kg) == (21.0, None) and ma01.range == "MA"            # 모델 한 줄만, 키 열은 그대로
     r = Requirement(req().line, req().settings.with_(voltage_v=400.0))
     res = Matcher(cat).match(r)
@@ -476,7 +478,7 @@ def test_option_voltage_is_the_models_and_its_option_comes_in_configuration() ->
     assert cfg.final(m, r, cfg.defaults(r, m)).name == "MA02/0.75kW/19RPM/ON-OFF/HV600"
     small = by_label(res, "MA01 0.4kW 19rpm")
     assert [c.status for c in small.checks if c.name == "Power supply"] == [Status.OK]   # MA01도 500 V를 받는다
-    assert "HV600: MA01 가능 여부 미확인 (NOAH 기술)" in cfg.final(small, r, {"HV600"}).problems  # 쓸 수 있는지는 Product options가
+    assert "HV600: MA01 가능 여부 미확인 (NOAH)" in cfg.final(small, r, {"HV600"}).problems  # 쓸 수 있는지는 Product options가
 
 
 def test_range_without_values_is_reported_not_guessed() -> None:
