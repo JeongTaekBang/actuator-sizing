@@ -1,15 +1,20 @@
-"""층 규칙을 시험으로 지킨다 (CLAUDE.md "층", "데이터 규칙")."""
+"""층 규칙과 데이터 규칙을 시험으로 지킨다 (CLAUDE.md "층", "데이터 규칙", 다시 짓기 2026-12-02)."""
 
 from __future__ import annotations
 
 import ast
 import re
 import sys
+from io import BytesIO
 from pathlib import Path
 
 import pytest
+from openpyxl import load_workbook
 
 ROOT = Path(__file__).resolve().parents[1]
+SLANG = ("깡통", "분칠")  # 사용자의 말버릇 — 화면 · 파일은 SST/RQM 용어만 쓴다
+ORDER_NAMES = ("양식-2", "SJV", "에스제이브이", "SABIYA", "삼신")  # 실주문 예제 — tests/에만 있다
+ORDER_NUMBERS = re.compile(r"(?<![\w-])(?:2\d-\d{4}|L2\d{5})(?![\w-])")  # 견적 번호(25-2633 꼴) · 수주 번호(L252016 꼴)
 DOMAIN_FORBIDDEN = {"openpyxl", "pandas", "nicegui", "xlwings", "sqlite3", "streamlit"}
 APP_ALLOWED_LOCAL = ("app", "sizing.service")
 
@@ -78,3 +83,57 @@ def test_sizing_and_app_never_read_order_fixtures() -> None:
 def test_output_content_has_no_renderer() -> None:
     """출력 층은 내용 객체(content)와 엑셀 렌더러(datasheet)를 나눈다 — content는 openpyxl을 모른다."""
     assert not [n for n in _imports(ROOT / "sizing" / "output" / "content.py") if n.split(".")[0] == "openpyxl"]
+
+
+def _cell_text(book) -> str:
+    return "\n".join(str(v) for ws in book.worksheets for row in ws.iter_rows(values_only=True) for v in row if isinstance(v, str))
+
+
+def _texts_outside_tests() -> dict[str, str]:
+    """tests/ 밖에서 저장소에 들어가는 것 — 코드 · 문서 · 원본 엑셀(칸 글자)."""
+    out = {p.relative_to(ROOT).as_posix(): p.read_text(encoding="utf-8")
+           for p in [*_py_files("sizing", "app", "tools"), ROOT / "main.py", ROOT / "README.md", ROOT / "CLAUDE.md",
+                     *sorted((ROOT / "docs").rglob("*.md"))]}
+    for p in sorted((ROOT / "master").glob("*.xlsx")):
+        book = load_workbook(p, read_only=True)
+        out[p.relative_to(ROOT).as_posix()] = _cell_text(book)
+        book.close()
+    return out
+
+
+def test_no_slang_outside_tests() -> None:
+    """화면 · 파일은 SST/RQM 용어만 쓴다 — '깡통' · '분칠'은 없다 (사용자 지적 2026-12-02)."""
+    assert sorted(f"{name}: {w}" for name, text in _texts_outside_tests().items() for w in SLANG if w in text) == []
+
+
+def test_no_order_names_or_numbers_outside_tests() -> None:
+    """실주문 · 실견적은 tests/의 예제로만 쓴다 — 원본 · 코드 · 화면 · 문서에 그 프로젝트 이름 · 견적 · 수주 번호가 없다."""
+    found = {f"{name}: {w}" for name, text in _texts_outside_tests().items()
+             for w in [*(n for n in ORDER_NAMES if n in text), *ORDER_NUMBERS.findall(text)]}
+    assert sorted(found) == []
+
+
+def test_datasheet_output_has_no_slang() -> None:
+    from sizing.service import SizingSession
+    from tests.conftest import GATE, batch_bytes
+    s = SizingSession()
+    s.accept_master()
+    s.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    s.match()
+    text = _cell_text(load_workbook(BytesIO(s.datasheet())))
+    assert "Matching result" in text and [w for w in SLANG if w in text] == []
+
+
+def test_inherited_columns_live_in_one_layer() -> None:
+    """값은 한 층에 한 번 — 물려받는 열은 자식 시트에 없다(정의와 원본 엑셀의 1행 열 키 모두)."""
+    from sizing.master.schema import WORKBOOKS, inherited
+    for book in WORKBOOKS:
+        wb = load_workbook(ROOT / "master" / book.filename, read_only=True)
+        for sheet in book.sheets:
+            passed_down = set(inherited(sheet))
+            assert not set(sheet.keys) & passed_down, sheet.name
+            if sheet.name in wb.sheetnames:
+                header = {c for c in next(wb[sheet.name].iter_rows(min_row=1, max_row=1, values_only=True)) if c}
+                assert not header & passed_down, sheet.name
+        wb.close()
+    assert inherited(next(s for s in WORKBOOKS[0].sheets if s.name == "Actuators"))     # 상속이 실제로 있다
