@@ -49,12 +49,10 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
 
     def set_gearbox(line_id: str, value: str | None) -> None:
         session.set_requires_gearbox(line_id, value)
-        session.save()
         refresh_steps()
         ui.notify(f"Line {line_id}: Requires gearbox {value or '(1단계 값)'} — [계산]을 다시 누른다")
 
     def done(issues: list[str]) -> None:
-        session.save()
         table.refresh()
         refresh_steps()
         errors = len(session.project.batch_errors)

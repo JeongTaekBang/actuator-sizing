@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from sizing.domain.catalog import Catalog
+from sizing.domain.configuration import OptionCatalog
 from sizing.domain.values import NA
 from sizing.master import schema as v2
 from sizing.master.migrations import schema_v1 as v1s
@@ -57,7 +58,7 @@ def test_engine_objects_say_what_the_v1_rows_said(v1) -> None:
     """엔진(Catalog)은 옮긴 v2 행에서 바로 객체를 만든다(P4). v1이 행으로 적던 베이스 · 핸들 · 전원 · 옵션 가능 여부가
     모델 객체와 계산으로 같게 나온다."""
     out, _ = translate(v1)
-    cat = Catalog(out["sizing"], out["configuration"])
+    cat, opts = Catalog(out["sizing"]), OptionCatalog(out["configuration"])
     models = {(m.size, m.flange): m for m in cat.models}
     for c in v1["Couplings"]:
         base = models[(c["owner"], c["flange"])].base(c["coupling_type"])
@@ -69,9 +70,9 @@ def test_engine_objects_say_what_the_v1_rows_said(v1) -> None:
     for s in v1["PowerSupplies"]:
         model = next(m for m in cat.models if m.range == s["range"])
         assert model.supply.availability(s["voltage_v"], s["phase"], s["frequency_hz"]) == s["availability"]
-    assert cat.supply_option == "HV600"
+    assert [r.option for r in opts.rules if r.when == "supply=option"] == ["HV600"]
     for r in v1["OptionAvailability"]:
-        assert cat.availability(r["size"], r["option"]) == r["available"]
+        assert opts.availability(r["option"], cat.models_of(r["size"])[0]) == r["available"]
     assert {g.name: g.gear_type for g in cat.gearboxes.values()} == {r["gearbox"]: r["gear_type"] for r in v1["Gearboxes"]}
     assert len([c for c in cat.conflicts if c.open]) == len([c for c in v1["Conflicts"] if c.get("status") != "decided"])
 

@@ -1,11 +1,11 @@
-"""사이징 원본(sizing.xlsx)과 구성 원본(configuration.xlsx)의 도메인 객체.
+"""사이징 원본(sizing.xlsx)의 도메인 객체 — 엔진이 보는 것은 이것뿐이다(옵션은 구성 층 configuration.py).
 
 원본 행(dict)을 받아 객체를 만든다 — 파일 형식은 모른다(층 ④). 값은 빈 칸(None) · N/A(NA) · 실제 값을 그대로 둔다.
 - 액추에이터 모델(크기 + 출력 플랜지, MA 카탈로그 2025 p.9 베이스 표 한 줄): 베이스(thrust · key) · 핸들 · 전원은 값 객체다.
   토크표(Speed)는 크기에 붙는다. 기어 입력과의 짝(`mates`)은 모델의 key 베이스와 기어 입력 플랜지 · 축으로 정한다.
 - 기어박스: 웜(part-turn) · 베벨(multi-turn) 하위 클래스가 입력 회전수 · 추력 · 스템 · 최소 작동시간을 저마다 정한다
   (삼보 카탈로그 2020, ISG p.61 · 80–81 · 84–85).
-- 옵션 · 옵션 규칙 · 배제는 구성 원본에서 읽는다. 옵션의 쓸 수 있는 크기는 available_for · not_for로 계산한다.
+- 옵션 · 옵션 규칙 · 배제(구성 원본)는 엔진이 모른다 — 모델을 고른 뒤 구성 단계가 붙인다(사용자 결정 2026-12-02, "분칠").
 - 계산에 쓰는 수(빈 칸 · N/A = None)는 객체마다 한 번만 바꿔 둔다(cached_property) — 조합 미리 거르기가 한 줄에 수천 번 돈다.
 """
 
@@ -45,14 +45,14 @@ def num(v: Any) -> float | None:
     return float(v) if known(v) else None
 
 
-def _listed(v: Any) -> tuple[str, ...] | Any:
+def listed(v: Any) -> tuple[str, ...] | Any:
     """목록 칸: 값이면 튜플, N/A는 NA(해당 없음 = 빈 목록), 빈 칸은 None(미확인)."""
     if v is None or v is NA:
         return v
     return tuple(v) if isinstance(v, (tuple, list)) else (v,)
 
 
-def _items(v: Any) -> tuple:
+def items(v: Any) -> tuple:
     return v if isinstance(v, tuple) else ()
 
 
@@ -133,17 +133,17 @@ class SupplyRange:
 
     @cached_property
     def std_volts(self) -> frozenset[float]:
-        return frozenset(float(v) for v in _items(self.volts_std))
+        return frozenset(float(v) for v in items(self.volts_std))
 
     @cached_property
     def option_volts(self) -> frozenset[float]:
-        return frozenset(float(v) for v in _items(self.volts_option))
+        return frozenset(float(v) for v in items(self.volts_option))
 
     def availability(self, voltage: float, phase: str, frequency_hz: str) -> str | None:
         """'표준' · '옵션' · 'N'(사양에 없다) · None(목록이 비어 미확인)."""
         if self.phases is None or self.frequencies is None:
             return None
-        if phase not in _items(self.phases) or frequency_hz not in _items(self.frequencies):
+        if phase not in items(self.phases) or frequency_hz not in items(self.frequencies):
             return "N"
         if voltage in self.std_volts:
             return "표준"
@@ -175,6 +175,7 @@ class ActuatorModel:
     exp: Any
     max_starts_per_hour: Any
     max_turns: Any
+    exp_source: str | None = None
 
     @classmethod
     def from_row(cls, r: Row) -> ActuatorModel:
@@ -187,10 +188,10 @@ class ActuatorModel:
             tuple(Handwheel(kind, r.get("hw_standard") == kind, r.get(f"hw_{kind}_ratio"), r.get(f"hw_{kind}_diameter_mm"),
                             r.get(f"hw_{kind}_source"))
                   for kind in ("side", "top") if r.get(f"hw_{kind}_ratio") is not NA),  # N/A = 그 핸들이 없다
-            SupplyRange(_listed(r.get("phases")), _listed(r.get("frequencies")), _listed(r.get("volts_std")),
-                        _listed(r.get("volts_option")), r.get("supply_source")),
+            SupplyRange(listed(r.get("phases")), listed(r.get("frequencies")), listed(r.get("volts_std")),
+                        listed(r.get("volts_option")), r.get("supply_source")),
             r.get("duty_rating"), r.get("ip"), r.get("ambient_min_c"), r.get("ambient_max_c"), r.get("weight_kg"),
-            r.get("spec_source"), r.get("exp"), r.get("max_starts_per_hour"), r.get("max_turns"),
+            r.get("spec_source"), r.get("exp"), r.get("max_starts_per_hour"), r.get("max_turns"), r.get("exp_source"),
         )
 
     @property
@@ -401,49 +402,6 @@ class BevelGearbox(Gearbox):
 GEARBOX_TYPES: dict[str, type[Gearbox]] = {c.gear_type: c for c in (WormGearbox, BevelGearbox)}
 
 
-# ── 구성 (옵션) ──────────────────────────────────────────────────
-
-@dataclass(frozen=True)
-class Option:
-    code: str
-    group: str | None
-    name_ko: str | None
-    description: str | None
-    source: str | None
-    available_for: Any = None  # 계열 · 크기 목록 (빈 칸 = 미확인)
-    not_for: Any = None        # 쓸 수 없는 크기 (N/A = 없다)
-    condition: str | None = None
-
-    def availability(self, size: str, range_: str | None) -> str | None:
-        """'Y' · 'N' · None(미확인) — 쓸 수 없는 크기가 먼저다."""
-        if size in _items(self.not_for):
-            return "N"
-        allowed = _items(self.available_for)
-        return "Y" if size in allowed or (range_ is not None and range_ in allowed) else None
-
-
-@dataclass(frozen=True)
-class OptionRule:
-    """어떤 요구가 어떤 옵션을 붙이나 (configuration OptionRules) — 예: supply=option → HV600."""
-
-    rule: str
-    when: str
-    option: str
-    reason: str | None
-    source: str | None
-
-
-@dataclass(frozen=True)
-class Exclusion:
-    """함께 쓸 수 없는 옵션 (configuration Exclusions)."""
-
-    rule: str
-    option: str
-    excludes: str
-    reason: str | None
-    source: str | None
-
-
 @dataclass(frozen=True)
 class FlangeLimit:
     standard: str
@@ -475,10 +433,9 @@ def _rows(tables: Tables, name: str) -> list[Row]:
 
 
 class Catalog:
-    """사이징 원본 + 구성 원본의 객체. 엔진은 이 객체만 본다."""
+    """사이징 원본의 객체 — 계열 · 액추에이터 모델 · 토크표 · 기어박스 · 플랜지 · 출처 충돌. 엔진은 이 객체만 본다."""
 
-    def __init__(self, sizing: Tables, configuration: Tables | None = None) -> None:
-        conf = configuration or {}
+    def __init__(self, sizing: Tables) -> None:
         self.ranges = {r["range"]: Range(r["range"], r.get("name_external"), r.get("turn_type"), r.get("description"))
                        for r in _rows(sizing, "ActuatorRanges")}
         self.models = [ActuatorModel.from_row(r) for r in _rows(sizing, "Actuators")]
@@ -492,13 +449,6 @@ class Catalog:
         self.conflicts = [Conflict(r["sheet"], r["row_key"], r["column"], r.get("value_a"), r.get("source_a"),
                                    r.get("value_b"), r.get("source_b"), r.get("status"), r.get("decided"))
                           for r in _rows(sizing, "Conflicts")]
-        self.options = {r["option"]: Option(r["option"], r.get("group"), r.get("name_ko"), r.get("description"), r.get("source"),
-                                            _listed(r.get("available_for")), _listed(r.get("not_for")), r.get("condition"))
-                        for r in _rows(conf, "Options")}
-        self.option_rules = [OptionRule(r["rule"], r.get("when"), r.get("option"), r.get("reason"), r.get("source"))
-                             for r in _rows(conf, "OptionRules")]
-        self.exclusions = [Exclusion(r["rule"], r.get("option"), r.get("excludes"), r.get("reason"), r.get("source"))
-                           for r in _rows(conf, "Exclusions")]
 
     # ── 찾기 ──
     def models_in(self, ranges: Iterable[str]) -> list[ActuatorModel]:
@@ -535,20 +485,6 @@ class Catalog:
     def output_flanges(self) -> list[str]:
         return sorted({m.flange for m in self.models})
 
-    def availability(self, size: str, option: str) -> Any:
-        """'Y' · 'N' · None(미확인)."""
-        o = self.options.get(option)
-        return None if o is None else o.availability(size, self.range_of(size))
-
-    def availability_note(self, size: str, option: str) -> str | None:
-        o = self.options.get(option)
-        return o.condition if o is not None and self.availability(size, option) is not None else None
-
-    @property
-    def supply_option(self) -> str | None:
-        """옵션 전압에 붙이는 옵션 (OptionRules supply=option — 예: HV600). 규칙이 없으면 None."""
-        return next((r.option for r in self.option_rules if r.when == "supply=option" and known(r.option)), None)
-
     def open_conflicts(self, sheet: str, row_key: str, columns: Iterable[str]) -> list[Conflict]:
         """열린 출처 충돌. Conflicts.row_key는 패턴(`MA*`)일 수 있다 — 원본 점검(checks.py)과 같은 fnmatch 규칙."""
         wanted = set(columns)
@@ -557,5 +493,5 @@ class Catalog:
 
 
 __all__ = ["Catalog", "ActuatorModel", "Base", "Handwheel", "SupplyRange", "Speed", "Gearbox", "WormGearbox", "BevelGearbox",
-           "Option", "OptionRule", "Exclusion", "FlangeLimit", "Conflict", "Range", "fmt", "shown", "num", "NA", "known",
+           "FlangeLimit", "Conflict", "Range", "Row", "Tables", "fmt", "shown", "num", "listed", "items", "NA", "known",
            "MATE_OK", "MATE_NO", "MATE_UNKNOWN", "GEAR_MIN_STROKE_S"]

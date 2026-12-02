@@ -31,7 +31,7 @@ flowchart LR
     subgraph CORE["sizing/ (판단)"]
         R["master/ 읽기 · 점검 · 불러온 기록"]
         D["domain/ 요구 · 조합 · 순위 · 구성 · 가격"]
-        S["service.py SizingSession"]
+        S["service/ SizingSession 창구"]
         O["output/ 데이터시트"]
     end
     IN["SST Batch 엑셀 (밸브 줄)"] --> B["batch.py"] --> S
@@ -110,9 +110,11 @@ flowchart TB
 - **점검(RQM Warnings):** Low torque · Low thrust · Resultant thrust · Stroke time · Coupling dimension · Adaption(플랜지 · 조합) · Gearbox(입력 한도) · Power supply(옵션 전원 → 필요 옵션) · Enclosure · MAST(stall 1.5–2배와 비교) · Starts · Source conflict(열린 출처 충돌).
 - **판정:** ✅ 충족 · ⚠ 확인필요(빈 칸 · 출처 충돌 · 미확인 규칙) · ❓ 입력 부족 · ❌ 불가 · ⬜ 평가 불가(필수 값이 빈 칸)
 - **확인필요로 두는 것:** 근거가 없는 규칙이나 빈 칸으로 낸 판정은 "충족"이 아니라 "확인필요"다. 예: 짝(기어 입력 플랜지 · 축 ↔ MA key 베이스 보어)을 계산할 값이 비어 지금은 기어 조합이 모두 ⚠다.
-- **구성 · 가격** (`configuration.py` · `pricing.py`)
-  - 계산: 옵션 가능 여부 + Exclusions → 최종 품명(`MA03/3.7kW/60RPM/ON-OFF/SB-V2HM`) → 원가 → 제안가
-  - 원가 = 액추에이터 + 옵션 + 기어 × 1.2, 제안가 = 원가 × 고객 배수
+- **구성(분칠) · 가격** (`configuration.py` · `pricing.py`) — 엔진은 옵션을 모른다
+  - 기본 옵션 = 1단계 옵션 카드 + 구성 원본 OptionRules(Modulating → PCU · Explosionproof → EXP · 옵션 전압 → HV600)
+  - 계산: 옵션 가능 여부(available_for · not_for) + Exclusions → 최종 품명(`MA03/3.7kW/60RPM/ON-OFF/SB-V2HM`) → 원가 → 견적
+  - 순위 가격 = 액추에이터 + 기어 × 1.2 (사이징 물건만). 최종 원가 = 액추에이터 + 옵션 + 기어 × 1.2 — 둘 다 `PriceBook.cost(Bom)`
+  - 견적(Quote): 제안가 = 원가 × 고객 배수, 금액 = 제안가 × 수량
 
 ---
 
@@ -177,7 +179,7 @@ actuatorSizing/
 │  ├─ master/                     ②③ schema(시트 · 열 · 관계 정의 한 곳) · reader · checks(참조 · 값 규칙 · 빈 칸) · registry(불러온 기록)
 │  │                              · writer · migrations/(v1 정의 · v1 → v2 옮기기와 장부)
 │  ├─ batch.py · project.py       ① SST Batch 양식 · 프로젝트 JSON
-│  ├─ service.py                  SizingSession — 화면이 부르는 한 곳
+│  ├─ service/                    SizingSession 창구(session) · MasterData(master) · 1단계 폼(forms) · 3단계 줄(views) · 단계(steps). 자동 저장
 │  └─ output/                     ⑤ content.py(값) · datasheet.py(엑셀)
 ├─ app/                           ⑥ shell.py + step_data · settings · valves · results · configure · datasheet
 ├─ tools/                         원본에 값 옮기기 · 인수 시험 자료 뽑기 · 회신 양식
@@ -186,12 +188,12 @@ actuatorSizing/
 │  ├─ extract_form2 · sjv · sabiya_fixture   인수 시험 자료 (원본은 읽기만)
 │  ├─ make_master_templates · make_request_forms
 │  └─ migrate_master · engine_snapshot   원본 구조 옮기기 · 엔진 출력 스냅숏(순수 구조 단계의 회귀 비교)
-└─ tests/                         시험 241개 (아래) · acceptance.py(인수 시험 공용 입력) · fixtures/
+└─ tests/                         시험 252개 (아래) · acceptance.py(인수 시험 공용 입력) · fixtures/
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 241개 통과)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 252개 통과)
 
 | 시험 | 지키는 것 |
 |---|---|
@@ -203,7 +205,7 @@ actuatorSizing/
 | `test_domain.py` | 규칙마다 작은 예(v2 꼴 원본): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원(HV600) · 웜 · 베벨 · 직결 우선 · 줄별 지정 · MAST(stall) · 베이스 한도 ⚠ · PCU · Match torque only · 출처 충돌 · Included %. 객체: 짝(mates) · 기어 종류의 규칙 · 전원 목록 · 옵션 가능 여부 · 규칙 차례와 바꿔 끼우기 · 바뀌지 않는 결과 · SST 이름 |
 | `test_batch.py` | Batch 가져오기: % 서식 SF, 못 읽는 숫자 · 병합 칸 · Line ID 중복은 2단계를 막는다 |
 | `test_project.py` | 프로젝트 파일: 같은 이름도 덮어쓰지 않음, 연 파일에 다시 씀, 깨진 파일은 건너뛰고 알림 |
-| `test_service.py` | 0→5단계 끝까지: 게이트(직결) · 웜 · 베벨 · 데이터시트 칸 · 필요 옵션 순위 가격 · 계산 중 변경 · 프로젝트 저장 · 다시 열기 |
+| `test_service.py` | 0→5단계 끝까지: 게이트(직결) · 웜 · 베벨 · 데이터시트 칸 · 순위 가격은 사이징 물건만 · 견적(배수 · 수량) · 계산 중 변경 · 자동 저장 · 1단계 폼 · 다시 열기 |
 | `test_app.py` | 화면(NiceGUI user_simulation) |
 | `test_form2.py` | 인수: NOAH 견적서 양식-2 72대 → 63대 같음, 다른 9대는 이유와 함께 고정 |
 | `test_sjv.py` | 인수: 에스제이브이 버터플라이 15대(웜) → 3대 같음, 나머지 이유 고정 |
@@ -249,7 +251,7 @@ flowchart LR
 | 영역 | 기능 | 상태 | 비고 · 다음 |
 |---|---|---|---|
 | 원본 | 읽기 · 점검 · 불러온 기록 · 칸 단위 변경 기록 · 자동 ✓ | ✅ | `sizing/master/` |
-| 구조 | 객체지향 재구성 (P0–P10, 2026-12-02~) | ◐ | P5까지: 원본 v2 세 파일 · 스키마에서 끌어낸 점검 · 도구 v2(MasterTool) · 회신 양식을 스키마에서 · 도메인 객체(모델 · 기어박스 하위 클래스 · 조합) · 규칙 객체 · 바뀌지 않는 평가 결과 · 순위. 다음 P6 구성 층 · 가격 · 서비스 |
+| 구조 | 객체지향 재구성 (P0–P10, 2026-12-02~) | ◐ | P6까지: 원본 v2 세 파일 · 스키마에서 끌어낸 점검 · 도구 v2(MasterTool) · 회신 양식을 스키마에서 · 도메인 객체 · 규칙 객체 · 바뀌지 않는 평가 결과 · 순위 · 구성 층(옵션은 엔진 밖) · 가격 조립 한 곳 · 서비스 패키지 · 자동 저장. 다음 P7 근거 · 확인필요 |
 | 원본 | 원문서 → 원본 옮기기 도구 (MA · 웜 · 베벨 · MS 틀 · 가격) | ✅ | MasterTool 하위 클래스. 자기 행만 바꾸고 손 값을 지킨다. 사본에 다시 돌려도 바뀐 칸 0 (2026-12-02) |
 | 원본 | 무결성 점검 (시트 사이 참조 · 값 규칙 · 채울 곳별 빈 칸) | ✅ | 2026-12-02. 끊긴 참조는 불러오기를 막는다 |
 | 원본 | 0단계 카드별 엑셀 내보내기 · 가져오기 (SST Data Admin) | ○ | 설계만 있다. NOAH · 삼보 회신을 넣을 때 쓰면 좋다 |
@@ -286,7 +288,7 @@ flowchart LR
 1. `README.md` — 실행 · 진행표
 2. 이 지도 (`docs/MAP.md`)
 3. `CLAUDE.md` — 데이터 규칙(빈 칸 · N/A · 0, 출처, 두 번 옮겨 적기)
-4. `sizing/service.py` — 화면이 부르는 모든 동작
+4. `sizing/service/session.py` — 화면이 부르는 모든 동작
 5. `sizing/domain/requirement.py` → `catalog.py` · `combination.py` → `matching.py` → `configuration.py` — 판단의 핵심
 6. `docs/DESIGN.md` — 단계마다 정한 것과 그 이유, 확인할 것
 7. `tests/test_service.py` · 인수 시험 3개 — 실제로 어떻게 도는지

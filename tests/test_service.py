@@ -71,20 +71,24 @@ def test_choose_configure_and_datasheet(ready: SizingSession) -> None:
     assert "내부용" in wb["구성·가격"]["A1"].value
 
 
-def test_rank_price_includes_required_options(ready: SizingSession) -> None:
-    """순위 가격 = 액추에이터 + 필요 옵션 + 기어 (DESIGN "판단"). Modulating → PCU 200,000원이 더해지고,
-    가격 행이 없는 옵션(HV600 — 500–600 V)이면 순위 가격은 미확인이다(0이 아니다). HV600은 구성 기본값으로 켜진다."""
+def test_rank_price_is_sizing_items_only(ready: SizingSession) -> None:
+    """순위 가격 = 액추에이터(크기 × kW) + 기어 — 사이징 물건만이다(사용자 결정 2026-12-02, "분칠"). 옵션은 구성 단계에서
+    붙는다: Modulating → PCU, 500–600 V → HV600 (구성 원본 OptionRules). 옵션 가격이 없어도(HV600) 순위는 가격 순으로 돈다.
+    최종 원가 · 견적에는 옵션이 들어가고, 가격이 없는 옵션이 있으면 견적은 미확인이다."""
     ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
     ready.apply_settings(ready.settings.with_(duty="Modulating"))
     ready.run()
     best = ready.chosen("1")
-    assert best.values["RequiredOptions"] == ("PCU",)
-    assert best.rank_price == ready.prices.actuator(best.speed.size, best.speed.motor_kw).price_krw + 200000
+    assert best.rank_price == ready.prices.actuator(best.speed.size, best.speed.motor_kw).price_krw
+    assert ready.selected_options("1") == {"PCU"} and ready.final("1").name.split("/")[3] == "MODULATING"
+    assert ready.final("1").cost.total == best.rank_price + 200000                       # 최종 원가에는 PCU가 붙는다
     ready.apply_settings(ready.settings.with_(duty="Isolating", voltage_v=500.0))
     ready.run()
     hv = ready.chosen("1")
-    assert hv.values["RequiredOptions"] == ("HV600",) and hv.rank_price is None
+    assert hv.rank_price == ready.prices.actuator(hv.speed.size, hv.speed.motor_kw).price_krw   # 미확인이 아니다
     assert "HV600" in ready.selected_options("1")
+    quote = ready.quote("1")
+    assert quote.cost.total is None and quote.unit_price is None and "HV600" in quote.cost.missing    # HV600 가격 행이 없다
 
 
 def test_run_discards_results_when_inputs_change_meanwhile(ready: SizingSession) -> None:
@@ -214,3 +218,53 @@ def test_project_file_round_trip(ready: SizingSession) -> None:
     again.run()
     assert again.chosen("1").label == "MA03 2.2kW 43rpm"
     assert again.settings.voltage_v == 380.0
+
+
+# ── P6: 구성 층 · 가격 조립 · 서비스 창구 · 자동 저장 ──
+def test_service_saves_the_project_on_every_change(app_home) -> None:
+    """화면은 저장을 부르지 않는다 — 프로젝트가 바뀔 때마다 서비스가 저장한다(자동 저장)."""
+    from sizing.project import Project
+    s = SizingSession()
+    s.new_project("자동 저장 시험")
+    path = s.project.path
+    assert path is not None and path.exists()
+    s.apply_settings(s.settings.with_(voltage_v=415.0, frequency_hz="50"))
+    assert Project.load(path).settings.voltage_v == 415.0
+    s.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    assert [ln.line_id for ln in Project.load(path).lines] == ["1"]
+
+
+def test_unchanged_project_is_not_rewritten(app_home) -> None:
+    """내용이 같으면 다시 쓰지 않는다 — 자동 저장이 잦아도 파일을 덜 건드린다."""
+    s = SizingSession()
+    s.new_project("같은 내용")
+    path = s.project.path
+    stamp = path.stat().st_mtime_ns
+    s.save()
+    s.apply_settings(s.settings)                                                      # 설정은 같고 settings_applied만 바뀐다
+    changed = path.stat().st_mtime_ns
+    s.save()
+    assert changed != stamp and path.stat().st_mtime_ns == changed
+
+
+def test_settings_form_round_trip() -> None:
+    """1단계 폼 ↔ Settings 바꾸기는 서비스가 한다 — 화면은 묶기만 한다. 폼을 그대로 적용하면 설정이 그대로다."""
+    s = SizingSession()
+    s.apply_settings(s.settings.with_(voltage_v=440.0, option_cards=("CPT",), output_flange="F10"), {"quote_number": "Q-1"}, "고객A")
+    form, sf = s.settings_form()
+    assert (form["voltage_v"], form["option_cards"], form["quote_number"], form["customer"]) == (440.0, ["CPT"], "Q-1", "고객A")
+    before = s.settings
+    s.apply_settings_form(form, sf)
+    assert s.settings == before and s.project.customer == "고객A"
+    choices = s.settings_choices()
+    assert 380.0 in choices["voltages"] and "CPT" in choices["option_cards"] and "F25" in choices["flanges"]
+
+
+def test_quote_is_cost_times_multiplier_times_quantity(ready: SizingSession) -> None:
+    """견적 = 최종 원가(액추에이터 + 옵션 + 기어, PriceBook.cost 한 곳) × 고객 배수 → 원 단위, × 수량 = 금액."""
+    ready.import_batch(batch_bytes([{**GATE, "C": 3}]), "three.xlsx")
+    ready.run()
+    q = ready.quote("1")
+    assert q.quantity == 3 and q.multiplier == 1.25
+    assert q.unit_price == round(q.cost.total * 1.25) and q.amount == q.unit_price * 3
+    assert ready.proposal("1")["amount"] == q.amount

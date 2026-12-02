@@ -7,6 +7,7 @@ r"""엔진 스냅숏 — 인수 시험 세 묶음(양식-2 · SJV · SABIYA)의 
 조합마다 전체 내용의 해시를 남기고, 순위 앞 20개와 탈락 앞 20개는 내용까지 남긴다(다를 때 무엇이 바뀌었는지 보이게).
 양식-2 · SJV는 데이터시트(Table · 구성·가격 시트)의 칸도 남긴다. 실제 앱 홈은 건드리지 않는다(임시 홈).
 결과 파일은 output/golden/ (git이 무시한다).
+옵션(RequiredOptions)은 엔진 출력이 아니다 — 구성 단계가 정한다(P6). 그래서 값에서 뺀다(기준 p5부터).
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ sys.path.insert(0, str(ROOT))
 
 DETAIL = 20
 TOL = 1e-9
+NOT_ENGINE = {"RequiredOptions"}  # 엔진 출력이 아닌 값 (구성 단계가 정한다)
 
 
 def _plain(v: Any) -> Any:
@@ -48,7 +50,7 @@ def _match(m: Any) -> dict:
     return {"label": m.label, "rank": m.rank, "rank_price": _plain(m.rank_price), "status": str(m.status),
             "checks": [[c.name, str(c.status), c.message, c.source] for c in m.checks],
             "trace": [[t.label, t.expr, t.result, t.source] for t in m.trace],
-            "values": {k: _plain(v) for k, v in sorted(m.values.items()) if v is not None}}
+            "values": {k: _plain(v) for k, v in sorted(m.values.items()) if v is not None and k not in NOT_ENGINE}}
 
 
 def _digest(rec: dict) -> str:

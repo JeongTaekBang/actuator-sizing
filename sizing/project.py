@@ -68,6 +68,7 @@ class Project:
     configured: bool = False  # 4단계 "구성 확정" — 설정·줄이 바뀌면 다시 확정한다
     created: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
     path: Path | None = field(default=None, compare=False, repr=False)  # 연 파일 · 처음 저장한 파일 (JSON에는 넣지 않는다)
+    _saved: str | None = field(default=None, init=False, compare=False, repr=False)  # 마지막으로 쓴 내용 (updated 빼고)
 
     @property
     def slug(self) -> str:
@@ -96,13 +97,21 @@ class Project:
                    handwheels=d.get("handwheels", {}), configured=d.get("configured", False), created=d.get("created", ""))
 
     def save(self, folder: Path | None = None) -> Path:
-        """연 파일(또는 처음 저장한 파일)에 다시 쓴다. 처음이면 빈 이름을 골라 다른 프로젝트를 덮어쓰지 않는다."""
+        """연 파일(또는 처음 저장한 파일)에 다시 쓴다. 처음이면 빈 이름을 골라 다른 프로젝트를 덮어쓰지 않는다.
+        내용이 지난번에 쓴 것과 같으면 다시 쓰지 않는다 — 서비스가 바뀔 때마다 저장(자동 저장)해도 파일을 덜 건드린다
+        (같은 파일을 잇달아 바꿔치기하면 Windows에서 검사 프로그램이 잡고 있는 사이 막힐 수 있다)."""
         folder = Path(folder) if folder else projects_dir()
         if self.path is None or self.path.parent != folder:
             self.path = _free_path(folder, self.slug)
+            self._saved = None
+        body = self.to_json()
+        content = json.dumps({k: v for k, v in body.items() if k != "updated"}, ensure_ascii=False, sort_keys=True)
+        if content == self._saved and self.path.exists():
+            return self.path
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.to_json(), ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.write_text(json.dumps(body, ensure_ascii=False, indent=1), encoding="utf-8")
         os.replace(tmp, self.path)
+        self._saved = content
         return self.path
 
     @classmethod

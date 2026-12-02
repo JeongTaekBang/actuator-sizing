@@ -82,7 +82,6 @@ class Performance:
     coupling_max_dimension: float | None = None
     flange: str | None = None                     # 밸브 쪽 출력 플랜지
     power_supply_name: str | None = None          # SST PowerSupplyName (380-3-60)
-    required_options: tuple[str, ...] | None = None  # 이 조합에 필요한 옵션 (1단계 설정 · 옵션 전압)
 
     SST: ClassVar[dict[str, str]] = {
         "rated_torque": "CbRatedTorque", "rated_modulating_torque": "CbRatedModulatingTorque",
@@ -93,7 +92,7 @@ class Performance:
         "gearbox_name": "GearboxName", "gearbox_ratio": "GearboxRatio", "gearbox_ma": "GearboxMechanicalAdvantage",
         "gearbox_rated_torque": "GearboxRatedTorque", "gearbox_rated_thrust": "GearboxRatedThrust",
         "gearbox_weight": "GearboxWeight", "coupling_type": "CouplingType", "coupling_max_dimension": "CouplingMaxDimension",
-        "flange": "Flange", "power_supply_name": "PowerSupplyName", "required_options": "RequiredOptions",
+        "flange": "Flange", "power_supply_name": "PowerSupplyName",
     }
 
     def as_sst(self) -> dict[str, Any]:

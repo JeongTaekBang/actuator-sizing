@@ -4,6 +4,7 @@
 - 어느 조합에 쓰이는지는 `kinds`(직결 · 기어)와 `applies`가 정한다. 값이 비어 평가할 수 없으면 앞 규칙이 평가를 멈춘다.
 - `STEPS` 차례가 곧 판정 · 계산 근거 줄의 차례다 — 화면 · 데이터시트 · 엔진 스냅숏(tools/engine_snapshot.py)이 이 차례를 본다.
 - 근거(Inside Sales Guide 쪽수 · NOAH · 삼보 문서)는 규칙 docstring과 판정 출처에 적는다.
+- 엔진은 옵션을 모른다(사용자 결정 2026-12-02, "분칠"): 전원 · 방폭은 모델이 받는지만 본다. 옵션은 구성 단계가 붙인다.
 """
 
 from __future__ import annotations
@@ -51,7 +52,6 @@ class Evaluating:
     checks: list[Check] = field(default_factory=list)
     trace: list[TraceLine] = field(default_factory=list)
     perf: dict[str, Any] = field(default_factory=dict)  # Performance 필드 이름 → 값
-    needed_options: set[str] = field(default_factory=set)
     stopped: bool = False
     actuator_torque: float = 0.0  # 베이스 한도로 깎은 액추에이터 토크 (ActuatorTorque가 정한다)
     motor_torque: float = 0.0
@@ -400,8 +400,8 @@ class OutputFlange(Rule):
 # ── 전원 · 외함 · starts · MAST · 출처 충돌 ─────────────────────
 
 class PowerSupply(Rule):
-    """전원 (SST PowerSupplyName 380-3-60): 모델의 표준 · 옵션 전압 · 상 · 주파수 (MA 카탈로그 2025 p.4). 옵션 전압은
-    붙일 옵션(구성 OptionRules supply=option)이 필요하고, 그 옵션을 그 크기에 쓸 수 있어야 한다."""
+    """전원 (SST PowerSupplyName 380-3-60): 모델의 표준 · 옵션 전압 · 상 · 주파수 (MA 카탈로그 2025 p.4).
+    옵션 전압이면 모델은 받는다 — 붙일 옵션(구성 원본 OptionRules supply=option, 예: HV600)은 구성 단계가 붙인다."""
 
     name = CheckName.POWER_SUPPLY
 
@@ -409,7 +409,7 @@ class PowerSupply(Rule):
         return ctx.req.settings.voltage_v is not None
 
     def apply(self, ctx: Evaluating) -> None:
-        s, model, size = ctx.req.settings, ctx.combo.model, ctx.combo.speed.size
+        s, model = ctx.req.settings, ctx.combo.model
         name = f"{fmt(s.voltage_v)}-{s.phase}-{s.frequency_hz}"
         ctx.perf["power_supply_name"] = name
         supply = model.supply
@@ -419,29 +419,14 @@ class PowerSupply(Rule):
         elif avail is None:
             ctx.check(self.name, Status.CHECK, f"{name} 가능 여부 미확인 (NOAH 기술)", supply.source)
         elif avail == "옵션":
-            option = ctx.catalog.supply_option
-            if not known(option):
-                ctx.check(self.name, Status.CHECK, f"{name}은 옵션 전원인데 필요한 옵션이 원본에 없다 (NOAH 기술)", supply.source)
-            else:
-                ctx.needed_options.add(option)
-                has = ctx.catalog.availability(size, option)
-                ctx.check(self.name, {"Y": Status.OK, "N": Status.FAIL}.get(has, Status.CHECK),
-                          f"{name} 옵션 전원 — {option} 옵션이 필요하다 ({size} {has or '가능 여부 미확인'})", supply.source)
+            ctx.check(self.name, Status.OK, f"{name} 옵션 전압 — 구성 단계에서 옵션을 붙인다", supply.source)
         else:
             ctx.check(self.name, Status.OK, f"{name} {avail}", supply.source)
 
 
-class RequiredOptions(Step):
-    """이 조합에 필요한 옵션 — 1단계 설정(Control type 카드 · Modulating → PCU · Explosionproof → EXP)과 옵션 전압의 옵션.
-    구성 기본값과 순위 가격이 쓴다(P6에서 구성 단계로 옮긴다)."""
-
-    def apply(self, ctx: Evaluating) -> None:
-        needed = set(ctx.req.required_option_codes) | ctx.needed_options
-        ctx.perf["required_options"] = tuple(sorted(o for o in needed if o in ctx.catalog.options))
-
-
 class Enclosure(Rule):
-    """외함: 방폭 요구면 EXP 옵션을 그 크기에 쓸 수 있어야 한다. 기어의 방폭 여부는 삼보 확인 전까지 ⚠."""
+    """외함: 방폭 요구면 모델이 방폭(Ex d)으로 나와야 한다 — 사이징 원본 Actuators.exp (GECK-A p.6). 방폭 옵션(EXP)은
+    구성 단계가 붙인다. 기어의 방폭 여부는 삼보 확인 전까지 ⚠."""
 
     name = CheckName.ENCLOSURE
 
@@ -449,8 +434,10 @@ class Enclosure(Rule):
         return ctx.req.settings.enclosure_type == "Explosionproof"
 
     def apply(self, ctx: Evaluating) -> None:
-        avail = ctx.catalog.availability(ctx.combo.speed.size, "EXP")
-        ctx.check(self.name, {"Y": Status.OK, "N": Status.FAIL}.get(avail, Status.CHECK), f"방폭(EXP) 옵션 {avail or '미확인'}")
+        model = ctx.combo.model
+        exp = model.exp if known(model.exp) else None
+        ctx.check(self.name, {"Y": Status.OK, "N": Status.FAIL}.get(exp, Status.CHECK),
+                  f"방폭(Ex d) {exp or '미확인'} ({model.size})", model.exp_source)
         if ctx.combo.gearbox is not None:
             ctx.check(self.name, Status.CHECK, f"{ctx.combo.gearbox.name} 방폭 여부 미확인 (삼보)")
 
@@ -527,7 +514,7 @@ class SourceConflict(Rule):
 
 
 class RankPrice(Step):
-    """순위 가격 (SST CbRankPrice) — 가격은 서비스가 정한다(price_of). 지금은 액추에이터 + 필요 옵션 + 기어(P6에서 옵션을 뺀다)."""
+    """순위 가격 (SST CbRankPrice) — 가격은 서비스가 정한다(price_of): 액추에이터 + 기어, 사이징 물건만이다."""
 
     def apply(self, ctx: Evaluating) -> None:
         ctx.perf["rank_price"] = ctx.price_of(ctx)
@@ -537,6 +524,6 @@ STEPS: tuple[Step, ...] = (
     ActuatorTorque(), GearData(), CombinationValues(),
     SeatingTorque(), GearboxInput(), ModulatingTorque(), Thrust(), StrokeTime(),
     Pairing(), BaseDimension(), StemDimension(), OutputFlange(),
-    PowerSupply(), RequiredOptions(), Enclosure(), Starts(), Mast(), SourceConflict(),
+    PowerSupply(), Enclosure(), Starts(), Mast(), SourceConflict(),
     RankPrice(),
 )

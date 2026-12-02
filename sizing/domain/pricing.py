@@ -1,9 +1,11 @@
 """가격 — prices.xlsx(③)의 행에서 만든다. 합계가 하나라도 미확인이면 합계도 미확인이다.
 
-- 액추에이터: 크기 × 모터 출력(kW)
-- 옵션: 옵션 × 크기(`*`면 모든 크기)
-- 기어박스: 원가 × 배율 (예: NOAH 견적 BACK DATA "기어박스 20% UP" = 1.2)
-- 제안가 = 원가 합계 × 고객 배수, 원 단위로 반올림(.5는 올림)
+- 견적 물건(`Bom`) 하나를 `PriceBook.cost`가 원가 줄로 조립한다 — 순위 가격도 최종 원가도 이 한 곳에서 낸다.
+  - 액추에이터: 크기 × 모터 출력(kW)
+  - 옵션: 옵션 × 크기(`*`면 모든 크기)
+  - 기어박스: 원가 × 배율 (예: NOAH 견적 BACK DATA "기어박스 20% UP" = 1.2)
+- 순위 가격 = 사이징 물건(액추에이터 + 기어)만이다. 옵션은 구성 단계에서 붙는다(사용자 결정 2026-12-02).
+- 견적(`Quote`): 제안가 = 원가 합계 × 고객 배수, 원 단위로 반올림(.5는 올림). 금액 = 제안가 × 수량.
 """
 
 from __future__ import annotations
@@ -41,6 +43,16 @@ class CostBreakdown:
         return [line.item for line in self.lines if line.price_krw is None]
 
 
+@dataclass(frozen=True)
+class Bom:
+    """견적 물건 — 액추에이터(크기 × 모터 출력) [+ 기어] [+ 옵션]."""
+
+    size: str
+    motor_kw: float
+    gearbox: str | None = None
+    options: tuple[str, ...] = ()
+
+
 def won(value: float) -> int:
     """원 단위 반올림(.5는 올림). Python round는 은행가 반올림이라 쓰지 않는다."""
     return int(Decimal(str(value)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
@@ -75,9 +87,39 @@ class PriceBook:
         return PriceLine(gearbox, float(row["cost_krw"]) * float(row["markup"]), row.get("source"),
                          f"원가 {fmt(float(row['cost_krw']))} × {fmt(float(row['markup']))}")
 
+    def cost(self, bom: Bom) -> CostBreakdown:
+        """원가 줄: 액추에이터 → 옵션 → 기어 차례."""
+        lines = [self.actuator(bom.size, bom.motor_kw), *(self.option(o, bom.size) for o in bom.options)]
+        if bom.gearbox:
+            lines.append(self.gearbox(bom.gearbox))
+        return CostBreakdown(lines)
+
+    def quote(self, cost: CostBreakdown, customer: str | None, quantity: float | None = 1.0) -> Quote:
+        mult, who = self.multiplier(customer)
+        return Quote(cost, mult, who, quantity if quantity is not None else 1.0)
+
     def multiplier(self, customer: str | None) -> tuple[float | None, str]:
         key = (customer or "").strip()
         row = self._cust.get(key) or self._cust.get("*")
         if not row or not known(row.get("multiplier")):
             return None, "고객 배수 미확인"
         return float(row["multiplier"]), ("기본(*)" if row["customer"] == "*" else row["customer"])
+
+
+@dataclass(frozen=True)
+class Quote:
+    """견적 한 줄 — 원가 × 고객 배수 = 제안가(원 단위), × 수량 = 금액. 하나라도 미확인이면 미확인."""
+
+    cost: CostBreakdown
+    multiplier: float | None
+    multiplier_from: str
+    quantity: float = 1.0
+
+    @property
+    def unit_price(self) -> int | None:
+        total = self.cost.total
+        return won(total * self.multiplier) if total is not None and self.multiplier is not None else None
+
+    @property
+    def amount(self) -> int | None:
+        return None if self.unit_price is None else won(self.unit_price * self.quantity)

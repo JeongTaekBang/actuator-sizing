@@ -1,0 +1,70 @@
+"""1단계 기본 설정 화면의 고를 거리 · 폼 ↔ Settings 바꾸기 (화면은 묶기만 한다).
+
+AX2009 RQM General 탭(docs/rqm.md) + SST Inputs 패널(docs/sst.md). 폼은 화면 위젯이 그대로 묶는 평평한 dict다.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sizing.domain.catalog import Catalog
+from sizing.domain.configuration import OptionCatalog
+from sizing.domain.requirement import SafetyFactor, Settings, Units
+
+TURNS = ("Part", "Multi", "Linear")
+DUTIES = ("Isolating", "Modulating")
+CARD_GROUPS = ("control", "signal", "fieldbus")  # 1단계 Control type 카드로 고르는 옵션 묶음
+HEADER_KEYS = ("quote_number", "revision", "customer", "description", "assignee")
+AUTO = "자동"
+
+
+def choices(catalog: Catalog | None, options: OptionCatalog | None, settings: Settings) -> dict[str, Any]:
+    """고를 거리: 전압(고른 계열이 받는 것) · 옵션 카드 · 출력 플랜지 · 계열 · 기어 계열."""
+    return {
+        "voltages": catalog.voltages(settings.actuator_ranges) if catalog else [],
+        "option_cards": {o.code: f"{o.code} — {o.name_ko}" for o in options.options.values() if o.group in CARD_GROUPS}
+        if options else {},
+        "flanges": [""] + catalog.output_flanges() if catalog else [""],
+        "ranges": list(catalog.ranges) if catalog else ["MA"],
+        "gearbox_ranges": sorted({g.series for g in catalog.gearboxes.values() if g.series}) if catalog else [],
+    }
+
+
+def form_of(settings: Settings, header: dict[str, Any], customer: str | None) -> tuple[dict[str, Any], dict[tuple[str, str], dict]]:
+    """Settings · 견적 머리말 → (폼, 안전율 표 {(turn, duty): {seating, modulating, included}})."""
+    s, h = settings, header
+    form = {
+        **{k: h.get(k) or "" for k in HEADER_KEYS},
+        "customer": h.get("customer") or customer or "",
+        "turn_type": s.turn_type, "duty": s.duty, "phase": s.phase, "frequency_hz": s.frequency_hz, "voltage_v": s.voltage_v,
+        "min_starts_per_hour": s.min_starts_per_hour, "enclosure_type": s.enclosure_type, "option_cards": list(s.option_cards),
+        "coupling_type": s.coupling_type or AUTO, "output_flange": s.output_flange or "",
+        "tol_min": s.stroke_time_tolerance_min_pct, "tol_max": s.stroke_time_tolerance_max_pct, "max_rim_pull_n": s.max_rim_pull_n,
+        "actuator_ranges": list(s.actuator_ranges), "gearbox_ranges": list(s.gearbox_ranges), "requires_gearbox": s.requires_gearbox,
+        "match_torque_only": s.match_torque_only, "allow_adaption": s.allow_adaption,
+        "u_length": s.units.length, "u_mass": s.units.mass, "u_force": s.units.force, "u_rim": s.units.rim_pull, "u_torque": s.units.torque,
+    }
+    sf = {(t, d): {"seating": s.safety_for(t, d).seating_pct, "modulating": s.safety_for(t, d).modulating_pct,
+                   "included": s.safety_for(t, d).included_pct} for t in TURNS for d in DUTIES}
+    return form, sf
+
+
+def settings_of(base: Settings, form: dict[str, Any], sf: dict[tuple[str, str], dict]) -> tuple[Settings, dict[str, Any], str | None]:
+    """폼 → (Settings, 견적 머리말, 고객). 안전율 칸이 모두 빈 줄은 넣지 않는다(기본값)."""
+    units = Units(form["u_length"], form["u_mass"], form["u_force"], form["u_rim"], form["u_torque"])
+    safety = {k: SafetyFactor(v["seating"], v["modulating"], v["included"]) for k, v in sf.items()
+              if any(x not in (None, "") for x in v.values())}
+    settings = base.with_(
+        turn_type=form["turn_type"], duty=form["duty"], phase=form["phase"], frequency_hz=form["frequency_hz"],
+        voltage_v=float(form["voltage_v"]) if form["voltage_v"] not in (None, "") else None,
+        min_starts_per_hour=form["min_starts_per_hour"], enclosure_type=form["enclosure_type"],
+        option_cards=tuple(form["option_cards"] or ()), coupling_type=None if form["coupling_type"] == AUTO else form["coupling_type"],
+        output_flange=form["output_flange"] or None, stroke_time_tolerance_min_pct=float(form["tol_min"] or 0),
+        stroke_time_tolerance_max_pct=float(form["tol_max"] or 0), max_rim_pull_n=form["max_rim_pull_n"],
+        actuator_ranges=tuple(form["actuator_ranges"] or ()), gearbox_ranges=tuple(form["gearbox_ranges"] or ()),
+        requires_gearbox=form["requires_gearbox"],
+        match_torque_only=bool(form["match_torque_only"]), allow_adaption=bool(form["allow_adaption"]),
+        safety=safety, units=units,
+    )
+    header = {k: form[k] or None for k in HEADER_KEYS}
+    return settings, header, form["customer"] or None

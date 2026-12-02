@@ -132,17 +132,6 @@ class Requirement:
         return self.settings.duty == "Modulating"
 
     @property
-    def required_option_codes(self) -> frozenset[str]:
-        """1단계 설정이 켜는 옵션 — Control type 카드, Modulating → PCU, Explosionproof → EXP.
-        구성 기본값과 순위 가격(필요 옵션)이 같은 목록을 쓴다."""
-        on = set(self.settings.option_cards)
-        if self.modulating_duty:
-            on.add("PCU")
-        if self.settings.enclosure_type == "Explosionproof":
-            on.add("EXP")
-        return frozenset(on)
-
-    @property
     def safety(self) -> SafetyFactor:
         return self.settings.safety_for(self.settings.turn_type, self.settings.duty)
 

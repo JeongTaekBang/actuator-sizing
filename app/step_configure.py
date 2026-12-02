@@ -58,27 +58,25 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
                     ui.label(f"고객 배수 {prop['multiplier']} ({prop['multiplier_from']})")
                 if prop["proposal"] is not None:
                     ui.label(f"제안가: {prop['proposal']:,}원").classes("text-subtitle1")
+                    if prop.get("amount") is not None and prop.get("quantity") not in (None, 1, 1.0):
+                        ui.label(f"수량 {prop['quantity']:g} × 제안가 = 금액 {prop['amount']:,}원").classes("text-subtitle2")
 
     def toggle(code: str, on: bool) -> None:
         current = session.selected_options(state["line"])
         current = current | {code} if on else current - {code}
         session.set_options(state["line"], current)
-        session.save()
         panel.refresh()
 
     def set_hw(value) -> None:
         session.set_handwheel(state["line"], value)
-        session.save()
         panel.refresh()
 
     def to_all() -> None:
         session.apply_options_to_all(session.selected_options(state["line"]))
-        session.save()
         ui.notify("이 옵션을 모든 줄에 적용했다")
 
     def confirm() -> None:
         session.mark_done("configure")
-        session.save()
         refresh_steps()
         ui.notify("구성을 확정했다", type="positive")
 

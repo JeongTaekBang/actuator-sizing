@@ -77,7 +77,6 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
         if not committed:
             ui.notify("계산하는 동안 설정 · 줄 · 원본이 바뀌어 결과를 버렸다 — [계산]을 다시 누른다", type="warning")
             return
-        session.save()
         summary.refresh()
         detail.refresh()
         refresh_steps()
@@ -85,7 +84,6 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
 
     def pick(label: str) -> None:
         session.choose(state["line"], label)
-        session.save()
         summary.refresh()
         detail.refresh()
         ui.notify(f"Line {state['line']}: {label}")

@@ -32,7 +32,6 @@ def root() -> None:
 
             def create() -> None:
                 session.new_project(name.value or "")
-                session.save()
                 dialog.close()
                 ui.navigate.to("/")
                 step_list.refresh()
