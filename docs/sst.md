@@ -77,6 +77,40 @@ SST(https://sst.rotork.com, 전동 표준 사이징 `electric-standard-sizing/{b
 - 나머지 드롭다운 목록(Coupling type 전체, Output flange, Control type, Enclosure type, Control module, Fireproofing, Gearbox ranges)은
   아직 못 잡았다 — Syncfusion 드롭다운 목록이 렌더 묶음에 나오지 않았다. 필요하면 화면 캡처로 채운다(확인필요).
 
+## 화면 구조 (HAR 2026-12-01)
+두 HAR(part-turn · multi-turn)의 첫 페이지와 Blazor 렌더 묶음 문자열에서 읽었다. 화면 구조와 라벨만 적는다(사용자 이름 · 메일 · 권한은 적지 않는다).
+- 앱바 가운데 "Sizing & Selection", 경로 "Home / Batch". Home은 배치 목록이다.
+- 배치 머리: "Batch reference number:" · "Assignee:" · "Access:", 단위 Length · Mass · Force · Rim pull · Torque.
+- 도구줄: 열 보기 여섯 — **Valve details · Actuator details · Actuator options details · Safety factor details · Sizing data details ·
+  Result details** (고른 보기는 selected-toolbar). 열 고르기(column chooser, Cancel · OK)와 쪽 크기("Items per page")가 있다.
+- 줄 단추: **Reset** "Reset all values to defaults and clear outputs", **Match** "Find a match for the given requirements".
+- Batch 격자(Syncfusion Grid) 한 줄 = 입력 열 + 결과 열. 맨 왼쪽은 줄 고르기 칸이다.
+  - 줄 열: Line ID · Line ref ID · Status · **Warnings**("Warnings and errors belonging to the line") ·
+    **Alternatives**("Alternative matches for the line") · Selection Line ID · Last Modified (뒤 둘과 Line ref ID는 숨김).
+  - 입력 열(`a_*`): Valve tag · Quantity · **Valve**(a_valve_type · a_valve_size · a_valve_class) · Turn type · Duty · Mod. duty ·
+    **Power supply**(a_required_voltage · a_required_phase · a_required_frequency) · **Available actuators**(a_external_actuator_range_names ·
+    a_actuator_name_external) · **Available gearboxes**(a_requires_gearbox · a_external_gearbox_range_names · a_gearbox_name_external) ·
+    **Seating**(a_required_seating_torque · a_required_seating_thrust) · **Modulating**(torque · thrust) ·
+    **Coupling**(a_required_coupling_type · a_required_coupling_dimension) · Flange · Flange type · Turns ·
+    **Stroke**(a_required_stroke_length · a_required_stroke_speed · a_required_stroke_time · tolerance min · max) · Starts / hour ·
+    Fireproofing · Control type(a_required_option_card_names) · Control module · Adaption allowed · Enclosure type · Cust. line ID ·
+    **MAST**(a_maximum_allowable_stem_torque · thrust) · **Safety factors**(a_seating_safety_factor · a_modulating_safety_factor ·
+    a_included_safety_factor) · Flange rated torque · Wiring diagram ref.
+  - 결과 열(회색 배경 `rgba(243, 242, 241, 0.5)`, `SelectedMatchedProduct.*`): Range name · Matching result · **Alt.**(IsAlternative) ·
+    Mod. duty · Actuator size name · Stroke time · Output RPM · **Gearbox**(GearboxRatio · GearboxRatedTorque · GearboxRatedThrust) ·
+    **Rated**(CbRatedStallTorque · CbRatedTorque · CbRatedThrust · CbRatedModulatingTorque · CbRatedModulatingThrust) · Linear speed ·
+    **Calculated safety factors**(Rated/Modulating Torque/Thrust SafetyFactorResult) · Max starts per hour · Flange name ·
+    Resultant thrust · **Weight**(ActuatorWeight · GearboxWeight · CbWeight) · Stem lead · Contains controls ·
+    **Couplings**(SelectedCoupling: CouplingType · CouplingGroupName · MaxDimension · MinDimension · ShaftDiameter · Thread) ·
+    **Power supplies**(SelectedPowerSupply: PowerSupplyName · Voltage · PsuPhase · Frequency) ·
+    **Actuator handwheels**(SelectedActuatorHandWheel: pull factor type · hwRatio · turns · rim pull).
+  - 굵은 글씨 = 묶음 머리(HeaderText). 묶음 아래 열의 머리 글은 렌더 묶음에 나오지 않았다 — 우리 화면은 뜻으로 붙였다(확인필요).
+- 줄을 고르면: Matched 격자(대안, multi-turn 열은 위 "Multi-turn 결과") · Product options 드롭다운 셋(Actuator handwheel · Coupling ·
+  Power supply) · 성능 패널 넷(Output performance · Coupling · Actuator performance · Gearbox performance).
+- 줄 입력 옆 패널의 묶음 머리: Power supply · Torques/thrusts · Safety factors · Attachment · Stroke · Options.
+- **확인하지 못한 것**: 열 보기마다 어느 열이 보이는지(HAR에는 보기 이름만 있다), 묶음 아래 열 머리 글, 드롭다운 목록 전체.
+  우리 화면(`sizing/service/views.py` `GRID_COLUMNS`)은 보기마다 열을 우리가 정했다.
+
 ## 계산 방식 (Batch 939로 확인)
 - 요구 토크 = 밸브 토크 × (1 + Required %) = 100 × 1.20 = 120 N·m.
 - 작동시간 구간 = 요구 시간 × (1 − Time −%) … × (1 + Time +%) = 45–135초.
@@ -95,5 +129,7 @@ SST(https://sst.rotork.com, 전동 표준 사이징 `electric-standard-sizing/{b
   Handwheel turns · Handwheel rim pull [N] · Rated stall torque [Nm] · Rated torque [Nm] · Rated modulating torque [Nm] ·
   Rated thrust [kN] · Rated modulating thrust [kN] · Resultant thrust [kN] · Output RPM [rpm] · Linear speed [mm/sec] · Stroke time [sec] ·
   % of Seating · % of Modulating (토크) · % of Seating · % of Modulating (추력) · Voltage [V] · Phase [Ø] · Frequency [Hz] ·
-  (BA 빈 열) · Internal: Actuator size name
-- 받은 파일은 Output 열이 비어 있었다(내보내는 시점 문제인지 확인필요).
+  (BA 빈 열) · Internal: Actuator size name · (BC 빈 열)
+- 표는 **A–BC 55열**이다: 4행 Input A4:V4 · Output W4:BC4 병합, 5행 Internal Data BA5:BC5 병합 (6월 파일, Output이 채워진 것으로 확인 2026-12-02).
+  시트 사용 범위는 BF까지(58열)인데, BD5에 병합되지 않은 "Internal Data" 글이 하나 더 있을 뿐 표 열이 아니다. 우리 데이터시트도 A–BC를 쓴다.
+- 12월 파일은 Output 열이 비어 있었다(내보내는 시점 문제인지 확인필요). 6월 파일은 X · AC · AP · AQ · AR · AU–AW가 빈 칸이고 나머지 Output이 찼다.

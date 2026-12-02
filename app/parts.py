@@ -1,0 +1,33 @@
+"""화면 조각 — 경로 표시줄 · 값 표 · 금액. 페이지마다 같은 모양으로 그린다(SST 경로 "Home / Batch")."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from nicegui import ui
+
+LINKS = {"Home": "/", "Batch": "/batch", "Data Admin": "/admin"}
+
+
+def crumbs(*items: str) -> None:
+    """경로 표시줄 — 마지막 칸은 지금 페이지(링크 아님)."""
+    with ui.row().classes("items-center q-gutter-x-xs text-grey-8 crumb"):
+        for i, name in enumerate(items):
+            if i:
+                ui.label("/").classes("text-grey-5")
+            if i < len(items) - 1:
+                ui.link(name, LINKS[name]).classes("text-grey-8")
+            else:
+                ui.label(name).classes("text-weight-medium")
+
+
+def table(columns: tuple[tuple[str, str], ...], rows: list[dict[str, Any]], row_key: str | None = None) -> ui.table:
+    """읽기만 하는 작은 표 (판정 · 계산 근거 · 원가 줄). 열쇠를 주지 않으면 줄 번호로 줄을 가린다(같은 이름이 겹쳐도 된다)."""
+    cols = [{"name": k, "label": label, "field": k, "align": "left"} for k, label in columns]
+    if row_key is None:
+        rows, row_key = [{**r, "_i": i} for i, r in enumerate(rows)], "_i"
+    return ui.table(columns=cols, rows=rows, row_key=row_key).props("dense flat wrap-cells").classes("w-full")
+
+
+def krw(value: Any) -> str:
+    return f"{value:,.0f}" if isinstance(value, (int, float)) else "unknown"

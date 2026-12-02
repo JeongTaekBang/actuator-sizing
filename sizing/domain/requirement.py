@@ -91,8 +91,8 @@ def line_input(name: str, value: Any) -> Any:
     ValueError — 값이 말없이 기본값이 되지 않게."""
     if name not in LINE_INPUTS:
         raise ValueError(f"{name}: 줄마다 덮어쓸 수 있는 항목이 아니다")
-    if name in LIST_INPUTS:
-        items = [value] if isinstance(value, str) else list(value)
+    if name in LIST_INPUTS:  # 목록 — 격자 칸 글자는 쉼표로 나눈다 ("SBWG, SB-V")
+        items = value.split(",") if isinstance(value, str) else list(value)
         return [str(v).strip() for v in items if str(v).strip()]
     if name in NUMBER_INPUTS:
         try:

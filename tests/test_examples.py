@@ -107,7 +107,7 @@ def test_e2_worm_part_turn() -> None:
     assert s.final("1").name == "MA01/0.2kW/19RPM/ON-OFF/SBWG-0M"
     ws = load_workbook(BytesIO(s.datasheet()))["Table"]
     assert (ws["W7"].value, ws["X7"].value, ws["Y7"].value, ws["AA7"].value, ws["AB7"].value) == \
-        ("MA01 0.2kW 19rpm / SBWG-0M", 19, 36, "Bore and Key (기어 출력)", 28)
+        ("MA01 0.2kW 19rpm / SBWG-0M", 19, 36, "Bore and Key (gearbox output)", 28)
     assert ws["AL7"].value == pytest.approx(778.54) and ws["AS7"].value == pytest.approx(9 / 19 * 60, abs=1e-3)
 
 
@@ -134,7 +134,7 @@ def test_e3_bevel_multi_turn() -> None:
     assert final.name == "MA03/3.7kW/60RPM/ON-OFF/SB-V2HM" and final.cost.total == 3397000 + round(714260 * 1.2)
     ws = load_workbook(BytesIO(s.datasheet()))["Table"]
     assert (ws["W7"].value, ws["X7"].value, ws["Y7"].value) == ("MA03 3.7kW 60rpm / SB-V2HM", 60, 4)
-    assert (ws["AA7"].value, ws["AB7"].value) == ("Thrust Base - Threaded (기어 출력)", 65)   # TW (나사 스템 최대)
+    assert (ws["AA7"].value, ws["AB7"].value) == ("Thrust Base - Threaded (gearbox output)", 65)   # TW (나사 스템 최대)
     assert (ws["AL7"].value, ws["AN7"].value, ws["AQ7"].value, ws["AS7"].value) == (2850, 1080, 15, 112)
     assert ws["AP7"].value == pytest.approx(E3_THRUST * 2850 / E3_TORQUE, abs=1e-3)
 

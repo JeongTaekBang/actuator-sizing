@@ -11,18 +11,22 @@ from typing import Any
 from sizing.domain.catalog import fmt
 from sizing.domain.configuration import FinalModel
 from sizing.domain.matching import Match
+from sizing.domain.pricing import Quote
 from sizing.domain.requirement import Requirement, ValveLine
 
 COUPLING_NAMES = {"thrust": "Thrust Base - Threaded", "non-thrust": "Non-Thrust (Bore and Key)"}
-GEAR_COUPLING_NAMES = {"thrust": "Thrust Base - Threaded (기어 출력)", "non-thrust": "Bore and Key (기어 출력)"}
+GEAR_COUPLING_NAMES = {"thrust": "Thrust Base - Threaded (gearbox output)", "non-thrust": "Bore and Key (gearbox output)"}
 
 
 @dataclass
 class SheetLine:
+    """데이터시트 · 화면 한 줄 — 밸브 줄, 그 줄의 요구, 고른 Matching result, Item(옵션 · 원가), 견적(배수 · 제안가)."""
+
     line: ValveLine
     req: Requirement
     match: Match | None
     final: FinalModel | None
+    quote: Quote | None = None
 
 
 def _float(v: Any) -> float | None:
@@ -70,26 +74,11 @@ def output_values(item: SheetLine) -> dict[str, Any]:
     return out
 
 
-def summary_row(item: SheetLine) -> dict[str, Any]:
-    """3단계 요약 격자 한 줄."""
-    m = item.match
-    return {
-        "line_id": item.line.line_id, "valve_tag": item.line.valve_tag, "quantity": item.line.quantity,
-        "status": str(m.status) if m else "❌ 맞는 조합 없음",
-        "matching_result": m.label if m else "", "rank": m.rank if m else "",
-        "rated_torque": _shown(m.values.get("CbRatedTorque")) if m else None,
-        "pct_seating": round(m.values["RatedTorqueSafetyFactorResult"]) if m and m.values.get("RatedTorqueSafetyFactorResult") else None,
-        "stroke_time": round(m.values["StrokeTimeResult"], 1) if m and m.values.get("StrokeTimeResult") else None,
-        "final_model": item.final.name if item.final else "",
-        "price": item.final.cost.total if item.final else None,
-    }
-
-
 def match_row(m: Match) -> dict[str, Any]:
     """SST 결과 격자 한 줄 (multi-turn 열: docs/sst.md)."""
     v = m.values
     return {
-        "rank": m.rank, "warn": "⚠" if m.warnings else "", "status": str(m.status),
+        "rank": m.rank, "warn": "⚠" if m.warnings else "", "status": m.status.text,
         "range": (m.model.range_name or "") + (" / " + (m.gearbox.series or "") if m.gearbox else ""),
         "matching_result": m.label, "torque": _shown(v.get("CbRatedTorque")),
         "pct_seating": round(v["RatedTorqueSafetyFactorResult"]) if v.get("RatedTorqueSafetyFactorResult") else None,

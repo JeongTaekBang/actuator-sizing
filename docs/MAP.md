@@ -2,7 +2,14 @@
 
 > **다시 짓기 진행 중 (2026-12-02, 사용자 승인)** — 원본을 상속 구조(계열 → 크기 → 모델) + 시험으로 검증한 예제 몇 줄로 다시 짓고,
 > 엔진이 제품 사실을 데이터에서 읽게 하고, 화면을 SST 배치 격자로 바꾼다. 옛 상태는 태그 `v2.6`.
-> **P3까지 반영:**
+> **P4까지 반영:**
+> - 화면은 SST 배치 한 화면이다(P4, `docs/sst.md` "화면 구조"): `app/layout.py`(앱바 "Sizing & Selection" · Data 칩) ·
+>   `home.py`(배치 목록) · `batch.py`(배치 머리 · 열 보기 여섯 · [+ Line] [Delete] [Reset] [Match] · Batch 격자 · Matched ·
+>   Product options · 성능 패널 넷 · Warnings · Calculation · Item & price) · `settings_dialog.py`(Batch settings = RQM General) ·
+>   `admin.py`(Data Admin). 6단계 마법사(`shell.py` · `step_*.py`)와 `service/steps.py`는 지웠다. 격자 열 · 줄 · 패널은 서비스
+>   (`views.py` `GRID_COLUMNS` · `batch_row` · `performance`)가 정한다. 판정 라벨은 영어(`Status.text`: OK · Check · Input missing …).
+>   데이터시트 내부 시트는 `Item & price`(영어 머리 · 배수 · 제안가 · 금액). SST 표는 A–BC 55열로 확인했다(6월 파일).
+>   내장 미리보기 `actuator-sizing-demo`(8511)는 앱 홈을 `output/preview-home`에 둔다 — 실제 배치를 건드리지 않는다.
 > - 서비스는 배치와 줄이다(P3): 줄은 Batch settings를 물려받고 덮어쓴 칸(줄 입력, SST `a_*` 줄 속성 — `LINE_INPUTS`)만
 >   다르다. `match(line_ids)` · `reset(line_ids)`는 고른 줄에(없으면 모든 줄에) 한다. 줄을 고치면 그 줄의 결과만 지운다.
 >   `select`는 그 줄의 Matched에 있는 대안만 고르고(1순위가 아니면 Alt.), 다시 Match해 고른 대안이 없어지면 1순위로 돌리고

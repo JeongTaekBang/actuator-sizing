@@ -82,7 +82,7 @@ LAST_INPUT_COL = column_index_from_string("V")
 
 @dataclass
 class BatchFile:
-    """issues = 알리기만 한다(예: 빈 Line ID를 붙였다). errors = 고쳐서 다시 올려야 한다 — 2단계가 끝나지 않는다.
+    """issues = 알리기만 한다(예: 빈 Line ID를 붙였다). errors = 엑셀을 고쳐 다시 가져와야 한다 — 그때까지 [Match]를 막는다.
 
     errors: Line ID 중복, 숫자로 못 읽는 값, 병합된 칸, Valve required torque 빈 칸. 그대로 두면 값이 '요구 없음'으로
     계산되거나 한 줄이 다른 줄을 덮어 견적이 말없이 틀린다(리뷰 반영 2026-12-02).

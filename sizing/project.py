@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
@@ -54,20 +55,18 @@ def settings_from_json(d: dict[str, Any]) -> Settings:
 
 @dataclass
 class Project:
-    name: str = "새 프로젝트"
+    name: str = "New batch"
     header: dict[str, Any] = field(default_factory=dict)
     customer: str | None = None
     settings: Settings = field(default_factory=Settings)
-    settings_applied: bool = False
     batch_file: str | None = None
     lines: list[ValveLine] = field(default_factory=list)
     inputs: dict[str, dict[str, Any]] = field(default_factory=dict)  # 줄 → Batch settings를 덮어쓴 값 (LINE_INPUTS)
     batch_issues: list[str] = field(default_factory=list)
-    batch_errors: list[str] = field(default_factory=list)  # 고쳐서 다시 올려야 하는 것 — 있으면 2단계가 끝나지 않는다
+    batch_errors: list[str] = field(default_factory=list)  # 엑셀을 고쳐 다시 가져와야 하는 것 — 있으면 [Match]를 막는다
     choices: dict[str, str] = field(default_factory=dict)
     options: dict[str, list[str]] = field(default_factory=dict)
     handwheels: dict[str, str] = field(default_factory=dict)
-    configured: bool = False  # 4단계 "구성 확정" — 설정·줄이 바뀌면 다시 확정한다
     created: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
     path: Path | None = field(default=None, compare=False, repr=False)  # 연 파일 · 처음 저장한 파일 (JSON에는 넣지 않는다)
     _saved: str | None = field(default=None, init=False, compare=False, repr=False)  # 마지막으로 쓴 내용 (updated 빼고)
@@ -80,10 +79,9 @@ class Project:
         return {
             "format": FORMAT, "version": VERSION, "name": self.name, "created": self.created,
             "updated": datetime.now().isoformat(timespec="seconds"), "header": self.header, "customer": self.customer,
-            "settings": settings_to_json(self.settings), "settings_applied": self.settings_applied,
-            "batch_file": self.batch_file, "lines": [asdict(ln) for ln in self.lines], "inputs": self.inputs,
+            "settings": settings_to_json(self.settings), "batch_file": self.batch_file, "lines": [asdict(ln) for ln in self.lines], "inputs": self.inputs,
             "batch_issues": self.batch_issues,
-            "batch_errors": self.batch_errors, "choices": self.choices, "options": self.options, "handwheels": self.handwheels, "configured": self.configured,
+            "batch_errors": self.batch_errors, "choices": self.choices, "options": self.options, "handwheels": self.handwheels,
         }
 
     @classmethod
@@ -97,12 +95,11 @@ class Project:
             if x.get("requires_gearbox"):
                 inputs.setdefault(str(x["line_id"]), {}).setdefault("requires_gearbox", x["requires_gearbox"])
         return cls(name=d["name"], header=d.get("header", {}), customer=d.get("customer"),
-                   settings=settings_from_json(d["settings"]), settings_applied=d.get("settings_applied", False),
-                   batch_file=d.get("batch_file"), lines=[ValveLine(**_known(ValveLine, x)) for x in d.get("lines", [])],
+                   settings=settings_from_json(d["settings"]), batch_file=d.get("batch_file"), lines=[ValveLine(**_known(ValveLine, x)) for x in d.get("lines", [])],
                    inputs=inputs,
                    batch_issues=d.get("batch_issues", []), batch_errors=d.get("batch_errors", []),
                    choices=d.get("choices", {}), options=d.get("options", {}),
-                   handwheels=d.get("handwheels", {}), configured=d.get("configured", False), created=d.get("created", ""))
+                   handwheels=d.get("handwheels", {}), created=d.get("created", ""))
 
     def save(self, folder: Path | None = None) -> Path:
         """연 파일(또는 처음 저장한 파일)에 다시 쓴다. 처음이면 빈 이름을 골라 다른 프로젝트를 덮어쓰지 않는다.
@@ -118,7 +115,7 @@ class Project:
             return self.path
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(body, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, self.path)
+        _replace(tmp, self.path)
         self._saved = content
         return self.path
 
@@ -127,6 +124,19 @@ class Project:
         project = cls.from_json(json.loads(Path(path).read_text(encoding="utf-8")))
         project.path = Path(path)
         return project
+
+
+def _replace(tmp: Path, path: Path, tries: int = 6) -> None:
+    """임시 파일 → 프로젝트 파일 바꿔치기. Windows에서는 검사 프로그램 · 색인이 방금 쓴 파일을 잠깐 잡고 있으면
+    바꿔치기가 "액세스가 거부되었습니다"로 막힌다 — 조금 기다렸다 다시 한다(모두 합쳐 1초 남짓). 끝내 막히면 오류를 낸다."""
+    for attempt in range(tries):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if attempt == tries - 1:
+                raise
+            time.sleep(0.05 * (attempt + 1))
 
 
 def _free_path(folder: Path, stem: str) -> Path:

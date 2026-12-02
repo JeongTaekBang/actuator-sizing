@@ -8,14 +8,16 @@ SST 배치(docs/sst.md)를 따른다. 배치(프로젝트) 하나 = Batch settin
 - 일은 맡은 것에 넘긴다: 원본(MasterData) · 엔진(Matcher) · 구성(Configurator) · 가격(PriceBook) · Batch settings 폼(forms) ·
   결과 줄(views).
 - 프로젝트가 바뀌면 창구가 저장한다(자동 저장 — 화면은 저장을 부르지 않는다). 결과는 저장하지 않고 다시 계산한다.
-- 옛 단계 화면(app/step_*)이 쓰는 것(steps · mark_done · run · choose · set_requires_gearbox)은 배치 화면으로 바꿀 때 지운다.
+- 화면(app/batch.py)은 격자 열(grid_columns) · 줄(batch_rows) · 칸 고치기(edit_cell) · 아래 패널(line_detail)만 부른다.
 """
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Iterable
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -25,16 +27,15 @@ from sizing.domain.configuration import Configurator, FinalModel, OptionCatalog,
 from sizing.domain.evaluation import Evaluation, LineResult
 from sizing.domain.matching import Matcher
 from sizing.domain.pricing import Bom, PriceBook, Quote
-from sizing.domain.requirement import (LINE_INPUTS, REQUIRES_GEARBOX, Requirement, Settings, ValveLine, line_input,
-                                       line_settings)
+from sizing.domain.requirement import (DUTIES, ENCLOSURES, LINE_INPUTS, REQUIRES_GEARBOX, TURN_TYPES, Requirement,
+                                       Settings, ValveLine, line_input, line_settings)
 from sizing.master import registry
 from sizing.master.reader import LoadedWorkbook
-from sizing.output.content import SheetLine, summary_row
+from sizing.output.content import SheetLine, output_values
 from sizing.output.datasheet import datasheet_bytes
 from sizing.project import Project, recent_projects
 from sizing.service import forms, views
 from sizing.service.master import MasterData
-from sizing.service.steps import StepState, step_states
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER_DIR = ROOT / "master"
@@ -55,7 +56,6 @@ class SizingSession:
         self.project = project or Project()
         self.master = MasterData(self.master_dir)
         self.results: dict[str, LineResult] = {}
-        self._done: set[str] = set()
         self._generation = 0  # 결과를 무효로 하는 변경마다 오른다 — 도는 중인 계산이 옛 입력의 결과를 들여놓지 않게(match)
         self.notices: list[str] = []  # 화면이 한 번 알린다 (예: 열지 못한 프로젝트 파일, 새 결과에 없는 고른 대안)
 
@@ -130,29 +130,42 @@ class SizingSession:
         return self.project.save()
 
     def new_project(self, name: str) -> None:
-        self.project = Project(name=name.strip() or "새 프로젝트")
+        self.project = Project(name=name.strip() or "New batch")
         self._invalidate()
-        self._done = set()
         self._changed()
 
     def open_project(self, path: str) -> None:
         project = Project.load(Path(path))  # 못 열면 여기서 멈춘다 — 지금 프로젝트는 그대로다
         self.project = project
         self._invalidate()
-        self._done = set()
         self._recompute()
 
     @staticmethod
     def recent() -> list[dict[str, str]]:
         return [{"path": str(p), "name": p.stem} for p in recent_projects()]
 
+    def batches(self) -> list[dict[str, Any]]:
+        """Home — 최근 배치(프로젝트 파일) 목록: 이름 · Quote Number · Customer · 줄 수 · 고친 때. 열지 못하는 파일도 이유와 함께 보인다."""
+        out = []
+        for path in recent_projects():
+            row: dict[str, Any] = {"path": str(path), "name": path.stem, "current": path == self.project.path,
+                                   "updated": datetime.fromtimestamp(path.stat().st_mtime).strftime("%Y-%m-%d %H:%M"),
+                                   "quote_number": "", "customer": "", "lines": None, "problem": ""}
+            try:
+                d = json.loads(path.read_text(encoding="utf-8"))
+                header = d.get("header") or {}
+                row.update(name=d.get("name") or path.stem, quote_number=header.get("quote_number") or "",
+                           customer=header.get("customer") or d.get("customer") or "", lines=len(d.get("lines") or []))
+            except (OSError, ValueError, AttributeError) as err:
+                row.update(problem=f"열 수 없다: {err}")
+            out.append(row)
+        return out
+
     # ── 원본 (Data Admin) ──
     def reload_master(self) -> None:
         """[다시 읽기] — 원본이 바뀌었을 수 있으니 모든 줄의 결과를 버린다."""
         self.master.read()
         self._invalidate()
-        self.project.configured = False
-        self._changed()
 
     def master_status(self) -> list[dict[str, Any]]:
         return self.master.status()
@@ -206,8 +219,6 @@ class SizingSession:
             self.project.header = {**self.project.header, **header}
         if customer is not None:
             self.project.customer = customer or None
-        self.project.settings_applied = True
-        self.project.configured = False
         self._invalidate()
         self._changed()
 
@@ -227,7 +238,6 @@ class SizingSession:
         header = {k: v for k, v in batch.header.items() if v}
         p.header = {**header, **{k: v for k, v in p.header.items() if v}}
         p.inputs, p.choices, p.options, p.handwheels = {}, {}, {}, {}
-        p.configured = False
         self._invalidate()
         self._changed()
         return batch.errors + batch.issues
@@ -249,10 +259,6 @@ class SizingSession:
         for i in ids:
             self._line(i)
         return ids or [ln.line_id for ln in self.project.lines]
-
-    def line_rows(self) -> list[dict[str, Any]]:
-        """줄마다 밸브 값 + 그 줄이 덮어쓴 칸."""
-        return [{**ln.__dict__, **self.project.inputs.get(ln.line_id, {})} for ln in self.project.lines]
 
     def line_inputs(self, line_id: str) -> dict[str, Any]:
         """그 줄이 Batch settings를 덮어쓴 칸 (없으면 빈 dict — 모두 물려받는다)."""
@@ -296,7 +302,6 @@ class SizingSession:
             return
         self.project.lines = [new if ln.line_id == line_id else ln for ln in self.project.lines]
         if key not in DESCRIPTIVE:
-            self.project.configured = False
             self._invalidate([line_id])
         self._changed()
 
@@ -307,6 +312,7 @@ class SizingSession:
         if name not in LINE_INPUTS:
             raise ValueError(f"{name}: 줄마다 덮어쓸 수 있는 항목이 아니다")
         stored = None if value is None or value == "" else line_input(name, value)
+        self._check_names(name, stored)
         if stored is not None and getattr(line_settings(self.settings, {name: stored}), name) == getattr(self.settings, name):
             stored = None
         before = self.project.inputs.get(line_id, {})
@@ -317,20 +323,27 @@ class SizingSession:
             self.project.inputs[line_id] = inputs
         else:
             self.project.inputs.pop(line_id, None)
-        self.project.configured = False
         self._invalidate([line_id])
         self._changed()
 
-    def set_requires_gearbox(self, line_id: str, value: str | None) -> None:
-        """옛 단계 화면의 Requires gearbox 칸 — 줄 입력(set_input)으로 넘긴다. Any · Yes · No가 아니면 비운다."""
-        self.set_input(line_id, "requires_gearbox", value if value in REQUIRES_GEARBOX else None)
+    def _check_names(self, name: str, stored: Any) -> None:
+        """계열 · 기어 계열 · 옵션 카드 · 출력 플랜지는 원본에 있는 이름만 — 없는 이름은 말없이 후보를 없앤다."""
+        if stored is None:
+            return
+        c = self.settings_choices()
+        allowed = {"actuator_ranges": c["ranges"], "gearbox_ranges": c["gearbox_ranges"], "option_cards": list(c["option_cards"]),
+                   "output_flange": c["flanges"]}.get(name)
+        if allowed is None:
+            return
+        unknown = [v for v in (stored if isinstance(stored, list) else [stored]) if v not in allowed]
+        if unknown:
+            raise ValueError(f"{name}: {', '.join(unknown)}은 원본에 없다 (고를 수 있는 것: {', '.join(a for a in allowed if a)})")
 
     def reset(self, line_ids: Iterable[str] | None = None) -> None:
         """[Reset] — 고른 줄의(없으면 모든 줄의) 입력을 Batch settings 기본값으로 돌리고 결과를 지운다(SST "Reset all values
         to defaults and clear outputs"). 덮어쓴 칸 · 고른 대안 · Product options · 핸들을 지운다. 밸브 값은 그대로다."""
         ids = self._ids(line_ids)
         self._forget(ids)
-        self.project.configured = False
         self._invalidate(ids)
         self._changed()
 
@@ -375,10 +388,6 @@ class SizingSession:
         self._reconcile(list(results))
         return True
 
-    def run(self) -> bool:
-        """옛 단계 화면의 [계산] — 모든 줄을 Match한다."""
-        return self.match()
-
     def _reconcile(self, line_ids: list[str]) -> None:
         """다시 계산한 줄의 고른 대안이 새 Matched에 없으면 1순위로 돌리고 알린다 — 말없이 다른 조합이 되지 않게."""
         dropped = []
@@ -390,7 +399,6 @@ class SizingSession:
                 dropped.append(i)
                 self.notices.append(f"Line {i}: 고른 대안 {label}이 새 결과에 없어 1순위로 돌렸다")
         if dropped:
-            self.project.configured = False
             self._changed()
 
     def chosen(self, line_id: str) -> Evaluation | None:
@@ -413,12 +421,7 @@ class SizingSession:
         self.project.choices[line_id] = label
         self.project.options.pop(line_id, None)
         self.project.handwheels.pop(line_id, None)
-        self.project.configured = False
         self._changed()
-
-    def choose(self, line_id: str, label: str) -> None:
-        """옛 단계 화면의 조합 고르기 — select."""
-        self.select(line_id, label)
 
     def is_alternative(self, line_id: str) -> bool:
         """Alt. — 고른 Matching result가 1순위가 아니다."""
@@ -434,8 +437,65 @@ class SizingSession:
         m = self.chosen(line_id)
         return views.status_text(m.status) if m else views.NO_MATCH
 
-    def summary_rows(self) -> list[dict[str, Any]]:
-        return [summary_row(self.sheet_line(ln.line_id)) for ln in self.project.lines]
+    # ── Batch 격자 · 아래 패널 (화면이 그대로 보인다) ──
+    def grid_columns(self, view: str) -> list[dict[str, Any]]:
+        """Batch 격자 열 — 그 열 보기(SST 여섯)에 보이는 것. choices는 허용값 · 원본에서 온다."""
+        if view not in views.VIEWS:
+            raise ValueError(f"열 보기가 아니다: {view}")
+        c = self.settings_choices()
+        choices = {"turn_type": list(TURN_TYPES), "duty": list(DUTIES), "phase": ["3", "1"], "frequency_hz": ["50", "60"],
+                   "requires_gearbox": list(REQUIRES_GEARBOX), "enclosure_type": list(ENCLOSURES), "output_flange": c["flanges"]}
+        return [{"field": col.field, "header": col.header, "group": col.group, "kind": col.kind, "editor": col.editor,
+                 "choices": choices.get(col.field, [])} for col in views.GRID_COLUMNS if col.shown_in(view)]
+
+    def batch_rows(self) -> list[dict[str, Any]]:
+        """Batch 격자 줄 — 밸브 값 · 그 줄의 설정(물려받은 값 또는 덮어쓴 값, _overridden) · 상태 · 결과."""
+        default = self.catalog.default_ranges() if self.catalog else ()
+        rows = []
+        for ln in self.project.lines:
+            i = ln.line_id
+            item = self.sheet_line(i)
+            rows.append(views.batch_row(ln, item.req.settings, self.project.inputs.get(i, {}), self.results.get(i),
+                                        item if item.match else None, item.quote, self.line_status(i), self.is_alternative(i),
+                                        default))
+        return rows
+
+    def edit_cell(self, line_id: str, field: str, value: Any) -> None:
+        """Batch 격자 칸 하나를 고친다 — 줄 입력이면 set_input, 밸브 값이면 update_line. 기어 계열 'All' = 모든 기어 계열."""
+        if field in LINE_INPUTS:
+            if field == "gearbox_ranges" and isinstance(value, str) and value.strip().lower() == "all":
+                value = []
+            self.set_input(line_id, field, value)
+        else:
+            self.update_line(line_id, field, value)
+
+    def line_detail(self, line_id: str) -> dict[str, Any]:
+        """고른 줄의 아래 패널 — Matched(대안) · Product options · 성능 패널 넷 · Warnings · 계산 근거 · Item & price."""
+        res, item = self.results.get(line_id), self.sheet_line(line_id)
+        d = views.detail(item.match, res)
+        d.update({"line_id": line_id, "valve_tag": item.line.valve_tag, "status": self.line_status(line_id),
+                  "sized": res is not None, "alternative": self.is_alternative(line_id), "matched": views.match_rows(res),
+                  "rejected": views.rejected_rows(res), "performance": views.performance(item),
+                  "options": self.product_options(line_id), "item": self.proposal(line_id)})
+        return d
+
+    def product_options(self, line_id: str) -> dict[str, Any]:
+        """Product options — SST 드롭다운 셋(Actuator handwheel · Coupling · Power supply) + 구성 원본의 옵션(가능 여부 ·
+        막힘 이유). Coupling · Power supply는 엔진이 정한 하나다(요구 전원 · 베이스로 고른다)."""
+        item = self.sheet_line(line_id)
+        m = item.match
+        if m is None:
+            return {}
+        chosen = self.selected_options(line_id)
+        hws = m.model.handwheels
+        current = self.project.handwheels.get(line_id) or next((h.hw_type for h in hws if h.standard), None)
+        return {
+            "handwheels": {h.hw_type: h.hw_type.title() + (" (standard)" if h.standard else "") for h in hws},
+            "handwheel": current, "coupling": output_values(item).get("CouplingType"),
+            "power_supply": m.values.get("PowerSupplyName"),
+            "options": [{"code": c.code, "name": c.name, "available": c.available, "blocked_by": c.blocked_by,
+                         "note": c.note, "on": c.code in chosen} for c in self.option_choices(line_id)],
+        }
 
     def match_rows(self, line_id: str) -> list[dict[str, Any]]:
         return views.match_rows(self.results.get(line_id))
@@ -478,7 +538,10 @@ class SizingSession:
         return [h.hw_type for h in m.model.handwheels] if m else []
 
     def set_handwheel(self, line_id: str, hw_type: str | None) -> None:
-        if hw_type:
+        """Actuator handwheel — 표준 핸들을 고르면 기록하지 않는다(기본이 표준이다)."""
+        m = self.chosen(line_id)
+        standard = next((h.hw_type for h in m.model.handwheels if h.standard), None) if m else None
+        if hw_type and hw_type != standard:
             self.project.handwheels[line_id] = hw_type
         else:
             self.project.handwheels.pop(line_id, None)
@@ -494,53 +557,31 @@ class SizingSession:
     def quote(self, line_id: str) -> Quote | None:
         """견적 한 줄 — 최종 원가 × 고객 배수 = 제안가, × 수량 = 금액."""
         f = self.final(line_id)
-        if not f:
-            return None
-        quantity = self._line(line_id).quantity
+        return self._quote(f, self._line(line_id).quantity) if f else None
+
+    def _quote(self, f: FinalModel, quantity: float | None) -> Quote:
         if not self.prices:
             return Quote(f.cost, None, "가격표 없음", quantity if quantity is not None else 1.0)
         return self.prices.quote(f.cost, self.project.customer, quantity)
 
     def proposal(self, line_id: str) -> dict[str, Any]:
-        f, q = self.final(line_id), self.quote(line_id)
-        if not f or not q:
+        """Item & price — Item name · 원가 줄 · 원가 합계 · 고객 배수 · 제안가 · 수량 · 금액 · 문제."""
+        f = self.final(line_id)
+        if not f:
             return {}
-        return {"lines": [{"item": p.item, "price": p.price_krw, "source": p.source or "", "note": p.note or ""} for p in f.cost.lines],
+        q = self._quote(f, self._line(line_id).quantity)
+        return {"name": f.name, "problems": list(f.problems), "missing": list(f.cost.missing),
+                "lines": [{"item": p.item, "price": p.price_krw, "source": p.source or "", "note": p.note or ""}
+                          for p in f.cost.lines],
                 "total": f.cost.total, "multiplier": q.multiplier, "multiplier_from": q.multiplier_from,
                 "proposal": q.unit_price, "quantity": q.quantity, "amount": q.amount}
 
     # ── 데이터시트 ──
     def sheet_line(self, line_id: str) -> SheetLine:
-        m = self.chosen(line_id)
-        return SheetLine(self._line(line_id), self.requirement(line_id), m, self.final(line_id) if m else None)
+        line, m = self._line(line_id), self.chosen(line_id)
+        f = self.final(line_id) if m else None
+        return SheetLine(line, self.requirement(line_id), m, f, self._quote(f, line.quantity) if f else None)
 
     def datasheet(self) -> bytes:
         items = [self.sheet_line(ln.line_id) for ln in self.project.lines]
         return datasheet_bytes(items, self.project.settings.units, self.project.header)
-
-    # ── 옛 단계 화면 (배치 화면으로 바꿀 때 지운다) ──
-    def mark_done(self, key: str) -> None:
-        """단계를 마쳤다고 적는다. 구성 확정은 프로젝트에 저장한다(새로 고침·다시 열기에도 남는다)."""
-        if key == "configure":
-            self.project.configured = True
-            self._changed()
-        self._done.add(key)
-
-    def _step_done(self, key: str) -> bool:
-        if key == "data":
-            return self.data_ready
-        if key == "settings":
-            return self.project.settings_applied
-        if key == "valves":
-            # 옛 프로젝트 파일은 토크 빈 칸을 batch_issues에 적었다 — 그것도 막는다
-            return (bool(self.project.lines) and not self.project.batch_errors
-                    and not any("Valve required torque" in i for i in self.project.batch_issues))
-        if key == "results":
-            return bool(self.results) and len(self.results) == len(self.project.lines)
-        if key == "configure":
-            return self.project.configured
-        return key in self._done
-
-    def steps(self) -> list[StepState]:
-        """단계 목록. 첫 단계는 늘 열려 있고, 그다음은 앞 단계가 모두 끝나야 열린다."""
-        return step_states(self._step_done)

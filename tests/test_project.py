@@ -65,3 +65,20 @@ def test_open_project_failure_keeps_current_project(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         s.open_project(str(bad))
     assert s.project.name == "지금 프로젝트"
+
+
+def test_save_retries_when_windows_holds_the_new_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """검사 프로그램이 방금 쓴 파일을 잠깐 잡으면 바꿔치기가 막힌다(액세스 거부) — 저장은 조금 기다렸다 다시 한다."""
+    import sizing.project as project_module
+    real, calls = project_module.os.replace, []
+
+    def flaky(a, b):
+        calls.append(b)
+        if len(calls) < 3:
+            raise PermissionError(5, "access denied")
+        real(a, b)
+
+    monkeypatch.setattr(project_module.os, "replace", flaky)
+    monkeypatch.setattr(project_module.time, "sleep", lambda s: None)
+    path = Project(name="잡힌 파일").save(tmp_path)
+    assert len(calls) == 3 and Project.load(path).name == "잡힌 파일"

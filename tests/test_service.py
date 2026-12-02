@@ -7,25 +7,18 @@ import pytest
 from openpyxl import load_workbook
 
 from sizing.domain.pricing import Bom
-from sizing.service import STEPS, SizingSession
+from sizing.service import VIEWS, SizingSession
 from tests.conftest import GATE, batch_bytes
-
-
-def test_six_steps_in_rqm_order() -> None:
-    assert [title for _, title in STEPS] == [
-        "데이터", "기본 설정", "밸브 데이터", "계산 · 깡통 모델", "구성 · 최종 모델", "데이터시트",
-    ]
 
 
 def test_master_needs_accept_once_then_auto_check() -> None:
     s = SizingSession()
     assert [w["workbook"] for w in s.master_status()] == ["sizing.xlsx", "configuration.xlsx", "prices.xlsx"]
     assert [w["state"] for w in s.master_status()] == ["⚠", "⚠", "⚠"], "처음에는 불러온 기록이 없다"
-    assert [st.enabled for st in s.steps()] == [True, False, False, False, False, False]
+    assert not s.data_ready
     s.accept_master()
     again = SizingSession()
-    assert [w["state"] for w in again.master_status()] == ["✓", "✓", "✓"]
-    assert [st.enabled for st in again.steps()][:2] == [True, True]
+    assert [w["state"] for w in again.master_status()] == ["✓", "✓", "✓"] and again.data_ready
 
 
 @pytest.fixture
@@ -41,7 +34,7 @@ def test_gate_valve_end_to_end(ready: SizingSession) -> None:
     assert issues == []
     line = ready.project.lines[0]
     assert line.seating_torque_nm == 500 and line.seating_thrust_kn == 100 and line.number_of_turns == 30
-    ready.run()
+    ready.match()
     best = ready.chosen("1")
     # 요구 500 × 1.2 = 600 N·m, 추력 120 kN, 30 turns · 60초 ±50% → 30–90 s (60 Hz)
     # MA03 2.2 kW 43 rpm: 616 N·m · 41.9초 · 3,147,000원 — MA02는 600 N·m이 안 된다
@@ -49,13 +42,13 @@ def test_gate_valve_end_to_end(ready: SizingSession) -> None:
     assert best.rank == "1" and best.rank_price == 3147000
     assert best.values["StrokeTimeResult"] == pytest.approx(30 / 43 * 60)
     assert best.values["ResultantThrustResult"] == pytest.approx(100 * 616 / 500)
-    assert [st.done for st in ready.steps()][:4] == [True, True, True, True]
+    assert ready.line_status("1") == "⚠ Check"
 
 
 def test_choose_configure_and_datasheet(ready: SizingSession) -> None:
     ready.import_batch(batch_bytes([GATE, {**GATE, "A": 2, "B": "GV-102", "I": 120, "K": None, "M": None}]), "two.xlsx")
-    ready.run()
-    ready.choose("1", "MA03 2.2kW 43rpm")
+    ready.match()
+    ready.select("1", "MA03 2.2kW 43rpm")
     assert ready.chosen("1").label == "MA03 2.2kW 43rpm"
     ready.set_options("1", {"PCU"})
     final = ready.final("1")
@@ -69,7 +62,11 @@ def test_choose_configure_and_datasheet(ready: SizingSession) -> None:
     assert ws["A6"].value == "Line ID" and ws["W6"].value == "Matching result"
     assert ws["W7"].value == "MA03 2.2kW 43rpm" and ws["AL7"].value == 616
     assert ws["B8"].value == "GV-102" and ws["W8"].value                       # 둘째 줄(추력 없음 → non-thrust)도 채운다
-    assert "내부용" in wb["구성·가격"]["A1"].value
+    internal = wb["Item & price"]
+    assert internal["A1"].value.startswith("Internal — do not send")
+    assert [c.value for c in internal[3]][:5] == ["Line ID", "Valve tag", "Status", "Matching result", "Item name"]
+    assert (internal["E4"].value, internal["I4"].value, internal["J4"].value) == \
+        ("MA03/2.2kW/43RPM/MODULATING", 1.25, round((3147000 + 200000) * 1.25))   # Item name · 배수 · 제안가
 
 
 def test_rank_price_is_sizing_items_only(ready: SizingSession) -> None:
@@ -81,13 +78,13 @@ def test_rank_price_is_sizing_items_only(ready: SizingSession) -> None:
 
     ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
     ready.apply_settings(ready.settings.with_(duty="Modulating"))
-    ready.run()
+    ready.match()
     best = ready.chosen("1")
     assert best.rank_price == sizing_items(best)
     assert ready.selected_options("1") == {"PCU"} and ready.final("1").name.split("/")[3] == "MODULATING"
     assert ready.final("1").cost.total == best.rank_price + 200000                       # 최종 원가에는 PCU가 붙는다
     ready.apply_settings(ready.settings.with_(duty="Isolating", voltage_v=500.0))
-    ready.run()
+    ready.match()
     hv = ready.chosen("1")
     assert hv.rank_price == sizing_items(hv)                                              # 미확인이 아니다
     assert "HV600" in ready.selected_options("1")
@@ -100,14 +97,14 @@ def test_run_discards_results_when_inputs_change_meanwhile(ready: SizingSession)
     ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
     original = ready._price_of
 
-    def meddle(m):  # 다른 탭에서 1단계를 바꾼 것처럼
+    def meddle(m):  # 다른 탭에서 Batch settings를 바꾼 것처럼
         ready.apply_settings(ready.settings.with_(voltage_v=415.0, frequency_hz="50"))
         return original(m)
 
     ready._price_of = meddle
-    assert ready.run() is False and ready.results == {}
+    assert ready.match() is False and ready.results == {}
     ready._price_of = original
-    assert ready.run() is True and ready.chosen("1").values["PowerSupplyName"] == "415-3-50"
+    assert ready.match() is True and ready.chosen("1").values["PowerSupplyName"] == "415-3-50"
 
 
 def test_select_an_alternative(ready: SizingSession) -> None:
@@ -117,12 +114,11 @@ def test_select_an_alternative(ready: SizingSession) -> None:
     ready.match()
     assert ready.chosen("1").label == "MA03 2.2kW 43rpm" and not ready.is_alternative("1")
     ready.set_options("1", {"PCU"})
-    ready.mark_done("configure")
     ready.select("1", "MA03 2.2kW 43rpm")
-    assert ready.selected_options("1") == {"PCU"} and ready.steps()[4].done
+    assert ready.selected_options("1") == {"PCU"}
     ready.select("1", "MA03 3.7kW 43rpm")
     assert ready.chosen("1").label == "MA03 3.7kW 43rpm" and ready.is_alternative("1")
-    assert ready.selected_options("1") == set() and not ready.steps()[4].done          # Isolating · 380 V → 기본 옵션 없음
+    assert ready.selected_options("1") == set()                                       # Isolating · 380 V → 기본 옵션 없음
     with pytest.raises(ValueError, match="Matched 결과에 없다"):
         ready.select("1", "MA99 9kW 1rpm")
 
@@ -244,19 +240,6 @@ def test_old_project_file_moves_requires_gearbox_into_line_inputs(app_home) -> N
 
 
 
-def test_configure_confirmation_survives_reopen(ready: SizingSession) -> None:
-    """4단계 구성 확정은 프로젝트에 남는다 — 새로 고침(resume)에도 5단계가 열려 있고, 줄을 다시 가져오면 풀린다."""
-    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
-    ready.run()
-    ready.mark_done("configure")
-    ready.save()
-    again = SizingSession.resume()
-    assert [st.enabled for st in again.steps()] == [True] * 6
-    again.import_batch(batch_bytes([GATE]), "gate.xlsx")
-    again.run()
-    assert [st.done for st in again.steps()][4] is False
-
-
 def test_shared_session_is_one_per_app_home(app_home, tmp_path, monkeypatch) -> None:
     """화면은 창마다 resume(다시 계산)하지 않고 앱 홈 하나에 세션 하나를 쓴다."""
     first = SizingSession.shared()
@@ -267,13 +250,13 @@ def test_shared_session_is_one_per_app_home(app_home, tmp_path, monkeypatch) -> 
 
 def test_project_file_round_trip(ready: SizingSession) -> None:
     ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
-    ready.run()
-    ready.choose("1", "MA03 2.2kW 43rpm")
+    ready.match()
+    ready.select("1", "MA03 3.7kW 43rpm")                                             # 대안을 골랐다
     path = ready.save()
     from sizing.project import Project
     again = SizingSession(project=Project.load(path))
-    again.run()
-    assert again.chosen("1").label == "MA03 2.2kW 43rpm"
+    again.match()
+    assert again.chosen("1").label == "MA03 3.7kW 43rpm" and again.is_alternative("1")
     assert again.settings.voltage_v == 380.0
 
 
@@ -302,14 +285,16 @@ def test_unchanged_project_is_not_rewritten(app_home, monkeypatch) -> None:
     monkeypatch.setattr(project_module.os, "replace", lambda a, b: (writes.append(b), real_replace(a, b)))
     s.save()
     assert writes == []                                                               # 같은 내용 → 쓰지 않는다
-    s.apply_settings(s.settings)                                                      # 설정은 같고 settings_applied만 바뀐다
+    s.apply_settings(s.settings)                                                      # 같은 설정 → 쓰지 않는다
+    assert writes == []
+    s.apply_settings(s.settings.with_(voltage_v=415.0))
     assert len(writes) == 1
     s.save()
     assert len(writes) == 1
 
 
 def test_settings_form_round_trip() -> None:
-    """1단계 폼 ↔ Settings 바꾸기는 서비스가 한다 — 화면은 묶기만 한다. 폼을 그대로 적용하면 설정이 그대로다."""
+    """Batch settings 폼 ↔ Settings 바꾸기는 서비스가 한다 — 화면은 묶기만 한다. 폼을 그대로 적용하면 설정이 그대로다."""
     s = SizingSession()
     s.apply_settings(s.settings.with_(voltage_v=440.0, option_cards=("PCU",), output_flange="F10"), {"quote_number": "Q-1"}, "고객A")
     form, sf = s.settings_form()
@@ -325,8 +310,85 @@ def test_settings_form_round_trip() -> None:
 def test_quote_is_cost_times_multiplier_times_quantity(ready: SizingSession) -> None:
     """견적 = 최종 원가(액추에이터 + 옵션 + 기어, PriceBook.cost 한 곳) × 고객 배수 → 원 단위, × 수량 = 금액."""
     ready.import_batch(batch_bytes([{**GATE, "C": 3}]), "three.xlsx")
-    ready.run()
+    ready.match()
     q = ready.quote("1")
     assert q.quantity == 3 and q.multiplier == 1.25
     assert q.unit_price == round(q.cost.total * 1.25) and q.amount == q.unit_price * 3
     assert ready.proposal("1")["amount"] == q.amount
+
+
+# ── Batch 격자 · 아래 패널 (화면이 그대로 그린다) ──
+def test_grid_columns_follow_the_six_sst_views(ready: SizingSession) -> None:
+    """열 보기 여섯(SST). 줄 열(Line ID · Status · Warnings · Alternatives)과 결과 핵심(Matching result · Alt. · Stroke time)은
+    모든 보기에 있다. 묶음 머리는 SST HeaderText 이름이다."""
+    assert VIEWS == ("Valve details", "Actuator details", "Actuator options details", "Safety factor details",
+                     "Sizing data details", "Result details")
+    for view in VIEWS:
+        fields = [c["field"] for c in ready.grid_columns(view)]
+        assert fields[:5] == ["line_id", "status", "warnings", "alternatives", "valve_tag"]
+        assert {"range_name", "matching_result", "alt", "stroke_time"} <= set(fields)
+    valve = {c["field"]: c for c in ready.grid_columns("Valve details")}
+    assert valve["seating_torque_nm"]["group"] == "Seating" and valve["seating_torque_nm"]["kind"] == "valve"
+    actuator = {c["field"]: c for c in ready.grid_columns("Actuator details")}
+    assert actuator["voltage_v"]["group"] == "Power supply" and actuator["voltage_v"]["kind"] == "input"
+    assert actuator["requires_gearbox"]["choices"] == ["Any", "Yes", "No"] and "F14" in actuator["output_flange"]["choices"]
+    with pytest.raises(ValueError):
+        ready.grid_columns("Everything")
+
+
+def test_batch_rows_show_inherited_and_overridden_inputs_and_results(ready: SizingSession) -> None:
+    """격자 칸 = 줄 값 ?? Batch settings. 덮어쓴 칸은 _overridden에 든다(굵게). 결과 열은 Match 뒤에 찬다."""
+    ready.import_batch(batch_bytes([GATE, {**GATE, "A": 2, "B": "GV-102"}]), "two.xlsx")
+    ready.edit_cell("2", "voltage_v", 415)
+    ready.edit_cell("2", "frequency_hz", "50")
+    ready.edit_cell("2", "valve_tag", "GV-102A")
+    one, two = ready.batch_rows()
+    assert (one["voltage_v"], two["voltage_v"]) == (380.0, 415.0) and one["_overridden"] == []
+    assert two["_overridden"] == ["frequency_hz", "voltage_v"] and two["valve_tag"] == "GV-102A"
+    assert one["status"] == "Not sized" and "matching_result" not in one and one["gearbox_ranges"] == "All"
+    ready.match()
+    one, two = ready.batch_rows()
+    assert (one["matching_result"], one["alt"], one["status"]) == ("MA03 2.2kW 43rpm", "", "⚠ Check")
+    assert two["power_supply"] == "415-3-50" and two["alternatives"] >= 1 and two["warnings"].startswith("⚠")
+    assert one["item_name"] == "MA03/2.2kW/43RPM/ON-OFF" and one["price"] == round(3147000 * 1.25)
+
+
+def test_edit_cell_routes_valve_values_and_line_inputs(ready: SizingSession) -> None:
+    """격자 칸 하나 = 밸브 값(update_line) 또는 줄 입력(set_input). 원본에 없는 계열 · 옵션 이름은 받지 않는다."""
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    ready.apply_settings(ready.settings.with_(gearbox_ranges=("SBWG",)))
+    ready.edit_cell("1", "gearbox_ranges", "All")                                     # 'All' = 모든 기어 계열 (덮어쓰기 [])
+    assert ready.line_inputs("1") == {"gearbox_ranges": []} and ready.settings_for("1").gearbox_ranges == ()
+    ready.edit_cell("1", "gearbox_ranges", "SB-V, SBWG")
+    assert ready.line_inputs("1")["gearbox_ranges"] == ["SB-V", "SBWG"]
+    ready.edit_cell("1", "seating_torque_nm", 450)
+    assert ready.project.lines[0].seating_torque_nm == 450.0
+    for field, value in (("actuator_ranges", "XX"), ("option_cards", "NOPE"), ("output_flange", "F99")):
+        with pytest.raises(ValueError, match="원본에 없다"):
+            ready.edit_cell("1", field, value)
+
+
+def test_line_detail_has_the_sst_panels_and_ours(ready: SizingSession) -> None:
+    """고른 줄의 아래 패널: Matched · Product options(핸들 · 커플링 · 전원 + 옵션) · 성능 패널 넷 · Warnings · 계산 근거 ·
+    Item & price. Match 전에는 Not sized다."""
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    assert ready.line_detail("1")["sized"] is False
+    ready.match()
+    d = ready.line_detail("1")
+    assert d["status"] == "⚠ Check" and d["matched"][0]["matching_result"] == "MA03 2.2kW 43rpm"
+    assert [p["title"] for p in d["performance"]] == ["Output performance", "Coupling", "Actuator performance",
+                                                      "Gearbox performance"]
+    output = {r["label"]: r["value"] for r in d["performance"][0]["rows"]}
+    assert output["Rated torque"] == "616 N·m" and output["Matching result"] == "MA03 2.2kW 43rpm"
+    o = d["options"]
+    assert o["power_supply"] == "380-3-60" and o["coupling"] == "Thrust Base - Threaded" and "PCU" in [c["code"] for c in o["options"]]
+    assert d["item"]["name"] == "MA03/2.2kW/43RPM/ON-OFF" and d["item"]["multiplier"] == 1.25
+    assert {c["name"] for c in d["checks"]} >= {"Low torque", "Stroke time"} and d["trace"]
+
+
+def test_home_lists_batches(ready: SizingSession) -> None:
+    """Home — 최근 배치 목록(이름 · 줄 수 · Batch reference number). 지금 연 배치를 가린다."""
+    ready.apply_settings(ready.settings, {"quote_number": "Q-7"})
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    rows = ready.batches()
+    assert rows[0]["current"] and rows[0]["lines"] == 1 and rows[0]["quote_number"] == "Q-7"

@@ -1,7 +1,7 @@
-"""데이터시트 렌더러 — SST Batch 표(58열) + 내부용 `구성·가격` 시트.
+"""데이터시트 렌더러 — SST Batch 표(시트 Table, A–BC: Input A–V + Output W–BC) + 내부용 `Item & price` 시트.
 
 입력 열은 받은 값 그대로, 출력 열은 content.output_values를 단위 칸에 맞춰 바꿔 쓴다.
-`구성·가격` 시트에는 원가가 들어가므로 "내부용 — 고객 송부 금지"를 적는다.
+`Item & price` 시트에는 원가 · 고객 배수가 들어가므로 맨 위에 고객에게 보내지 않는다고 적는다.
 """
 
 from __future__ import annotations
@@ -15,6 +15,11 @@ from sizing.batch import FIRST_ROW, INPUT_COLUMNS, OUTPUT_COLUMNS, new_table_she
 from sizing.domain.requirement import Units
 from sizing.domain.units import kg_to, kn_to, mm_to, nm_to
 from sizing.output.content import SheetLine, output_values
+
+INTERNAL_SHEET = "Item & price"
+INTERNAL_COLUMNS = (("Line ID", 10), ("Valve tag", 16), ("Status", 14), ("Matching result", 26), ("Item name", 40),
+                    ("Options", 22), ("Cost (KRW)", 14), ("Missing prices", 26), ("Multiplier", 11), ("Price (KRW)", 14),
+                    ("Quantity", 10), ("Amount (KRW)", 16), ("Problems", 60))
 
 
 def _to_unit(value: Any, kind: str, units: Units) -> Any:
@@ -38,25 +43,20 @@ def datasheet_bytes(items: list[SheetLine], units: Units, header: dict[str, Any]
             if col.key:
                 ws[f"{col.letter}{r}"] = _to_unit(out.get(col.key), col.unit, units)
 
-    cs = wb.create_sheet("구성·가격")
-    cs["A1"] = "내부용 — 고객 송부 금지 (원가·고객 배수가 들어 있다)"
+    cs = wb.create_sheet(INTERNAL_SHEET)
+    cs["A1"] = "Internal — do not send to the customer (cost and customer multiplier)"
     cs["A1"].font = Font(bold=True, color="C00000")
-    heads = ["Line ID", "Valve tag", "판정", "깡통 모델", "최종 모델", "옵션", "원가 합계 (원)", "미확인 가격", "문제"]
-    for j, h in enumerate(heads, start=1):
-        cs.cell(row=3, column=j, value=h).font = Font(bold=True)
+    for j, (head, width) in enumerate(INTERNAL_COLUMNS, start=1):
+        cs.cell(row=3, column=j, value=head).font = Font(bold=True)
+        cs.column_dimensions[cs.cell(row=3, column=j).column_letter].width = width
     for i, item in enumerate(items, start=4):
-        m, f = item.match, item.final
-        cs.cell(row=i, column=1, value=item.line.line_id)
-        cs.cell(row=i, column=2, value=item.line.valve_tag)
-        cs.cell(row=i, column=3, value=str(m.status) if m else "❌")
-        cs.cell(row=i, column=4, value=m.label if m else None)
-        cs.cell(row=i, column=5, value=f.name if f else None)
-        cs.cell(row=i, column=6, value=", ".join(f.options) if f else None)
-        cs.cell(row=i, column=7, value=f.cost.total if f else None)
-        cs.cell(row=i, column=8, value=", ".join(f.cost.missing) if f else None)
-        cs.cell(row=i, column=9, value="; ".join(f.problems) if f else None)
-    for j, w in enumerate((10, 16, 12, 24, 40, 24, 16, 30, 50), start=1):
-        cs.column_dimensions[cs.cell(row=3, column=j).column_letter].width = w
+        m, f, q = item.match, item.final, item.quote
+        values = (item.line.line_id, item.line.valve_tag, m.status.text if m else "No match", m.label if m else None,
+                  f.name if f else None, ", ".join(f.options) if f else None, f.cost.total if f else None,
+                  ", ".join(f.cost.missing) if f else None, q.multiplier if q else None, q.unit_price if q else None,
+                  q.quantity if q else None, q.amount if q else None, "; ".join(f.problems) if f else None)
+        for j, value in enumerate(values, start=1):
+            cs.cell(row=i, column=j, value=value)
 
     buf = BytesIO()
     wb.save(buf)

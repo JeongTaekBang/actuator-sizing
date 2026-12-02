@@ -105,7 +105,7 @@ class PriceBook:
         row = self._cust.get(key) or self._cust.get("*")
         if not row or not known(row.get("multiplier")):
             return None, "고객 배수 미확인"
-        return float(row["multiplier"]), ("기본(*)" if row["customer"] == "*" else row["customer"])
+        return float(row["multiplier"]), ("default (*)" if row["customer"] == "*" else row["customer"])
 
 
 @dataclass(frozen=True)
