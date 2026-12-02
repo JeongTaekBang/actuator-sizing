@@ -23,14 +23,15 @@ from tests.conftest import batch_bytes
 TIME_10_120 = (120 - 10) / 120 * 100   # "10 ~ 120 s" → 요구 120 s, Time −% = 91.67, Time +% = 0
 
 
-def sized(settings: dict, cells: dict, requires_gearbox: str | None = None) -> SizingSession:
+def sized(settings: dict, cells: dict, inputs: dict | None = None) -> SizingSession:
+    """예제 한 줄을 배치로 사이징한다. settings = Batch settings, inputs = 그 줄이 덮어쓴 칸."""
     s = SizingSession()
     s.accept_master()
     s.apply_settings(s.settings.with_(**settings))
     assert s.import_batch(batch_bytes([cells]), "example.xlsx") == []
-    if requires_gearbox:
-        s.set_requires_gearbox("1", requires_gearbox)
-    assert s.run()
+    for name, value in (inputs or {}).items():
+        s.set_input("1", name, value)
+    assert s.match()
     return s
 
 
@@ -119,7 +120,7 @@ E3_LINE = {"A": 1, "B": "11LBA80AA132", "C": 1, "D": "P-GATE", "E": "12in", "F":
 
 
 def test_e3_bevel_multi_turn() -> None:
-    s = sized(E3_SETTINGS, E3_LINE, requires_gearbox="Yes")                  # NOAH가 베벨을 쓴 줄 → 줄 값 Yes
+    s = sized(E3_SETTINGS, E3_LINE, {"requires_gearbox": "Yes"})             # NOAH가 베벨을 쓴 줄 → 줄 입력 Yes
     best = s.chosen("1")
     assert (best.label, best.rank, best.rank_price) == ("MA03 3.7kW 60rpm / SB-V2HM", "=1", 3397000 + 714260 * 1.2)
     v = best.values
@@ -136,3 +137,29 @@ def test_e3_bevel_multi_turn() -> None:
     assert (ws["AA7"].value, ws["AB7"].value) == ("Thrust Base - Threaded (기어 출력)", 65)   # TW (나사 스템 최대)
     assert (ws["AL7"].value, ws["AN7"].value, ws["AQ7"].value, ws["AS7"].value) == (2850, 1080, 15, 112)
     assert ws["AP7"].value == pytest.approx(E3_THRUST * 2850 / E3_TORQUE, abs=1e-3)
+
+
+# ── 한 배치: E1–E3을 한 Batch에 — Batch settings는 E1 조건, E2 · E3 줄은 다른 칸만 덮어쓴다 ──
+def test_one_batch_holds_all_three_examples_with_line_inputs() -> None:
+    """입력도 상속이다: 세 줄이 한 Batch settings(E1 조건)를 물려받고, E2 · E3 줄은 다른 칸만 줄 입력으로 덮어쓴다
+    (SST a_* 줄 속성). 줄마다 따로 돌린 것과 같은 조합 · 순위 가격을 고른다."""
+    s = SizingSession()
+    s.accept_master()
+    s.apply_settings(s.settings.with_(**E1_SETTINGS))
+    assert s.import_batch(batch_bytes([E1_LINE, {**E2_LINE, "A": 2}, {**E3_LINE, "A": 3}]), "examples.xlsx") == []
+    for line_id, conditions in (("2", E2_SETTINGS), ("3", {**E3_SETTINGS, "requires_gearbox": "Yes"})):
+        for name, value in conditions.items():
+            if name != "safety":                                                  # 안전율 표는 Batch settings에만 있다
+                s.set_input(line_id, name, value)
+    tol = {"stroke_time_tolerance_min_pct": TIME_10_120, "stroke_time_tolerance_max_pct": 0.0}
+    assert s.line_inputs("1") == {}
+    assert s.line_inputs("2") == {"turn_type": "Part", "voltage_v": 440.0, "gearbox_ranges": ["SBWG"], **tol}   # 3상 60 Hz는 물려받는다
+    assert s.line_inputs("3") == {"voltage_v": 415.0, "frequency_hz": "50", **tol, "requires_gearbox": "Yes"}
+    assert s.match()
+    picked = {i: (s.chosen(i).label, s.chosen(i).rank, s.chosen(i).rank_price) for i in ("1", "2", "3")}
+    assert picked == {"1": ("MA02 2.2kW 56rpm", "1", 2397000),
+                      "2": ("MA01 0.2kW 19rpm / SBWG-0M", "=1", 1822000 + 101160 * 1.2),
+                      "3": ("MA03 3.7kW 60rpm / SB-V2HM", "=1", 3397000 + 714260 * 1.2)}
+    assert [s.final(i).name for i in ("2", "3")] == ["MA01/0.2kW/19RPM/ON-OFF/SBWG-0M", "MA03/3.7kW/60RPM/ON-OFF/SB-V2HM"]
+    ws = load_workbook(BytesIO(s.datasheet()))["Table"]
+    assert [ws[f"W{r}"].value for r in (7, 8, 9)] == [picked[i][0] for i in ("1", "2", "3")]

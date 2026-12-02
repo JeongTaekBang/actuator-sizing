@@ -82,8 +82,8 @@ def session(tmp_path: Path, settings: dict, line: dict, overrides: list[dict] = 
     s.apply_settings(s.settings.with_(voltage_v=400.0, phase="3", frequency_hz="50", safety={}, **settings))
     assert s.import_batch(batch_bytes([{"A": 1, "B": "X-1", "C": 1, **line}]), "x.xlsx") == []
     if requires_gearbox:
-        s.set_requires_gearbox("1", requires_gearbox)
-    assert s.run()
+        s.set_input("1", "requires_gearbox", requires_gearbox)
+    assert s.match()
     return s
 
 
@@ -165,8 +165,8 @@ def test_engine_messages_name_the_data_not_noah_or_sambo(tmp_path: Path) -> None
     s.accept_master()
     s.apply_settings(s.settings.with_(voltage_v=400.0, phase="3", frequency_hz="50", safety={}))
     s.import_batch(batch_bytes([{"A": 1, "B": "X-1", "C": 1, "G": 2000, "I": 500, "O": 10, "Q": 60, "S": 0}]), "x.xlsx")   # G = MAST
-    s.set_requires_gearbox("1", "Yes")
-    s.run()
+    s.set_input("1", "requires_gearbox", "Yes")
+    s.match()
     messages = [c.message for e in s.results["1"].matches + s.results["1"].rejected for c in e.checks]
     assert any("최대 입력 토크 미확인 (Gearco)" in m for m in messages)
     assert any("stall" in m for m in messages)                                            # MAST 2000 N·m 줄 → 계열 stall 1.6배

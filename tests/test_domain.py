@@ -368,14 +368,17 @@ def test_any_uses_bevel_when_no_direct_passes() -> None:
     assert not any(m.gearbox is None for m in res.matches)
 
 
-def test_requires_gearbox_line_value_overrides_settings() -> None:
+def test_line_inputs_override_batch_settings() -> None:
+    """입력도 상속이다: 줄은 Batch settings를 물려받고, 줄이 덮어쓴 값(LINE_INPUTS)만 다르다."""
+    from sizing.domain.requirement import line_settings
     r = multi(requires_gearbox="Yes")
-    line_no = Requirement(ValveLine(**{**r.line.__dict__, "requires_gearbox": "No"}), r.settings)
-    assert line_no.requires_gearbox == "No"
+    line_no = Requirement(r.line, line_settings(r.settings, {"requires_gearbox": "No", "valve_tag": "무시"}))
+    assert line_no.requires_gearbox == "No" and line_no.settings.voltage_v == r.settings.voltage_v
     res = Matcher(Catalog(BEVEL)).match(line_no)
     assert {m.gearbox is None for m in res.matches + res.rejected} == {True}
-    blank = Requirement(ValveLine(**{**r.line.__dict__, "requires_gearbox": None}), r.settings)
-    assert blank.requires_gearbox == "Yes"                                            # 비면 Batch settings 값
+    assert line_settings(r.settings, {}) is r.settings                                 # 덮어쓴 값이 없으면 Batch settings 그대로
+    assert line_settings(r.settings, {"gearbox_ranges": ["SB-V"]}).gearbox_ranges == ("SB-V",)
+    assert Requirement(r.line, r.settings.with_(requires_gearbox="엉뚱")).requires_gearbox == "Any"
 
 
 def test_trace_shows_line_values_to_three_decimals() -> None:

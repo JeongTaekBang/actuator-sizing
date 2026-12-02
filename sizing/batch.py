@@ -76,6 +76,7 @@ UNIT_CELLS = {"length": "S2", "force": "U2", "torque": "W2", "mass": "S3", "rim_
 
 
 TEXT_KEYS = ("line_id", "valve_tag", "valve_type", "valve_size", "valve_class", "coupling_type")
+INPUT_KEYS = tuple(c.key for c in INPUT_COLUMNS if c.key)
 LAST_INPUT_COL = column_index_from_string("V")
 
 
@@ -117,6 +118,19 @@ def _percent(cell: Any) -> float | None:
     if n is not None and "%" in str(cell.number_format or ""):
         return round(n * 100, 9)
     return n
+
+
+def valve_value(key: str, value: Any) -> Any:
+    """격자 칸 하나 → ValveLine 값 (안쪽 단위 N·m · kN · mm). 글자 열은 글자, 나머지는 숫자다.
+    숫자 칸에 숫자가 아닌 글자는 ValueError — 값이 말없이 '요구 없음'이 되지 않게."""
+    if key not in INPUT_KEYS:
+        raise ValueError(f"{key}: 밸브 입력 열이 아니다")
+    if key in TEXT_KEYS:
+        return _text(value)
+    try:
+        return _number(value)
+    except ValueError:
+        raise ValueError(f"{key}: 숫자로 읽을 수 없다 ({value!r})") from None
 
 
 def _merged_inputs(ws: Any) -> list[str]:

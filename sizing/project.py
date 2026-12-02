@@ -1,4 +1,5 @@
-"""프로젝트 파일(JSON) — 1단계 설정 · 2단계 줄 · 3단계 고른 조합 · 4단계 구성을 담는다. 결과는 열 때 다시 계산한다.
+"""프로젝트(배치) 파일(JSON) — Batch settings · 밸브 줄 · 줄 입력(덮어쓴 값) · 고른 조합 · Product options를 담는다.
+결과는 열 때 다시 계산한다.
 
 폴더: `%LOCALAPPDATA%\\actuator-sizing\\projects\\` (OneDrive 밖, 동기화 잠금을 피한다). 같은 폴더 임시 파일 → 바꿔치기.
 연 파일은 같은 파일에 다시 쓴다. 새 프로젝트는 이름에서 파일 이름을 만들고, 이미 있으면 -2, -3 …을 붙인다(덮어쓰지 않는다).
@@ -18,7 +19,7 @@ from sizing.domain.requirement import SafetyFactor, Settings, Units, ValveLine
 from sizing.master.registry import home
 
 FORMAT = "actuator-sizing project"
-VERSION = 1
+VERSION = 2  # v2: 줄 입력(inputs) — v1의 줄 requires_gearbox는 열 때 inputs로 옮긴다
 
 
 def projects_dir() -> Path:
@@ -60,6 +61,7 @@ class Project:
     settings_applied: bool = False
     batch_file: str | None = None
     lines: list[ValveLine] = field(default_factory=list)
+    inputs: dict[str, dict[str, Any]] = field(default_factory=dict)  # 줄 → Batch settings를 덮어쓴 값 (LINE_INPUTS)
     batch_issues: list[str] = field(default_factory=list)
     batch_errors: list[str] = field(default_factory=list)  # 고쳐서 다시 올려야 하는 것 — 있으면 2단계가 끝나지 않는다
     choices: dict[str, str] = field(default_factory=dict)
@@ -79,7 +81,8 @@ class Project:
             "format": FORMAT, "version": VERSION, "name": self.name, "created": self.created,
             "updated": datetime.now().isoformat(timespec="seconds"), "header": self.header, "customer": self.customer,
             "settings": settings_to_json(self.settings), "settings_applied": self.settings_applied,
-            "batch_file": self.batch_file, "lines": [asdict(ln) for ln in self.lines], "batch_issues": self.batch_issues,
+            "batch_file": self.batch_file, "lines": [asdict(ln) for ln in self.lines], "inputs": self.inputs,
+            "batch_issues": self.batch_issues,
             "batch_errors": self.batch_errors, "choices": self.choices, "options": self.options, "handwheels": self.handwheels, "configured": self.configured,
         }
 
@@ -89,9 +92,14 @@ class Project:
             raise ValueError("actuator-sizing 프로젝트 파일이 아니다")
         if int(d.get("version", 1)) > VERSION:
             raise ValueError(f"더 새 판(v{d.get('version')})의 프로젝트 파일이다 — 이 도구를 새로 받는다")
+        inputs = {k: dict(v) for k, v in d.get("inputs", {}).items()}
+        for x in d.get("lines", []):  # v1: 줄의 requires_gearbox → 줄 입력
+            if x.get("requires_gearbox"):
+                inputs.setdefault(str(x["line_id"]), {}).setdefault("requires_gearbox", x["requires_gearbox"])
         return cls(name=d["name"], header=d.get("header", {}), customer=d.get("customer"),
                    settings=settings_from_json(d["settings"]), settings_applied=d.get("settings_applied", False),
                    batch_file=d.get("batch_file"), lines=[ValveLine(**_known(ValveLine, x)) for x in d.get("lines", [])],
+                   inputs=inputs,
                    batch_issues=d.get("batch_issues", []), batch_errors=d.get("batch_errors", []),
                    choices=d.get("choices", {}), options=d.get("options", {}),
                    handwheels=d.get("handwheels", {}), configured=d.get("configured", False), created=d.get("created", ""))

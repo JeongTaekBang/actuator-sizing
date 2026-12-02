@@ -1,6 +1,7 @@
-"""요구 — 1단계 기본 설정(AX2009 RQM General 탭 + SST Inputs) + 2단계 밸브 줄(SST Batch 표) → Requirement.
+"""요구 — Batch settings(AX2009 RQM General 탭 + SST Inputs 기본값) + 밸브 줄(SST Batch 표) → Requirement.
 
 필드 이름은 SST 요구 속성(`a_*`, docs/sst.md)을 따른다. 값은 안쪽 단위(N·m · kN · mm · 초)로 둔다.
+입력도 상속이다: 줄은 Batch settings를 물려받고, 줄마다 덮어쓴 값(`LINE_INPUTS`)만 다르다 — `line_settings`.
 """
 
 from __future__ import annotations
@@ -13,6 +14,15 @@ DUTIES = ("Isolating", "Modulating")
 ENCLOSURES = ("Watertight", "Explosionproof")
 REQUIRES_GEARBOX = ("Any", "Yes", "No")
 COUPLING_TYPES = ("thrust", "non-thrust")
+
+# 줄마다 덮어쓸 수 있는 Batch settings 항목 — SST 줄 속성(a_required_turn_type · a_required_voltage · a_requires_gearbox …)
+LINE_INPUTS = ("turn_type", "duty", "phase", "voltage_v", "frequency_hz", "min_starts_per_hour", "enclosure_type", "option_cards",
+               "output_flange", "stroke_time_tolerance_min_pct", "stroke_time_tolerance_max_pct", "actuator_ranges",
+               "gearbox_ranges", "requires_gearbox", "match_torque_only", "allow_adaption")
+LIST_INPUTS = ("option_cards", "actuator_ranges", "gearbox_ranges")
+NUMBER_INPUTS = ("voltage_v", "min_starts_per_hour", "stroke_time_tolerance_min_pct", "stroke_time_tolerance_max_pct")
+FLAG_INPUTS = ("match_torque_only", "allow_adaption")
+INPUT_CHOICES = {"turn_type": TURN_TYPES, "duty": DUTIES, "enclosure_type": ENCLOSURES, "requires_gearbox": REQUIRES_GEARBOX}
 
 
 @dataclass(frozen=True)
@@ -37,7 +47,7 @@ class Units:
 
 @dataclass(frozen=True)
 class Settings:
-    """1단계 기본 설정 — 새 줄의 기본값 (RQM General · SST Inputs 패널)."""
+    """Batch settings — 모든 줄의 기본값 (RQM General · SST Inputs 패널). 줄은 LINE_INPUTS만 덮어쓴다."""
 
     turn_type: str = "Multi"
     duty: str = "Isolating"
@@ -68,9 +78,38 @@ class Settings:
         return replace(self, **changes)
 
 
+def line_settings(settings: Settings, inputs: dict[str, Any] | None) -> Settings:
+    """줄의 설정 = Batch settings + 그 줄이 덮어쓴 값(LINE_INPUTS만). 목록 값은 튜플로."""
+    if not inputs:
+        return settings
+    changes = {k: (tuple(v) if k in LIST_INPUTS else v) for k, v in inputs.items() if k in LINE_INPUTS}
+    return settings.with_(**changes) if changes else settings
+
+
+def line_input(name: str, value: Any) -> Any:
+    """줄 입력 한 칸 → 저장할 값(프로젝트 JSON에 그대로 든다). 덮어쓸 수 없는 항목 · 고를 수 없는 값 · 숫자가 아닌 글자는
+    ValueError — 값이 말없이 기본값이 되지 않게."""
+    if name not in LINE_INPUTS:
+        raise ValueError(f"{name}: 줄마다 덮어쓸 수 있는 항목이 아니다")
+    if name in LIST_INPUTS:
+        items = [value] if isinstance(value, str) else list(value)
+        return [str(v).strip() for v in items if str(v).strip()]
+    if name in NUMBER_INPUTS:
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"{name}: 숫자로 읽을 수 없다 ({value!r})") from None
+    if name in FLAG_INPUTS:
+        return bool(value)
+    text = str(int(value) if isinstance(value, float) and value.is_integer() else value).strip()  # 60.0 → "60" (Hz · 상)
+    if name in INPUT_CHOICES and text not in INPUT_CHOICES[name]:
+        raise ValueError(f"{name}: {text}은 고를 수 있는 값이 아니다 ({' · '.join(INPUT_CHOICES[name])})")
+    return text
+
+
 @dataclass(frozen=True)
 class ValveLine:
-    """2단계 밸브 줄 하나 — SST Batch 표 Input 열(A–V). 단위는 이미 안쪽 단위로 바꿨다."""
+    """밸브 줄 하나 — SST Batch 표 Input 열(A–V). 단위는 이미 안쪽 단위로 바꿨다. 줄의 설정 덮어쓰기는 따로 든다(line_settings)."""
 
     line_id: str
     valve_tag: str | None = None
@@ -93,7 +132,6 @@ class ValveLine:
     sf_modulating_torque_pct: float | None = None
     sf_thrust_pct: float | None = None
     sf_modulating_thrust_pct: float | None = None
-    requires_gearbox: str | None = None  # SST a_requires_gearbox (줄 속성). Batch 표에는 열이 없어 2단계 격자에서 고른다. 비면 1단계 값
 
 
 def with_safety_factor(value: float | None, required_pct: float, included_pct: float = 0.0) -> float | None:
@@ -112,7 +150,7 @@ def with_safety_factor(value: float | None, required_pct: float, included_pct: f
 
 @dataclass(frozen=True)
 class Requirement:
-    """사이징에 쓰는 요구 — 줄 값이 있으면 줄 값, 없으면 1단계 기본값."""
+    """사이징에 쓰는 요구 — 밸브 줄 + 그 줄의 설정(Batch settings에 줄이 덮어쓴 값, line_settings)."""
 
     line: ValveLine
     settings: Settings
@@ -124,8 +162,8 @@ class Requirement:
 
     @property
     def requires_gearbox(self) -> str:
-        """Any · Yes · No — 줄 값이 있으면 줄 값, 없으면 1단계 값 (SST a_requires_gearbox)."""
-        return self.line.requires_gearbox if self.line.requires_gearbox in REQUIRES_GEARBOX else self.settings.requires_gearbox
+        """Any · Yes · No (SST a_requires_gearbox) — 줄의 설정 값. 그 밖의 값은 Any로 본다."""
+        return self.settings.requires_gearbox if self.settings.requires_gearbox in REQUIRES_GEARBOX else "Any"
 
     @property
     def modulating_duty(self) -> bool:
@@ -152,7 +190,7 @@ class Requirement:
 
     @property
     def included_safety_factor_pct(self) -> float:
-        """밸브 토크 · 추력에 이미 들어 있는 SF. 1단계 안전율 표에만 있다 — 줄별 칸은 두지 않는다(사용자 결정 2026-12-02)."""
+        """밸브 토크 · 추력에 이미 들어 있는 SF. Batch settings 안전율 표에만 있다 — 줄별 칸은 두지 않는다(사용자 결정 2026-12-02)."""
         return self.safety.included_pct or 0.0
 
     @property
