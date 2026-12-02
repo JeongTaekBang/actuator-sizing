@@ -17,6 +17,7 @@ NOAH 조건을 1단계 설정으로 옮긴 것:
 
 import pytest
 
+from sizing.domain.combination import GearedDrive
 from sizing.domain.matching import Match, Matcher
 from sizing.domain.requirement import Requirement
 from sizing.domain.status import Status
@@ -60,8 +61,8 @@ def _noah_match(s: SizingSession, r: dict, req: Requirement) -> Match:
     cat = s.catalog
     speed = next(sp for sp in cat.speeds_for(r["noah_model"], "3", "60")
                  if sp.motor_kw == float(r["noah_kw"]) and sp.rpm == float(r["noah_rpm"]))
-    coupling = cat.couplings_for(r["noah_model"], "non-thrust")[0]
-    return Matcher(cat, s._price_of).evaluate(Match(speed, coupling, cat.gearboxes[r["noah_gearbox"]]), req)
+    model = cat.models_of(r["noah_model"])[0]
+    return Matcher(cat, s._price_of).evaluate(Match(GearedDrive(model, speed, "", cat.gearboxes[r["noah_gearbox"]])), req)
 
 
 @pytest.fixture(scope="module")

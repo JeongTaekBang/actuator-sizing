@@ -78,15 +78,19 @@ flowchart LR
 
 ---
 
-## 3. 판단 엔진 — 밸브 한 줄을 고르는 법 (`sizing/domain/matching.py`)
+## 3. 판단 엔진 — 밸브 한 줄을 고르는 법 (`sizing/domain/matching.py` · `combination.py` · `catalog.py`)
+
+엔진은 원본 v2 행에서 객체를 만든다: 액추에이터 모델(크기 + 플랜지, 베이스 · 핸들 · 전원), 기어박스(웜 · 베벨 하위 클래스),
+조합(직결 `DirectDrive` · 기어 `GearedDrive`). 기어 종류의 차이(입력 회전수 · 추력 · 스템 · 최소 시간)는 기어박스 객체가,
+조합의 계산(정격 · 작동시간 · 한도 · 미리 거르기)은 조합 객체가 안다. Matcher는 판정 · 계산 근거 · 순위를 낸다.
 
 ```mermaid
 flowchart TB
     Q["Requirement = 1단계 기본값 + 밸브 줄<br/>(SST a_* 속성)"] --> C{"Turn type ·<br/>Requires gearbox"}
-    C -->|"Multi · No/Any"| DIR["직결: MA·MS × 베이스 × 속도"]
-    C -->|"Multi · Yes/Any"| BEV["베벨: MA·MS(non-thrust) × 속도 × SB-V"]
-    C -->|"Part · Yes/Any"| WRM["웜: MA·MS(non-thrust) × 속도 × SBWG"]
-    BEV & WRM --> SCR["미리 거르기<br/>토크 · 추력 · 5초 · 시간 구간 (이유별로 센다)"]
+    C -->|"Multi · No/Any"| DIR["DirectDrive: 모델(요구 베이스) × 속도"]
+    C -->|"Multi · Yes/Any"| BEV["GearedDrive: 모델(key 베이스) × 속도 × BevelGearbox"]
+    C -->|"Part · Yes/Any"| WRM["GearedDrive: 모델(key 베이스) × 속도 × WormGearbox"]
+    BEV & WRM --> SCR["미리 거르기 (GearedDrive.screen)<br/>짝 · 토크 · 추력 · 최소 시간 · 시간 구간 (이유별로 센다)"]
     DIR & SCR --> EV["평가: 점검(RQM Warnings) + 계산 근거 + Cb* 값"]
     EV --> OK{"판정"}
     OK -->|"✅ ⚠ ❓"| RANK["순위: 가격 오름차순(SST)<br/>Any면 직결 묶음 먼저<br/>같은 가격은 요구 시간에 가까운 것"]
@@ -104,7 +108,7 @@ flowchart TB
 
 - **점검(RQM Warnings):** Low torque · Low thrust · Resultant thrust · Stroke time · Coupling dimension · Adaption(플랜지 · 조합) · Gearbox(입력 한도) · Power supply(옵션 전원 → 필요 옵션) · Enclosure · MAST(stall 1.5–2배와 비교) · Starts · Source conflict(열린 출처 충돌).
 - **판정:** ✅ 충족 · ⚠ 확인필요(빈 칸 · 출처 충돌 · 미확인 규칙) · ❓ 입력 부족 · ❌ 불가 · ⬜ 평가 불가(필수 값이 빈 칸)
-- **확인필요로 두는 것:** 근거가 없는 규칙이나 빈 칸으로 낸 판정은 "충족"이 아니라 "확인필요"다. 예: 지금은 Combinations가 비어 있어 기어 조합이 모두 ⚠다.
+- **확인필요로 두는 것:** 근거가 없는 규칙이나 빈 칸으로 낸 판정은 "충족"이 아니라 "확인필요"다. 예: 짝(기어 입력 플랜지 · 축 ↔ MA key 베이스 보어)을 계산할 값이 비어 지금은 기어 조합이 모두 ⚠다.
 - **구성 · 가격** (`configuration.py` · `pricing.py`)
   - 계산: 옵션 가능 여부 + Exclusions → 최종 품명(`MA03/3.7kW/60RPM/ON-OFF/SB-V2HM`) → 원가 → 제안가
   - 원가 = 액추에이터 + 옵션 + 기어 × 1.2, 제안가 = 원가 × 고객 배수
@@ -160,13 +164,14 @@ actuatorSizing/
 ├─ sizing/
 │  ├─ domain/                     ④ 판단 (순수)
 │  │  ├─ values.py · status.py · units.py   N/A · 판정 · 단위(kgf 9.8은 여기만)
-│  │  ├─ catalog.py               원본 행 → 도메인 객체 (Actuator · Speed · Coupling · Gearbox …)
+│  │  ├─ catalog.py               원본 v2 행 → 객체: ActuatorModel(Base · Handwheel · SupplyRange) · Speed · Gearbox(Worm · Bevel) · Option
+│  │  ├─ combination.py           조합 DirectDrive · GearedDrive — 정격 · 작동시간 · 한도 · 무게 · 미리 거르기
 │  │  ├─ requirement.py           Settings(1단계) + ValveLine(2단계) → Requirement
 │  │  ├─ matching.py              후보 · 거르기 · 점검 · 계산 근거 · 순위
 │  │  ├─ configuration.py         옵션 · 막힘 · 최종 품명 · 원가 줄
 │  │  └─ pricing.py               가격표 · 원 단위 반올림 · 고객 배수
 │  ├─ master/                     ②③ schema(시트 · 열 · 관계 정의 한 곳) · reader · checks(참조 · 값 규칙 · 빈 칸) · registry(불러온 기록)
-│  │                              · writer · binding(v2 행 → 엔진 표) · migrations/(v1 정의 · v1 → v2 옮기기와 장부)
+│  │                              · writer · migrations/(v1 정의 · v1 → v2 옮기기와 장부)
 │  ├─ batch.py · project.py       ① SST Batch 양식 · 프로젝트 JSON
 │  ├─ service.py                  SizingSession — 화면이 부르는 한 곳
 │  └─ output/                     ⑤ content.py(값) · datasheet.py(엑셀)
@@ -177,12 +182,12 @@ actuatorSizing/
 │  ├─ extract_form2 · sjv · sabiya_fixture   인수 시험 자료 (원본은 읽기만)
 │  ├─ make_master_templates · make_request_forms
 │  └─ migrate_master · engine_snapshot   원본 구조 옮기기 · 엔진 출력 스냅숏(순수 구조 단계의 회귀 비교)
-└─ tests/                         시험 228개 (아래) · acceptance.py(인수 시험 공용 입력) · fixtures/
+└─ tests/                         시험 232개 (아래) · acceptance.py(인수 시험 공용 입력) · fixtures/
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 228개 통과)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 232개 통과)
 
 | 시험 | 지키는 것 |
 |---|---|
@@ -191,7 +196,7 @@ actuatorSizing/
 | `test_master_checks.py` | 무결성 점검: 같은 원본 안 끊긴 참조는 오류 · 불러오기 막힘(가격 파일이 깨져도), 불러오기는 셋 다 아니면 하나도 안 적음, 다른 원본 참조 · 덮기 · 종류별 열 · 값 규칙 · 출처 · Conflicts는 경고, 못 읽은 원본은 건너뜀, 채울 곳별 빈 칸 |
 | `test_tools.py` | 원본 도구: 사본에 모두 --force → 바뀐 칸 0 · 순서 같음, --force 없이는 건너뜀, 읽을 수 없는 시트는 쓰지 않음, --master 밖은 안 건드림. 회신 양식: 원본 시트 꼴, 빈 칸만 노란 칸, 삼보 양식에 가격 · 내부 출처 없음 |
 | `test_migration_v2.py` | 원본 v1 → v2: 값 칸 5,482개가 모두 처분됨, 합칠 값이 다르면 멈춤, 엔진이 같은 Catalog를 봄, 쓴 파일을 다시 읽으면 같음, --check 뒤 원본이 바뀌면 --write 거부 |
-| `test_domain.py` | 규칙마다 작은 예: 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원(HV600) · 웜 · 베벨 · 직결 우선 · 줄별 지정 · MAST(stall) · 베이스 한도 ⚠ · PCU · Match torque only · 출처 충돌 · Included % |
+| `test_domain.py` | 규칙마다 작은 예(v2 꼴 원본): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원(HV600) · 웜 · 베벨 · 직결 우선 · 줄별 지정 · MAST(stall) · 베이스 한도 ⚠ · PCU · Match torque only · 출처 충돌 · Included %. 객체: 짝(mates) · 기어 종류의 규칙 · 전원 목록 · 옵션 가능 여부 |
 | `test_batch.py` | Batch 가져오기: % 서식 SF, 못 읽는 숫자 · 병합 칸 · Line ID 중복은 2단계를 막는다 |
 | `test_project.py` | 프로젝트 파일: 같은 이름도 덮어쓰지 않음, 연 파일에 다시 씀, 깨진 파일은 건너뛰고 알림 |
 | `test_service.py` | 0→5단계 끝까지: 게이트(직결) · 웜 · 베벨 · 데이터시트 칸 · 필요 옵션 순위 가격 · 계산 중 변경 · 프로젝트 저장 · 다시 열기 |
@@ -240,7 +245,7 @@ flowchart LR
 | 영역 | 기능 | 상태 | 비고 · 다음 |
 |---|---|---|---|
 | 원본 | 읽기 · 점검 · 불러온 기록 · 칸 단위 변경 기록 · 자동 ✓ | ✅ | `sizing/master/` |
-| 구조 | 객체지향 재구성 (P0–P10, 2026-12-02~) | ◐ | P3까지: 원본 v2 세 파일 · 스키마에서 끌어낸 점검 · 도구 v2(MasterTool) · 회신 양식을 스키마에서. 엔진은 binding으로 그대로. 다음 P4 도메인 객체 |
+| 구조 | 객체지향 재구성 (P0–P10, 2026-12-02~) | ◐ | P4까지: 원본 v2 세 파일 · 스키마에서 끌어낸 점검 · 도구 v2(MasterTool) · 회신 양식을 스키마에서 · 도메인 객체(모델 · 기어박스 하위 클래스 · 조합). 다음 P5 규칙 객체 |
 | 원본 | 원문서 → 원본 옮기기 도구 (MA · 웜 · 베벨 · MS 틀 · 가격) | ✅ | MasterTool 하위 클래스. 자기 행만 바꾸고 손 값을 지킨다. 사본에 다시 돌려도 바뀐 칸 0 (2026-12-02) |
 | 원본 | 무결성 점검 (시트 사이 참조 · 값 규칙 · 채울 곳별 빈 칸) | ✅ | 2026-12-02. 끊긴 참조는 불러오기를 막는다 |
 | 원본 | 0단계 카드별 엑셀 내보내기 · 가져오기 (SST Data Admin) | ○ | 설계만 있다. NOAH · 삼보 회신을 넣을 때 쓰면 좋다 |
@@ -248,7 +253,7 @@ flowchart LR
 | 입력 | 2단계 줄 편집 | ◐ | 지금은 Requires gearbox만 고친다 |
 | 판단 | MA 직결 · MA + 웜 · MA + 베벨, 거르기 · 점검 · 계산 근거 · 순위 | ✅ | |
 | 판단 | 직결 우선 + 줄별 Requires gearbox | ✅ | 2026-12-02 결정 |
-| 판단 | 기어 조합 짝 (Combinations) | ⏳ | NOAH(C-1) · 삼보 회신 → 기어 조합의 ⚠가 풀린다 |
+| 판단 | 기어 조합 짝 (계산: 기어 입력 플랜지 · 축 ↔ MA key 베이스) | ⏳ | 계산은 된다(P4). 삼보 입력 값 · NOAH key 보어 최소가 오면 기어 조합의 ⚠가 풀린다 |
 | 판단 | 베이스 토크 한도의 뜻 (MA01 138 N·m 등) | ⏳ | NOAH(A-1). 이전 판 최대 토크일 가능성이 크다. 그때까지 이 한도로만 모자라면 ⚠ |
 | 판단 | MAST (stall과 비교) | ◐ | MA stall 배수 대기(DESIGN 26번). 2배로도 MAST 안이면 ✅, 아니면 ⚠ |
 | 판단 | 리뷰 반영 1 · 2순위 16건 (2026-12-02) | ✅ | 작은 버그 · 놓친 것은 ○ — DESIGN "리뷰 반영" |
@@ -278,6 +283,6 @@ flowchart LR
 2. 이 지도 (`docs/MAP.md`)
 3. `CLAUDE.md` — 데이터 규칙(빈 칸 · N/A · 0, 출처, 두 번 옮겨 적기)
 4. `sizing/service.py` — 화면이 부르는 모든 동작
-5. `sizing/domain/requirement.py` → `matching.py` → `configuration.py` — 판단의 핵심
+5. `sizing/domain/requirement.py` → `catalog.py` · `combination.py` → `matching.py` → `configuration.py` — 판단의 핵심
 6. `docs/DESIGN.md` — 단계마다 정한 것과 그 이유, 확인할 것
 7. `tests/test_service.py` · 인수 시험 3개 — 실제로 어떻게 도는지

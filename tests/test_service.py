@@ -178,7 +178,7 @@ def test_requires_gearbox_per_line_survives_reopen(ready: SizingSession) -> None
 def test_ms_range_is_a_frame_without_values() -> None:
     """5단계 (사용자 결정 2026-12-02): MS는 계열 틀만 있고 값은 NOAH 최신 표를 받은 뒤 넣는다. 기본 계열은 MA만이다."""
     s = SizingSession()
-    assert "MS" in s.catalog.ranges and not s.catalog.sizes_in(["MS"])
+    assert "MS" in s.catalog.ranges and not s.catalog.models_in(["MS"])
     assert [r for r, _ in s.ranges_without_values()] == ["MS"]
     assert s.settings.actuator_ranges == ("MA",)
 

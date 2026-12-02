@@ -40,14 +40,14 @@ def output_values(item: SheetLine) -> dict[str, Any]:
     if m is None:
         return {"SizingResultExternal": "No match"}
     v = dict(m.values)
-    cp = m.coupling
+    base = m.base
     out: dict[str, Any] = {
         "SizingResultExternal": m.label,
         "ActuatorSpeedRPM": v.get("ActuatorSpeedRPM"),
         "GearboxRatio": v.get("GearboxRatio"),
         "CouplingType": (GEAR_COUPLING_NAMES.get(v.get("CouplingType")) if m.gearbox
-                         else COUPLING_NAMES.get(cp.coupling_type, cp.coupling_type) if cp else None),
-        "CouplingMaxDimension": (_float(v.get("CouplingMaxDimension")) if m.gearbox else _float(cp.max_dim_mm) if cp else None),
+                         else COUPLING_NAMES.get(base.kind, base.kind)),
+        "CouplingMaxDimension": (_float(v.get("CouplingMaxDimension")) if m.gearbox else _float(base.max_dim_mm)),
         "ActuatorWeight": v.get("ActuatorWeight"),
         "GearboxWeight": v.get("GearboxWeight"),
         "CbWeight": v.get("CbWeight"),

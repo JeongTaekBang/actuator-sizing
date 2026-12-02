@@ -1,8 +1,9 @@
 """구성 → 최종 모델 (SST Product options + NOAH 옵션).
 
-깡통 모델(조합) + 고른 옵션 → 최종 모델(NOAH 품명) + 원가 줄. 옵션 가능 여부는 OptionAvailability, 함께 못 쓰는 것은
-Exclusions(`option=A` → `option=B`)가 정한다. 품명 꼴은 NOAH 관례 `MA01/0.75kW/43RPM/ON-OFF/SBWG-35-1SM`
-(볼트 `3_Resources/제품/기어박스.md`)을 따른다 — 정식 주문 코드 체계는 없다(확인필요).
+깡통 모델(조합) + 고른 옵션 → 최종 모델(NOAH 품명) + 원가 줄. 옵션 가능 여부는 구성 원본 Options의 쓸 수 있는 계열 · 크기
+(available_for · not_for), 함께 못 쓰는 것은 Exclusions(옵션 → 함께 못 쓰는 옵션)가 정한다.
+품명 꼴은 NOAH 관례 `MA01/0.75kW/43RPM/ON-OFF/SBWG-35-1SM`(볼트 `3_Resources/제품/기어박스.md`)을 따른다 — 정식 주문 코드
+체계는 없다(확인필요).
 """
 
 from __future__ import annotations
@@ -38,13 +39,6 @@ class FinalModel:
     problems: list[str] = field(default_factory=list)
 
 
-def _parse(expr: str | None) -> tuple[str, str] | None:
-    if not expr or "=" not in expr:
-        return None
-    k, v = expr.split("=", 1)
-    return k.strip(), v.strip()
-
-
 class Configurator:
     def __init__(self, catalog: Catalog, prices: PriceBook) -> None:
         self.catalog = catalog
@@ -59,13 +53,11 @@ class Configurator:
         """Exclusions: 고른 옵션 때문에 못 쓰는 옵션 → 규칙."""
         out: dict[str, str] = {}
         for ex in self.catalog.exclusions:
-            when, then = _parse(ex.when), _parse(ex.then_not)
-            if not when or not then or when[0] != "option" or then[0] != "option":
-                continue
-            if when[1] in chosen:
-                out[then[1]] = f"{ex.rule}: {ex.when} → {ex.then_not}" + (f" ({ex.reason})" if ex.reason else "")
-            if then[1] in chosen:
-                out[when[1]] = f"{ex.rule}: {ex.when} → {ex.then_not}" + (f" ({ex.reason})" if ex.reason else "")
+            why = f"{ex.rule}: option={ex.option} → option={ex.excludes}" + (f" ({ex.reason})" if ex.reason else "")
+            if ex.option in chosen:
+                out[ex.excludes] = why
+            if ex.excludes in chosen:
+                out[ex.option] = why
         return out
 
     def choices(self, match: Match, req: Requirement, chosen: set[str] | None = None) -> list[OptionChoice]:

@@ -13,7 +13,6 @@ import pytest
 from sizing.domain.catalog import Catalog
 from sizing.domain.values import NA
 from sizing.master import schema as v2
-from sizing.master.binding import engine_tables
 from sizing.master.migrations import schema_v1 as v1s
 from sizing.master.migrations.v2 import MigrationError, translate
 from sizing.master import registry
@@ -54,15 +53,27 @@ def test_models_and_options(v1) -> None:
     assert all(o["not_for"] is NA for o in out["configuration"]["Options"])     # 크기별 행이 모두 Y — 쓸 수 없는 크기는 없다
 
 
-def test_engine_sees_the_same_catalog(v1) -> None:
-    """v2를 엔진 꼴로 펼친 것(binding)으로 만든 Catalog가 v1으로 만든 것과 같다 — 결정된 충돌 이름만 바뀐다."""
+def test_engine_objects_say_what_the_v1_rows_said(v1) -> None:
+    """엔진(Catalog)은 옮긴 v2 행에서 바로 객체를 만든다(P4). v1이 행으로 적던 베이스 · 핸들 · 전원 · 옵션 가능 여부가
+    모델 객체와 계산으로 같게 나온다."""
     out, _ = translate(v1)
-    a, b = Catalog(v1), Catalog(engine_tables(out["sizing"], out["configuration"]))
-    for attr in ("ranges", "actuators", "speeds", "couplings", "handwheels", "gearboxes", "options", "supplies",
-                 "flange_limits", "exclusions", "_combinations"):
-        assert getattr(a, attr) == getattr(b, attr), attr
-    assert {k: r["available"] for k, r in a._availability.items()} == {k: r["available"] for k, r in b._availability.items()}
-    assert [c for c in a.conflicts if c.open] == [c for c in b.conflicts if c.open]
+    cat = Catalog(out["sizing"], out["configuration"])
+    models = {(m.size, m.flange): m for m in cat.models}
+    for c in v1["Couplings"]:
+        base = models[(c["owner"], c["flange"])].base(c["coupling_type"])
+        assert (base.name, base.max_dim_mm, base.max_torque_nm, base.source) == (
+            c["coupling"], c["max_dim_mm"], c["max_torque_nm"], c["source"]), c["coupling"]
+    for h in v1["ManualHandwheels"]:
+        wheel = next(w for w in cat.handwheels_for(h["size"]) if w.hw_type == h["hw_type"])
+        assert (wheel.ratio, wheel.standard) == (h["ratio"], h["standard"] == "Y")
+    for s in v1["PowerSupplies"]:
+        model = next(m for m in cat.models if m.range == s["range"])
+        assert model.supply.availability(s["voltage_v"], s["phase"], s["frequency_hz"]) == s["availability"]
+    assert cat.supply_option == "HV600"
+    for r in v1["OptionAvailability"]:
+        assert cat.availability(r["size"], r["option"]) == r["available"]
+    assert {g.name: g.gear_type for g in cat.gearboxes.values()} == {r["gearbox"]: r["gear_type"] for r in v1["Gearboxes"]}
+    assert len([c for c in cat.conflicts if c.open]) == len([c for c in v1["Conflicts"] if c.get("status") != "decided"])
 
 
 def test_written_files_read_back_identically(v1, tmp_path: Path) -> None:

@@ -15,10 +15,10 @@ DUTIES = ("Isolating", "Modulating")
 def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
     s = session.settings
     cat = session.catalog
-    supplies = sorted({sup.voltage_v for r in s.actuator_ranges for sup in cat.supplies_for(r)}) if cat else []
+    supplies = cat.voltages(s.actuator_ranges) if cat else []
     option_names = {o.code: f"{o.code} — {o.name_ko}" for o in cat.options.values()
                     if o.group in ("control", "signal", "fieldbus")} if cat else {}
-    flanges = [""] + sorted({f for a in cat.actuators.values() for f in a.flanges}) if cat else [""]
+    flanges = [""] + cat.output_flanges() if cat else [""]
     header = dict(session.project.header)
     form = {
         "quote_number": header.get("quote_number") or "", "revision": header.get("revision") or "",

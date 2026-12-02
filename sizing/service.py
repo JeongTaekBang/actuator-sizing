@@ -18,7 +18,6 @@ from sizing.domain.matching import LineResult, Match, Matcher
 from sizing.domain.pricing import PriceBook, won
 from sizing.domain.requirement import REQUIRES_GEARBOX, Requirement, SafetyFactor, Settings, Units  # noqa: F401 (화면이 쓴다)
 from sizing.master import checks, registry
-from sizing.master.binding import engine_tables
 from sizing.master.reader import LoadedWorkbook, read_workbook
 from sizing.master.schema import WORKBOOKS, Workbook
 from sizing.output.content import SheetLine, match_row, summary_row
@@ -139,8 +138,8 @@ class SizingSession:
         for name, issues in checks.check(self.loaded).items():
             self.loaded[name].issues.extend(issues)
         rows = {n: {s: t.rows for s, t in lw.tables.items()} for n, lw in self.loaded.items() if not lw.errors}
-        # 엔진은 사이징 원본(액추에이터 · 기어박스)과 구성 원본(옵션)을 엔진 꼴로 펼친 표를 받는다 (sizing/master/binding.py)
-        self.catalog = (Catalog(engine_tables(rows["sizing"], rows["configuration"]))
+        # 엔진은 사이징 원본(액추에이터 모델 · 기어박스)과 구성 원본(옵션)의 행으로 객체를 만든다 (sizing/domain/catalog.py)
+        self.catalog = (Catalog(rows["sizing"], rows["configuration"])
                         if "sizing" in rows and "configuration" in rows else None)
         self.prices = PriceBook(rows["prices"]) if "prices" in rows else None
         self._invalidate()
@@ -233,7 +232,7 @@ class SizingSession:
         if not self.catalog:
             return []
         return [(r.range, r.description or "") for r in self.catalog.ranges.values()
-                if not any(sp.size == a.size for a in self.catalog.sizes_in([r.range]) for sp in self.catalog.speeds)]
+                if not any(sp.size == m.size for m in self.catalog.models_in([r.range]) for sp in self.catalog.speeds)]
 
     def set_requires_gearbox(self, line_id: str, value: str | None) -> None:
         """줄의 Requires gearbox(SST a_requires_gearbox)를 바꾼다. Any · Yes · No가 아니면 비운다(= 1단계 값).
@@ -346,7 +345,7 @@ class SizingSession:
 
     def handwheel_choices(self, line_id: str) -> list[str]:
         m = self.chosen(line_id)
-        return [h.hw_type for h in self.catalog.handwheels_for(m.speed.size)] if m and self.catalog else []
+        return [h.hw_type for h in m.model.handwheels] if m else []
 
     def set_handwheel(self, line_id: str, hw_type: str | None) -> None:
         if hw_type:
