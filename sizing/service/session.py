@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -31,13 +32,19 @@ from sizing.service.steps import StepState, step_states
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER_DIR = ROOT / "master"
+ENV_MASTER = "ACTUATOR_SIZING_MASTER"  # 원본 폴더를 바꾼다 — 시험은 검증한 예제 원본을 쓴다(tests/conftest.py)
+
+
+def default_master_dir() -> Path:
+    """원본 폴더: 환경 변수 ACTUATOR_SIZING_MASTER가 있으면 그것, 없으면 저장소 master/."""
+    return Path(os.environ.get(ENV_MASTER) or MASTER_DIR)
 
 
 class SizingSession:
     """사이징 한 건(프로젝트)의 상태와 동작. 화면은 이 객체만 부른다."""
 
-    def __init__(self, master_dir: Path = MASTER_DIR, project: Project | None = None) -> None:
-        self.master_dir = Path(master_dir)
+    def __init__(self, master_dir: Path | None = None, project: Project | None = None) -> None:
+        self.master_dir = Path(master_dir) if master_dir else default_master_dir()
         self.project = project or Project()
         self.master = MasterData(self.master_dir)
         self.results: dict[str, LineResult] = {}
@@ -78,7 +85,7 @@ class SizingSession:
         return cls._shared[key]
 
     @classmethod
-    def resume(cls, master_dir: Path = MASTER_DIR) -> SizingSession:
+    def resume(cls, master_dir: Path | None = None) -> SizingSession:
         """가장 최근 프로젝트를 이어서 연다. 열지 못하는 파일(깨짐 · 다른 형식 · 더 새 판)은 건너뛰고 알린다 —
         파일 하나가 앱 전체를 막지 않는다. 결과는 저장하지 않으므로 다시 계산한다."""
         notices, project = [], None

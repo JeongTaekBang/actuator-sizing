@@ -2,9 +2,9 @@
 
 - 규칙은 평가 중인 조합(`Evaluating`)을 보고 판정(Check) · 계산 근거(TraceLine) · 성능 값(Performance 필드)을 더한다.
 - 어느 조합에 쓰이는지는 `kinds`(직결 · 기어)와 `applies`가 정한다. 값이 비어 평가할 수 없으면 앞 규칙이 평가를 멈춘다.
-- `STEPS` 차례가 곧 판정 · 계산 근거 줄의 차례다 — 화면 · 데이터시트 · 엔진 스냅숏(tools/engine_snapshot.py)이 이 차례를 본다.
+- `STEPS` 차례가 곧 판정 · 계산 근거 줄의 차례다 — 화면 · 데이터시트가 이 차례를 본다.
 - 근거(Inside Sales Guide 쪽수 · NOAH · 삼보 문서)는 규칙 docstring과 판정 출처에 적는다.
-- 엔진은 옵션을 모른다(사용자 결정 2026-12-02, "분칠"): 전원 · 방폭은 모델이 받는지만 본다. 옵션은 구성 단계가 붙인다.
+- 엔진은 옵션을 모른다(사용자 결정 2026-12-02): 전원 · 방폭은 모델이 받는지만 본다. 옵션은 Product options가 붙인다.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from typing import Any, Callable, ClassVar
 
-from sizing.domain.catalog import MATE_NO, MATE_UNKNOWN, ActuatorModel, Catalog, Gearbox, Speed, SupplyRange, fmt, known, num, shown
+from sizing.domain.catalog import MATE_NO, MATE_UNKNOWN, ActuatorModel, Catalog, Gearbox, Speed, fmt, known, num, shown
 from sizing.domain.combination import Combination
 from sizing.domain.evaluation import Check, CheckName, Evaluation, Performance, TraceLine
 from sizing.domain.requirement import Requirement
@@ -22,10 +22,6 @@ from sizing.domain.status import Status
 
 MAST_STALL_FACTORS = (1.5, 2.0)  # ISG p.56–57: MAST와 비교하는 stall 배수 — IQ·CKc 1.5, 비지능형 2. MA는 미확인
 
-# 엔진이 계산에 쓰는 원본 열 — 이 열에 열린 출처 충돌이 있으면 ⚠ (CLAUDE.md: 문서끼리 다르면 Conflicts)
-SPEED_COLUMNS = ("max_torque_nm", "rpm")
-GEAR_COLUMNS = ("ratio", "mech_advantage", "max_input_torque_nm", "max_output_torque_nm", "max_thrust_kn", "turns_to_close",
-                "bore_max_mm", "stem_max_mm")
 
 
 def _sf_expr(value: Any, required_pct: float, included_pct: float) -> str:
@@ -149,12 +145,12 @@ class GearData(Rule):
         g = ctx.combo.gearbox
         missing = [n for n, x in (("MA", g.ma), ("최대 출력", g.output_limit), g.turn_basis()) if x is None]
         if missing:
-            ctx.check(self.name, Status.NOT_EVALUABLE, f"{g.name} {', '.join(missing)}가 비었다 (삼보)", g.perf_source)
+            ctx.check(self.name, Status.NOT_EVALUABLE, f"{g.name} {', '.join(missing)}가 비었다 (삼보)", g.source)
             ctx.stopped = True
             return
         ctx.explain("밸브 쪽 정격 (CbRatedTorque)",
                     f"min({fmt(ctx.combo.usable_input(ctx.actuator_torque))} × MA {fmt(g.ma)}, 기어 최대 출력 {fmt(g.output_limit)})",
-                    f"{ctx.rated:.0f} N·m", g.perf_source)
+                    f"{ctx.rated:.0f} N·m", g.source)
 
 
 class CombinationValues(Step):
@@ -205,7 +201,7 @@ class GearboxInput(Rule):
         g, need = ctx.combo.gearbox, ctx.req.required_seating_torque_nm
         g_in, ma = g.input_limit, g.ma
         if g_in is None:
-            ctx.check(self.name, Status.CHECK, f"{g.name} 최대 입력 토크 미확인 (삼보)", g.perf_source)
+            ctx.check(self.name, Status.CHECK, f"{g.name} 최대 입력 토크 미확인 (삼보)", g.source)
             return
         if need is not None:
             need_in = need / ma
@@ -331,7 +327,7 @@ class Pairing(Rule):
             ctx.check(self.name, Status.CHECK, f"{sp.size} + {g.name} 입력 플랜지·축이 맞는지 미확인 (삼보)")
         elif mate == MATE_NO:
             ctx.check(self.name, Status.FAIL, f"{sp.size} + {g.name}은 붙일 수 없다 — 입력 플랜지·축이 key 베이스와 다르다",
-                      g.mount_source)
+                      g.source)
 
 
 class BaseDimension(Rule):
@@ -373,7 +369,7 @@ class StemDimension(Rule):
             return
         ok = dim <= limit
         status = Status.OK if ok else (Status.CHECK if ctx.req.settings.match_torque_only else Status.FAIL)
-        ctx.check(self.name, status, f"{fmt(dim)} mm {'≤' if ok else '>'} {g.name} {what} {fmt(limit)} mm", g.mount_source)
+        ctx.check(self.name, status, f"{fmt(dim)} mm {'≤' if ok else '>'} {g.name} {what} {fmt(limit)} mm", g.source)
 
 
 class OutputFlange(Rule):
@@ -491,28 +487,6 @@ class Mast(Rule):
                           "토크 스위치 설정과 밸브메이커 확인 (확인필요)", "ISG-2026 p.56–57")
 
 
-class SourceConflict(Rule):
-    """계산에 쓴 원본 값에 열린 출처 충돌(Conflicts)이 있으면 ⚠ — 어느 문서 값을 쓸지 정하기 전까지 판정은 확인필요다."""
-
-    name = CheckName.SOURCE_CONFLICT
-
-    def apply(self, ctx: Evaluating) -> None:
-        s, combo = ctx.req.settings, ctx.combo
-        model_columns = combo.base.columns
-        rows: list[tuple[str, str, tuple[str, ...]]] = [("ActuatorSpeeds", combo.speed.row_key, SPEED_COLUMNS)]
-        if combo.gearbox is not None:
-            rows.append(("Gearboxes", combo.gearbox.name, GEAR_COLUMNS + (("output_flanges",) if s.output_flange else ())))
-        elif s.output_flange:
-            model_columns += ("flange",)
-        if s.voltage_v is not None:
-            model_columns += SupplyRange.COLUMNS
-        rows.insert(1, ("Actuators", combo.model.row_key, model_columns))
-        for sheet, key, columns in rows:
-            for c in ctx.catalog.open_conflicts(sheet, key, columns):
-                ctx.check(self.name, Status.CHECK,
-                          f"{sheet} {key} {c.column}: {c.value_a} ({c.source_a}) / {c.value_b} ({c.source_b}) — 확인필요")
-
-
 class RankPrice(Step):
     """순위 가격 (SST CbRankPrice) — 가격은 서비스가 정한다(price_of): 액추에이터 + 기어, 사이징 물건만이다."""
 
@@ -524,6 +498,6 @@ STEPS: tuple[Step, ...] = (
     ActuatorTorque(), GearData(), CombinationValues(),
     SeatingTorque(), GearboxInput(), ModulatingTorque(), Thrust(), StrokeTime(),
     Pairing(), BaseDimension(), StemDimension(), OutputFlange(),
-    PowerSupply(), Enclosure(), Starts(), Mast(), SourceConflict(),
+    PowerSupply(), Enclosure(), Starts(), Mast(),
     RankPrice(),
 )

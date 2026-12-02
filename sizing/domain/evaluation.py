@@ -32,7 +32,6 @@ class CheckName:
     ENCLOSURE = "Enclosure"
     STARTS = "Starts"
     MAST = "MAST"
-    SOURCE_CONFLICT = "Source conflict"
 
 
 @dataclass(frozen=True)

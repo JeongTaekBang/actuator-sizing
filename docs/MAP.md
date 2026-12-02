@@ -2,9 +2,13 @@
 
 > **다시 짓기 진행 중 (2026-12-02, 사용자 승인)** — 원본을 상속 구조(계열 → 크기 → 모델) + 시험으로 검증한 예제 몇 줄로 다시 짓고,
 > 엔진이 제품 사실을 데이터에서 읽게 하고, 화면을 SST 배치 격자로 바꾼다. 옛 상태는 태그 `v2.6`.
-> **P1a까지 반영:** 옮겨 적기 도구(`tools/build_*` · `sambo` · `master_rows` · `migrate_master` · `make_request_forms`),
-> `master/sources/`, `sizing/master/migrations/`, `docs/requests/`, 실주문 대량 인수 시험(양식-2 · SJV · SABIYA)과 그 추출 도구 ·
-> 엔진 스냅숏을 지웠다. 아래에서 이것들을 말하는 곳은 옛 설명이다. P5에서 이 지도를 다시 쓴다.
+> **P1b까지 반영:**
+> - 옮겨 적기 도구 · `master/sources/` · `migrations/` · `docs/requests/` · 실주문 대량 인수 시험을 지웠다(P1a).
+> - 원본 v3(P1b): sizing.xlsx = ActuatorRanges → ActuatorSizes → Actuators(모델) + ActuatorSpeeds, GearboxRanges →
+>   WormGearboxes · BevelGearboxes, Flanges, Overrides. 출처는 행마다 source 한 칸, Sources · Conflicts는 없다.
+> - 원본 내용은 예제 E1–E3(양식-2 50번 · SJV HV-10808 · SABIYA 19번)에 필요한 행뿐이다. 시험 고정본은 `tests/fixtures/master/`.
+> - 엔진 `catalog.py`는 상속 나무(Spec · Origin · Overrides)를 만든다. 출처 충돌 규칙(SourceConflict)은 없앴다.
+> 아래에서 옛 시트 · 도구 · 인수 시험을 말하는 곳은 옛 설명이다. P5에서 이 지도를 다시 쓴다.
 
 이 문서는 숲을 보는 지도다. 결정의 이유와 숫자는 `docs/DESIGN.md`, 작업 규칙은 `CLAUDE.md`, SST에서 확인한 것은 `docs/sst.md`에 있다.
 코드나 원본이 바뀌어 이 지도와 다르면 이 지도도 고친다.

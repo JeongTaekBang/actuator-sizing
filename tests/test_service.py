@@ -1,11 +1,12 @@
-"""SizingSession 끝까지 — 실제 원본(master/)으로 0→5단계를 돈다."""
+"""SizingSession 끝까지 — 시험 원본(검증한 예제, tests/fixtures/master)으로 돈다. 줄은 중립 게이트 밸브(GATE)다.
+실주문 줄(양식-2 · SJV · SABIYA)은 tests/test_examples.py에만 있다."""
 
 from io import BytesIO
 
 import pytest
 from openpyxl import load_workbook
 
-from sizing.domain.units import KGF_N
+from sizing.domain.pricing import Bom
 from sizing.service import STEPS, SizingSession
 from tests.conftest import GATE, batch_bytes
 
@@ -42,12 +43,12 @@ def test_gate_valve_end_to_end(ready: SizingSession) -> None:
     assert line.seating_torque_nm == 500 and line.seating_thrust_kn == 100 and line.number_of_turns == 30
     ready.run()
     best = ready.chosen("1")
-    # 요구 500 × 1.2 = 600 N·m, 추력 120 kN, 30 turns · 60초 ±50% → 20–60 rpm(60 Hz)
-    # MA03 2.2 kW 34 rpm: 766 N·m(베이스 833 아래) · 52.9초 · 3,147,000원 — 같은 가격 안에서 요구 시간에 가장 가깝다
-    assert best.label == "MA03 2.2kW 34rpm"
-    assert best.rank == "=1" and best.rank_price == 3147000
-    assert best.values["StrokeTimeResult"] == pytest.approx(30 / 34 * 60)
-    assert best.values["ResultantThrustResult"] == pytest.approx(100 * 766 / 500)
+    # 요구 500 × 1.2 = 600 N·m, 추력 120 kN, 30 turns · 60초 ±50% → 30–90 s (60 Hz)
+    # MA03 2.2 kW 43 rpm: 616 N·m · 41.9초 · 3,147,000원 — MA02는 600 N·m이 안 된다
+    assert best.label == "MA03 2.2kW 43rpm"
+    assert best.rank == "1" and best.rank_price == 3147000
+    assert best.values["StrokeTimeResult"] == pytest.approx(30 / 43 * 60)
+    assert best.values["ResultantThrustResult"] == pytest.approx(100 * 616 / 500)
     assert [st.done for st in ready.steps()][:4] == [True, True, True, True]
 
 
@@ -56,12 +57,12 @@ def test_choose_configure_and_datasheet(ready: SizingSession) -> None:
     ready.run()
     ready.choose("1", "MA03 2.2kW 43rpm")
     assert ready.chosen("1").label == "MA03 2.2kW 43rpm"
-    ready.set_options("1", {"PCU", "MECH-IND"})
+    ready.set_options("1", {"PCU"})
     final = ready.final("1")
-    assert final.name == "MA03/2.2kW/43RPM/MODULATING/MECH-IND"
-    assert final.cost.total == 3147000 + 200000 + 350000
+    assert final.name == "MA03/2.2kW/43RPM/MODULATING"
+    assert final.cost.total == 3147000 + 200000
     prop = ready.proposal("1")
-    assert prop["multiplier"] == 1.25 and prop["proposal"] == round((3147000 + 200000 + 350000) * 1.25)
+    assert prop["multiplier"] == 1.25 and prop["proposal"] == round((3147000 + 200000) * 1.25)
 
     wb = load_workbook(BytesIO(ready.datasheet()))
     ws = wb["Table"]
@@ -72,20 +73,23 @@ def test_choose_configure_and_datasheet(ready: SizingSession) -> None:
 
 
 def test_rank_price_is_sizing_items_only(ready: SizingSession) -> None:
-    """순위 가격 = 액추에이터(크기 × kW) + 기어 — 사이징 물건만이다(사용자 결정 2026-12-02, "분칠"). 옵션은 구성 단계에서
-    붙는다: Modulating → PCU, 500–600 V → HV600 (구성 원본 OptionRules). 옵션 가격이 없어도(HV600) 순위는 가격 순으로 돈다.
-    최종 원가 · 견적에는 옵션이 들어가고, 가격이 없는 옵션이 있으면 견적은 미확인이다."""
+    """순위 가격 = 액추에이터(크기 × kW) + 기어 — 사이징 물건만이다(사용자 결정 2026-12-02). 옵션은 Product options에서
+    붙는다: Modulating → PCU, 500–600 V → HV600 (OptionRules). 옵션 가격이 없어도(HV600) 순위는 가격 순으로 돈다.
+    Item 원가 · 견적에는 옵션이 들어가고, 가격이 없는 옵션이 있으면 견적은 미확인이다."""
+    def sizing_items(e) -> float:
+        return ready.prices.cost(Bom(e.speed.size, e.speed.motor_kw, e.gearbox.name if e.gearbox else None)).total
+
     ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
     ready.apply_settings(ready.settings.with_(duty="Modulating"))
     ready.run()
     best = ready.chosen("1")
-    assert best.rank_price == ready.prices.actuator(best.speed.size, best.speed.motor_kw).price_krw
+    assert best.rank_price == sizing_items(best)
     assert ready.selected_options("1") == {"PCU"} and ready.final("1").name.split("/")[3] == "MODULATING"
     assert ready.final("1").cost.total == best.rank_price + 200000                       # 최종 원가에는 PCU가 붙는다
     ready.apply_settings(ready.settings.with_(duty="Isolating", voltage_v=500.0))
     ready.run()
     hv = ready.chosen("1")
-    assert hv.rank_price == ready.prices.actuator(hv.speed.size, hv.speed.motor_kw).price_krw   # 미확인이 아니다
+    assert hv.rank_price == sizing_items(hv)                                              # 미확인이 아니다
     assert "HV600" in ready.selected_options("1")
     quote = ready.quote("1")
     assert quote.cost.total is None and quote.unit_price is None and "HV600" in quote.cost.missing    # HV600 가격 행이 없다
@@ -118,55 +122,8 @@ def test_choosing_another_combination_needs_reconfirming(ready: SizingSession) -
     assert all(not st.done for st in ready.steps() if not st.enabled)                # 잠긴 단계는 ✓로 보이지 않는다
 
 
-def test_part_turn_worm_end_to_end(ready: SizingSession) -> None:
-    """MA + 삼보 웜기어 (SJV HV-10504: 버터플라이 4,808 N·m, 10~120 s, 440 V) — 깡통 모델 · 최종 품명 · 원가 · 데이터시트."""
-    ready.apply_settings(ready.settings.with_(turn_type="Part", voltage_v=440.0, stroke_time_tolerance_min_pct=(120 - 10) / 120 * 100,
-                                              stroke_time_tolerance_max_pct=0.0))
-    ready.import_batch(batch_bytes([{"A": 1, "B": "HV-10504", "C": 1, "D": "Butterfly", "I": 4808, "Q": 120, "S": 0}]), "sjv.xlsx")
-    ready.run()
-    best = ready.chosen("1")
-    assert best.label == "MA01 0.4kW 19rpm / SBWG-35-1SM"
-    assert best.values["CbRatedTorque"] == pytest.approx(138 * 40.6)            # 베이스 한도 138 N·m × MA 40.6
-    final = ready.final("1")
-    assert final.name == "MA01/0.4kW/19RPM/ON-OFF/SBWG-35-1SM"
-    assert final.cost.total == 1883000 + round(401010 * 1.2)                    # 기어 = 원가 × 1.2
-    ws = load_workbook(BytesIO(ready.datasheet()))["Table"]
-    assert ws["W7"].value == "MA01 0.4kW 19rpm / SBWG-35-1SM"
-    assert (ws["X7"].value, ws["Y7"].value, ws["AA7"].value, ws["AB7"].value) == (19, 131.7, "Bore and Key (기어 출력)", 80)
-    assert ws["AL7"].value == pytest.approx(5602.8) and ws["AS7"].value == pytest.approx(32.9 / 19 * 60, abs=1e-3)
 
 
-def test_multi_turn_bevel_end_to_end(ready: SizingSession) -> None:
-    """MA + 삼보 베벨기어 (SABIYA 11LBA80AA132: 12" 2500# P-GATE, 137.13 kg·m · 24,900 kgf × 1.5, 28 turns, 10~120 s, 415 V 50 Hz).
-
-    Any(기본값)면 직결(MA04 11 kW)이 먼저다. 이 줄만 Requires gearbox = Yes로 두면 NOAH와 같은 MA03 3.7 kW 60 rpm + SB-V2HM이
-    1순위다 (tests/test_sabiya.py).
-    """
-    ready.apply_settings(ready.settings.with_(voltage_v=415.0, frequency_hz="50", stroke_time_tolerance_min_pct=(120 - 10) / 120 * 100,
-                                              stroke_time_tolerance_max_pct=0.0))
-    torque, thrust = 137.13333333333333 * KGF_N, 24900.4 * KGF_N / 1000
-    ready.import_batch(batch_bytes([{"A": 1, "B": "11LBA80AA132", "C": 2, "D": "P-GATE", "I": torque, "K": thrust,
-                                     "M": "Thrust Base - Threaded", "N": 58, "O": 28, "Q": 120, "S": 50, "U": 50}]), "sabiya.xlsx")
-    ready.run()
-    assert ready.chosen("1").gearbox is None                                    # Any → 직결이 되면 직결이 먼저
-    ready.set_requires_gearbox("1", "Yes")
-    assert ready.results == {}                                                   # 줄 요구가 바뀌면 다시 계산한다
-    ready.run()
-    best = ready.chosen("1")
-    assert best.label == "MA03 3.7kW 60rpm / SB-V2HM"
-    v = best.values
-    assert v["CbRatedTorque"] == pytest.approx(750 * 3.8)                       # 모터 750 N·m (≤ 기어 입력 763.2) × MA 3.8
-    assert v["StrokeTimeResult"] == pytest.approx(28 * 4 / 60 * 60)            # 밸브 turns × 비 ÷ rpm × 60 = 112 s
-    assert v["CbOutputRPM"] == pytest.approx(15) and v["CbRatedThrust"] == 1080  # 추력은 기어가 받는다
-    assert v["ResultantThrustResult"] == pytest.approx(thrust * 2850 / torque)
-    final = ready.final("1")
-    assert final.name == "MA03/3.7kW/60RPM/ON-OFF/SB-V2HM"
-    assert final.cost.total == 3397000 + round(714260 * 1.2)                    # 기어 = 원가 × 1.2
-    ws = load_workbook(BytesIO(ready.datasheet()))["Table"]
-    assert (ws["W7"].value, ws["X7"].value, ws["Y7"].value) == ("MA03 3.7kW 60rpm / SB-V2HM", 60, 4)
-    assert (ws["AA7"].value, ws["AB7"].value) == ("Thrust Base - Threaded (기어 출력)", 65)   # TW (나사 스템 최대)
-    assert (ws["AL7"].value, ws["AN7"].value, ws["AQ7"].value, ws["AS7"].value) == (2850, 1080, 15, 112)
-    assert ws["AP7"].value == pytest.approx(thrust * 2850 / torque, abs=1e-3)
 
 
 def test_requires_gearbox_per_line_survives_reopen(ready: SizingSession) -> None:
@@ -179,12 +136,6 @@ def test_requires_gearbox_per_line_survives_reopen(ready: SizingSession) -> None
     assert again.requirement("1").requires_gearbox == "Any" and again.requirement("2").requires_gearbox == "Yes"
 
 
-def test_ms_range_is_a_frame_without_values() -> None:
-    """5단계 (사용자 결정 2026-12-02): MS는 계열 틀만 있고 값은 NOAH 최신 표를 받은 뒤 넣는다. 기본 계열은 MA만이다."""
-    s = SizingSession()
-    assert "MS" in s.catalog.ranges and not s.catalog.models_in(["MS"])
-    assert [r for r, _ in s.ranges_without_values()] == ["MS"]
-    assert s.settings.actuator_ranges == ("MA",)
 
 
 def test_configure_confirmation_survives_reopen(ready: SizingSession) -> None:
@@ -220,7 +171,7 @@ def test_project_file_round_trip(ready: SizingSession) -> None:
     assert again.settings.voltage_v == 380.0
 
 
-# ── P6: 구성 층 · 가격 조립 · 서비스 창구 · 자동 저장 ──
+# ── Product options · 가격 조립 · 자동 저장 ──
 def test_service_saves_the_project_on_every_change(app_home) -> None:
     """화면은 저장을 부르지 않는다 — 프로젝트가 바뀔 때마다 서비스가 저장한다(자동 저장)."""
     from sizing.project import Project
@@ -234,30 +185,34 @@ def test_service_saves_the_project_on_every_change(app_home) -> None:
     assert [ln.line_id for ln in Project.load(path).lines] == ["1"]
 
 
-def test_unchanged_project_is_not_rewritten(app_home) -> None:
-    """내용이 같으면 다시 쓰지 않는다 — 자동 저장이 잦아도 파일을 덜 건드린다."""
+def test_unchanged_project_is_not_rewritten(app_home, monkeypatch) -> None:
+    """내용이 같으면 다시 쓰지 않는다 — 자동 저장이 잦아도 파일을 덜 건드린다. 쓰기는 바꿔치기(os.replace) 횟수로 센다
+    (파일 시각은 Windows에서 ~15 ms 단위라 빨리 두 번 쓰면 같은 값이다)."""
+    import sizing.project as project_module
     s = SizingSession()
     s.new_project("같은 내용")
-    path = s.project.path
-    stamp = path.stat().st_mtime_ns
+    writes = []
+    real_replace = project_module.os.replace
+    monkeypatch.setattr(project_module.os, "replace", lambda a, b: (writes.append(b), real_replace(a, b)))
     s.save()
+    assert writes == []                                                               # 같은 내용 → 쓰지 않는다
     s.apply_settings(s.settings)                                                      # 설정은 같고 settings_applied만 바뀐다
-    changed = path.stat().st_mtime_ns
+    assert len(writes) == 1
     s.save()
-    assert changed != stamp and path.stat().st_mtime_ns == changed
+    assert len(writes) == 1
 
 
 def test_settings_form_round_trip() -> None:
     """1단계 폼 ↔ Settings 바꾸기는 서비스가 한다 — 화면은 묶기만 한다. 폼을 그대로 적용하면 설정이 그대로다."""
     s = SizingSession()
-    s.apply_settings(s.settings.with_(voltage_v=440.0, option_cards=("CPT",), output_flange="F10"), {"quote_number": "Q-1"}, "고객A")
+    s.apply_settings(s.settings.with_(voltage_v=440.0, option_cards=("PCU",), output_flange="F10"), {"quote_number": "Q-1"}, "고객A")
     form, sf = s.settings_form()
-    assert (form["voltage_v"], form["option_cards"], form["quote_number"], form["customer"]) == (440.0, ["CPT"], "Q-1", "고객A")
+    assert (form["voltage_v"], form["option_cards"], form["quote_number"], form["customer"]) == (440.0, ["PCU"], "Q-1", "고객A")
     before = s.settings
     s.apply_settings_form(form, sf)
     assert s.settings == before and s.project.customer == "고객A"
     choices = s.settings_choices()
-    assert 380.0 in choices["voltages"] and "CPT" in choices["option_cards"] and "F25" in choices["flanges"]
+    assert 380.0 in choices["voltages"] and "PCU" in choices["option_cards"] and "F14" in choices["flanges"]
 
 
 def test_quote_is_cost_times_multiplier_times_quantity(ready: SizingSession) -> None:

@@ -1,0 +1,138 @@
+"""예제 — 시험이 검증하는 실주문 세 줄(E1–E3)과 Product options 한 줄(E4). 예제는 시험에서만 쓴다.
+
+원본은 tests/fixtures/master(예제 원본: 이 줄들에 필요한 제품 행과 가까운 경쟁 행만)이다.
+줄마다 NOAH가 실제로 고른 조합을 엔진이 1순위로 고르는지, 값이 식대로인지 본다. 조건(안전율 · 작동시간 구간 ·
+Requires gearbox)은 그 줄의 NOAH 조건 그대로다 — 앱 기본값이 아니다.
+- E1 직결 multi-turn: NOAH 견적서 양식-2 50번 (P-GATE 900# DN150) → MA02 2.2 kW 56 rpm
+- E2 웜 part-turn: SJV 수원 EPC HV-10808 (버터플라이 540 N·m) → MA01 0.2 kW 19 rpm + SBWG-0M
+- E3 베벨 multi-turn: SABIYA2 MOV 19번 (12" 2500# P-GATE) → MA03 3.7 kW 60 rpm + SB-V2HM
+- E4 Product options: E1 + PCU → Item name · 원가 · 고객 배수, PCU 50 % 점검
+
+판정이 ✅가 아니라 ⚠인 이유는 원본의 빈 칸이다(Thrust 베이스 최대 토크, 기어 입력 플랜지 · 축). 사람이 그 칸을 채우면 풀린다.
+"""
+
+from io import BytesIO
+
+import pytest
+from openpyxl import load_workbook
+
+from sizing.domain.units import KGF_N
+from sizing.service import SizingSession
+from tests.conftest import batch_bytes
+
+TIME_10_120 = (120 - 10) / 120 * 100   # "10 ~ 120 s" → 요구 120 s, Time −% = 91.67, Time +% = 0
+
+
+def sized(settings: dict, cells: dict, requires_gearbox: str | None = None) -> SizingSession:
+    s = SizingSession()
+    s.accept_master()
+    s.apply_settings(s.settings.with_(**settings))
+    assert s.import_batch(batch_bytes([cells]), "example.xlsx") == []
+    if requires_gearbox:
+        s.set_requires_gearbox("1", requires_gearbox)
+    assert s.run()
+    return s
+
+
+def checks(e) -> list[tuple[str, str]]:
+    return [(c.name, c.status.name) for c in e.checks]
+
+
+# ── E1: 양식-2 50번 — 30.7 kgf·m, 7,701.9 kgf, lift 161 ÷ pitch 7 = 23 turns, "< 30 s" ──
+E1_TORQUE, E1_THRUST = 30.7 * KGF_N, 7701.9 * KGF_N / 1000
+E1_SETTINGS = dict(voltage_v=380.0, phase="3", frequency_hz="60",
+                   stroke_time_tolerance_min_pct=100.0, stroke_time_tolerance_max_pct=-10.0)   # NOAH: 상한의 90 % 안 → 0–27 s
+E1_LINE = {"A": 1, "B": "11LAB02-AA004", "C": 1, "D": "P-GATE", "E": "DN150", "F": "900", "I": E1_TORQUE, "K": E1_THRUST,
+           "M": "Thrust Base - Threaded", "N": 40, "O": 161 / 7, "Q": 30,
+           "S": (1.5 / 0.9 - 1) * 100, "U": 50}                                               # NOAH: 토크 × 1.5 ÷ 0.9, 추력 × 1.5
+
+
+@pytest.fixture
+def e1() -> SizingSession:
+    return sized(E1_SETTINGS, E1_LINE)
+
+
+def test_e1_direct_multi_turn(e1: SizingSession) -> None:
+    best = e1.chosen("1")
+    assert (best.label, best.rank, best.rank_price) == ("MA02 2.2kW 56rpm", "1", 2397000)    # NOAH 선정 = 1순위
+    v = best.values
+    assert v["CbRatedTorque"] == 540                                                          # 모터 최대 토크 (Thrust 베이스는 자르지 않는다)
+    assert v["StrokeTimeResult"] == pytest.approx(23 / 56 * 60)                               # turns ÷ rpm × 60 = 24.6 s ≤ 27 s
+    assert v["RatedTorqueSafetyFactorResult"] == pytest.approx(540 / E1_TORQUE * 100)        # % of Seating = 정격 ÷ 밸브 토크
+    assert v["ResultantThrustResult"] == pytest.approx(E1_THRUST * 540 / E1_TORQUE)           # 요구 추력 × 정격 ÷ 요구 토크
+    assert e1.requirement("1").stroke_time_window == (0.0, 27.0)
+    assert checks(best) == [("Low torque", "CHECK"), ("Low torque", "OK"), ("Low thrust", "OK"), ("Resultant thrust", "CHECK"),
+                            ("Stroke time", "OK"), ("Coupling dimension", "OK"), ("Power supply", "OK")]
+    assert any("최대 토크 미확인" in c.message for c in best.checks)                            # 빈 칸 → ⚠ (NOAH가 채우면 풀린다)
+    nxt = e1.results["1"].matches[1]
+    assert (nxt.label, nxt.rank_price) == ("MA03 2.2kW 56rpm", 3147000)                       # 다음 대안은 한 크기 위
+    rejected = {m.label: [c.name for c in m.checks if c.status.name == "FAIL"] for m in e1.results["1"].rejected}
+    assert rejected["MA02 2.2kW 43rpm"] == ["Stroke time"]                                    # 32.1 s > 27 s
+    assert rejected["MA02 2.2kW 72.5rpm"] == ["Low torque"]                                   # 420 < 501.4 N·m
+    assert rejected["MA02 1.5kW 56rpm"] == ["Low torque"]                                     # 376 < 501.4 N·m
+
+
+def test_e4_product_options_on_e1(e1: SizingSession) -> None:
+    """E1 + PCU: Item name에 MODULATING, 원가 = 액추에이터 + PCU, 제안가 = 원가 × 1.25. 격리 듀티로 고른 조합이라
+    PCU의 모듈레이팅 정격(최대 토크의 50 %)이 모자란 것을 Product options가 알린다."""
+    e1.set_options("1", {"PCU"})
+    item = e1.final("1")
+    assert item.name == "MA02/2.2kW/56RPM/MODULATING"
+    assert [(line.item, line.price_krw) for line in item.cost.lines] == [("MA02 2.2kW", 2397000), ("PCU", 200000)]
+    prop = e1.proposal("1")
+    assert (prop["total"], prop["multiplier"], prop["proposal"]) == (2597000, 1.25, 3246250)
+    assert any(p.startswith("PCU(비례제어)는 최대 토크의 50%로 선정한다") for p in item.problems)
+
+
+# ── E2: SJV HV-10808 — 버터플라이 540 N·m, "10 ~ 120 s", 440 V 60 Hz, 기어 계열 SBWG, Torque X1 ──
+E2_SETTINGS = dict(turn_type="Part", voltage_v=440.0, phase="3", frequency_hz="60", gearbox_ranges=("SBWG",), safety={},
+                   stroke_time_tolerance_min_pct=TIME_10_120, stroke_time_tolerance_max_pct=0.0)
+E2_LINE = {"A": 1, "B": "HV-10808", "C": 1, "D": "BUTTERFLY", "E": "DN300", "F": "150#", "I": 540, "Q": 120, "S": 0}
+
+
+def test_e2_worm_part_turn() -> None:
+    s = sized(E2_SETTINGS, E2_LINE)
+    best = s.chosen("1")
+    assert (best.label, best.rank, best.rank_price) == ("MA01 0.2kW 19rpm / SBWG-0M", "=1", 1822000 + 101160 * 1.2)
+    v = best.values
+    assert v["CbRatedTorque"] == pytest.approx(58.1 * 13.4)        # min(모터 75, 기어 최대 입력 58.1) × MA 13.4 = 778.5 N·m
+    assert v["StrokeTimeResult"] == pytest.approx(9 / 19 * 60)     # Turns to close ÷ rpm × 60 = 28.4 s
+    tied = [m.label for m in s.results["1"].matches if m.rank == "=1"]
+    assert tied == ["MA01 0.2kW 19rpm / SBWG-0M", "MA01 0.2kW 24.5rpm / SBWG-0M", "MA01 0.2kW 34rpm / SBWG-0M",
+                    "MA01 0.2kW 43rpm / SBWG-0M"]                   # 같은 순위 가격 안에서는 요구 시간(120 s)에 가까운 것이 먼저 (ISG p.70)
+    assert checks(best) == [("Low torque", "OK"), ("Gearbox", "CHECK"), ("Stroke time", "OK"), ("Adaption", "CHECK"),
+                            ("Power supply", "OK")]
+    assert s.results["1"].screened.get("토크 부족", 0) >= 1         # SBWG-BFM(최대 출력 360 N·m)은 평가 전에 거른다
+    assert s.final("1").name == "MA01/0.2kW/19RPM/ON-OFF/SBWG-0M"
+    ws = load_workbook(BytesIO(s.datasheet()))["Table"]
+    assert (ws["W7"].value, ws["X7"].value, ws["Y7"].value, ws["AA7"].value, ws["AB7"].value) == \
+        ("MA01 0.2kW 19rpm / SBWG-0M", 19, 36, "Bore and Key (기어 출력)", 28)
+    assert ws["AL7"].value == pytest.approx(778.54) and ws["AS7"].value == pytest.approx(9 / 19 * 60, abs=1e-3)
+
+
+# ── E3: SABIYA 19번 — 137.13 kgf·m · 24,900.4 kgf × 1.5, lift 224 ÷ pitch 8 = 28 turns, "10 ~ 120 s", 415 V 50 Hz ──
+E3_TORQUE, E3_THRUST = 137.13333333333333 * KGF_N, 24900.4 * KGF_N / 1000
+E3_SETTINGS = dict(voltage_v=415.0, phase="3", frequency_hz="50",
+                   stroke_time_tolerance_min_pct=TIME_10_120, stroke_time_tolerance_max_pct=0.0)
+E3_LINE = {"A": 1, "B": "11LBA80AA132", "C": 1, "D": "P-GATE", "E": "12in", "F": "2500", "I": E3_TORQUE, "K": E3_THRUST,
+           "M": "Thrust Base - Threaded", "N": 58, "O": 224 / 8, "Q": 120, "S": 50, "U": 50}
+
+
+def test_e3_bevel_multi_turn() -> None:
+    s = sized(E3_SETTINGS, E3_LINE, requires_gearbox="Yes")                  # NOAH가 베벨을 쓴 줄 → 줄 값 Yes
+    best = s.chosen("1")
+    assert (best.label, best.rank, best.rank_price) == ("MA03 3.7kW 60rpm / SB-V2HM", "=1", 3397000 + 714260 * 1.2)
+    v = best.values
+    assert v["CbRatedTorque"] == pytest.approx(750 * 3.8)             # 모터 750 N·m (≤ 기어 입력 763.2) × MA 3.8 = 2,850
+    assert v["StrokeTimeResult"] == pytest.approx(28 * 4 / 60 * 60)   # 밸브 turns × 비 ÷ rpm × 60 = 112 s
+    assert v["CbOutputRPM"] == pytest.approx(15) and v["CbRatedThrust"] == 1080   # 추력은 기어가 받는다
+    assert v["ResultantThrustResult"] == pytest.approx(E3_THRUST * 2850 / E3_TORQUE)
+    assert checks(best) == [("Low torque", "OK"), ("Low thrust", "OK"), ("Stroke time", "OK"), ("Adaption", "CHECK"),
+                            ("Coupling dimension", "OK"), ("Power supply", "OK")]
+    final = s.final("1")
+    assert final.name == "MA03/3.7kW/60RPM/ON-OFF/SB-V2HM" and final.cost.total == 3397000 + round(714260 * 1.2)
+    ws = load_workbook(BytesIO(s.datasheet()))["Table"]
+    assert (ws["W7"].value, ws["X7"].value, ws["Y7"].value) == ("MA03 3.7kW 60rpm / SB-V2HM", 60, 4)
+    assert (ws["AA7"].value, ws["AB7"].value) == ("Thrust Base - Threaded (기어 출력)", 65)   # TW (나사 스템 최대)
+    assert (ws["AL7"].value, ws["AN7"].value, ws["AQ7"].value, ws["AS7"].value) == (2850, 1080, 15, 112)
+    assert ws["AP7"].value == pytest.approx(E3_THRUST * 2850 / E3_TORQUE, abs=1e-3)

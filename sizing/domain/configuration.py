@@ -1,11 +1,11 @@
-"""구성(분칠) — 사이징이 고른 모델에 옵션을 붙여 최종 모델(NOAH 품명)과 원가를 낸다 (configuration.xlsx).
+"""Product options — 사이징이 고른 조합(Matching result)에 옵션을 붙여 Item name(NOAH 품명)과 원가를 낸다 (configuration.xlsx).
 
-사용자 결정 (2026-12-02): 사이징 원본은 액추에이터 · 기어박스뿐이고, 옵션은 모델을 고른 뒤 구성 단계에서 붙인다("분칠").
+사용자 결정 (2026-12-02): 사이징 원본은 액추에이터 · 기어박스뿐이고, 옵션은 조합을 고른 뒤 Product options에서 붙인다.
 사이징 엔진은 옵션을 모른다 — 순위 가격도 액추에이터 + 기어로만 매긴다.
-- `OptionCatalog`: 구성 원본 — 옵션(쓸 수 있는 계열 · 크기 available_for · not_for), 옵션을 붙이는 규칙(OptionRules),
+- `OptionCatalog`: 옵션(쓸 수 있는 계열 · 크기 available_for · not_for), 옵션을 붙이는 규칙(OptionRules),
   함께 쓸 수 없는 옵션(Exclusions).
-- `Configurator`: 기본 옵션 = 1단계 옵션 카드 + 규칙이 붙이는 옵션(Modulating → PCU · Explosionproof → EXP · 옵션 전압 →
-  HV600). 고를 수 있는 옵션 · 막힘 · 최종 품명 · 원가 줄을 낸다. 품명 꼴은 NOAH 관례 `MA01/0.75kW/43RPM/ON-OFF/SBWG-35-1SM`
+- `Configurator`: 기본 옵션 = 줄의 Control type + 규칙이 붙이는 옵션(Modulating → PCU · Explosionproof → EXP · 옵션 전압 →
+  HV600). 고를 수 있는 옵션 · 막힘 · Item name · 원가 줄을 낸다. 품명 꼴은 NOAH 관례 `MA01/0.75kW/43RPM/ON-OFF/SBWG-35-1SM`
   (볼트 `3_Resources/제품/기어박스.md`) — 정식 주문 코드 체계는 없다(확인필요).
 """
 
@@ -27,7 +27,7 @@ MODE_OPTIONS = {"INCHING": "INCHING", "PCU": "MODULATING"}
 class Option:
     code: str
     group: str | None
-    name_ko: str | None
+    name: str | None
     description: str | None
     source: str | None
     available_for: Any = None  # 계열 · 크기 목록 (빈 칸 = 미확인)
@@ -86,7 +86,7 @@ class OptionCatalog:
     """구성 원본의 객체 — 옵션 · 옵션 규칙 · 배제."""
 
     def __init__(self, configuration: Tables) -> None:
-        self.options = {r["option"]: Option(r["option"], r.get("group"), r.get("name_ko"), r.get("description"), r.get("source"),
+        self.options = {r["option"]: Option(r["option"], r.get("group"), r.get("name"), r.get("description"), r.get("source"),
                                             listed(r.get("available_for")), listed(r.get("not_for")), r.get("condition"))
                         for r in _rows(configuration, "Options")}
         self.rules = [OptionRule(r["rule"], r.get("when"), r.get("option"), r.get("reason"), r.get("source"))
@@ -155,7 +155,7 @@ class Configurator:
         defaults = self.defaults(req, evaluation)
         current = defaults if chosen is None else chosen
         blocked = self.blocked(current)
-        return [OptionChoice(o.code, o.name_ko or o.code, o.group, self.catalog.availability(o.code, model),
+        return [OptionChoice(o.code, o.name or o.code, o.group, self.catalog.availability(o.code, model),
                              blocked.get(o.code), o.code in defaults, self.catalog.note(o.code, model))
                 for o in self.catalog.options.values()]
 
@@ -180,10 +180,10 @@ class Configurator:
                 mod_need = req.required_seating_torque_nm
             if mod_rated is not None and mod_need is not None and mod_rated < mod_need:
                 problems.append(f"PCU(비례제어)는 최대 토크의 50%로 선정한다: 모듈레이팅 정격 {mod_rated:.0f} < {mod_need:.0f} N·m — "
-                                "1단계 Valve duty를 Modulating으로 바꿔 다시 계산한다 (MA-KR-2025 p.4)")
+                                "줄의 Duty를 Modulating으로 바꿔 다시 Match한다 (MA-KR-2025 p.4)")
         mode = next((MODE_OPTIONS[o] for o in ("PCU", "INCHING") if o in options), "ON-OFF")
         extra = [o for o in sorted(options) if o not in MODE_OPTIONS]
         gearbox = evaluation.gearbox.name if evaluation.gearbox else None
         parts = [size, f"{fmt(kw)}kW", f"{fmt(speed.rpm)}RPM", mode, *extra, *([gearbox] if gearbox else [])]
-        cost = self.prices.cost(Bom(size, kw, gearbox, tuple(sorted(options))))
+        cost = self.prices.cost(Bom(size, kw, gearbox, tuple(sorted(options)), model.range))
         return FinalModel(evaluation, tuple(sorted(options)), handwheel, "/".join(parts), cost, problems)

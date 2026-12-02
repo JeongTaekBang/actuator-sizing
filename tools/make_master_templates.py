@@ -21,37 +21,31 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from sizing.master.schema import (  # noqa: E402
-    FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, PROVIDERS, USE_LABELS, WORKBOOKS, Sheet, Workbook,
+    FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, WORKBOOKS, Sheet, Workbook,
 )
 from sizing.master.writer import add_validations, excel_value  # noqa: E402
 
-CARD_COLORS = {
-    "Actuator": "2D788C", "Gearbox": "6A5ACD", "Manual handwheel": "8B6914", "Options": "2E8B57",
-    "Combinations": "B8860B", "Exclusions": "B22222", "참조": "708090", "메타": "A9A9A9", "가격": "C71585",
-}
+CARD_COLORS = {"Actuator": "2D788C", "Gearbox": "6A5ACD", "Options": "2E8B57", "Exclusions": "B22222",
+               "Reference": "708090", "Prices": "C71585"}
 HEADER_FILL = PatternFill("solid", fgColor="DDEBF7")
 LABEL_FONT = Font(italic=True, color="595959", size=9)
 KEY_FONT = Font(bold=True)
+RULES = (
+    "1. 빈 칸 = 미확인 · N/A = 해당 없음 · 0 = 실제 0. 빈 칸을 0이나 추정값으로 채우지 않는다.",
+    "2. 값은 한 층에 한 번 둔다(계열 → 크기 → 모델). 자식은 부모 값을 물려받는다 — 자식 시트에는 그 열이 없다.",
+    "3. 자식이 부모와 다르면 Overrides 시트에 한 줄을 적는다(시트 · 행 키 · 열 · 값 · 출처).",
+    "4. 행마다 source(문서 · 쪽)와 note를 적는다. 실주문 · 견적 내용은 쓰지 않는다.",
+    "5. 1행 = 열 키(바꾸지 않는다) · 2행 = 설명 · 단위 · 3행부터 값. 고친 뒤 앱의 Data Admin에서 [Load]를 누른다.",
+)
 
 
 def _readme(ws, book: Workbook) -> None:
     lines = [
         (f"{book.title} — {book.filename}", Font(bold=True, size=13)),
-        ("이 파일이 원본(source of truth)이다. 앱은 읽기만 하고, 카드 가져오기를 확인했을 때만 시트를 바꾼다.", None),
         ("", None),
-        ("값 규칙", Font(bold=True)),
-        ("빈 칸 = 미확인 · N/A = 해당 없음 · 0 = 실제 0. 셋을 섞지 않는다. 빈 칸을 0이나 추정값으로 채우지 않는다.", None),
-        ("1행 = 열 키(바꾸지 않는다) · 2행 = 설명·단위 · 3행부터 값. 숫자는 숫자 칸으로 쓴다.", None),
-        ("출처는 *_source 열에 Sources 시트 id + 쪽으로 적는다(예: GECK-A p.6). 문서끼리 다르면 Conflicts 시트에 적는다.", None),
-        ("주문 실적에서 얻은 단서는 note에만 적는다.", None),
+        *[(rule, None) for rule in RULES],
         ("", None),
-        ("열 용도", Font(bold=True)),
-        *[(f"{k}: {v}", None) for k, v in USE_LABELS.items()],
-        ("", None),
-        ("빈 칸을 채워 줄 곳: " + " · ".join(PROVIDERS), None),
-        ("", None),
-        ("시트", Font(bold=True)),
-        *[(f"{s.name} — [{s.card}] {s.title} · 키: {', '.join(s.key)}", None) for s in book.sheets],
+        *[(f"{s.name} — {s.title} · 키: {', '.join(s.key)}", None) for s in book.sheets],
     ]
     for i, (value, font) in enumerate(lines, start=1):
         cell = ws.cell(row=i, column=1, value=value)
@@ -76,7 +70,7 @@ def _sheet(ws, sheet: Sheet) -> None:
 
 
 def build(book: Workbook, path: Path, tables: dict[str, list[dict]] | None = None) -> None:
-    """정의대로 원본 파일을 만든다. tables를 주면 3행부터 값을 채운다(원본 구조 옮기기 — tools/migrate_master.py)."""
+    """정의대로 원본 파일을 만든다. tables를 주면 3행부터 값을 채운다(시험 원본 · 일반성 시험이 쓴다)."""
     wb = XlWorkbook()
     readme = wb.active
     readme.title = "README"

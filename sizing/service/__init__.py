@@ -10,8 +10,8 @@
 
 from sizing.domain.requirement import REQUIRES_GEARBOX, Requirement, SafetyFactor, Settings, Units
 from sizing.service.forms import DUTIES, TURNS
-from sizing.service.session import MASTER_DIR, ROOT, SizingSession
+from sizing.service.session import ENV_MASTER, MASTER_DIR, ROOT, SizingSession
 from sizing.service.steps import STEPS, StepState
 
-__all__ = ["SizingSession", "STEPS", "StepState", "MASTER_DIR", "ROOT", "TURNS", "DUTIES",
+__all__ = ["SizingSession", "STEPS", "StepState", "ENV_MASTER", "MASTER_DIR", "ROOT", "TURNS", "DUTIES",
            "REQUIRES_GEARBOX", "Requirement", "SafetyFactor", "Settings", "Units"]

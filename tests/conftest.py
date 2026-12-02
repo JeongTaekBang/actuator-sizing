@@ -6,6 +6,9 @@ from openpyxl import load_workbook
 
 from sizing.batch import FIRST_ROW, template_bytes
 from sizing.master.registry import ENV_HOME
+from sizing.service import ENV_MASTER
+
+EXAMPLE_MASTER = Path(__file__).parent / "fixtures" / "master"  # 시험으로 검증한 예제 원본 (사람이 채우는 master/와 따로)
 
 
 @pytest.fixture
@@ -19,6 +22,7 @@ def app_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """불러온 기록·프로젝트 파일은 시험마다 임시 폴더에 둔다 (실제 %LOCALAPPDATA%를 건드리지 않는다)."""
     home = tmp_path / "home"
     monkeypatch.setenv(ENV_HOME, str(home))
+    monkeypatch.setenv(ENV_MASTER, str(EXAMPLE_MASTER))  # 시험은 master/가 아니라 고정한 예제 원본을 본다
     return home
 
 

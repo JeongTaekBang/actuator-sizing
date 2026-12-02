@@ -8,7 +8,7 @@ from openpyxl import load_workbook
 from sizing.domain.values import NA, known
 from sizing.master import registry
 from sizing.master.reader import convert, read_workbook
-from sizing.master.schema import ACTUATOR_SPEEDS, FIRST_DATA_ROW, GEARBOXES, HEADER_ROW, OPTIONS, SIZING
+from sizing.master.schema import ACTUATOR_SPEEDS, BEVEL_GEARBOXES, FIRST_DATA_ROW, GEARBOX_RANGES, HEADER_ROW, OPTIONS, SIZING
 from sizing.master.writer import sync_header, write_rows
 from tools import make_master_templates
 
@@ -94,32 +94,31 @@ def test_errors_block_accept(blank: Path) -> None:
 
 
 def test_sync_header_inserts_new_column_in_place(blank: Path) -> None:
-    """정의에 새로 생긴 열(예: 4단계 stem_max_mm)을 제자리에 끼운다 — 값이 든 다른 열은 그대로다."""
-    row = {"gearbox": "SB-V1M", "gear_type": "bevel", "ratio": 3.5, "bore_max_mm": 45.0, "weight_kg": None, "note": "메모"}
-    write_rows(blank, GEARBOXES, [row])
+    """정의에 새로 생긴 열을 제자리에 끼운다 — 값이 든 다른 열은 그대로이고, 허용값 드롭다운을 정의대로 다시 건다."""
+    row = {"series": "SBWG", "maker": "삼보산업", "gear_type": "worm", "description": "웜", "note": "메모"}
+    write_rows(blank, GEARBOX_RANGES, [row])
     wb = load_workbook(blank)
-    ws = wb[GEARBOXES.name]
-    j = GEARBOXES.keys.index("stem_max_mm") + 1
-    ws.delete_cols(j)                                      # 열이 생기기 전의 원본을 흉내 낸다
+    ws = wb[GEARBOX_RANGES.name]
+    ws.delete_cols(GEARBOX_RANGES.keys.index("ip") + 1)    # 열이 생기기 전의 원본을 흉내 낸다
     wb.save(blank)
     assert read_workbook(blank, SIZING).errors      # 1행이 정의와 다르면 읽기 오류다
-    assert sync_header(blank, GEARBOXES) == ["stem_max_mm"]
-    assert sync_header(blank, GEARBOXES) == []             # 두 번째는 할 일이 없다
+    assert sync_header(blank, GEARBOX_RANGES) == ["ip"]
+    assert sync_header(blank, GEARBOX_RANGES) == []        # 두 번째는 할 일이 없다
     got = read_workbook(blank, SIZING)
     assert not got.errors
-    r = got.table(GEARBOXES.name).rows[0]
-    assert (r["gearbox"], r["ratio"], r["bore_max_mm"], r["stem_max_mm"], r["note"]) == ("SB-V1M", 3.5, 45.0, None, "메모")
-    dv = load_workbook(blank)[GEARBOXES.name].data_validations.dataValidation
-    assert [str(d.sqref) for d in dv] == ["D3:D2000"]       # gear_type 드롭다운을 정의대로 다시 걸었다
+    r = got.table(GEARBOX_RANGES.name).rows[0]
+    assert (r["series"], r["gear_type"], r["ip"], r["description"], r["note"]) == ("SBWG", "worm", None, "웜", "메모")
+    dv = load_workbook(blank)[GEARBOX_RANGES.name].data_validations.dataValidation
+    assert [str(d.sqref) for d in dv] == ["C3:C2000", "F3:F2000"]   # gear_type · exp 드롭다운
 
 
 def test_sync_header_refuses_unknown_columns(blank: Path) -> None:
     wb = load_workbook(blank)
-    ws = wb[GEARBOXES.name]
-    ws.cell(row=HEADER_ROW, column=len(GEARBOXES.columns) + 1, value="mystery")
+    ws = wb[BEVEL_GEARBOXES.name]
+    ws.cell(row=HEADER_ROW, column=len(BEVEL_GEARBOXES.columns) + 1, value="mystery")
     wb.save(blank)
     with pytest.raises(ValueError, match="정의에 없는 열"):
-        sync_header(blank, GEARBOXES)
+        sync_header(blank, BEVEL_GEARBOXES)
 
 
 def test_failed_replace_leaves_no_temp_file(blank: Path, monkeypatch: pytest.MonkeyPatch) -> None:

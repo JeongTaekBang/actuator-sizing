@@ -2,9 +2,9 @@
 
 - 견적 물건(`Bom`) 하나를 `PriceBook.cost`가 원가 줄로 조립한다 — 순위 가격도 최종 원가도 이 한 곳에서 낸다.
   - 액추에이터: 크기 × 모터 출력(kW)
-  - 옵션: 옵션 × 크기(`*`면 모든 크기)
+  - 옵션: 옵션 × 크기 · 계열 · `*`(모두) — 가장 구체적인 행이 이긴다
   - 기어박스: 원가 × 배율 (예: NOAH 견적 BACK DATA "기어박스 20% UP" = 1.2)
-- 순위 가격 = 사이징 물건(액추에이터 + 기어)만이다. 옵션은 구성 단계에서 붙는다(사용자 결정 2026-12-02).
+- 순위 가격 = 사이징 물건(액추에이터 + 기어)만이다. 옵션은 Product options에서 붙는다(사용자 결정 2026-12-02).
 - 견적(`Quote`): 제안가 = 원가 합계 × 고객 배수, 원 단위로 반올림(.5는 올림). 금액 = 제안가 × 수량.
 """
 
@@ -51,6 +51,7 @@ class Bom:
     motor_kw: float
     gearbox: str | None = None
     options: tuple[str, ...] = ()
+    range: str | None = None  # 옵션 가격을 계열 행에서 찾는다
 
 
 def won(value: float) -> int:
@@ -62,7 +63,7 @@ class PriceBook:
     def __init__(self, tables: dict[str, list[Row]]) -> None:
         self.meta = {r["item"]: r.get("value") for r in tables.get("Meta", [])}
         self._act = {(r["size"], float(r["motor_kw"])): r for r in tables.get("ActuatorPrices", [])}
-        self._opt = {(r["option"], r["size"]): r for r in tables.get("OptionPrices", [])}
+        self._opt = {(r["option"], r["applies_to"]): r for r in tables.get("OptionPrices", [])}
         self._gear = {r["gearbox"]: r for r in tables.get("GearboxPrices", [])}
         self._cust = {r["customer"]: r for r in tables.get("Customers", [])}
 
@@ -75,8 +76,9 @@ class PriceBook:
         return PriceLine(f"{size} {fmt(motor_kw)}kW", self._price(row), row.get("source") if row else None,
                          None if row else "가격 행이 없다 (NOAH 영업)")
 
-    def option(self, option: str, size: str) -> PriceLine:
-        row = self._opt.get((option, size)) or self._opt.get((option, "*"))
+    def option(self, option: str, size: str, range_: str | None = None) -> PriceLine:
+        """크기 행 → 계열 행 → `*` 행 — 가장 구체적인 것이 이긴다."""
+        row = self._opt.get((option, size)) or (self._opt.get((option, range_)) if range_ else None) or self._opt.get((option, "*"))
         return PriceLine(option, self._price(row), row.get("source") if row else None,
                          None if row else "가격 행이 없다 (NOAH 영업)")
 
@@ -89,7 +91,7 @@ class PriceBook:
 
     def cost(self, bom: Bom) -> CostBreakdown:
         """원가 줄: 액추에이터 → 옵션 → 기어 차례."""
-        lines = [self.actuator(bom.size, bom.motor_kw), *(self.option(o, bom.size) for o in bom.options)]
+        lines = [self.actuator(bom.size, bom.motor_kw), *(self.option(o, bom.size, bom.range) for o in bom.options)]
         if bom.gearbox:
             lines.append(self.gearbox(bom.gearbox))
         return CostBreakdown(lines)

@@ -22,7 +22,7 @@ def choices(catalog: Catalog | None, options: OptionCatalog | None, settings: Se
     """고를 거리: 전압(고른 계열이 받는 것) · 옵션 카드 · 출력 플랜지 · 계열 · 기어 계열."""
     return {
         "voltages": catalog.voltages(settings.actuator_ranges) if catalog else [],
-        "option_cards": {o.code: f"{o.code} — {o.name_ko}" for o in options.options.values() if o.group in CARD_GROUPS}
+        "option_cards": {o.code: f"{o.code} — {o.name}" for o in options.options.values() if o.group in CARD_GROUPS}
         if options else {},
         "flanges": [""] + catalog.output_flanges() if catalog else [""],
         "ranges": list(catalog.ranges) if catalog else ["MA"],

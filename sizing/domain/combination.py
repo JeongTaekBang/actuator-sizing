@@ -228,7 +228,7 @@ class GearedDrive(Combination):
 
     def thrust_support(self) -> tuple[str, str, str | None]:
         g = self.gearbox
-        return g.name, f"{g.name} 최대 추력이 비었다 (삼보)", g.perf_source
+        return g.name, f"{g.name} 최대 추력이 비었다 (삼보)", g.source
 
     @property
     def flange_owner(self) -> str:
