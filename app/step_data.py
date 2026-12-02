@@ -1,7 +1,5 @@
 """0 데이터 — SST Data Admin처럼 원본 엑셀 세 개(사이징 · 구성 · 가격)를 시트마다 보인다: ✓ · ⚠ 바뀜 · ✗ 오류, 변경 기록.
 
-원본 구조가 바뀌었으면(v1 → v2) 옛 승인본을 새 구조로 옮겨 비교한 결과를 맨 위에 보인다 — 값 변경 0칸이면 구조만 바뀐 것이다.
-
 점검(sizing/master/checks.py): 끊긴 참조는 오류(불러오기를 막는다), 값 규칙 · 가격 참조는 경고, 빈 칸은 채울 곳별로 센다.
 """
 
@@ -27,15 +25,9 @@ def page(session: SizingSession, refresh_steps: Callable[[], None]) -> None:
                     ui.icon(ICON[wb["state"]], color=COLOR[wb["state"]], size="md")
                     ui.label(f"{wb['workbook']} — {wb['title']}").classes("text-h6")
                 ui.label(wb["path"]).classes("text-caption text-grey-7")
-                if wb.get("layout_from"):
-                    moved = (f"구조 v{wb['layout_from']}→v{wb['layout']} · 값 변경 {wb['changed_cells']}칸"
-                             + (f" · 행 추가 · 삭제 {wb['changed_rows']}개" if wb["changed_rows"] else ""))
-                    ui.label(moved).classes("text-subtitle2 text-warning")
-                    ui.label("지난번 불러온 원본(v1)을 새 구조로 옮겨 지금 파일과 칸마다 비교했다. "
-                             "아래 변경 기록을 보고 [불러오기]를 한 번 누른다.").classes("text-caption")
                 if wb.get("accepted_at"):
                     ui.label(f"불러온 때 {wb['accepted_at']} · sha256 {wb.get('sha256', '')}").classes("text-caption")
-                elif wb["state"] != "✗" and not wb.get("layout_from"):
+                elif wb["state"] != "✗":
                     ui.label("아직 불러오지 않았다 — 내용을 보고 [불러오기]를 누른다").classes("text-caption text-warning")
                 for err in wb["errors"][:20]:
                     ui.label(err).classes("text-negative text-caption")

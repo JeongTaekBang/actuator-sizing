@@ -9,8 +9,8 @@ from sizing.domain.values import NA
 from sizing.master import schema
 from sizing.master.checks import ERROR, WARN, blanks, check
 from sizing.master.reader import FIRST_DATA_ROW, Issue, LoadedWorkbook, Table, read_workbook
+from sizing.master.writer import write_rows
 from sizing.service import SizingSession
-from tools.master_rows import upsert
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -194,8 +194,10 @@ def _copy_master(tmp_path: Path) -> Path:
 
 def _ma99(target: Path) -> None:
     """끊긴 참조 하나: 모델에 없는 크기의 토크 행."""
-    upsert(schema.ACTUATOR_SPEEDS, [{"size": "MA99", "phase": "3", "motor_kw": 0.2, "frequency_hz": "60", "rpm": 19.0,
-                                     "source": "REVG-2024"}], target / "sizing.xlsx")
+    path = target / "sizing.xlsx"
+    rows = read_workbook(path, schema.SIZING).table(schema.ACTUATOR_SPEEDS.name).rows
+    write_rows(path, schema.ACTUATOR_SPEEDS, rows + [{"size": "MA99", "phase": "3", "motor_kw": 0.2, "frequency_hz": "60",
+                                                      "rpm": 19.0, "source": "REVG-2024"}])
 
 
 def test_real_master_is_consistent() -> None:

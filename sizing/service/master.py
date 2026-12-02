@@ -43,7 +43,7 @@ class MasterData:
         self.prices = PriceBook(rows["prices"]) if "prices" in rows else None
 
     def status(self) -> list[dict[str, Any]]:
-        """원본마다 ✓ · ⚠ · ✗, 시트별 행 수 · 지난번과의 변경 기록, 구조 v1→v2 비교, 점검 경고."""
+        """원본마다 ✓ · ⚠ · ✗, 시트별 행 수 · 지난번과의 변경 기록, 점검 경고."""
         out = []
         for book in self.books:
             lw = self.loaded.get(book.name)
@@ -55,7 +55,6 @@ class MasterData:
             out.append({
                 "workbook": book.filename, "title": book.title, "state": st.state, "path": st.path,
                 "sha256": st.file_sha256[:12], "accepted_at": st.accepted_at, "errors": [str(e) for e in lw.errors],
-                "layout_from": st.layout_from, "layout": book.layout,
                 "changed_cells": sum(len(c.cells) for s in st.sheets for c in s.changes),
                 "changed_rows": sum(1 for s in st.sheets for c in s.changes if c.kind != "Modified"),
                 "warnings": [str(i) for i in lw.issues if i.level == checks.WARN],

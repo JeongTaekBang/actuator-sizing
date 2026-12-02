@@ -1,7 +1,0 @@
-spec,applies_to,group,line1,line2
-표준,MA01~MA06 (one cell spanning all model columns),1,"2 x PF1""","1 x PF1 1/2"""
-표준,MA01~MA06 (one cell spanning all model columns),2,"2 x NPT1""","1 x NPT1 1/2"""
-표준,MA01~MA06 (one cell spanning all model columns),3,2 x M25 Pitch1.5,1 x M40 Pitch1.5
-옵션,MA01~MA06 (one cell spanning all model columns),1,"4 x PF1""","1 x PF1 1/2"""
-옵션,MA01~MA06 (one cell spanning all model columns),2,"4 x NPT1""","1 x NPT1 1/2"""
-옵션,MA01~MA06 (one cell spanning all model columns),3,4 x M25 Pitch1.5,1 x M40 Pitch1.5

@@ -9,8 +9,7 @@
 - 값: 빈 칸 = 미확인, `N/A` = 해당 없음, `0` = 실제 0. 셋을 섞지 않는다.
 - 출처는 열 묶음마다 `*_source` 열(덮는 열 = covers)에 `Sources` 시트의 source_id + 쪽으로 적는다.
 - 관계(Ref) · 여러 열 관계(RowRef) · 거꾸로 덮기(Cover) · 종류별 열(applies_to)을 여기 선언한다.
-  무결성 점검(checks.py) · 회신 양식(tools/make_request_forms.py) · 양식 2행 설명이 이 선언에서 나온다.
-- 옛 구조(v1, 한 파일 시트 14개)는 sizing/master/migrations/schema_v1.py에 얼려 두었다(옮기기 · 옛 승인본 비교용).
+  무결성 점검(checks.py) · 빈 양식(tools/make_master_templates.py) · 양식 2행 설명이 이 선언에서 나온다.
 """
 
 from __future__ import annotations

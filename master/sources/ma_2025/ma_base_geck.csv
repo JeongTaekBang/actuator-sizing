@@ -1,8 +1,0 @@
-model,flange_iso5210,pcd,tap,nonthrust_max_size_key,max_torque_nm,thrust_max_size_screw,max_thrust_kn,merged_cells
-MA01,F10,Ø102,4-M10,30,138,40,67,
-MA02,F14,Ø140,4-M16,46,415,58,125,
-MA03,F16,Ø165,4-M20,56,833,67,160,
-MA04,F25,Ø254,8-M16,95,1750,110,265,model;nonthrust_max_size_key;thrust_max_size_screw printed once in a cell spanning the F25 and F30 rows
-MA04,F30,Ø298,8-M20,95,3920,110,395,model;nonthrust_max_size_key;thrust_max_size_screw printed once in a cell spanning the F25 and F30 rows
-MA05,F35,Ø356,8-M30,135,7840,158,670,
-MA06,F40,Ø406,8-M36,145,15680,170,1050,
