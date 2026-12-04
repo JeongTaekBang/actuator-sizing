@@ -15,6 +15,7 @@ from typing import Any, ClassVar
 
 from sizing.domain.catalog import MATE_NO, ActuatorModel, Base, Gearbox, Speed, fmt, num, shown
 from sizing.domain.requirement import Requirement
+from sizing.domain.units import Quantity
 
 
 @dataclass(frozen=True)
@@ -92,8 +93,8 @@ class Combination(ABC):
         return None
 
     @abstractmethod
-    def modulating_expr(self, actuator_torque: float) -> tuple[str, int]:
-        """모듈레이팅 정격의 계산 근거 식과 보이는 소수 자리."""
+    def modulating_expr(self, actuator_torque: float, t: Quantity) -> tuple[str, int]:
+        """모듈레이팅 정격의 계산 근거 식(토크는 t가 Batch 단위로 적는다)과 보이는 소수 자리."""
 
     @abstractmethod
     def thrust_support(self) -> tuple[str, str]:
@@ -145,8 +146,8 @@ class DirectDrive(Combination):
     def output_rpm(self) -> float | None:
         return self.speed.rpm
 
-    def modulating_expr(self, actuator_torque: float) -> tuple[str, int]:
-        return f"{fmt(actuator_torque)} × {fmt(self.model.modulating_torque_pct)}%", 1
+    def modulating_expr(self, actuator_torque: float, t: Quantity) -> tuple[str, int]:
+        return f"{t.plain(actuator_torque)} × {fmt(self.model.modulating_torque_pct)}%", 1
 
     def thrust_support(self) -> tuple[str, str]:
         return "베이스", f"{self.speed.size} 베이스 최대 추력이 비었다"
@@ -219,9 +220,10 @@ class GearedDrive(Combination):
         a, g = num(self.model.weight_kg), num(self.gearbox.weight_kg)
         return a, g, (a + g) if a is not None and g is not None else None
 
-    def modulating_expr(self, actuator_torque: float) -> tuple[str, int]:
+    def modulating_expr(self, actuator_torque: float, t: Quantity) -> tuple[str, int]:
         g = self.gearbox
-        return f"min({fmt(actuator_torque)} × {fmt(self.model.modulating_torque_pct)}% × MA {fmt(g.ma)}, {fmt(g.output_limit)})", 0
+        return (f"min({t.plain(actuator_torque)} × {fmt(self.model.modulating_torque_pct)}% × MA {fmt(g.ma)}, "
+                f"{t.plain(g.output_limit)})"), 0
 
     def thrust_support(self) -> tuple[str, str]:
         g = self.gearbox

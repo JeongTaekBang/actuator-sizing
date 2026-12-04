@@ -13,7 +13,6 @@ from openpyxl.styles import Font
 
 from sizing.batch import FIRST_ROW, INPUT_COLUMNS, OUTPUT_COLUMNS, new_table_sheet
 from sizing.domain.requirement import Units
-from sizing.domain.units import kg_to, kn_to, mm_to, nm_to
 from sizing.output.content import SheetLine, output_values
 
 INTERNAL_SHEET = "Item & price"
@@ -23,11 +22,10 @@ INTERNAL_COLUMNS = (("Line ID", 10), ("Valve tag", 16), ("Status", 14), ("Matchi
 
 
 def _to_unit(value: Any, kind: str, units: Units) -> Any:
+    """칸에 쓰는 값 — 토크 · 힘 · 길이 · 무게는 Batch 단위로 바꾼다(Units.show). 소수 셋째 자리까지."""
     if not isinstance(value, (int, float)):
         return value
-    conv = {"torque": lambda x: nm_to(x, units.torque), "force": lambda x: kn_to(x, units.force),
-            "length": lambda x: mm_to(x, units.length), "mass": lambda x: kg_to(x, units.mass)}.get(kind)
-    return round(conv(value), 3) if conv else round(value, 3)
+    return round(units.show(kind, value) if kind in ("torque", "force", "length", "mass") else value, 3)
 
 
 def datasheet_bytes(items: list[SheetLine], units: Units, header: dict[str, Any]) -> bytes:

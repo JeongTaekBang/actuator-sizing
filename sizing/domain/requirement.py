@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from sizing.domain.units import Quantity, from_unit, to_unit, unit_name
+
 TURN_TYPES = ("Multi", "Part", "Linear")
 DUTIES = ("Isolating", "Modulating")
 ENCLOSURES = ("Watertight", "Explosionproof")
@@ -51,13 +53,38 @@ class SafetyFactor:
 
 @dataclass(frozen=True)
 class Units:
-    """SST·RQM 단위 칸. 입력 엑셀을 읽고 데이터시트를 쓸 때 쓴다."""
+    """Batch 단위(SST·RQM 단위 칸) — 입력 엑셀 · 화면에서 값을 받고, 화면 · 사유 글 · 데이터시트에 값을 보이는 단위다.
+    저장과 계산은 안쪽 단위(N·m · kN · mm · kg · N)다. kind = 필드 이름(length · mass · force · rim_pull · torque)."""
 
     length: str = "mm"
     mass: str = "kg"
     force: str = "kN"
     rim_pull: str = "N"
     torque: str = "Nm"
+
+    def show(self, kind: str, value: Any) -> Any:
+        """안쪽 단위 값 → Batch 단위 값. 숫자가 아닌 값(빈 칸 · N/A · 글자)은 그대로."""
+        return to_unit(kind, value, getattr(self, kind)) if _is_number(value) else value
+
+    def read(self, kind: str, value: Any) -> Any:
+        """Batch 단위 값 → 안쪽 단위 값. 숫자가 아닌 값은 그대로."""
+        return from_unit(kind, value, getattr(self, kind)) if _is_number(value) else value
+
+    def rounded(self, kind: str, value: Any, digits: int = 1) -> Any:
+        """안쪽 단위 값 → Batch 단위로 바꿔 반올림한 값 (격자 칸). digits는 안쪽 단위에서의 소수 자리다(Quantity.places)."""
+        return round(self.show(kind, value), self.quantity(kind).places(digits)) if _is_number(value) else value
+
+    def label(self, kind: str) -> str:
+        """화면에 적는 단위 이름 (N·m · kgf·m …)."""
+        return unit_name(getattr(self, kind))
+
+    def quantity(self, kind: str) -> Quantity:
+        """그 종류의 값을 이 단위로 적는 것 (판정 사유 · 계산 근거)."""
+        return Quantity(kind, getattr(self, kind))
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
 @dataclass(frozen=True)

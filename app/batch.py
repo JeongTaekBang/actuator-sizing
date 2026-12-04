@@ -16,7 +16,7 @@ from nicegui import events, run, ui
 
 from app import settings_dialog
 from app.parts import crumbs, krw, table
-from sizing.service import MATCHED_COLUMNS, VIEWS, SizingSession
+from sizing.service import VIEWS, SizingSession
 
 EDITORS = {"number": "agNumberCellEditor", "choice": "agSelectCellEditor", "text": "agTextCellEditor", "list": "agTextCellEditor"}
 DATA_TYPES = {"number": "number", "choice": "text", "text": "text", "list": "text", "flag": "boolean"}
@@ -405,7 +405,7 @@ def page(session: SizingSession) -> None:
                 ui.label(f"Matched — {len(d['matched'])}").classes("panel-title")
                 if d["matched"]:
                     matched = ui.aggrid({
-                        "columnDefs": [{"field": k, "headerName": h, "resizable": True} for k, h in MATCHED_COLUMNS],
+                        "columnDefs": [{"field": k, "headerName": h, "resizable": True} for k, h in session.matched_columns()],
                         "rowData": d["matched"], "autoSizeStrategy": {"type": "fitCellContents"},
                         "rowSelection": {"mode": "singleRow", "checkboxes": False, "enableClickSelection": True},
                         "defaultColDef": {"suppressHeaderMenuButton": True}, "rowHeight": 28,

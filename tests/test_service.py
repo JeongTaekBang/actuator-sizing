@@ -7,6 +7,7 @@ import pytest
 from openpyxl import load_workbook
 
 from sizing.domain.pricing import Bom
+from sizing.domain.requirement import Units
 from sizing.service import VIEWS, SizingSession
 from tests.conftest import GATE, batch_bytes
 
@@ -243,8 +244,40 @@ def test_import_takes_file_units_and_the_form_keeps_created(ready: SizingSession
     wb.save(buf)
     ready.import_batch(buf.getvalue(), "kgf.xlsx")
     assert ready.settings.units.torque == "kgf.m" and ready.project.lines[0].seating_torque_nm == pytest.approx(50 * 9.8)
+    assert ready.batch_rows()[0]["seating_torque_nm"] == 50                              # 격자는 파일에 적힌 단위 그대로 보인다
     ready.apply_settings_form(*ready.settings_form())
     assert ready.project.header["created"] == "2026-12-01" and ready.settings.units.torque == "kgf.m"
+
+
+def test_a_kgfm_batch_is_shown_and_entered_in_kgfm(ready: SizingSession) -> None:
+    """Batch 단위가 kgf·m · kgf이면 격자 머리 · 값 · Matched · 성능 패널 · 사유 글이 그 단위다. 격자 칸도 그 단위로 받는다.
+    저장과 계산은 안쪽 단위(N·m · kN)라 Matching result · 순위는 N·m 배치와 같다."""
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    ready.match()
+    nm, nm_sheet = ready.chosen("1"), load_workbook(BytesIO(ready.datasheet()))["Table"]
+    ready.apply_settings(ready.settings.with_(units=Units(torque="kgf.m", force="kgf")))   # 값은 그대로, 보이는 단위만 바뀐다
+    assert ready.project.lines[0].seating_torque_nm == 500 and ready.results == {}
+    heads = {c["field"]: c["header"] for c in ready.grid_columns("Valve details")}
+    assert (heads["seating_torque_nm"], heads["seating_thrust_kn"], heads["rated_torque"], heads["stroke_length_mm"]) ==         ("Torque (kgf·m)", "Thrust (kgf)", "Torque (kgf·m)", "Length (mm)")
+    assert dict(ready.matched_columns())["torque"] == "Torque (kgf·m)"
+    ready.match()
+    best, row, d = ready.chosen("1"), ready.batch_rows()[0], ready.line_detail("1")
+    assert (best.label, best.rank, best.status, best.values["CbRatedTorque"]) == (nm.label, nm.rank, nm.status, 616)
+    assert (row["seating_torque_nm"], row["seating_thrust_kn"], row["rated_torque"], row["rated_thrust"]) ==         (51.0204, 10204.1, 62.86, 16327.0)
+    assert d["matched"][0]["torque"] == 62.86
+    output = {r["label"]: r["value"] for r in d["performance"][0]["rows"]}
+    assert (output["Rated torque"], output["Rated thrust"]) == ("62.86 kgf·m", "16,327 kgf")
+    said = [c["message"] for c in d["checks"]] + [t["result"] for t in d["trace"]]
+    assert "62.9 ≥ 61.22 kgf·m" in said and "베이스 16326.5 ≥ 12245 kgf" in said
+    assert not any("N·m" in text or "kN" in text for text in said)
+    sheet = load_workbook(BytesIO(ready.datasheet()))["Table"]                             # 데이터시트: Batch 단위 값, 같은 결과
+    assert (sheet["W2"].value, sheet["I7"].value, sheet["W7"].value) == ("kgf.m", 51.02, nm_sheet["W7"].value)
+    ready.edit_cell("1", "seating_torque_nm", 10)                                          # 10 kgf·m = 98 N·m
+    ready.edit_cell("1", "seating_thrust_kn", 1000)                                        # 1000 kgf = 9.8 kN
+    ready.edit_cell("1", "number_of_turns", 25)                                            # 단위 없는 칸은 그대로
+    line = ready.project.lines[0]
+    assert (line.seating_torque_nm, line.seating_thrust_kn, line.number_of_turns) == (pytest.approx(98.0), pytest.approx(9.8), 25)
+    assert ready.batch_rows()[0]["seating_torque_nm"] == 10
 
 
 def test_old_project_file_moves_requires_gearbox_into_line_inputs(app_home) -> None:

@@ -12,7 +12,7 @@ from sizing.domain.matching import Matcher
 from sizing.domain.pricing import PriceBook, won
 from sizing.domain.requirement import Requirement, SafetyFactor, Settings, ValveLine
 from sizing.domain.status import Status
-from sizing.domain.units import force_to_kn, nm_to, torque_to_nm
+from sizing.domain.units import Quantity, from_unit, to_unit, unit_name
 from tests.builders import actuator_range, gearbox, gearbox_range, model, size, sizing, speed
 
 # MA01: Thrust 베이스 토크 한도는 미확인(빈 칸), Key 베이스 최대토크 138 · 보어 20–30. MA02: Thrust 토크 미확인, Key 415.
@@ -57,9 +57,27 @@ def by_label(result, label):
 
 
 def test_units_one_place() -> None:
-    assert torque_to_nm(10, "kgf.m") == pytest.approx(98.0)
-    assert force_to_kn(1000, "kgf") == pytest.approx(9.8)
-    assert nm_to(98, "kgf.m") == pytest.approx(10)
+    assert from_unit("torque", 10, "kgf.m") == pytest.approx(98.0)
+    assert from_unit("force", 1000, "kgf") == pytest.approx(9.8)
+    assert to_unit("torque", 98, "kgf.m") == pytest.approx(10)
+    assert to_unit("torque", 540, "Nm") == 540 and from_unit("length", 2, "in") == pytest.approx(50.8)
+    assert (unit_name("Nm"), unit_name("kgf.m"), unit_name("kN"), unit_name("lbf.ft")) == ("N·m", "kgf·m", "kN", "lbf·ft")
+    with pytest.raises(ValueError, match="토크 단위를 모른다"):
+        from_unit("torque", 1, "furlong")
+
+
+def test_a_quantity_writes_numbers_in_the_batch_unit() -> None:
+    """안쪽 단위와 같으면 글이 그대로다. 단위가 크면(kgf·m = 9.8 N·m) 소수 자리를 늘리고, 작으면(kgf = kN ÷ 102) 줄인다."""
+    nm, kgfm = Quantity("torque", "Nm"), Quantity("torque", "kgf.m")
+    assert (nm.fixed(501.44, 1), nm.fixed(540, 0), nm.plain(540.0), nm.plain(58.1), nm.plain(976.7333333333335, 3)) == \
+        ("501.4", "540", "540", "58.1", "976.733")
+    assert (kgfm.fixed(501.44, 1), kgfm.fixed(540, 0), kgfm.plain(540.0), kgfm.plain(98.0), kgfm.name) == \
+        ("51.17", "55.1", "55.102", "10", "kgf·m")
+    kgf, inch = Quantity("force", "kgf"), Quantity("length", "in")
+    assert (kgf.fixed(75.48, 1), kgf.plain(160.0), kgf.plain(120.0, 1), kgf.name) == ("7702", "16326.5", "12245", "kgf")
+    assert (inch.plain(40.0), inch.fixed(40.0, 0)) == ("1.575", "1.57")
+    assert [Quantity(k, u).places(1) for k, u in (("torque", "Nm"), ("torque", "kgf.m"), ("torque", "lbf.ft"), ("force", "kgf"),
+                                                  ("force", "N"), ("length", "in"), ("mass", "lb"))] == [1, 2, 2, 0, 0, 3, 1]
 
 
 def test_required_torque_and_time_window() -> None:

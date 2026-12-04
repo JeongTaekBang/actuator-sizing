@@ -331,7 +331,7 @@ class SizingSession:
         self._changed()
 
     def update_line(self, line_id: str, key: str, value: Any) -> None:
-        """격자 칸으로 밸브 값을 고친다(SST Batch 입력 열 B–V, 안쪽 단위 N·m · kN · mm). Line ID는 바꾸지 않는다 — 입력 ·
+        """밸브 값 한 칸을 고친다(SST Batch 입력 열 B–V, 안쪽 단위 N·m · kN · mm — 화면은 edit_cell로 Batch 단위를 넘긴다). Line ID는 바꾸지 않는다 — 입력 ·
         결과가 Line ID로 묶여 있다. 사이징에 드는 칸이면 그 줄의 결과를 지운다."""
         if key == "line_id":
             raise ValueError("Line ID는 바꾸지 않는다 — 줄을 지우고 새로 더한다")
@@ -510,8 +510,13 @@ class SizingSession:
         c = self.settings_choices()
         choices = {"turn_type": list(TURN_TYPES), "duty": list(DUTIES), "phase": list(PHASES), "frequency_hz": list(FREQUENCIES),
                    "requires_gearbox": list(REQUIRES_GEARBOX), "enclosure_type": list(ENCLOSURES), "output_flange": c["flanges"]}
-        return [{"field": col.field, "header": col.header, "group": col.group, "kind": col.kind, "editor": col.editor,
+        units = self.settings.units
+        return [{"field": col.field, "header": col.title(units), "group": col.group, "kind": col.kind, "editor": col.editor,
                  "choices": choices.get(col.field, [])} for col in views.GRID_COLUMNS if col.shown_in(view)]
+
+    def matched_columns(self) -> list[tuple[str, str]]:
+        """Matched(대안) 격자의 (칸, 머리) — 단위가 있는 열은 Batch 단위를 붙인다."""
+        return views.matched_columns(self.settings.units)
 
     def batch_rows(self) -> list[dict[str, Any]]:
         """Batch 격자 줄 — 밸브 값 · 그 줄의 설정(물려받은 값 또는 덮어쓴 값, _overridden) · 상태 · 결과."""
@@ -526,10 +531,13 @@ class SizingSession:
         return rows
 
     def edit_cell(self, line_id: str, field: str, value: Any) -> None:
-        """Batch 격자 칸 하나를 고친다 — 줄 입력이면 set_input, 밸브 값이면 update_line. 계열 칸의 'All' = 빈 목록
+        """Batch 격자 · 입력 폼의 칸 하나를 고친다 — 줄 입력이면 set_input, 밸브 값이면 update_line. 토크 · 추력 · 길이 칸은
+        Batch 단위로 받아 안쪽 단위로 바꿔 둔다(예: kgf·m 배치에서 10 → 98 N·m). 계열 칸의 'All' = 빈 목록
         (기어 계열은 모두, 액추에이터 계열은 원본의 기본 선택)."""
         if field in LINE_INPUTS:
             self.set_input(line_id, field, value)
+        elif field in views.QUANTITY:
+            self.update_line(line_id, field, self.settings.units.read(views.QUANTITY[field], valve_value(field, value)))
         else:
             self.update_line(line_id, field, value)
 
@@ -538,7 +546,8 @@ class SizingSession:
         res, item = self.results.get(line_id), self.sheet_line(line_id)
         d = views.detail(item.match, res)
         d.update({"line_id": line_id, "valve_tag": item.line.valve_tag, "status": self.line_status(line_id),
-                  "sized": res is not None, "alternative": self.is_alternative(line_id), "matched": views.match_rows(res),
+                  "sized": res is not None, "alternative": self.is_alternative(line_id),
+                  "matched": views.match_rows(res, self.settings.units),
                   "rejected": views.rejected_rows(res), "performance": views.performance(item),
                   "options": self.product_options(line_id), "item": self.proposal(line_id)})
         return d
@@ -562,7 +571,7 @@ class SizingSession:
         }
 
     def match_rows(self, line_id: str) -> list[dict[str, Any]]:
-        return views.match_rows(self.results.get(line_id))
+        return views.match_rows(self.results.get(line_id), self.settings.units)
 
     def rejected_rows(self, line_id: str, limit: int = 10) -> list[dict[str, Any]]:
         return views.rejected_rows(self.results.get(line_id), limit)

@@ -25,8 +25,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import column_index_from_string, get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from sizing.domain.requirement import (DUTIES, INPUT_CHOICES, LINE_INPUTS, TURN_TYPES, SafetyFactor, Settings, Units, ValveLine)
-from sizing.domain.units import force_to_kn, length_to_mm, torque_to_nm
+from sizing.domain.requirement import DUTIES, INPUT_CHOICES, LINE_INPUTS, TURN_TYPES, Settings, Units, ValveLine
 
 SHEET = "Table"
 SETTINGS_SHEET = "Settings"
@@ -283,8 +282,8 @@ def read_batch(source: Path | bytes) -> BatchFile:
     )
     header = {"quote_number": _text(ws["D2"].value), "revision": _text(ws["D3"].value), "customer": _text(ws["I2"].value),
               "description": _text(ws["I3"].value), "assignee": _text(ws["N2"].value), "created": _text(ws["N3"].value)}
-    convert = {"torque": lambda x: torque_to_nm(x, units.torque), "force": lambda x: force_to_kn(x, units.force),
-               "length": lambda x: length_to_mm(x, units.length)}
+    for kind in UNIT_CELLS:
+        units.quantity(kind).of(1.0)  # 모르는 단위면 여기서 멈춘다 (ValueError — 단위 칸을 고친다)
     errors: list[str] = []
     line_cols = _line_columns(ws, units, errors)
     errors += [f"{rng}: 병합된 칸이다 — 첫 칸 말고는 빈 칸으로 읽힌다. 병합을 풀고 줄마다 값을 채운다"
@@ -317,7 +316,7 @@ def read_batch(source: Path | bytes) -> BatchFile:
             except ValueError:
                 errors.append(f"{r}행 {c.letter}열 {c.label}: 숫자로 읽을 수 없다 ({cell.value!r}) — 고쳐서 다시 올린다")
                 n = None
-            values[c.key] = convert[c.unit](n) if (n is not None and c.unit in convert) else n
+            values[c.key] = units.read(c.unit, n) if c.unit in ("torque", "force", "length") else n
         if values["line_id"] is None:
             values["line_id"] = str(r - FIRST_ROW + 1)
             issues.append(f"{r}행: Line ID가 없어 {values['line_id']}로 붙였다")

@@ -32,7 +32,7 @@ def open_settings(session: SizingSession, applied: Callable[[], None]) -> None:
                 ui.label("Batch").classes("panel-title")
                 for key, label in HEADER:
                     ui.input(label).bind_value(form, key).props("dense").classes("w-full")
-                ui.label("Units (Batch 파일 · 데이터시트)").classes("panel-title q-mt-md")
+                ui.label("Units").classes("panel-title q-mt-md")
                 for key, label, opts in UNITS:
                     ui.select(opts, label=label).bind_value(form, key).props("dense").classes("w-full")
             with ui.column().classes("w-80"):

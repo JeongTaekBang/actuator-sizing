@@ -183,8 +183,10 @@ class Configurator:
             if mod_rated is None:
                 problems.append(f"{', '.join(modulating)}: {model.range_name} 모듈레이팅 정격 비율 미확인")
             elif mod_need is not None and mod_rated < mod_need:
+                t = req.settings.units.quantity("torque")
                 problems.append(f"{', '.join(modulating)}: 모듈레이팅 정격(최대 토크의 {fmt(pct)}%)으로 선정한다 — "
-                                f"{mod_rated:.0f} < {mod_need:.0f} N·m. 줄의 Duty를 Modulating으로 바꿔 다시 Match한다")
+                                f"{t.fixed(mod_rated, 0)} < {t.fixed(mod_need, 0)} {t.name}. "
+                                "줄의 Duty를 Modulating으로 바꿔 다시 Match한다")
         tokens = [self.catalog.options[c].item_name_token for c in sorted(options)
                   if c in self.catalog.options and self.catalog.options[c].item_name_token]
         default_control = model.actuator_range.default_control if model.actuator_range else None

@@ -1,6 +1,7 @@
 """데이터시트·화면이 같이 쓰는 내용 — 파일 형식을 모른다 (렌더러는 datasheet.py).
 
-SST Batch 표 Output 열(W–BC)의 값을 SST 이름(docs/sst.md)으로 만든다. 값은 안쪽 단위(N·m · kN · mm · kg)다.
+SST Batch 표 Output 열(W–BC)의 값을 SST 이름(docs/sst.md)으로 만든다. `output_values`의 값은 안쪽 단위(N·m · kN · mm · kg)이고
+(데이터시트 렌더러가 Batch 단위로 바꾼다), 화면 격자 줄(`match_row`)은 Batch 단위다.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from sizing.domain.catalog import fmt
 from sizing.domain.configuration import FinalModel
 from sizing.domain.matching import Match
 from sizing.domain.pricing import Quote
-from sizing.domain.requirement import Requirement, ValveLine
+from sizing.domain.requirement import Requirement, Units, ValveLine
 
 COUPLING_NAMES = {"thrust": "Thrust Base - Threaded", "non-thrust": "Non-Thrust (Bore and Key)"}
 GEAR_COUPLING_NAMES = {"thrust": "Thrust Base - Threaded (gearbox output)", "non-thrust": "Bore and Key (gearbox output)"}
@@ -31,12 +32,6 @@ class SheetLine:
 
 def _float(v: Any) -> float | None:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
-
-
-def _shown(v: Any) -> float | None:
-    """화면 격자에 보이는 값 — 소수 한 자리 (기어 MA를 곱한 토크가 778.5400000000001처럼 보이지 않게)."""
-    f = _float(v)
-    return None if f is None else round(f, 1)
 
 
 def output_values(item: SheetLine) -> dict[str, Any]:
@@ -74,18 +69,28 @@ def output_values(item: SheetLine) -> dict[str, Any]:
     return out
 
 
-def match_row(m: Match) -> dict[str, Any]:
-    """SST 결과 격자 한 줄 (multi-turn 열: docs/sst.md)."""
+def range_name(m: Match) -> str:
+    """Range name 칸 — 액추에이터 계열 [/ 기어박스 계열]."""
+    return (m.model.range_name or "") + (" / " + (m.gearbox.series or "") if m.gearbox else "")
+
+
+def match_row(m: Match, units: Units) -> dict[str, Any]:
+    """SST 결과 격자 한 줄 (multi-turn 열: docs/sst.md). 토크 · 추력 · 무게는 Batch 단위다."""
     v = m.values
+
+    def shown(kind: str, name: str, digits: int) -> float | None:
+        """Batch 단위로 바꿔 반올림한 값 (기어 MA를 곱한 토크가 778.5400000000001처럼 보이지 않게). 숫자가 아니면 빈 칸."""
+        f = _float(v.get(name))
+        return None if f is None else units.rounded(kind, f, digits)
+
     return {
         "rank": m.rank, "warn": "⚠" if m.warnings else "", "status": m.status.text,
-        "range": (m.model.range_name or "") + (" / " + (m.gearbox.series or "") if m.gearbox else ""),
-        "matching_result": m.label, "torque": _shown(v.get("CbRatedTorque")),
+        "range": range_name(m), "matching_result": m.label, "torque": shown("torque", "CbRatedTorque", 1),
         "pct_seating": round(v["RatedTorqueSafetyFactorResult"]) if v.get("RatedTorqueSafetyFactorResult") else None,
-        "thrust": v.get("CbRatedThrust") if isinstance(v.get("CbRatedThrust"), (int, float)) else None,
-        "resultant_thrust": round(v["ResultantThrustResult"], 1) if v.get("ResultantThrustResult") else None,
+        "thrust": shown("force", "CbRatedThrust", 3),
+        "resultant_thrust": shown("force", "ResultantThrustResult", 1) if v.get("ResultantThrustResult") else None,
         "stroke_time": round(v["StrokeTimeResult"], 1) if v.get("StrokeTimeResult") else None,
         "output_rpm": round(v["CbOutputRPM"], 2) if v.get("CbOutputRPM") else None,
         "actuator_rpm": v.get("ActuatorSpeedRPM"), "gearbox_ratio": v.get("GearboxRatio"),
-        "total_weight": v.get("CbWeight"), "rank_price": m.rank_price, "kw": fmt(m.speed.motor_kw),
+        "total_weight": shown("mass", "CbWeight", 3), "rank_price": m.rank_price, "kw": fmt(m.speed.motor_kw),
     }
