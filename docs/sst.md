@@ -109,7 +109,8 @@ SST(https://sst.rotork.com, 전동 표준 사이징 `electric-standard-sizing/{b
   Power supply) · 성능 패널 넷(Output performance · Coupling · Actuator performance · Gearbox performance).
 - 줄 입력 옆 패널의 묶음 머리: Power supply · Torques/thrusts · Safety factors · Attachment · Stroke · Options.
 - **확인하지 못한 것**: 열 보기마다 어느 열이 보이는지(HAR에는 보기 이름만 있다), 묶음 아래 열 머리 글, 드롭다운 목록 전체.
-  우리 화면(`sizing/service/views.py` `GRID_COLUMNS`)은 보기마다 열을 우리가 정했다.
+  우리 화면은 SST의 여섯 보기를 따르지 않는다 — 열의 종류(밸브 값 · 줄 입력 · 결과)로 보기 셋(Input · Result · All)을 두고,
+  고른 줄은 탭 넷(Input · Result · Alternatives · Options & price)으로 보인다(사용자 결정 2026-12-04, `sizing/service/views.py`).
 
 ## 계산 방식 (Batch 939로 확인)
 - 요구 토크 = 밸브 토크 × (1 + Required %) = 100 × 1.20 = 120 N·m.

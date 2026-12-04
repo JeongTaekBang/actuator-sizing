@@ -36,3 +36,6 @@ Thumbs.db
 
 # Datasheets written next to a template by run_sizing.bat
 templates/*_datasheet.xlsx
+
+# SST session captures (HAR) hold a logged-in session - never commit
+docs/*.har

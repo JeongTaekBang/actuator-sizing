@@ -1,15 +1,17 @@
 # actuator-sizing — 지금 설계
 
-> 2026-12-02 다시 짓기(P0–P5, 사용자 승인) 뒤의 설계다. 구현이 이 문서와 달라지면 이 문서를 같이 고친다.
+> 2026-12-04 정리(P0–P7, 사용자 승인) 뒤의 설계다. 구현이 이 문서와 달라지면 이 문서를 같이 고친다.
 > 작업 규칙은 루트 `CLAUDE.md`, 숲 지도는 `docs/MAP.md`, SST에서 확인한 것은 `docs/sst.md`, RQM 화면 항목은 `docs/rqm.md`다.
-> 옛 설계 · 단계 기록 · 옮겨 적기 기록은 git에 있다(다시 짓기 전 상태는 태그 `v2.6`).
+> 옛 설계 · 단계 기록은 git에 있다(2026-12-02 다시 짓기 전 = 태그 `v2.6`, 2026-12-04 정리 전 = 태그 `v2.7`).
 
 ## 1. 무엇을 하나
 - NOAH multi-turn 전동 액추에이터(MA · MS)와 삼보 기어박스(베벨 SB-V · SB-VH, 웜 SBWG)를 Rotork Sizing & Selection(SST)과
   같은 방식으로 사이징 · 구성하고, SST Batch 양식 데이터시트를 낸다. NOAH의 다른 제품(NA · SR)은 SST가 한다.
-- 화면은 SST 배치 한 화면이다(Home → Batch). 기본값은 AX2009 RQM General 탭과 같은 Batch settings다.
+- 길은 둘이고 엔진 · 검증은 하나다: **입력 엑셀 한 파일 → 명령줄 → 데이터시트**, 또는 **화면**(Home → Batch: 줄 격자 + 고른 줄의 탭).
+  기본값은 AX2009 RQM General 탭과 같은 Batch settings다.
 - "하나를 알면 열을 안다": 엔진은 제품 이름 · 상수를 모른다. 계열 · 크기 · 모델 · 기어 행을 더하면 코드 수정 없이 돈다
   (가상 제조사로 끝까지 도는 일반성 시험이 증거다).
+- 프로토타입 먼저: 구조와 시험으로 검증한 예제 몇 줄로 끝까지 돌게 하고, 실 데이터는 행을 더하며 채운다(사용자 결정 2026-12-04).
 
 ## 2. 정한 것 (사용자 결정)
 | 날짜 | 정한 것 |
@@ -21,57 +23,75 @@
 | 2026-12-02 | Included % = 밸브 토크 · 추력에 이미 들어 있는 SF다. 요구 = max(값, 값 ÷ (1 + Included %) × (1 + Required %)) (ISG p.55) |
 | 2026-12-02 | Requires gearbox Any = 직결이 통과하면 직결이 먼저, 기어 조합은 그 뒤 대안(ISG p.84). Yes = 기어 조합만, No = 직결만 |
 | 2026-12-02 | 사이징 엔진은 옵션을 모른다. 순위 가격 = 액추에이터(크기 × kW) + 기어(원가 × 배율). 옵션은 Product options에서 붙는다 |
-| 2026-12-02 | 원본은 엑셀 파일 셋(사이징 · Product options · 가격)이다. SQLite는 쓰지 않는다. Actuators 한 행 = 모델 = 크기 + 출력 플랜지 |
-| 2026-12-02 | 원본은 상속 구조(계열 → 크기 → 모델)로 짓고, 시험으로 검증한 예제 몇 줄로 시작한다. 나머지는 사람이 채우고 쓰면서 검증한다 |
-| 2026-12-02 | 출처는 행마다 `source` 한 칸 + `note`다. 문서끼리 다르면 채우는 사람이 정하고 note에 적는다 |
+| 2026-12-02 | 원본은 엑셀이다. SQLite는 쓰지 않는다. Actuators 한 행 = 모델 = 크기 + 출력 플랜지 |
+| 2026-12-02 | 원본은 계열 → 크기 → 모델 구조로 짓고, 시험으로 검증한 예제 몇 줄로 시작한다. 나머지는 사람이 채우고 쓰면서 검증한다 |
 | 2026-12-02 | 실주문 · 실견적은 `tests/`의 예제로만 쓴다. 원본 · 코드 · 화면 · 문서에 넣지 않는다 |
-| 2026-12-02 | 화면은 SST처럼 배치 한 화면, 기본값은 Batch settings 창, 원본은 별도 Data Admin이다 |
 | 2026-12-02 | 라벨 · 격자 머리 · 단추 · Warnings 이름은 SST/RQM 영어다. 판정 사유 · 계산 근거 문장만 한국어다 |
 | 2026-12-02 | 같은 순위 가격 안에서는 요구 작동시간에 가장 가까운 속도가 먼저다(ISG p.70: 이상 rpm = turns ÷ 요구 시간) |
 | 2026-12-02 | MS 값은 NOAH 최신 MS 토크표를 받은 뒤 넣는다. 기본 선택 계열은 MA다(MS가 싸서 기본에 넣으면 작은 밸브 선정이 바뀐다) |
+| 2026-12-04 | 원본의 표 구조(계열 → 크기 → 모델 · 토크표, 기어 계열 → 기어)는 남기고 그 위에 얹힌 것을 걷어낸다 — 예외 표 `Overrides` · 빈 `Exclusions` · `OptionRules` · 나뉜 기어 시트 · `configuration.xlsx`. 파일 2 · 시트 13 |
+| 2026-12-04 | `source` · `note` 열을 원본 엑셀에서도 없앤다. 화면 · 사유 글 · 결과물에 출처 · 문서 이름 · 제조사 꼬리표를 싣지 않는다. 규칙의 근거는 코드 docstring에만 둔다 |
+| 2026-12-04 | 입력은 엑셀 양식과 화면 직접 입력 둘 다다. 줄마다 다른 조건은 `Table` 시트의 SST 열 뒤(BH–BW), 배치 공통은 `Settings` 시트에 적는다 |
+| 2026-12-04 | 화면은 줄 목록 + 탭 한 화면이다(Input · Result · Alternatives · Options & price). 설명 문단 대신 상태 칩 · 짧은 안내만 둔다 |
+| 2026-12-04 | 격자 · 폼 · 결과 · 사유 글의 숫자는 Batch 단위(예: kgf·m · kgf · mm)로 받고 보인다 |
 
-## 3. 데이터 — 상속 구조 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
+## 3. 데이터 — 평범한 표 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
 **규칙**
 - 빈 칸 = 미확인, `N/A` = 해당 없음, `0` = 실제 0. 셋을 섞지 않는다.
-- 값은 한 층에 한 번 둔다(계열 → 크기 → 모델). 자식 시트에는 물려받는 열이 없다(구조 시험이 막는다).
-- 자식이 다르면 `Overrides`에 예외 한 줄(sheet · key · column · value · source)을 적는다. 그래서 빈 칸은 어느 층에서든 "미확인"이다.
-  Overrides는 그 시트가 물려받는 열만 덮을 수 있고, 값은 대상 열의 형으로 읽는다. 대상이 없거나 값이 비면 오류, 부모와 같으면 경고다.
-- 1행 열 키, 2행 짧은 설명과 단위, 3행부터 값. 맨 끝 두 열은 `source` · `note`다. source는 경로 없이 읽히게 쓴다(예: "MA 카탈로그 2025 p.9").
+- 값은 그 값이 달린 대상의 표에 한 번 둔다. 자식 표에는 부모를 가리키는 키 열만 있고 부모 표의 열을 다시 적지 않는다(스키마 시험이 막는다).
+  자식이 부모 값을 "물려받는다"는 것은 부모 표의 행을 찾아 읽는다는 뜻뿐이다.
+- 예외 표는 없다. 어떤 값이 크기마다 다르다고 밝혀지면 그 열을 크기 표로 내린다(스키마 한 줄 + 열 옮기기).
+- 시트마다 키가 하나다(굵은 열). 시트 사이 관계는 열에 선언한다(`Column.ref`): 부모 행(`parent`)이 없으면 오류, 다른 표의 값(`lookup`)이 없으면 경고.
+- 1행 열 키, 2행 짧은 설명과 단위, 3행부터 값. 1행이 정의와 다르면 그 시트는 읽지 않고 오류로 알린다. 출처 · 메모 열은 없다.
+- 짧은 목록은 한 칸에 `|`로 적는다(전압 · 주파수 · 출력 플랜지 · 옵션 대상).
 
 **시트**
-| 파일 | 시트 (층) | 한 행 | 그 층에 적는 값 |
+| 파일 | 시트 (키) | 한 행 | 적는 값 |
 |---|---|---|---|
-| `sizing.xlsx` | ActuatorRanges | 계열 (MA) | 제조사 · 외부 이름 · turn type · 기본 선택 · 상 · Hz · 표준/옵션 전압 · 듀티 정격 · IP · 주위온도 · Ex d · max starts/h · max turns · 모듈레이팅 토크 % · stall 배수 · 표준 핸들 · 기본 제어 표기 |
-| | └ ActuatorSizes | 크기 (MA01) | 무게 · 사이드/탑 핸들 비 · 지름 (없는 핸들은 N/A) |
-| | &nbsp;&nbsp;├ Actuators | 모델 (MA01 F10) | 출력 플랜지 · Thrust 베이스(최대 추력 · 스템 최대/최소 · 최대 토크) · Key 베이스(보어 최대/최소 · 최대 토크) |
-| | &nbsp;&nbsp;└ ActuatorSpeeds | 크기 × 상 × kW × Hz × rpm | 최대 · 정격 토크 |
-| | GearboxRanges | 기어 계열 (SBWG · SB-V · SB-VH) | 제조사 · 종류(worm/bevel) · 입력(M · O · V) · IP · Ex d |
-| | ├ WormGearboxes | 웜 한 종 | 비 · MA · 최대 입력/출력 · Turns to close · 최대 입력 rpm · 입력 플랜지 · 축 · 출력 플랜지 · 보어 · 무게 |
-| | └ BevelGearboxes | 베벨 한 종 | 비 · MA · 최대 입력/출력 · 최대 추력 · 최대 입력 rpm · 입력 플랜지 · 축 · 출력 플랜지 · KEY 보어 · TW 스템 · 무게 |
-| | Flanges · Overrides | ISO 5210 한도 · 예외 | |
-| `configuration.xlsx` | Options · OptionRules · Exclusions | Product options | 쓸 수 있는 계열 · 크기 / 예외 크기 · Item name 표기 · 모듈레이팅 정격 점검 · 붙이는 규칙 · 함께 못 쓰는 옵션 |
-| `prices.xlsx` | Meta · ActuatorPrices · OptionPrices · GearboxPrices · Customers | 가격 (내부) | 크기 × kW · 옵션(* · 계열 · 크기, 가장 구체적인 것) · 기어 원가 × 배율 · 고객 배수 |
+| `sizing.xlsx` | ActuatorRanges (range) | 계열 (MA) | 제조사 · 외부 이름 · turn type · 기본 선택 · 상 · Hz · 표준/옵션 전압 · 듀티 정격 · IP · 주위온도 · Ex d · max starts/h · max turns · 모듈레이팅 토크 % · stall 배수 · 표준 핸들 · 기본 제어 표기 |
+| | ActuatorSizes (size) → 계열 | 크기 (MA01) | 무게 · 사이드/탑 핸들 비 · 지름 (없는 핸들은 N/A) |
+| | Actuators (size, flange) → 크기 | 모델 (MA01 F10) | Thrust 베이스(최대 추력 · 스템 최대/최소 · 최대 토크) · Key 베이스(보어 최대/최소 · 최대 토크) |
+| | ActuatorSpeeds (size, phase, kW, Hz, rpm) → 크기 | 토크표 한 칸 | 최대 · 정격 토크 |
+| | GearboxRanges (series) | 기어 계열 (SBWG · SB-V · SB-VH) | 제조사 · 종류(worm/bevel) · 입력(M · O · V) · IP · Ex d |
+| | Gearboxes (gearbox) → 기어 계열 | 기어 한 종 | 비 · MA · 최대 입력/출력 · Turns to close · 최대 추력 · 최대 입력 rpm · 입력 플랜지 · 축 · 출력 플랜지 · 보어 · 스템 · 무게 |
+| | Flanges (standard, flange) | ISO 5210 플랜지 | 한도 값(지금은 이름 목록으로만 쓴다) |
+| | Options (option) | 옵션 | 묶음 · 쓸 수 있는 계열 · 크기 / 안 되는 크기 · 자동으로 붙는 조건(`added_when`) · Item name 표기 · 모듈레이팅 정격 점검 · 조건 글 |
+| `prices.xlsx` | Meta (item) | 가격표 이름 · 날짜 · 통화 · 기준 | |
+| | ActuatorPrices (size, kW) · OptionPrices (option, applies_to) · GearboxPrices (gearbox) · Customers (customer) | 가격 (내부) | 크기 × kW · 옵션(`*` · 계열 · 크기 중 가장 구체적인 것) · 기어 원가 × 배율 · 고객 배수 |
 
-- 커플링(thrust · key)과 핸들(side · top)은 짝이 정해져 있어 열 묶음이다. 기어는 클래스 하나에 시트 하나다.
-- 조합(액추에이터 × 기어)과 옵션 가능 여부는 계산하고 예외만 적는다. 기어 짝은 입력 플랜지 = 모델 출력 플랜지, 입력축이 key 보어 안이면 맞다.
+- 기어의 종류(웜 · 베벨)는 시트가 아니라 계열의 `gear_type`이 정한다. 그 종류에 없는 칸은 `N/A`다(웜: 최대 추력 · 스템, 베벨: Turns to close) — 빈 칸이면 경고.
+- 옵션이 자동으로 붙는 조건은 `Options.added_when` 한 열이다: `duty=Modulating` · `enclosure=Explosionproof` · `supply=option`(옵션 전압). 붙지 않는 옵션은 `N/A`.
+- 조합(액추에이터 × 기어)과 옵션 가능 여부는 계산한다. 기어 짝은 입력 플랜지 = 모델 출력 플랜지, 입력축이 key 보어 안이면 맞다.
+- 설명만 하는 열(`Column.info`: 제조사 · 설명 · 조건 글 …)은 빈 칸으로 세지 않는다.
 
-**지금 내용 (2026-12-02)**
+**점검** (`sizing/master/checks.py` — 읽을 때마다 전부 돈다)
+- 오류(Match를 막는다): 못 읽는 값 · 겹친 키 · 빈 키 · 정의와 다른 열 머리 · 없는 시트 · 부모 행이 없는 자식.
+- 경고: 다른 표에 없는 값(플랜지 · 옵션 대상 · 가격 행의 크기 …), 가격 행이 없는 토크표 (크기, kW) · 기어, 값 규칙
+  (정격 ≤ 최대 · MA < 비 · 입력 × MA ≈ 출력 · TW ≥ KEY · 배율 ≥ 1 · 가격 > 0 …), 옵션 전압이 있는 계열이 있는데 `supply=option`으로 붙는 옵션이 없다,
+  종류에 없는 기어 칸이 `N/A`가 아니다, 종류가 빈 기어 계열.
+- 빈 칸(미확인)은 시트 · 열별로 센다. `python -m sizing check`와 Data Admin이 같은 목록을 보인다.
+
+**지금 내용 (2026-12-04)**
 - 시험이 검증하는 예제 줄(E1–E3)에 필요한 행과 고를 의미가 있게 가까운 경쟁 행뿐이다: 계열 1 · 크기 3 · 모델 3 · 속도 45 · 기어 계열 3 ·
-  웜 3 · 베벨 5 · 플랜지 9 · Overrides 0 / 옵션 3 · 규칙 3 / 액추에이터 가격 10 · 옵션 가격 1 · 기어 가격 8 · 고객 1.
+  기어 8(웜 3 · 베벨 5) · 플랜지 9 · 옵션 3 / 액추에이터 가격 10 · 옵션 가격 1 · 기어 가격 8 · 고객 1.
 - `master/`와 시험 고정본 `tests/fixtures/master/`는 같은 내용으로 시작했다. 사람이 `master/`에 행을 더해도 시험은 깨지지 않는다.
-- 점검: 오류 0, 경고 1(베벨 출력 플랜지 F20이 Flanges에 없다). 빈 칸(미확인): NOAH 기술 20 · 삼보 36.
+- 점검: 오류 0, 경고 1(베벨 출력 플랜지 F20이 Flanges에 없다), 빈 칸 60칸(기어 입력 플랜지 · 축 · 최대 입력 rpm · 무게 각 8, 베이스 최대 토크 · 최소 치수,
+  MA starts · max turns · stall 배수, 크기 무게 · 핸들 지름 …).
 - 예제의 판정이 OK가 아니라 Check인 이유는 빈 칸이다(Thrust 베이스 최대 토크, 기어 입력 플랜지 · 축, MA starts). 사람이 채우면 풀린다.
-- 나머지(MA04–06 · MS · 다른 속도 · 기어 · 옵션 · 가격)는 사람이 채운다. 다시 짓기 전 값은 태그 `v2.6`에 있다.
+- 나머지(MA04–06 · MS · 다른 속도 · 기어 · 옵션 · 가격)는 사람이 채운다.
 
-**채우는 길**: 엑셀에 행을 더한다 → Data Admin [Reload] → 바뀐 칸 · 점검 경고 · 빈 칸을 본다 → [Load]. 바뀐 원본을 불러오기 전에는 [Match]가 막힌다.
+**채우는 길**: 엑셀에 행을 더한다 → `python -m sizing check` 또는 Data Admin [Reload] → 오류 · 경고 · 빈 칸을 본다. 불러오기 단추 · 불러온 기록은 없다 —
+읽을 때마다 점검하고, 읽은 뒤 파일이 바뀌면 [Match]가 "[Reload]로 다시 읽는다"로 막힌다.
+한 크기를 더할 때 고치는 곳: `ActuatorSizes` 1행 · `Actuators` · `ActuatorSpeeds` · `ActuatorPrices`.
 
 ## 4. 엔진 (`sizing/domain/`, 순수 코드)
-- **나무** (`catalog.py`): ActuatorRange → ActuatorSize(계열 사양 + Overrides) → ActuatorModel · Speed, GearboxRange → WormGearbox · BevelGearbox
-  (하위 클래스는 시트가 정한다). 물려받은 값은 출처(`Origin`: 층 · 행 source · Overrides)를 같이 든다 — 계산 근거에 "계열 MA — 출처"로 보인다.
+- **나무** (`catalog.py`): ActuatorRange → ActuatorSize → ActuatorModel · Speed, GearboxRange → Gearbox(WormGearbox · BevelGearbox —
+  계열의 `gear_type`이 정한다). 자식은 부모 객체의 값을 그대로 읽는다(`model.ip` = 계열의 IP). 값마다 출처를 따라가는 장치는 없다.
 - **요구** (`requirement.py`): `Requirement` = 밸브 줄(SST Batch 표 A–V) + 그 줄의 설정. 줄의 설정 = Batch settings + 줄이 덮어쓴 칸
   (`line_settings`, `LINE_INPUTS` — SST `a_*` 줄 속성). 밸브 SF · 커플링(Batch 표 열)도 같은 규칙(줄 값 ?? Batch settings)이다.
+  줄 입력의 검증은 서비스의 한 곳(`SizingSession._stored_input`)이다 — 격자 칸 · 폼 · 입력 엑셀이 같이 지난다.
 - **조합** (`combination.py`): DirectDrive(multi-turn 직결) · GearedDrive(베벨 = multi-turn, 웜 = part-turn). 확실히 안 되는 기어 조합은 평가 전에 거르고 이유별로 센다.
-- **규칙** (`rules.py`): RQM Warning마다 규칙 객체 하나, `STEPS` 차례 = 판정 · 계산 근거 차례. 근거:
+- **규칙** (`rules.py`): RQM Warning마다 규칙 객체 하나, `STEPS` 차례 = 판정 · 계산 근거 차례. 근거(코드 docstring에 쪽수를 적는다):
   | 규칙 | 근거 |
   |---|---|
   | 요구 토크 · 추력 = 값 × (1 + SF), Included % | ISG p.54–55 |
@@ -80,62 +100,108 @@
   | 작동시간 구간 = 요구 × (1 − Tol−) … × (1 + Tol+), % of Seating, Resultant thrust | `docs/sst.md` (SST 확인) |
   | Requires gearbox Any → 직결 먼저 | ISG p.84 |
   | 같은 순위 가격 → 요구 시간에 가까운 속도 | ISG p.70 |
-  | 모듈레이팅 정격 = 최대 토크 × 계열 모듈레이팅 % (비면 Check) | 계열 행 source |
+  | 모듈레이팅 정격 = 최대 토크 × 계열 모듈레이팅 % (비면 Check) | 계열 행의 `modulating_torque_pct` |
 - **제품 사실은 데이터다**: 모듈레이팅 % · stall 배수 · max starts/h · 기어 방폭 · 계열 외부 이름 · 기본 선택 계열 · 기본 제어 표기 ·
-  옵션 Item name 표기 · 모듈레이팅 정격 점검. 빈 칸이면 조용히 기본값을 쓰지 않고 Check다. 빈 칸 경고는 그 물건의 제조사 이름을 부른다.
-- **평가 · 순위**: `Evaluation`은 바뀌지 않는다(판정 · 계산 근거 · `Performance` → SST `Cb*` 이름). `Ranking` = 순위 가격 오름차순, 같으면 동순위 "=n",
-  Requires gearbox가 Any이고 multi-turn이면 통과한 직결 묶음이 먼저.
+  옵션 Item name 표기 · 모듈레이팅 정격 점검 · 옵션이 붙는 조건. 빈 칸이면 조용히 기본값을 쓰지 않고 Check다.
+- **사유 글**: 원본의 물건 이름으로 무엇이 비었는지만 말한다("MA02 F14 THRUST 최대 토크 미확인"). 출처 · 문서 이름 · 제조사 꼬리표는 없다.
+  숫자는 그 줄의 Batch 단위와 이름으로 찍는다(`units.Quantity`) — 기본 단위(N·m · kN · mm)에서는 글이 그대로이고, 단위가 10배 커질 때마다
+  소수 한 자리를 늘리고(kgf·m +1) 작아지면 줄인다(kgf −2).
+- **평가 · 순위**: `Evaluation`은 바뀌지 않는다(판정 `Check(name, status, message)` · 계산 근거 `TraceLine(label, expr, result)` · `Performance` → SST `Cb*` 이름).
+  `Ranking` = 순위 가격 오름차순, 같으면 동순위 "=n", Requires gearbox가 Any이고 multi-turn이면 통과한 직결 묶음이 먼저.
 - **판정**: OK · Check · Input missing(통과, 고를 수 있다) · Not evaluable · Fail(고를 수 없다). 라벨은 `Status.text` 한 곳이다.
-- **구성 · 가격** (`configuration.py` · `pricing.py`): 기본 옵션 = 그 줄의 Control type 카드 + OptionRules. Item name = 크기/kW/RPM/제어 표기/옵션/기어.
+- **구성 · 가격** (`configuration.py` · `pricing.py`): 기본 옵션 = 그 줄의 Control type 카드 + `added_when`으로 붙는 옵션. Item name = 크기/kW/RPM/제어 표기/옵션/기어.
   `PriceBook.cost(Bom)` 한 곳이 원가 줄(액추에이터 → 옵션 → 기어)을 내고, 견적 = 원가 × 고객 배수(원 단위) × 수량이다.
+- **단위** (`units.py`): 종류(torque · force · length · mass · rim_pull)별 환산 한 쌍(`to_unit` · `from_unit`)과 표시 이름. kgf 상수 9.8은 여기만 있다.
 
-## 5. 서비스 (`sizing/service/`) — 화면과 명령줄이 부르는 한 곳
+## 5. 입력 (`sizing/batch.py` · `templates/`)
+- **입력 양식** `templates/sst_batch_input.xlsx` = `sizing.batch.template_bytes()` 그대로(앱의 [Input template] · `python -m sizing template`과 같다).
+  - 시트 `Table`: SST Batch 양식 A–BC 그대로. 단위는 단위 칸(S2 · U2 · W2 · S3 · U3)이고, 파일의 단위가 Batch 단위가 된다.
+    **BH–BW = Line settings** 16칸: Turn type · Duty · Phase · Voltage · Frequency · Starts / hour · Enclosure type · Control type · Flange ·
+    Time − % · Time + % · Actuator ranges · Gearbox ranges · Requires gearbox · Match torque only · Adaption allowed. 빈 칸 = Settings 값을 물려받는다.
+    6행 머리 글이 맞을 때만 읽는다. 빈 양식에서는 출력 열 W–BF를 접어 줄 설정이 밸브 값 옆에 보인다.
+  - 시트 `Settings`: 배치 공통 — `Setting | Value | Allowed values | Default` 줄(줄 설정과 같은 항목 + Coupling type)과 안전율 표.
+    Value가 빈 칸이면 건드리지 않는다(명령줄에서는 기본값, 앱에서는 지금의 Batch defaults).
+  - 드롭다운은 고정 목록에만 건다(원본에서 오는 계열 · 전압 · 옵션 목록은 걸지 않는다).
+- Settings 시트 · 줄 설정 열이 없는 SST 엑셀도 그대로 읽힌다.
+- 우선순위: 파일에 적힌 값(Settings · 줄 설정 · 단위)이 이긴다. 머리말(Quote Number …)은 배치에 이미 있으면 배치 값이다.
+- 틀린 값은 말없이 기본값이 되지 않는다 — "7행 BK열 Voltage: …"로 `batch_errors`에 들어가 [Match] · `run`을 막는다.
+- `templates/example_batch.xlsx`: 지어낸 예시 세 줄(직결 · 웜 · 베벨, 태그 EXAMPLE-n) — 실주문 값이 아니다. `tools/make_templates.py`가 두 파일을 쓴다(시험이 견준다).
+
+## 6. 서비스 (`sizing/service/`) — 화면과 명령줄이 부르는 한 곳
 - `SizingSession` = 배치 하나. 원본(`MasterData`) · 엔진 · 구성 · 가격 · 폼(`forms.py`) · 격자 내용(`views.py`)에 일을 넘긴다.
-- 줄: `add_line` · `delete_lines` · `update_line`(밸브 값, 숫자 칸은 숫자만) · `set_input`(줄 입력, Batch settings와 같으면 덮어쓰지 않는다,
-  원본에 없는 계열 · 옵션 이름은 받지 않는다) · `edit_cell`(격자 칸 → 둘 중 하나) · `reset(line_ids)`.
+  `SizingSession(persist=False)`는 프로젝트 JSON을 쓰지 않는다(명령줄).
+- `MasterData`(`master.py`): 원본 둘을 읽고 점검한다. `ready` = 다 읽었고 오류 0. `status()` = 파일마다 경로 · 시트(이름 · 행 수) · 오류 · 경고 · 한 줄 소개
+  (가격은 "Price list: 이름 · 날짜 · 통화"). 못 여는 파일(엑셀 저장 중 · 동기화 중)은 오류 한 줄이다. `blank_cells()` = 시트 · 열별 빈 칸.
+- 줄: `add_line` · `duplicate_line` · `delete_lines` · `update_line`(밸브 값, 숫자 칸은 숫자만) · `set_input`(줄 입력, Batch settings와 같으면 덮어쓰지 않는다,
+  원본에 없는 계열 · 옵션 이름은 받지 않는다) · `edit_cell`(격자 칸 · 폼 칸 → 둘 중 하나, Batch 단위 값을 안쪽 단위로 바꾼다) · `reset(line_ids)`.
+- `import_batch`: 줄 + Settings의 빈 칸이 아닌 값 + 줄 설정 + 단위를 들인다. 배치 고객이 비어 있으면 머리말의 Customer를 넣는다.
 - `match(line_ids)`: 고른 줄을(없으면 모든 줄을) 사이징한다. 계산하는 사이 무엇이든 바뀌면 섞인 결과를 들여놓지 않는다(세대).
-  줄을 고치면 그 줄의 결과만, Batch settings · 원본이 바뀌면 모든 줄의 결과를 지운다(Not sized). `match_blocked`: 원본을 불러오기 전 ·
-  Batch 파일 오류가 있으면 막는다.
+  줄을 고치면 그 줄의 결과만, Batch settings · 원본이 바뀌면 모든 줄의 결과를 지운다(Not sized).
+  `match_blocked`: 원본을 못 읽었다 · 점검 오류 · 읽은 뒤 원본 파일이 바뀌었다 · Batch 파일 오류.
 - `select(line, label)`: 그 줄의 Matched에 있는 대안만 고른다(1순위가 아니면 Alt.). 다시 Match해 고른 대안이 없어지면 1순위로 돌리고 알린다.
-- 격자 · 패널: `grid_columns(view)` · `batch_rows()` · `line_detail(line)`(Matched · Product options · 성능 패널 넷 · Warnings · 계산 근거 · Item & price).
+- 화면 내용(`views.py`): `grid_columns(view)`(보기 `Input` · `Result` · `All` — 열의 종류 valve · input · result가 정한다, 열 머리에 Batch 단위) ·
+  `batch_rows()` · `status_counts()` · `defaults_summary()` · `input_form(line)`(묶음별 칸: 지금 값 · 물려받았는가 · Batch 기본값) ·
+  `line_detail(line)`(Matched · Rejected · Product options · 성능 패널 넷 · Warnings · 계산 근거 · Item & price).
 - 프로젝트(배치) 파일 JSON v2(`%LOCALAPPDATA%\actuator-sizing\projects`): 바뀔 때마다 저장한다(내용이 같으면 쓰지 않는다, Windows가
-  잠깐 잡으면 바꿔치기를 다시 한다). v1 파일의 줄 Requires gearbox는 열 때 줄 입력으로 옮긴다.
+  잠깐 잡으면 바꿔치기를 다시 한다). 저장은 안쪽 단위다. v1 파일의 줄 Requires gearbox는 열 때 줄 입력으로 옮긴다.
+- 명령줄(`sizing/cli.py`, service만 부른다): `run 입력.xlsx [-o 출력] [--master 폴더] [--force]` — 줄마다 Status · Matching result · Warnings를 찍고
+  데이터시트를 쓴다(기본 `<입력>_datasheet.xlsx`, 있으면 `--force`가 있어야 덮는다). 입력 · 원본 오류는 종료 코드 1이고 아무것도 쓰지 않는다.
+  맞는 것이 없는 줄은 오류가 아니라 결과다. `template [-o 경로]` · `check [--master 폴더]`.
 
-## 6. 화면 (`app/`, NiceGUI) — SST 배치 화면 구조(`docs/sst.md` "화면 구조")
-- `layout.py`: 앱바 가운데 "Sizing & Selection", 오른쪽 Data 칩(✓ · ⚠ → Data Admin), 경로 "Home / Batch".
+## 7. 화면 (`app/`, NiceGUI) — 줄 목록 + 탭
+- `layout.py`: 앱바 가운데 "Sizing & Selection", 오른쪽 Data 칩(✓ · ⚠ 파일이 바뀜 · ✗ 오류 → Data Admin), 경로 "Home / Batch".
 - `home.py`: 배치 목록(Batch · Batch reference number · Customer · Lines · Last modified) · New batch · Open.
-- `batch.py`: 배치 머리(Batch reference number · Assignee · Customer · Units) → [Batch settings] [Import Excel] [Datasheet] → 열 보기 여섯
-  (Valve · Actuator · Actuator options · Safety factor · Sizing data · Result details) · [Columns] · [+ Line] [Delete] [Reset] [Match] →
-  Batch 격자(겹친 머리, 결과 열 회색, 덮어쓴 칸 굵게, 칸을 두 번 눌러 고친다) → 고른 줄의 Matched · Product options(Actuator handwheel ·
-  Coupling · Power supply · 옵션) · Output / Coupling / Actuator / Gearbox performance, 그리고 우리가 더한 Warnings · Calculation · Item & price.
-- `settings_dialog.py`: Batch settings(RQM General + 안전율 표 + 단위 + 머리말). `admin.py`: Data Admin(원본 셋의 시트 · 지난번과 달라진 행 ·
-  점검 경고 · 채울 빈 칸, [Reload] [Load]).
-- 화면은 `sizing.service`만 부르고 계산 · 바꾸기를 하지 않는다. 열 보기마다 어느 열을 보이는지는 HAR에 없어 우리가 정했다(`views.GRID_COLUMNS`).
-- 값은 안쪽 단위(N·m · kN · mm · kg)로 보인다. 데이터시트만 Batch settings 단위로 쓴다.
+- `batch.py` — 위에서 아래로:
+  1. 머리(Batch 이름 · reference · Customer · Assignee · 가져온 파일).
+  2. 도구 줄 하나: 왼쪽 = 입력([Import Excel] [+ Line] [Duplicate] [Delete] [Reset]), 오른쪽 = 결과([Match] 주 단추 · [Datasheet]).
+     막혀 있으면 이유를 한 줄 띠로 보인다. Delete · Duplicate는 체크한 줄에, 없으면 보고 있는 줄에 한다. Match · Reset은 체크한 줄에, 없으면 모든 줄에 한다.
+  3. Batch defaults 한 줄 요약(조건 · 단위) + [Edit] → Batch settings 창.
+  4. 상태 칩(Lines · OK · Check · No match · Not sized) + 열 보기 셋(Input · Result · All) + [Columns].
+  5. 줄 격자: 칸에서 바로 고친다. 덮어쓴 칸은 굵게, 결과 열은 회색. Matching result와 Valve tag는 어느 보기에서나 왼쪽에 고정이다.
+  6. 고른 줄의 탭(`line_panel.py`) — 격자에서 줄을 누르면 바뀐다.
+  - 빈 배치: 카드 둘 — "Import Excel"(올리기 + 양식 받기) · "Enter lines here"([+ Line] → 첫 줄의 Input 탭).
+- `line_panel.py` 탭 넷:
+  - **Input** — 그 줄의 입력 폼. 묶음: Valve · Torque & thrust · Stroke · Duty & power supply · Selection · Safety factors. 물려받는 칸은 Batch defaults 값을 흐리게,
+    값을 넣으면 굵게, 지우면 다시 물려받는다. 격자와 같은 `edit_cell`을 부른다(검증이 한 곳).
+  - **Result** — 성능 패널 넷(Output · Coupling · Actuator · Gearbox) + Warnings(Warning · Status · Reason) + 접힌 Calculation(What · Expression · Result).
+    Match를 누르면 이 탭으로 온다.
+  - **Alternatives (n)** — Matched 격자(누르면 그 대안이 Matching result, Alt. 표시) + Rejected와 이유.
+  - **Options & price** — Product options(Actuator handwheel · Coupling · Power supply · 옵션, 조건 글) + Item & price (internal).
+- `settings_dialog.py`: Batch settings(RQM General + 안전율 표 + 단위 + 머리말). `admin.py`: Data Admin(원본 둘의 시트 · 행 수 · 오류 · 경고 ·
+  빈 칸 목록, [Reload]).
+- 화면은 `sizing.service`만 부르고 계산 · 바꾸기를 하지 않는다. 화면 글에 "Source" · 문서 이름 · 쪽수가 없다(구조 시험이 막는다).
+- 숫자는 Batch 단위로 보이고 받는다. Batch defaults의 단위를 바꾸면 값은 그대로이고 표시만 바뀐다.
 
-## 7. 출력 (`sizing/output/`)
+## 8. 출력 (`sizing/output/`)
 - 데이터시트 = SST Batch 표(시트 `Table`, A–BC 55열: Input A–V + Output W–BC) + 내부 시트 `Item & price`(Line ID · Status · Matching result ·
   Item name · Options · Cost · Missing prices · Multiplier · Price · Quantity · Amount · Problems, 맨 위에 고객에게 보내지 않는다고 적는다).
+  값은 Batch 단위로 쓴다. 양식은 바꾸지 않았다.
 - 내용 객체(`content.py`)와 엑셀 렌더러(`datasheet.py`)를 나눈다.
 
-## 8. 검증
-- `python -m pytest` — 모두 통과해야 한다.
+## 9. 검증
+- `python -m pytest` — 모두 통과해야 한다(2026-12-04: 255개).
 - 예제 시험(`tests/test_examples.py`): 실주문 세 줄을 엔진의 세 길에서 하나씩 — 직결 multi-turn · 웜 part-turn · 베벨 multi-turn — 고른다.
   엔진 1순위 = NOAH 선정, 정격 토크 · 작동시간 · % of Seating · 순위 가격이 식대로다. E4는 Product options(Item name · 원가 · × 고객 배수 ·
   모듈레이팅 정격 점검). 세 줄을 한 배치에 넣고 줄 입력으로 조건을 덮어써도 같은 결과다.
-- 일반성 시험(`tests/test_generality.py`): 가상 계열 · 웜 · 베벨이 코드 수정 없이 사이징 · 순위 · 구성 · 데이터시트까지 돈다. Overrides 한 줄이 판정을 바꾼다.
-- 규칙 시험(`tests/test_domain.py`, 빌더 `tests/builders.py`) · 원본 시험(스키마 · 읽기 · 점검 · 왕복) · 서비스 · 화면(user_simulation) 시험.
-- 구조 시험(`tests/test_structure.py`): 층 규칙, tests/ 밖에 속어 · 실주문 이름 · 견적 번호가 없다, 물려받는 열이 자식 시트에 없다.
+- 명령줄 시험(`tests/test_cli.py`): 예제 세 줄을 엑셀 하나에 넣고 `run` → 1순위 = NOAH 선정, 덮어쓰기 거절 · 입력/원본 오류의 종료 코드 · `template` · `check` ·
+  커밋된 예시 파일이 돈다.
+- 일반성 시험(`tests/test_generality.py`): 가상 계열 · 웜 · 베벨이 코드 수정 없이 사이징 · 순위 · 구성 · 데이터시트까지 돈다. 계열 값은 그 계열의 모든 크기에 통한다.
+  사유 글에 엔진에 박힌 이름 · 꼬리표가 없다.
+- 규칙 시험(`tests/test_domain.py`, 빌더 `tests/builders.py`) · 원본 시험(스키마 · 읽기 · 점검) · 입력 엑셀 · 서비스 · 화면(user_simulation) 시험.
+- 구조 시험(`tests/test_structure.py`): 층 규칙(domain 순수 · app과 cli는 service만 · batch는 domain만), kgf 상수 한 곳, tests/ 밖(양식 · 예시 파일 포함)에
+  속어 · 실주문 이름 · 견적 번호가 없다, 화면 · 결과에 출처가 없다.
+- 2026-12-04 정리는 다시 짓기 전에 뜬 결과(예제 + 지어낸 변형 줄의 Matched · Rejected · 계산 · 품명 · 원가 · 데이터시트 칸)와 단계마다 견주며 했다.
+  달라진 것은 사유 글의 꼬리표뿐이다. 원본 옮기기는 옛 칸 665개를 새 파일과 하나하나 대조했다(빠진 칸 0).
 - 화면 확인: 내장 미리보기 `actuator-sizing-demo`(8511, 앱 홈 `output/preview-home`)로 실제 배치를 건드리지 않고 연다.
 
-## 9. 열린 질문 — 사람이 채울 것 · 물을 것
+## 10. 열린 질문 — 사람이 채울 것 · 물을 것
 1. (NOAH 기술) Thrust 베이스 표의 "최대 토크"가 베이스 한도인가, 액추에이터 최대 토크인가. 지금 예제 행은 빈 칸이다(Check).
 2. (삼보) 기어 입력 플랜지 · 입력축 — MA와의 짝(어댑터 · 플레이트 예외 포함). 지금 빈 칸이라 모든 기어 조합이 Check다.
 3. (NOAH 기술) MA max starts/h(ON-OFF · MODULATING이 다른가) · stall 배수(ISG는 IQ · CKc 1.5배, 비지능형 2배) · 무게 · 핸들 지름.
 4. (NOAH 기술) MODULATING 정격에 카탈로그의 최대 토크 % 규칙을 쓰는가.
 5. (NOAH 기술) "직결이 되면 직결"이 NOAH 관행과 같은가 — 직결이 큰 크기로 올라가 값이 크게 뛰면 기어를 먼저 보는가.
 6. (NOAH 기술) 여유가 작을 때 한 단계 큰 모터를 고르는 규칙, 베이스 추력 한도를 조금 넘는 조합을 받아 주는 범위가 있는가.
-7. (NOAH 영업) 가격 BACK DATA가 원가인가 판매가인가. EXP · HV600 등 가격이 없는 옵션(그 옵션이 붙는 줄은 원가 · 견적이 미확인이다).
+7. (NOAH 영업) 가격 BACK DATA가 원가인가 판매가인가(`Meta`의 basis가 빈 칸이다). EXP · HV600 등 가격이 없는 옵션(그 옵션이 붙는 줄은 원가 · 견적이 미확인이다).
 8. (삼보) 베벨 출력 플랜지 F20의 한도(Flanges 행이 없다), 최대 출력에 들어 있는 안전율, M · O · V 입력의 무게 · IP · 방폭.
 9. (NOAH 기술) MS 최신 토크표(MS01–04 × 상 × kW × 50/60 Hz → 최대 · 정격 토크, BLDC 포함)와 베이스 · 핸들 · 무게 · 가격.
-10. (SST) 열 보기마다 보이는 열, 묶음 아래 열의 머리 글, 드롭다운 목록 전체 — HAR에 없었다(`docs/sst.md` 확인필요).
+10. (SST) 묶음 아래 열의 머리 글, 드롭다운 목록 전체 — HAR에 없었다(`docs/sst.md` 확인필요). 열 보기는 SST의 여섯이 아니라 우리 셋(Input · Result · All)이다.

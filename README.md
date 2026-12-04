@@ -7,41 +7,54 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 - 지금 설계 · 정한 것 · 열린 질문: [docs/DESIGN.md](docs/DESIGN.md)
 - 작업 규칙: [CLAUDE.md](CLAUDE.md)
 
-## 흐름 (SST 배치 화면)
-Home(배치 목록) → Batch: Import Excel(SST Batch 양식) · Batch settings(RQM General 기본값) → 격자 칸으로 줄 입력 덮어쓰기 →
-[Match] → 줄마다 Matched(대안) · Product options · 성능 패널 → Datasheet. 원본 엑셀이 바뀌면 Data Admin에서 [Reload] → [Load].
+## 쓰는 법 — 두 길, 같은 엔진
+
+**① 엑셀 한 파일 → 데이터시트 (화면 없이)**
+1. `templates/sst_batch_input.xlsx`를 복사해 채운다. `Table` 시트 = 밸브 줄(SST Batch 양식 A–V) + 그 줄만 다른 조건(BH–BW),
+   `Settings` 시트 = 배치 공통 조건 · 안전율. 빈 칸은 기본값을 쓴다. 채운 보기는 `templates/example_batch.xlsx`다.
+2. 그 파일을 `run_sizing.bat`에 끌어다 놓는다 → 줄마다 Status · Matching result · Warnings가 찍히고, 옆에 `<이름>_datasheet.xlsx`가 생긴다.
+   입력 파일은 고치지 않는다. 틀린 칸은 "7행 BK열 Voltage: …"처럼 알리고 멈춘다.
+
+**② 화면** — `run_app.bat`을 두 번 누른다 → http://localhost:8510 (회사 PC 안에서만, 창을 닫으면 멈춘다)
+- Home → New batch → [Import Excel](위 양식) 또는 [+ Line]으로 줄을 더해 격자 · Input 탭에 바로 넣는다.
+- [Match] → 줄을 누르면 탭 넷: Input · Result · Alternatives · Options & price → [Datasheet].
+- 숫자는 Batch 단위(예: kgf·m · kgf · mm)로 넣고 본다. 단위 · 기본값은 Batch defaults의 [Edit]에서 바꾼다.
+
+## 명령줄
+```powershell
+$py = "$env:LOCALAPPDATA\miniconda3\envs\actuator-sizing\python.exe"
+& $py -X utf8 -m sizing run templates\example_batch.xlsx -o output\example_datasheet.xlsx   # 읽기 → Match → 데이터시트
+& $py -X utf8 -m sizing template -o my_batch.xlsx                                           # 빈 입력 양식
+& $py -X utf8 -m sizing check                                                               # 원본 오류 · 경고 · 빈 칸
+& $py -X utf8 -m pytest                                                                     # 시험
+& $py -X utf8 main.py                                                                       # 화면
+```
+
+## 원본을 채울 때
+`master/sizing.xlsx`(시트 8) · `master/prices.xlsx`(시트 5)에 행을 더한다 — 1행 열 키 · 2행 설명 · 단위 · 3행부터 값.
+빈 칸 = 미확인 · `N/A` = 해당 없음 · `0` = 실제 0. 고친 뒤 `python -m sizing check`(또는 화면 Data Admin의 [Reload])로
+오류 · 경고 · 빈 칸을 본다. 오류가 있으면 [Match]가 막히고, 빈 칸은 Check(미확인)로 남았다가 채우면 풀린다.
+
+한 크기를 더할 때 고치는 곳: `ActuatorSizes` 1행 · `Actuators`(베이스) · `ActuatorSpeeds`(토크표) · `ActuatorPrices`(가격).
+
+## 폴더
+```
+templates/       입력 양식(sst_batch_input.xlsx) · 지어낸 예시(example_batch.xlsx)
+master/          원본 엑셀: sizing.xlsx(액추에이터 · 기어박스 · 플랜지 · 옵션) · prices.xlsx(가격, 내부)
+sizing/batch.py  입력 엑셀 읽기 · 양식 만들기        sizing/project.py  배치 JSON
+sizing/domain/   판단 (순수 코드)
+sizing/master/   원본 정의(schema) · 읽기(reader) · 점검(checks)
+sizing/service/  SizingSession — 화면과 명령줄이 부르는 한 곳
+sizing/output/   데이터시트
+sizing/cli.py    명령줄 (python -m sizing run · template · check)
+app/             화면 (NiceGUI) — main.py가 진입점
+tools/           make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시)
+tests/           시험 (예제 원본은 tests/fixtures/master)
+```
 
 ## 진행
 | 단계 | 내용 | 상태 |
 |---|---|---|
-| 다시 짓기 P0–P1 | 원본을 상속 구조(계열 → 크기 → 모델)로, 시험으로 검증한 예제 몇 줄로 시작. 옮겨 적기 도구 · 대량 인수 시험을 지움 (옛 상태는 태그 `v2.6`) | 끝 (2026-12-02) |
-| P2 | 엔진이 제품 사실을 원본에서 읽는다 — 가상 제조사로도 코드 수정 없이 돈다 | 끝 (2026-12-02) |
-| P3 | 서비스 = 배치와 줄, 줄 입력은 Batch settings를 물려받는다, Match · Reset은 고른 줄에 | 끝 (2026-12-02) |
-| P4 | SST 배치 한 화면 · Batch settings · Data Admin, 영어 라벨 | 끝 (2026-12-02) |
-| P5 | 문서 · 구조 시험 | 끝 (2026-12-02) |
-| 다음 | `master/`에 실제 행 채우기(MA04–06 · 기어 · 가격 · MS), NOAH · 삼보 질문 | 사람이 채운다 |
-
-## 폴더
-```
-master/          원본 엑셀: sizing.xlsx(액추에이터 · 기어박스) · configuration.xlsx(Product options) · prices.xlsx
-sizing/domain/   판단 (순수 코드)
-sizing/master/   원본 정의(schema) · 읽기 · 점검 · 불러온 기록
-sizing/service/  SizingSession — 화면 · 명령줄이 부르는 한 곳
-sizing/output/   데이터시트
-app/             화면 (NiceGUI)
-main.py          화면 진입점
-tools/           make_master_templates.py — 스키마로 빈 원본을 만든다
-tests/           시험 (예제 원본은 tests/fixtures/master)
-```
-
-## 실행
-화면: `run_app.bat`을 두 번 누른다 → http://localhost:8510 (회사 PC 안에서만, 창을 닫으면 멈춘다).
-
-```powershell
-$py = "$env:LOCALAPPDATA\miniconda3\envs\actuator-sizing\python.exe"
-& $py -X utf8 -m pytest      # 시험
-& $py -X utf8 main.py        # 화면
-```
-
-원본을 채울 때: `master/*.xlsx`에 행을 더하고(1행 열 키 · 2행 설명 · 3행부터 값, 맨 끝 source · note) 화면의 Data Admin에서
-[Reload] → 바뀐 칸 · 점검 경고를 보고 [Load]. 빈 칸은 미확인(Check)으로 남고, 채우면 풀린다.
+| 다시 짓기 (2026-12-02) | 원본을 계열 → 크기 → 모델 구조로, 시험으로 검증한 예제 몇 줄로 시작. SST 배치 화면 · Batch settings · Data Admin (그 전 상태는 태그 `v2.6`) | 끝 |
+| 정리 P0–P7 (2026-12-04) | 입력 한 파일 + 명령줄, 화면 = 줄 격자 + 탭, Batch 단위, 출처 열 · 예외 표 제거, 원본 파일 2 · 시트 13 (그 전 상태는 태그 `v2.7`) | 끝 |
+| 다음 | `master/`에 실제 행 채우기(MA04–06 · 기어 · 가격 · MS), NOAH · 삼보 질문, 과거 주문을 `tests/` 예제로 더해 일치 수 세기 | 사람이 채운다 |

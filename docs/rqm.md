@@ -5,8 +5,8 @@ sizing in AX", p.97–104. 볼트 `C:\rotork-work\Attachments\PUB000-120-00_0126
 Powered Actuators.pdf`의 스크린샷을 원래 해상도로 뽑아 읽었다(2026-12-01). RQM = Rotork Quotation Module.
 가이드는 "웹 사이저(SST)와 RQM은 같은 사이징 데이터베이스를 써서 같은 결과를 낸다"고 적는다(p.97).
 
-이 도구에서 쓰는 곳: Batch settings = General 탭, Batch 격자 = Valve input, [Match] · Matched · Warnings · 성능 패널 =
-Actuator details·Warnings·Results·Alternatives, Product options = Handwheel·구성, [Datasheet] = Datasheet.
+이 도구에서 쓰는 곳: Batch settings(Batch defaults의 [Edit]) = General 탭, 줄 격자 · Input 탭 = Valve input, [Match] · Result 탭(성능 패널 · Warnings) ·
+Alternatives 탭(Matched) = Actuator details·Warnings·Results·Alternatives, Options & price 탭(Product options) = Handwheel·구성, [Datasheet] = Datasheet.
 
 ## 창 오른쪽 버튼 (p.97)
 Create lines · Import from Excel · Execute sizing · Alternatives · Datasheet · Reset executed · Motor performance
