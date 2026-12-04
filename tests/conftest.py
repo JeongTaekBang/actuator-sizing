@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from openpyxl import load_workbook
 
-from sizing.batch import FIRST_ROW, template_bytes
+from sizing.batch import FIRST_ROW, SAFETY_FIELDS, SAFETY_TITLE, SETTINGS_SHEET, template_bytes
 from sizing.project import ENV_HOME
 from sizing.service import ENV_MASTER
 
@@ -26,13 +26,21 @@ def app_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return home
 
 
-def batch_bytes(lines: list[dict]) -> bytes:
-    """SST Batch 표 꼴의 입력 엑셀을 만든다. lines: 열 글자 → 값."""
+def batch_bytes(lines: list[dict], settings: dict | None = None, safety: dict | None = None) -> bytes:
+    """입력 엑셀(양식)을 채워 만든다. lines: 열 글자 → 값(A–V 밸브 값, BH–BW 줄 설정). settings: Settings 시트의 설정 이름 → Value.
+    safety: (turn, duty) → (Seating, Modulating, Included)."""
     wb = load_workbook(BytesIO(template_bytes()))
     ws = wb["Table"]
     for i, cells in enumerate(lines):
         for letter, value in cells.items():
             ws[f"{letter}{FIRST_ROW + i}"] = value
+    st = wb[SETTINGS_SHEET]
+    rows = {st[f"A{r}"].value: r for r in range(1, st.max_row + 1)}
+    for label, value in (settings or {}).items():
+        st[f"B{rows[label]}"] = value
+    for r in range(rows[SAFETY_TITLE], st.max_row + 1):
+        for j, value in enumerate((safety or {}).get((st[f"A{r}"].value, st[f"B{r}"].value), ())[:len(SAFETY_FIELDS)]):
+            st.cell(row=r, column=3 + j, value=value)
     buf = BytesIO()
     wb.save(buf)
     return buf.getvalue()

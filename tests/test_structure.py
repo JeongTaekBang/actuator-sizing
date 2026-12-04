@@ -57,6 +57,19 @@ def test_app_calls_only_service(path: Path) -> None:
         assert _allowed(name, APP_ALLOWED_LOCAL), f"{path.name}: 화면은 sizing.service만 부른다 ({name})"
 
 
+def test_cli_calls_only_service() -> None:
+    """명령줄도 화면과 같은 창구만 부른다 — 판단 · 읽기 · 쓰기를 따로 하지 않는다."""
+    for name in _imports(ROOT / "sizing" / "cli.py"):
+        assert name.split(".")[0] in sys.stdlib_module_names or _allowed(name, ("sizing.service",)), name
+
+
+def test_batch_file_layer_reads_only_the_domain() -> None:
+    """입력 엑셀(층 ①)은 꼴만 읽는다 — 원본 · 서비스를 모른다."""
+    for name in _imports(ROOT / "sizing" / "batch.py"):
+        if name.split(".")[0] == "sizing":
+            assert name.startswith("sizing.domain"), name
+
+
 def test_kgf_constant_lives_in_units_only() -> None:
     """9.8 · 9.80665 · 9.81 · 0.0098 같은 kgf 환산 상수는 units.py 한 곳에만 있다."""
     pattern = re.compile(r"(?<![\d.])(9\.8\d*|0\.0098\d*)(?![\d])")
@@ -90,11 +103,11 @@ def _cell_text(book) -> str:
 
 
 def _texts_outside_tests() -> dict[str, str]:
-    """tests/ 밖에서 저장소에 들어가는 것 — 코드 · 문서 · 원본 엑셀(칸 글자)."""
+    """tests/ 밖에서 저장소에 들어가는 것 — 코드 · 문서 · 원본 엑셀과 입력 양식(칸 글자)."""
     out = {p.relative_to(ROOT).as_posix(): p.read_text(encoding="utf-8")
            for p in [*_py_files("sizing", "app", "tools"), ROOT / "main.py", ROOT / "README.md", ROOT / "CLAUDE.md",
                      *sorted((ROOT / "docs").rglob("*.md"))]}
-    for p in sorted((ROOT / "master").glob("*.xlsx")):
+    for p in sorted([*(ROOT / "master").glob("*.xlsx"), *(ROOT / "templates").glob("*.xlsx")]):
         book = load_workbook(p, read_only=True)
         out[p.relative_to(ROOT).as_posix()] = _cell_text(book)
         book.close()

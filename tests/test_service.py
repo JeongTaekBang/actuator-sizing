@@ -139,6 +139,25 @@ def test_line_inputs_inherit_batch_settings_and_survive_reopen(ready: SizingSess
     assert again.chosen("2").values["PowerSupplyName"] == "415-3-50"                    # 열 때 다시 계산한다
 
 
+def test_a_setting_cell_is_read_the_same_way_from_the_grid_the_form_and_excel(ready: SizingSession) -> None:
+    """설정 한 칸의 검증은 한 곳이다(setting_input) — 목록은 쉼표 · |, 계열 칸의 All = 빈 목록, 참 · 거짓은 Yes · No,
+    고를 값은 대소문자를 가리지 않는다. 고를 수 없는 값은 말없이 기본값이 되지 않는다."""
+    from sizing.domain.requirement import InputError, setting_input
+    assert setting_input("gearbox_ranges", "SBWG | SB-V, SB-VH") == ["SBWG", "SB-V", "SB-VH"]
+    assert setting_input("gearbox_ranges", "all") == [] and setting_input("actuator_ranges", ["MA"]) == ["MA"]
+    assert [setting_input("allow_adaption", v) for v in (True, "Yes", "no", 1.0, "FALSE")] == [True, True, False, True, False]
+    assert (setting_input("frequency_hz", 60.0), setting_input("duty", "modulating"), setting_input("voltage_v", "1,000")) ==         ("60", "Modulating", 1000.0)
+    for name, value in (("phase", 2), ("frequency_hz", 55), ("allow_adaption", "maybe"), ("voltage_v", True),
+                        ("coupling_type", "flange"), ("max_rim_pull_n", 5)):
+        with pytest.raises(InputError):
+            setting_input(name, value)
+    ready.import_batch(batch_bytes([GATE]), "one.xlsx")
+    with pytest.raises(InputError, match="줄마다 덮어쓸 수 있는 항목이 아니다"):
+        ready.set_input("1", "coupling_type", "thrust")                               # 배치 공통으로만 정한다
+    ready.edit_cell("1", "gearbox_ranges", "All")                                     # Batch settings와 같다(모든 기어 계열)
+    assert ready.line_inputs("1") == {}
+
+
 def test_match_and_reset_selected_lines(ready: SizingSession) -> None:
     """[Match] · [Reset]은 고른 줄에(없으면 모든 줄에) 한다. 줄을 고치면 그 줄의 결과만 지운다 — 다른 줄은 그대로다."""
     ready.import_batch(batch_bytes([GATE, {**GATE, "A": 2, "B": "GV-102"}]), "two.xlsx")

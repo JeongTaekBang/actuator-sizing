@@ -1,0 +1,99 @@
+"""명령줄 (sizing/cli.py) — 화면 없이 입력 엑셀 한 파일 → 데이터시트. 화면과 같은 창구 · 같은 검증을 쓴다."""
+
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+from openpyxl import load_workbook
+
+from sizing.batch import read_batch
+from sizing.cli import main
+from tests.conftest import GATE, batch_bytes
+from tests.test_examples import E1_LINE, E2_LINE, E3_LINE, TIME_10_120
+
+ROOT = Path(__file__).resolve().parents[1]
+E1_SETTINGS = {"Voltage [V]": 380, "Frequency [Hz]": 60, "Time − [%]": 100, "Time + [%]": -10}     # 배치 공통 = E1 조건
+E2_INPUTS = {"BH": "Part", "BK": 440, "BT": "SBWG", "BQ": TIME_10_120, "BR": 0}                    # 줄 설정 = 그 줄만 다른 조건
+E3_INPUTS = {"BK": 415, "BL": 50, "BU": "Yes", "BQ": TIME_10_120, "BR": 0}
+
+
+@pytest.fixture
+def examples(tmp_path: Path) -> Path:
+    """예제 세 줄(E1–E3)을 엑셀 한 파일에 — 조건은 Settings 시트와 줄 설정 열에 적는다."""
+    path = tmp_path / "examples.xlsx"
+    path.write_bytes(batch_bytes([E1_LINE, {**E2_LINE, "A": 2, **E2_INPUTS}, {**E3_LINE, "A": 3, **E3_INPUTS}], settings=E1_SETTINGS))
+    return path
+
+
+def test_run_sizes_one_file_and_writes_the_datasheet(examples: Path, app_home: Path, capsys) -> None:
+    """엑셀 한 파일만으로 세 예제의 1순위가 NOAH 선정과 같다. 입력 파일은 그대로이고 프로젝트 파일도 쓰지 않는다."""
+    before = examples.read_bytes()
+    assert main(["run", str(examples)]) == 0
+    out = capsys.readouterr().out
+    for label in ("MA02 2.2kW 56rpm", "MA01 0.2kW 19rpm / SBWG-0M", "MA03 3.7kW 60rpm / SB-V2HM"):
+        assert label in out
+    sheet = examples.with_name("examples_datasheet.xlsx")
+    ws = load_workbook(sheet)["Table"]
+    assert [ws[f"W{r}"].value for r in (7, 8, 9)] == ["MA02 2.2kW 56rpm", "MA01 0.2kW 19rpm / SBWG-0M", "MA03 3.7kW 60rpm / SB-V2HM"]
+    assert examples.read_bytes() == before and not list(app_home.rglob("*.json"))
+
+
+def test_run_does_not_overwrite_a_datasheet_without_force(examples: Path, capsys) -> None:
+    out = examples.with_name("examples_datasheet.xlsx")
+    out.write_bytes(b"mine")
+    assert main(["run", str(examples)]) == 1 and out.read_bytes() == b"mine"
+    assert "--force" in capsys.readouterr().out
+    assert main(["run", str(examples), "--force"]) == 0 and out.read_bytes() != b"mine"
+    assert main(["run", str(examples), "-o", str(examples)]) == 1                       # 입력 파일을 덮지 않는다
+
+
+def test_run_stops_on_input_errors_and_writes_nothing(tmp_path: Path, capsys) -> None:
+    """틀린 칸은 그 칸 자리와 함께 찍고 종료 코드 1 — 데이터시트를 쓰지 않는다."""
+    path = tmp_path / "bad.xlsx"
+    path.write_bytes(batch_bytes([{**GATE, "BK": "abc"}]))
+    assert main(["run", str(path)]) == 1
+    assert "7행 BK열 Voltage: 숫자로 읽을 수 없다" in capsys.readouterr().out
+    assert not path.with_name("bad_datasheet.xlsx").exists()
+    assert main(["run", str(tmp_path / "missing.xlsx")]) == 1
+    (tmp_path / "not-excel.xlsx").write_bytes(b"hello")
+    assert main(["run", str(tmp_path / "not-excel.xlsx")]) == 1
+
+
+def test_run_stops_when_the_master_has_errors(examples: Path, tmp_path: Path, capsys) -> None:
+    assert main(["run", str(examples), "--master", str(tmp_path / "no-master")]) == 1
+    assert "원본에 오류가 있다" in capsys.readouterr().out and not examples.with_name("examples_datasheet.xlsx").exists()
+
+
+def test_a_line_without_a_match_is_a_result_not_an_error(tmp_path: Path, capsys) -> None:
+    path = tmp_path / "big.xlsx"
+    path.write_bytes(batch_bytes([{**GATE, "I": 50000}]))
+    assert main(["run", str(path)]) == 0
+    assert "No match" in capsys.readouterr().out
+    assert load_workbook(path.with_name("big_datasheet.xlsx"))["Table"]["W7"].value == "No match"
+
+
+def test_template_writes_a_blank_input_file(tmp_path: Path) -> None:
+    out = tmp_path / "blank.xlsx"
+    assert main(["template", "-o", str(out)]) == 0
+    b = read_batch(out.read_bytes())
+    assert (b.lines, b.errors, b.settings, b.safety) == ([], [], {}, {})
+    assert main(["template", "-o", str(out)]) == 1 and main(["template", "-o", str(out), "--force"]) == 0
+
+
+def test_check_reports_the_master(tmp_path: Path, capsys) -> None:
+    assert main(["check"]) == 0
+    out = capsys.readouterr().out
+    assert "✓ sizing.xlsx" in out and "ActuatorSpeeds 45" in out and "오류 없음" in out
+    assert main(["check", "--master", str(tmp_path / "no-master")]) == 1
+    assert "파일이 없다" in capsys.readouterr().out
+
+
+def test_the_example_file_runs(tmp_path: Path, capsys) -> None:
+    """templates/example_batch.xlsx — 지어낸 세 줄(직결 · 웜 · 베벨)이 오류 없이 돈다."""
+    out = tmp_path / "example_datasheet.xlsx"
+    assert main(["run", str(ROOT / "templates" / "example_batch.xlsx"), "-o", str(out)]) == 0
+    text = capsys.readouterr().out
+    assert "3 lines" in text and "오류" not in text
+    ws = load_workbook(BytesIO(out.read_bytes()))["Table"]
+    assert all(ws[f"W{r}"].value not in (None, "No match") for r in (7, 8, 9))
+    assert " / SBWG" in ws["W8"].value and " / SB-V" in ws["W9"].value and " / " not in ws["W7"].value

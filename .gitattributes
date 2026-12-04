@@ -1,0 +1,2 @@
+# cmd reads batch files reliably only with CRLF line endings (goto and labels break with LF)
+*.bat text eol=crlf

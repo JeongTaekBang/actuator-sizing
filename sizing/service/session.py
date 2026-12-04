@@ -27,8 +27,9 @@ from sizing.domain.configuration import Configurator, FinalModel, OptionCatalog,
 from sizing.domain.evaluation import Evaluation, LineResult
 from sizing.domain.matching import Matcher
 from sizing.domain.pricing import Bom, PriceBook, Quote
-from sizing.domain.requirement import (DUTIES, ENCLOSURES, LINE_INPUTS, REQUIRES_GEARBOX, TURN_TYPES, Requirement,
-                                       Settings, ValveLine, line_input, line_settings)
+from sizing.domain.requirement import (DUTIES, ENCLOSURES, FREQUENCIES, LINE_INPUTS, PHASES, REQUIRES_GEARBOX,
+                                       SETTING_INPUTS, TURN_TYPES, InputError, Requirement, Settings, ValveLine,
+                                       line_settings, setting_input)
 from sizing.master.reader import LoadedWorkbook
 from sizing.output.content import SheetLine, output_values
 from sizing.output.datasheet import datasheet_bytes
@@ -50,9 +51,11 @@ def default_master_dir() -> Path:
 class SizingSession:
     """사이징 한 건(배치 · 프로젝트)의 상태와 동작. 화면은 이 객체만 부른다."""
 
-    def __init__(self, master_dir: Path | None = None, project: Project | None = None) -> None:
+    def __init__(self, master_dir: Path | None = None, project: Project | None = None, persist: bool = True) -> None:
+        """persist=False — 프로젝트 파일을 쓰지 않는다(명령줄: 엑셀 한 파일 → 데이터시트)."""
         self.master_dir = Path(master_dir) if master_dir else default_master_dir()
         self.project = project or Project()
+        self.persist = persist
         self.master = MasterData(self.master_dir)
         self.results: dict[str, LineResult] = {}
         self._generation = 0  # 결과를 무효로 하는 변경마다 오른다 — 도는 중인 계산이 옛 입력의 결과를 들여놓지 않게(match)
@@ -123,7 +126,8 @@ class SizingSession:
 
     def _changed(self) -> None:
         """프로젝트가 바뀌었다 — 저장한다(자동 저장)."""
-        self.project.save()
+        if self.persist:
+            self.project.save()
 
     def save(self) -> Path:
         return self.project.save()
@@ -235,19 +239,47 @@ class SizingSession:
         return template_bytes()
 
     def import_batch(self, content: bytes, filename: str) -> list[str]:
-        """[Import Excel] — SST Batch 표를 이 배치의 줄로 바꾼다. 돌려주는 것 = 오류(엑셀을 고쳐 다시 가져온다) + 알림.
-        오류가 있으면 [Match]를 막는다. 파일의 단위 칸이 Batch settings 단위가 된다(데이터시트도 그 단위로 쓴다).
-        줄이 바뀌었으므로 줄 입력 · 고른 대안 · Product options를 지운다."""
+        """[Import Excel] — 입력 엑셀(SST Batch 표 + 줄 설정 열 + Settings 시트)을 이 배치의 줄로 바꾼다.
+        돌려주는 것 = 오류(엑셀을 고쳐 다시 가져온다) + 알림. 오류가 있으면 [Match]를 막는다.
+
+        파일에 적힌 값이 이긴다: 단위 칸 → Batch settings 단위(데이터시트도 그 단위로 쓴다), Settings 시트의 빈 칸이 아닌 값 →
+        Batch settings, 줄 설정 칸 → 그 줄이 덮어쓴 칸. 머리말은 배치에 이미 있는 값이 남는다. 설정 칸은 격자 칸 · 폼과 같은
+        검증(_stored_input)을 지나고, 틀린 칸은 "7행 BK열 Voltage: …"로 알린다 — 말없이 기본값이 되지 않는다.
+        줄이 바뀌었으므로 화면에서 덮어쓴 칸 · 고른 대안 · Product options를 지운다."""
         batch = read_batch(content)
         p = self.project
-        p.lines, p.batch_issues, p.batch_errors, p.batch_file = batch.lines, batch.issues, batch.errors, filename
-        p.settings = p.settings.with_(units=batch.units)
+        errors = list(batch.errors)
+        settings = p.settings.with_(units=batch.units)
+        stored = {name: self._stored_cell(name, cell, errors) for name, cell in batch.settings.items()}
+        settings = line_settings(settings, {k: v for k, v in stored.items() if v is not None}, SETTING_INPUTS)
+        if batch.safety:
+            safety = dict(settings.safety)
+            for key, cells in batch.safety.items():
+                safety[key] = replace(settings.safety_for(*key), **cells)
+            settings = settings.with_(safety=safety)
+        p.settings = settings
+        p.inputs = {}
+        for line_id, cells in batch.inputs.items():
+            given = {name: self._stored_cell(name, cell, errors) for name, cell in cells.items()}
+            given = {k: v for k, v in given.items() if v is not None and not self._inherited(k, v)}
+            if given:
+                p.inputs[line_id] = given
+        p.lines, p.batch_issues, p.batch_errors, p.batch_file = batch.lines, batch.issues, errors, filename
         header = {k: v for k, v in batch.header.items() if v}
         p.header = {**header, **{k: v for k, v in p.header.items() if v}}
-        p.inputs, p.choices, p.options, p.handwheels = {}, {}, {}, {}
+        p.customer = p.customer or p.header.get("customer")
+        p.choices, p.options, p.handwheels = {}, {}, {}
         self._invalidate()
         self._changed()
-        return batch.errors + batch.issues
+        return errors + batch.issues
+
+    def _stored_cell(self, name: str, cell: Any, errors: list[str]) -> Any:
+        """엑셀 칸 하나 → 저장할 값. 틀리면 그 칸 자리와 이유를 errors에 넣고 None을 돌려준다."""
+        try:
+            return self._stored_input(name, cell.value)
+        except InputError as err:
+            errors.append(f"{cell.where}: {err.reason}")
+            return None
 
     def import_batch_path(self, path: str) -> list[str]:
         """이 PC의 경로로 가져오기 (따옴표는 떼고 읽는다)."""
@@ -317,10 +349,9 @@ class SizingSession:
         그 줄은 다시 Batch settings를 물려받는다. 고를 수 없는 값 · 숫자가 아닌 글자는 ValueError. 그 줄의 결과만 지운다."""
         self._line(line_id)
         if name not in LINE_INPUTS:
-            raise ValueError(f"{name}: 줄마다 덮어쓸 수 있는 항목이 아니다")
-        stored = None if value is None or value == "" else line_input(name, value)
-        self._check_names(name, stored)
-        if stored is not None and getattr(line_settings(self.settings, {name: stored}), name) == getattr(self.settings, name):
+            raise InputError(name, "줄마다 덮어쓸 수 있는 항목이 아니다")
+        stored = self._stored_input(name, value)
+        if stored is not None and self._inherited(name, stored):
             stored = None
         before = self.project.inputs.get(line_id, {})
         inputs = {k: v for k, v in before.items() if k != name} | ({name: stored} if stored is not None else {})
@@ -333,6 +364,17 @@ class SizingSession:
         self._invalidate([line_id])
         self._changed()
 
+    def _stored_input(self, name: str, value: Any) -> Any:
+        """설정 한 칸 → 저장할 값(빈 칸은 None). 격자 칸 · 폼 · 엑셀 칸이 같이 쓰는 검증 — 고를 수 없는 값 · 숫자가 아닌 글자 ·
+        원본에 없는 이름은 InputError(ValueError)."""
+        stored = None if value is None or value == "" else setting_input(name, value)
+        self._check_names(name, stored)
+        return stored
+
+    def _inherited(self, name: str, stored: Any) -> bool:
+        """저장할 값이 Batch settings와 같다 — 덮어쓸 것이 없다."""
+        return getattr(line_settings(self.settings, {name: stored}), name) == getattr(self.settings, name)
+
     def _check_names(self, name: str, stored: Any) -> None:
         """계열 · 기어 계열 · 옵션 카드 · 출력 플랜지는 원본에 있는 이름만 — 없는 이름은 말없이 후보를 없앤다."""
         if stored is None:
@@ -344,7 +386,7 @@ class SizingSession:
             return
         unknown = [v for v in (stored if isinstance(stored, list) else [stored]) if v not in allowed]
         if unknown:
-            raise ValueError(f"{name}: {', '.join(unknown)}은 원본에 없다 (고를 수 있는 것: {', '.join(a for a in allowed if a)})")
+            raise InputError(name, f"{', '.join(unknown)}은 원본에 없다 (고를 수 있는 것: {', '.join(a for a in allowed if a)})")
 
     def reset(self, line_ids: Iterable[str] | None = None) -> None:
         """[Reset] — 고른 줄의(없으면 모든 줄의) 입력을 Batch settings 기본값으로 돌리고 결과를 지운다(SST "Reset all values
@@ -444,13 +486,29 @@ class SizingSession:
         m = self.chosen(line_id)
         return views.status_text(m.status) if m else views.NO_MATCH
 
+    def result_lines(self) -> list[dict[str, Any]]:
+        """줄마다 결과 한 줄 — Line ID · Valve tag · Status · Matching result · Warnings (명령줄이 찍는다).
+        Warnings = 입력에서 빠진 것 + 고른 조합의 충족이 아닌 판정. 맞는 것이 없으면 가까운 탈락 조합 몇 개와 이유."""
+        out = []
+        for ln in self.project.lines:
+            i = ln.line_id
+            res, m = self.results.get(i), self.chosen(i)
+            warnings = list(res.input_issues) if res else []
+            if m:
+                warnings += [f"{c.name}: {c.message}" for c in m.warnings]
+            elif res:
+                warnings += [f"{r['matching_result']} — {r['reasons']}" for r in views.rejected_rows(res, 3)]
+            out.append({"line_id": i, "valve_tag": ln.valve_tag or "", "status": self.line_status(i),
+                        "matching_result": m.label if m else "", "warnings": warnings})
+        return out
+
     # ── Batch 격자 · 아래 패널 (화면이 그대로 보인다) ──
     def grid_columns(self, view: str) -> list[dict[str, Any]]:
         """Batch 격자 열 — 그 열 보기(SST 여섯)에 보이는 것. choices는 허용값 · 원본에서 온다."""
         if view not in views.VIEWS:
             raise ValueError(f"열 보기가 아니다: {view}")
         c = self.settings_choices()
-        choices = {"turn_type": list(TURN_TYPES), "duty": list(DUTIES), "phase": ["3", "1"], "frequency_hz": ["50", "60"],
+        choices = {"turn_type": list(TURN_TYPES), "duty": list(DUTIES), "phase": list(PHASES), "frequency_hz": list(FREQUENCIES),
                    "requires_gearbox": list(REQUIRES_GEARBOX), "enclosure_type": list(ENCLOSURES), "output_flange": c["flanges"]}
         return [{"field": col.field, "header": col.header, "group": col.group, "kind": col.kind, "editor": col.editor,
                  "choices": choices.get(col.field, [])} for col in views.GRID_COLUMNS if col.shown_in(view)]
@@ -468,10 +526,9 @@ class SizingSession:
         return rows
 
     def edit_cell(self, line_id: str, field: str, value: Any) -> None:
-        """Batch 격자 칸 하나를 고친다 — 줄 입력이면 set_input, 밸브 값이면 update_line. 기어 계열 'All' = 모든 기어 계열."""
+        """Batch 격자 칸 하나를 고친다 — 줄 입력이면 set_input, 밸브 값이면 update_line. 계열 칸의 'All' = 빈 목록
+        (기어 계열은 모두, 액추에이터 계열은 원본의 기본 선택)."""
         if field in LINE_INPUTS:
-            if field == "gearbox_ranges" and isinstance(value, str) and value.strip().lower() == "all":
-                value = []
             self.set_input(line_id, field, value)
         else:
             self.update_line(line_id, field, value)

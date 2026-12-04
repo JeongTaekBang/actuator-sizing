@@ -1,0 +1,144 @@
+"""명령줄 — 화면 없이 입력 엑셀 한 파일 → 데이터시트. 화면과 같은 창구(`sizing.service`)만 부른다.
+
+    python -m sizing run INPUT.xlsx [-o OUT.xlsx] [--master DIR] [--force]   읽기 → Match → 데이터시트
+    python -m sizing template [-o PATH] [--force]                           빈 입력 양식을 쓴다
+    python -m sizing check [--master DIR]                                   원본의 오류 · 경고 · 빈 칸
+
+`run`은 입력 파일을 고치지 않고 프로젝트 파일도 쓰지 않는다. 출력 기본값은 `<입력>_datasheet.xlsx`이고, 이미 있으면 `--force`가
+있어야 덮는다. 입력 · 원본에 오류가 있으면 아무것도 쓰지 않고 종료 코드 1을 낸다(맞는 것이 없는 줄은 오류가 아니라 결과다).
+끌어다 놓기는 `run_sizing.bat`이 `run`을 부른다.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from collections import Counter
+from pathlib import Path
+
+from sizing.service import SizingSession
+
+TEMPLATE_NAME = "sst_batch_input.xlsx"
+
+
+def _master_problems(session: SizingSession) -> list[str]:
+    """원본의 오류 — 파일마다 한 줄씩."""
+    return [f"{wb['workbook']}: {err}" for wb in session.master_status() for err in wb["errors"]]
+
+
+def _write(path: Path, content: bytes, force: bool) -> str | None:
+    """파일을 쓴다. 이미 있는데 --force가 없으면 쓰지 않고 이유를 돌려준다."""
+    if path.exists() and not force:
+        return f"{path} — 이미 있다. 덮어쓰려면 --force를 붙인다"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+    except OSError as err:
+        return f"{path} — 쓸 수 없다 ({err.strerror or err}). 엑셀에서 열려 있으면 닫는다"
+    return None
+
+
+def run(args: argparse.Namespace) -> int:
+    source = Path(args.input)
+    if not source.is_file():
+        print(f"입력 파일이 없다: {source}")
+        return 1
+    out = Path(args.output) if args.output else source.with_name(f"{source.stem}_datasheet.xlsx")
+    if out.resolve() == source.resolve():
+        print("출력 파일이 입력 파일과 같다 — 입력 파일은 고치지 않는다. -o로 다른 이름을 준다")
+        return 1
+    if out.exists() and not args.force:
+        print(f"{out} — 이미 있다. 덮어쓰려면 --force를 붙인다")
+        return 1
+
+    session = SizingSession(master_dir=args.master, persist=False)
+    problems = _master_problems(session)
+    if problems:
+        print("원본에 오류가 있다 — 고친 뒤 다시 돌린다 (python -m sizing check):")
+        print("\n".join(f"  {p}" for p in problems))
+        return 1
+    try:
+        notes = session.import_batch_path(str(source))
+    except Exception as err:  # noqa: BLE001 — 엑셀이 아니거나 SST Batch 표가 아닌 파일
+        print(f"{source.name}을 읽을 수 없다: {err}")
+        return 1
+    errors = session.project.batch_errors
+    for note in notes:
+        print(f"  {'오류' if note in errors else '알림'}  {note}")
+    if errors:
+        print(f"{source.name}에 고칠 것이 {len(errors)}개 있다 — 엑셀을 고쳐 다시 돌린다. 아무것도 쓰지 않았다")
+        return 1
+    blocked = session.match_blocked()
+    if blocked:
+        print(blocked)
+        return 1
+    session.match()
+
+    lines = session.result_lines()
+    print(f"{source.name} — {len(lines)} lines")
+    for ln in lines:
+        print(f"  Line {ln['line_id']:<4} {ln['valve_tag']:<16} {ln['status']:<10} {ln['matching_result']}")
+        for w in ln["warnings"]:
+            print(f"      {w}")
+    counts = Counter(ln["status"] for ln in lines)
+    print("  " + " · ".join(f"{status} {n}" for status, n in counts.items()))
+    failed = _write(out, session.datasheet(), args.force)
+    if failed:
+        print(failed)
+        return 1
+    print(f"Datasheet → {out}")
+    return 0
+
+
+def template(args: argparse.Namespace) -> int:
+    out = Path(args.output) if args.output else Path(TEMPLATE_NAME)
+    failed = _write(out, SizingSession.batch_template(), args.force)
+    print(failed or f"Input template → {out}")
+    return 1 if failed else 0
+
+
+def check(args: argparse.Namespace) -> int:
+    session = SizingSession(master_dir=args.master, persist=False)
+    errors = 0
+    for wb in session.master_status():
+        print(f"{wb['state']} {wb['workbook']} — {wb['title']}  ({wb['path']})")
+        if wb["sheets"]:
+            print("    " + " · ".join(f"{s['name']} {s['rows']}" for s in wb["sheets"]))
+        for err in wb["errors"]:
+            print(f"    오류  {err}")
+        for warn in wb["warnings"]:
+            print(f"    경고  {warn}")
+        errors += len(wb["errors"])
+    for group in session.blank_cells():
+        print(f"빈 칸(미확인) — {group['provider']}: {group['count']}")
+        for cell in group["cells"]:
+            print(f"    {cell['sheet']}.{cell['column']}  {cell['count']}  ({cell['keys']})")
+    print(f"오류 {errors}개" if errors else "오류 없음")
+    return 1 if errors else 0
+
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="python -m sizing", description="NOAH MA·MS + Sambo gearbox sizing — Excel in, datasheet out.")
+    sub = p.add_subparsers(dest="command", required=True)
+    r = sub.add_parser("run", help="size an input Excel file and write the datasheet")
+    r.add_argument("input", help="input Excel file (templates/sst_batch_input.xlsx, filled in)")
+    r.add_argument("-o", "--output", help="datasheet file (default: <input>_datasheet.xlsx next to the input)")
+    r.add_argument("--master", help="master data folder (default: master/)")
+    r.add_argument("--force", action="store_true", help="overwrite the datasheet file if it exists")
+    r.set_defaults(func=run)
+    t = sub.add_parser("template", help="write a blank input template")
+    t.add_argument("-o", "--output", help=f"file to write (default: {TEMPLATE_NAME} in the current folder)")
+    t.add_argument("--force", action="store_true", help="overwrite the file if it exists")
+    t.set_defaults(func=template)
+    c = sub.add_parser("check", help="check the master data: errors, warnings, blank cells")
+    c.add_argument("--master", help="master data folder (default: master/)")
+    c.set_defaults(func=check)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # 한글 · 기호(⚠ ✓)가 콘솔 코드 페이지에서 깨지지 않게
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    args = parser().parse_args(argv)
+    return args.func(args)

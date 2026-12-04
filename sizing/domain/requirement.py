@@ -12,6 +12,8 @@ from typing import Any
 TURN_TYPES = ("Multi", "Part", "Linear")
 DUTIES = ("Isolating", "Modulating")
 ENCLOSURES = ("Watertight", "Explosionproof")
+PHASES = ("3", "1")
+FREQUENCIES = ("50", "60")
 REQUIRES_GEARBOX = ("Any", "Yes", "No")
 COUPLING_TYPES = ("thrust", "non-thrust")
 
@@ -19,10 +21,23 @@ COUPLING_TYPES = ("thrust", "non-thrust")
 LINE_INPUTS = ("turn_type", "duty", "phase", "voltage_v", "frequency_hz", "min_starts_per_hour", "enclosure_type", "option_cards",
                "output_flange", "stroke_time_tolerance_min_pct", "stroke_time_tolerance_max_pct", "actuator_ranges",
                "gearbox_ranges", "requires_gearbox", "match_torque_only", "allow_adaption")
+# 배치 공통으로만 정하는 항목까지 — 엑셀 Settings 시트 · Batch settings가 받는다
+SETTING_INPUTS = LINE_INPUTS + ("coupling_type",)
 LIST_INPUTS = ("option_cards", "actuator_ranges", "gearbox_ranges")
+RANGE_INPUTS = ("actuator_ranges", "gearbox_ranges")  # "All" = 빈 목록 (계열은 원본의 기본 선택, 기어 계열은 모두)
 NUMBER_INPUTS = ("voltage_v", "min_starts_per_hour", "stroke_time_tolerance_min_pct", "stroke_time_tolerance_max_pct")
 FLAG_INPUTS = ("match_torque_only", "allow_adaption")
-INPUT_CHOICES = {"turn_type": TURN_TYPES, "duty": DUTIES, "enclosure_type": ENCLOSURES, "requires_gearbox": REQUIRES_GEARBOX}
+INPUT_CHOICES = {"turn_type": TURN_TYPES, "duty": DUTIES, "phase": PHASES, "frequency_hz": FREQUENCIES,
+                 "enclosure_type": ENCLOSURES, "requires_gearbox": REQUIRES_GEARBOX, "coupling_type": COUPLING_TYPES}
+YES, NO = ("yes", "y", "true", "1"), ("no", "n", "false", "0")
+
+
+class InputError(ValueError):
+    """입력 한 칸이 틀렸다 — name(항목) · reason(이유). 글은 "항목: 이유"다. 엑셀에서 온 칸은 reason 앞에 칸 자리를 붙인다."""
+
+    def __init__(self, name: str, reason: str) -> None:
+        super().__init__(f"{name}: {reason}")
+        self.name, self.reason = name, reason
 
 
 @dataclass(frozen=True)
@@ -78,32 +93,44 @@ class Settings:
         return replace(self, **changes)
 
 
-def line_settings(settings: Settings, inputs: dict[str, Any] | None) -> Settings:
-    """줄의 설정 = Batch settings + 그 줄이 덮어쓴 값(LINE_INPUTS만). 목록 값은 튜플로."""
+def line_settings(settings: Settings, inputs: dict[str, Any] | None, names: tuple[str, ...] = LINE_INPUTS) -> Settings:
+    """줄의 설정 = Batch settings + 그 줄이 덮어쓴 값(LINE_INPUTS만). 목록 값은 튜플로.
+    엑셀 Settings 시트의 값을 Batch settings에 넣을 때는 names=SETTING_INPUTS로 부른다."""
     if not inputs:
         return settings
-    changes = {k: (tuple(v) if k in LIST_INPUTS else v) for k, v in inputs.items() if k in LINE_INPUTS}
+    changes = {k: (tuple(v) if k in LIST_INPUTS else v) for k, v in inputs.items() if k in names}
     return settings.with_(**changes) if changes else settings
 
 
-def line_input(name: str, value: Any) -> Any:
-    """줄 입력 한 칸 → 저장할 값(프로젝트 JSON에 그대로 든다). 덮어쓸 수 없는 항목 · 고를 수 없는 값 · 숫자가 아닌 글자는
-    ValueError — 값이 말없이 기본값이 되지 않게."""
-    if name not in LINE_INPUTS:
-        raise ValueError(f"{name}: 줄마다 덮어쓸 수 있는 항목이 아니다")
-    if name in LIST_INPUTS:  # 목록 — 격자 칸 글자는 쉼표로 나눈다 ("SBWG, SB-V")
-        items = value.split(",") if isinstance(value, str) else list(value)
-        return [str(v).strip() for v in items if str(v).strip()]
+def setting_input(name: str, value: Any) -> Any:
+    """설정 한 칸(격자 칸 · 폼 · 엑셀 칸) → 저장할 값(프로젝트 JSON에 그대로 든다). 고를 수 없는 값 · 숫자가 아닌 글자는
+    InputError(ValueError) — 값이 말없이 기본값이 되지 않게. 목록은 쉼표나 |로 나눈다("SBWG, SB-V")."""
+    if name not in SETTING_INPUTS:
+        raise InputError(name, "설정 항목이 아니다")
+    if name in LIST_INPUTS:
+        items = value.replace("|", ",").split(",") if isinstance(value, str) else list(value)
+        items = [str(v).strip() for v in items if str(v).strip()]
+        return [] if name in RANGE_INPUTS and [i.lower() for i in items] == ["all"] else items
     if name in NUMBER_INPUTS:
         try:
-            return float(value)
+            if isinstance(value, bool):
+                raise ValueError
+            return float(value.replace(",", "") if isinstance(value, str) else value)
         except (TypeError, ValueError):
-            raise ValueError(f"{name}: 숫자로 읽을 수 없다 ({value!r})") from None
+            raise InputError(name, f"숫자로 읽을 수 없다 ({value!r})") from None
     if name in FLAG_INPUTS:
-        return bool(value)
+        if isinstance(value, bool):
+            return value
+        text = str(int(value) if isinstance(value, float) and value.is_integer() else value).strip().lower()
+        if text not in YES + NO:
+            raise InputError(name, f"{value!r}은 고를 수 있는 값이 아니다 (Yes · No)")
+        return text in YES
     text = str(int(value) if isinstance(value, float) and value.is_integer() else value).strip()  # 60.0 → "60" (Hz · 상)
-    if name in INPUT_CHOICES and text not in INPUT_CHOICES[name]:
-        raise ValueError(f"{name}: {text}은 고를 수 있는 값이 아니다 ({' · '.join(INPUT_CHOICES[name])})")
+    if name in INPUT_CHOICES:
+        found = next((c for c in INPUT_CHOICES[name] if c.lower() == text.lower()), None)
+        if found is None:
+            raise InputError(name, f"{text}은 고를 수 있는 값이 아니다 ({' · '.join(INPUT_CHOICES[name])})")
+        return found
     return text
 
 
