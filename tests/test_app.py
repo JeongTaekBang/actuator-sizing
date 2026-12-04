@@ -67,6 +67,26 @@ async def test_home_lists_batches_and_new_batch_opens_the_batch_screen() -> None
         await user.should_see("고객A Q-1  (open)")
 
 
+async def test_home_deletes_a_batch_after_confirming() -> None:
+    s = SizingSession.shared()
+    s.new_project("지울 배치")
+    s.new_project("남길 배치")
+    async with user_simulation(root) as user:
+        await user.open("/")
+        user.find(marker="delete 지울 배치").click()
+        await user.should_see("Delete batch")
+        assert len(s.batches()) == 2                                                      # 확인하기 전에는 지우지 않는다
+        user.find(marker="confirm Delete").click()
+        for _ in range(40):                                                               # 파일을 옮기는 일은 스레드에서 돈다
+            if len(s.batches()) == 1:
+                break
+            await asyncio.sleep(0.05)
+        await redrawn()
+        assert [b["name"] for b in s.batches()] == ["남길 배치"] and s.project.name == "남길 배치"
+        await user.should_not_see(marker="delete 지울 배치")
+        await user.should_see("남길 배치  (open)")
+
+
 async def test_batch_screen_is_one_toolbar_a_line_grid_and_the_line_tabs() -> None:
     prepared()
     async with user_simulation(root) as user:

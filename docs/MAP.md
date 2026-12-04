@@ -72,7 +72,7 @@ flowchart LR
 | 화면 | 사용자가 하는 일 | 파일 (`app/`) | 서비스 (`SizingSession`) |
 |---|---|---|---|
 | 앱바 | "Sizing & Selection", Data ✓ · ⚠ · ✗ 칩 → Data Admin | `layout.py` | `data_state` |
-| Home | 배치 목록 · New batch · Open | `home.py` | `batches` · `new_project` · `open_project` |
+| Home | 배치 목록 · New batch · Open · Delete(확인 뒤 파일을 `_deleted`로 옮긴다) | `home.py` | `batches` · `new_project` · `open_project` · `delete_batch` |
 | 도구 줄 | 왼쪽 [Import Excel] [+ Line] [Duplicate] [Delete] [Reset] · 오른쪽 [Match] [Datasheet]. 막힌 이유는 한 줄 띠 | `batch.py` | `import_batch(_path)` · `add_line` · `duplicate_line` · `delete_lines` · `reset` · `match`(스레드) · `match_blocked` · `datasheet` |
 | Batch defaults | 한 줄 요약 + [Edit] → Batch settings(RQM General 기본값 · 안전율 표 · 단위 · 머리말) | `batch.py` · `settings_dialog.py` | `defaults_summary` · `settings_form` · `apply_settings_form` |
 | 상태 칩 · 열 보기 | Lines · OK · Check · No match · Not sized, 보기 Input · Result · All, [Columns] | `batch.py` | `status_counts` · `grid_columns` |
@@ -189,12 +189,12 @@ actuatorSizing/
 │  └─ cli.py · __main__.py        ⑥ 명령줄 (run · template · check)
 ├─ app/                           ⑥ layout · home · batch(격자) · line_panel(탭 넷) · settings_dialog · admin · parts
 ├─ tools/                         make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시)
-└─ tests/                         시험 255개 (아래) · builders.py · fixtures/master(예제 원본)
+└─ tests/                         시험 258개 (아래) · builders.py · fixtures/master(예제 원본)
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 255개)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 258개)
 
 | 시험 | 지키는 것 |
 |---|---|
@@ -203,9 +203,9 @@ actuatorSizing/
 | `test_generality.py` | 가상 계열 · 웜 · 베벨이 코드 수정 없이 끝까지 돈다. 계열 값은 모든 크기에 통한다. 사유 글에 박힌 이름 · 꼬리표가 없다 |
 | `test_domain.py` | 규칙마다 작은 예(빌더): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원 · 웜 · 베벨 · 직결 우선 · 줄 입력 · MAST(stall) · 베이스 한도 · Included % · 나무 · 옵션 조건 · 단위 |
 | `test_schema.py` · `test_master_io.py` · `test_master_checks.py` | 파일 2 · 시트 13 · 출처 열 없음 · 관계가 키 열을 가리킨다 · 값은 한 표에 · 엔진 = 스키마 · 빈 칸/N/A/0 · 열 머리 · 파일 바뀜 · 오류/경고 · 시트 · 열별 빈 칸 |
-| `test_batch.py` · `test_project.py` | 입력 엑셀(% 서식 SF · 못 읽는 숫자 · 병합 칸 · Line ID 중복 · 줄 설정 열 · Settings 시트 · SST 원래 양식 · 커밋된 양식 = `template_bytes()`) · 배치 파일(덮어쓰지 않음 · 깨진 파일 건너뜀 · 바꿔치기 재시도) |
+| `test_batch.py` · `test_project.py` | 입력 엑셀(% 서식 SF · 못 읽는 숫자 · 병합 칸 · Line ID 중복 · 줄 설정 열 · Settings 시트 · SST 원래 양식 · 커밋된 양식 = `template_bytes()`) · 배치 파일(덮어쓰지 않음 · 깨진 파일 건너뜀 · 바꿔치기 재시도 · 지운 배치는 `_deleted`로) |
 | `test_service.py` | 배치 · 줄: 줄 입력 상속 · Match/Reset 고른 줄 · 줄 더하기/베끼기/지우기/고치기 · 대안 고르기 · Match 막힘(오류 · 파일 바뀜) · Batch 단위 · 격자 열/줄/폼/패널 · 견적 · 자동 저장 |
-| `test_app.py` | 화면(user_simulation): 빈 화면 카드 · 도구 줄 · Match → 탭 넷 · Input 폼에서 고치기 · 물려받은 칸 · Duplicate · 열 보기 · Batch settings · Data Admin · Datasheet 내려받기 |
+| `test_app.py` | 화면(user_simulation): Home 배치 지우기 · 빈 화면 카드 · 도구 줄 · Match → 탭 넷 · Input 폼에서 고치기 · 물려받은 칸 · Duplicate · 열 보기 · Batch settings · Data Admin · Datasheet 내려받기 |
 | `test_structure.py` | 층 규칙(domain 순수 · app/cli는 service만 · batch는 domain만) · kgf 상수 한 곳 · 상대 import 없음 · 실주문 자료를 읽지 않음 · tests/ 밖에 속어 · 실주문 이름 · 견적 번호 없음 · 화면 · 결과에 출처 없음 |
 
 실주문은 `tests/`의 예제로만 쓴다 — 원본 값 · 규칙 근거로 쓰지 않고, 시험과 맞추려고 규칙을 고르지 않는다.

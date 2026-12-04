@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from sizing.project import Project, projects_dir
+from sizing.project import DELETED_DIR, Project, delete_project, projects_dir, recent_projects
 from sizing.service import SizingSession
 
 
@@ -82,3 +82,22 @@ def test_save_retries_when_windows_holds_the_new_file(tmp_path: Path, monkeypatc
     monkeypatch.setattr(project_module.time, "sleep", lambda s: None)
     path = Project(name="잡힌 파일").save(tmp_path)
     assert len(calls) == 3 and Project.load(path).name == "잡힌 파일"
+
+
+def test_a_deleted_batch_leaves_the_list_and_its_file_is_kept_aside(tmp_path: Path) -> None:
+    """지운 배치는 목록에서 빠지고 파일은 _deleted로 간다(없애지 않는다). 같은 이름을 또 지우면 -2가 붙는다.
+    프로젝트 폴더의 배치 파일이 아니면 손대지 않는다."""
+    gone, kept = Project(name="지울 배치").save(), Project(name="남길 배치").save()
+    moved = delete_project(gone)
+    assert moved == projects_dir() / DELETED_DIR / "지울_배치.json" and moved.exists() and not gone.exists()
+    assert recent_projects() == [kept]
+    assert Project.load(moved).name == "지울 배치"                    # 내용은 그대로 — 되돌리려면 파일을 다시 옮긴다
+    again = Project(name="지울 배치").save()
+    assert delete_project(again).name == "지울_배치-2.json"
+    outside = tmp_path / "other.json"
+    outside.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="배치 파일이 아니다"):
+        delete_project(outside)
+    with pytest.raises(ValueError, match="배치 파일이 아니다"):
+        delete_project(gone)                                          # 이미 없는 파일
+    assert outside.exists()

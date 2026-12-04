@@ -34,7 +34,7 @@ from sizing.domain.requirement import (DUTIES, ENCLOSURES, FREQUENCIES, LINE_INP
 from sizing.master.reader import LoadedWorkbook
 from sizing.output.content import SheetLine, output_values
 from sizing.output.datasheet import datasheet_bytes
-from sizing.project import Project, home, recent_projects
+from sizing.project import Project, delete_project, home, recent_projects
 from sizing.service import forms, views
 from sizing.service.master import MasterData
 
@@ -143,6 +143,16 @@ class SizingSession:
         self.project = project
         self._invalidate()
         self._recompute()
+
+    def delete_batch(self, path: str) -> None:
+        """Home [Delete] — 배치 파일을 프로젝트 폴더의 `_deleted`로 옮긴다(없애지 않는다 — 탐색기에서 되돌릴 수 있다).
+        열려 있는 배치를 지우면 빈 새 배치가 된다 — 그 배치의 파일은 무엇을 넣을 때 생긴다. 못 옮기면 아무것도 바뀌지 않는다."""
+        target = Path(path)
+        current = self.project.path is not None and target.resolve() == self.project.path.resolve()
+        delete_project(target)
+        if current:
+            self.project = Project()
+            self._invalidate()
 
     @staticmethod
     def recent() -> list[dict[str, str]]:

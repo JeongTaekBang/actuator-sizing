@@ -138,6 +138,8 @@
 - `match(line_ids)`: 고른 줄을(없으면 모든 줄을) 사이징한다. 계산하는 사이 무엇이든 바뀌면 섞인 결과를 들여놓지 않는다(세대).
   줄을 고치면 그 줄의 결과만, Batch settings · 원본이 바뀌면 모든 줄의 결과를 지운다(Not sized).
   `match_blocked`: 원본을 못 읽었다 · 점검 오류 · 읽은 뒤 원본 파일이 바뀌었다 · Batch 파일 오류.
+- 배치: `new_project` · `open_project` · `delete_batch`(배치 파일을 `_deleted`로 옮긴다. 열려 있는 배치를 지우면 빈 새 배치가 되고,
+  그 파일은 무엇을 넣을 때 생긴다. 프로젝트 폴더의 배치 파일이 아니면 손대지 않는다).
 - `select(line, label)`: 그 줄의 Matched에 있는 대안만 고른다(1순위가 아니면 Alt.). 다시 Match해 고른 대안이 없어지면 1순위로 돌리고 알린다.
 - 화면 내용(`views.py`): `grid_columns(view)`(보기 `Input` · `Result` · `All` — 열의 종류 valve · input · result가 정한다, 열 머리에 Batch 단위) ·
   `batch_rows()` · `status_counts()` · `defaults_summary()` · `input_form(line)`(묶음별 칸: 지금 값 · 물려받았는가 · Batch 기본값) ·
@@ -150,7 +152,8 @@
 
 ## 7. 화면 (`app/`, NiceGUI) — 줄 목록 + 탭
 - `layout.py`: 앱바 가운데 "Sizing & Selection", 오른쪽 Data 칩(✓ · ⚠ 파일이 바뀜 · ✗ 오류 → Data Admin), 경로 "Home / Batch".
-- `home.py`: 배치 목록(Batch · Batch reference number · Customer · Lines · Last modified) · New batch · Open.
+- `home.py`: 배치 목록(Batch · Batch reference number · Customer · Lines · Last modified) · New batch · Open · Delete.
+  Delete는 한 번 확인하고 지운다 — 파일은 없애지 않고 프로젝트 폴더의 `_deleted`로 옮긴다(탐색기에서 되돌릴 수 있다). 열 수 없는 파일도 지울 수 있다.
 - `batch.py` — 위에서 아래로:
   1. 머리(Batch 이름 · reference · Customer · Assignee · 가져온 파일).
   2. 도구 줄 하나: 왼쪽 = 입력([Import Excel] [+ Line] [Duplicate] [Delete] [Reset]), 오른쪽 = 결과([Match] 주 단추 · [Datasheet]).
@@ -179,7 +182,7 @@
 - 내용 객체(`content.py`)와 엑셀 렌더러(`datasheet.py`)를 나눈다.
 
 ## 9. 검증
-- `python -m pytest` — 모두 통과해야 한다(2026-12-04: 255개).
+- `python -m pytest` — 모두 통과해야 한다(2026-12-05: 258개).
 - 예제 시험(`tests/test_examples.py`): 실주문 세 줄을 엔진의 세 길에서 하나씩 — 직결 multi-turn · 웜 part-turn · 베벨 multi-turn — 고른다.
   엔진 1순위 = NOAH 선정, 정격 토크 · 작동시간 · % of Seating · 순위 가격이 식대로다. E4는 Product options(Item name · 원가 · × 고객 배수 ·
   모듈레이팅 정격 점검). 세 줄을 한 배치에 넣고 줄 입력으로 조건을 덮어써도 같은 결과다.

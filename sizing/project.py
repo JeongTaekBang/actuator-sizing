@@ -3,6 +3,7 @@
 
 폴더: `%LOCALAPPDATA%\\actuator-sizing\\projects\\` (OneDrive 밖, 동기화 잠금을 피한다). 같은 폴더 임시 파일 → 바꿔치기.
 연 파일은 같은 파일에 다시 쓴다. 새 프로젝트는 이름에서 파일 이름을 만들고, 이미 있으면 -2, -3 …을 붙인다(덮어쓰지 않는다).
+지운 배치는 없애지 않고 그 폴더의 `_deleted`로 옮긴다(목록에서 빠진다 — 탐색기에서 되돌릴 수 있다).
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from sizing.domain.requirement import SafetyFactor, Settings, Units, ValveLine
 FORMAT = "actuator-sizing project"
 VERSION = 2  # v2: 줄 입력(inputs) — v1의 줄 requires_gearbox는 열 때 inputs로 옮긴다
 ENV_HOME = "ACTUATOR_SIZING_HOME"
+DELETED_DIR = "_deleted"  # 지운 배치 파일이 가는 곳 (프로젝트 폴더 안)
 
 
 def home() -> Path:
@@ -156,3 +158,16 @@ def _free_path(folder: Path, stem: str) -> Path:
 
 def recent_projects(limit: int = 10) -> list[Path]:
     return sorted(projects_dir().glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]
+
+
+def delete_project(path: Path) -> Path:
+    """배치 파일을 지운다 — 없애지 않고 프로젝트 폴더의 `_deleted`로 옮기고, 옮긴 곳을 돌려준다.
+    거기에 같은 이름이 있으면 -2, -3 …을 붙인다. 프로젝트 폴더의 배치 파일이 아니면 손대지 않고 ValueError."""
+    path, folder = Path(path), projects_dir()
+    if path.parent.resolve() != folder.resolve() or path.suffix.lower() != ".json" or not path.is_file():
+        raise ValueError(f"배치 파일이 아니다: {path.name}")
+    trash = folder / DELETED_DIR
+    trash.mkdir(exist_ok=True)
+    target = _free_path(trash, path.stem)
+    _replace(path, target)
+    return target

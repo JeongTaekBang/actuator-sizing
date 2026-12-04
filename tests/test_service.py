@@ -502,3 +502,20 @@ def test_home_lists_batches(ready: SizingSession) -> None:
     ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
     rows = ready.batches()
     assert rows[0]["current"] and rows[0]["lines"] == 1 and rows[0]["quote_number"] == "Q-7"
+
+
+def test_deleting_a_batch_keeps_the_open_one_and_deleting_the_open_one_leaves_an_empty_batch() -> None:
+    ready = SizingSession()
+    ready.new_project("다른 배치")
+    other = ready.project.path
+    ready.new_project("지금 배치")
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    ready.match()
+    ready.delete_batch(str(other))                                    # 다른 배치를 지운다 — 지금 배치와 결과는 그대로
+    assert [b["name"] for b in ready.batches()] == ["지금 배치"] and ready.chosen("1") is not None
+    current = ready.project.path
+    ready.delete_batch(str(current))                                  # 열려 있는 배치를 지운다 — 빈 새 배치가 된다
+    assert ready.batches() == [] and ready.project.lines == [] and ready.project.path is None and ready.results == {}
+    assert not current.exists() and (current.parent / "_deleted" / current.name).exists()
+    with pytest.raises(ValueError):
+        ready.delete_batch(str(current))                              # 이미 없는 파일 — 아무것도 바뀌지 않는다

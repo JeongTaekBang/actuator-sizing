@@ -17,6 +17,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 
 **② 화면** — `run_app.bat`을 두 번 누른다 → http://localhost:8510 (회사 PC 안에서만, 창을 닫으면 멈춘다)
 - Home → New batch → [Import Excel](위 양식) 또는 [+ Line]으로 줄을 더해 격자 · Input 탭에 바로 넣는다.
+  Home의 [Delete]는 배치를 목록에서 빼고 파일을 배치 폴더의 `_deleted`로 옮긴다(없애지 않는다).
 - [Match] → 줄을 누르면 탭 넷: Input · Result · Alternatives · Options & price → [Datasheet].
 - 숫자는 Batch 단위(예: kgf·m · kgf · mm)로 넣고 본다. 단위 · 기본값은 Batch defaults의 [Edit]에서 바꾼다.
 
