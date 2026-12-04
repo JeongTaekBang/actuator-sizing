@@ -6,7 +6,6 @@
   다른 원본으로 가는 관계는 **경고**. 오타 하나가 조용히 "후보 없음"이 되지 않게 한다.
 - **거꾸로 덮기**(Cover): 속도 · 기어마다 가격 행이 있어야 한다 — 경고.
 - **Overrides**: 자식 시트가 물려받는 열만, 있는 행만, 값을 적어 덮는다 — 어기면 **오류**. 부모와 같은 값이면 경고.
-- **출처**: 값이 든 행에 source가 비었으면 경고.
 - **값 규칙**: 정격 ≤ 최대 토크, kW가 크면 토크 · 가격도 크거나 같다, 기어 MA < 비, 최대 입력 × MA ≈ 최대 출력,
   웜 Turns to close ≈ 비 ÷ 4, 베벨 TW ≥ KEY, 기어 배율 ≥ 1, 가격 > 0 — 경고.
 - **구성 규칙**: 옵션 전압이 있는 계열이 있으면 OptionRules에 supply=option 규칙이 있어야 한다 — 경고.
@@ -213,16 +212,6 @@ def _overrides(m: _Master) -> None:
             m.add(WARN, schema.OVERRIDES.name, n, "value", f"{name} {key} {col}: 부모 값과 같다 — 지워도 된다")
 
 
-def _sources(m: _Master) -> None:
-    for sheet_name, (_, sheet) in m.where.items():
-        if "source" not in sheet.keys:
-            continue
-        values = [c.key for c in sheet.columns if c.use not in ("key", "meta")]
-        for n, r in m.rows(sheet_name):
-            if r.get("source") is None and (not values or any(known(r.get(c)) for c in values)):
-                m.add(WARN, sheet_name, n, "source", f"{key_of(sheet, r)}: 출처가 비었다 — 문서 · 쪽을 적는다")
-
-
 # ── 값 규칙 · 구성 규칙 ─────────────────────────────────────────
 def _values(m: _Master) -> None:
     by_speed: dict[tuple, list[tuple[float, float, int]]] = defaultdict(list)
@@ -290,7 +279,6 @@ def check(books: Mapping[str, LoadedWorkbook]) -> dict[str, list[Issue]]:
     m = _Master(books)
     _references(m)
     _overrides(m)
-    _sources(m)
     _values(m)
     _configuration_rules(m)
     return m.issues

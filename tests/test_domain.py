@@ -156,7 +156,7 @@ def test_included_sf_shows_in_trace_and_asks_about_thrust(catalog) -> None:
     assert m.values["RatedTorqueSafetyFactorResult"] == pytest.approx(325.0)          # % of Seating은 SST대로 밸브 값 기준 (390 ÷ 120)
     thrust = by_label(Matcher(catalog).match(sf_req(25, 20, seating_torque_nm=120.0, seating_thrust_kn=60.0)), "MA02 0.75kW 19rpm")
     asks = [c for c in thrust.checks if c.name == "Low thrust" and c.status is Status.CHECK]
-    assert len(asks) == 1 and "밸브메이커" in asks[0].message and asks[0].source == "ISG-2026 p.55"
+    assert len(asks) == 1 and "밸브메이커" in asks[0].message
 
 
 def test_rank_price_and_ties(catalog) -> None:
@@ -238,7 +238,7 @@ def test_gear_input_mates_the_key_base() -> None:
     fits = by_label(Matcher(Catalog(WORM)).match(part()), "MA01 0.4kW 19rpm / SBWG-01-1SM")   # 69.5 s ∈ 30–90 s
     assert not [c for c in fits.checks if c.name == "Adaption"]                         # 맞으면 짝 경고가 없다
     unknown = next(m for m in res.matches + res.rejected if m.gearbox and m.gearbox.name == "SBWG-0M")
-    assert any("미확인 (삼보)" in c.message for c in unknown.checks)                    # 입력 값이 비면 확인필요
+    assert any(c.message.endswith("입력 플랜지·축이 맞는지 미확인") for c in unknown.checks)                    # 입력 값이 비면 확인필요
 
 
 def test_mating_rules() -> None:
@@ -273,7 +273,7 @@ def test_model_supply_and_option_availability() -> None:
     assert [supply.availability(v, "3", "60") for v in (380.0, 500.0, 220.0)] == ["표준", "옵션", "N"]
     assert supply.availability(380.0, "1", "60") == "N"
     assert SupplyRange(("3",), ("60",), ("380",), None, "S").availability(500.0, "3", "60") is None
-    opt = Option("EXP", "enclosure", None, None, None, available_for=("MA",), not_for=("MA06",))
+    opt = Option("EXP", "enclosure", None, None, available_for=("MA",), not_for=("MA06",))
     cat = Catalog(sizing([model("MA01", "F10"), model("MA06", "F10"), model("MS01", "F10")], [],
                          ranges=[actuator_range(), actuator_range("MS")],
                          sizes=[size("MA01"), size("MA06"), size("MS01", "MS")]))
@@ -481,7 +481,7 @@ def test_option_voltage_is_the_models_and_its_option_comes_in_configuration() ->
     assert cfg.final(m, r, cfg.defaults(r, m)).name == "MA02/0.75kW/19RPM/ON-OFF/HV600"
     small = by_label(res, "MA01 0.4kW 19rpm")
     assert [c.status for c in small.checks if c.name == "Power supply"] == [Status.OK]   # MA01도 500 V를 받는다
-    assert "HV600: MA01 가능 여부 미확인 (NOAH)" in cfg.final(small, r, {"HV600"}).problems  # 쓸 수 있는지는 Product options가
+    assert "HV600: MA01 가능 여부 미확인" in cfg.final(small, r, {"HV600"}).problems  # 쓸 수 있는지는 Product options가
 
 
 def test_range_without_values_is_reported_not_guessed() -> None:

@@ -136,6 +136,33 @@ def test_datasheet_output_has_no_slang() -> None:
     assert "Matching result" in text and [w for w in SLANG if w in text] == []
 
 
+def _shown_strings(path: Path) -> list[str]:
+    """그 파일의 글자 상수 중 docstring이 아닌 것 — 화면에 나갈 수 있는 글."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    docs = {id(n.body[0].value) for n in ast.walk(tree)
+            if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and n.body
+            and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
+    return [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs]
+
+
+def test_screens_and_results_carry_no_sources() -> None:
+    """화면 · 결과물에는 출처(문서 이름 · 쪽수 · 제조사 꼬리표)를 내지 않는다 — 근거는 엔진 docstring에 둔다(사용자 결정 2026-12-04)."""
+    cited = re.compile(r"Source|ISG|Inside Sales|카탈로그|p\.\d|DESIGN")
+    for path in _py_files("app"):
+        assert [s for s in _shown_strings(path) if cited.search(s)] == [], path.name
+    from sizing.service import SizingSession
+    from tests.conftest import GATE, batch_bytes
+    s = SizingSession()
+    s.import_batch(batch_bytes([GATE, {**GATE, "A": 2, "BU": "Yes"}]), "gate.xlsx")
+    s.match()
+    for line_id in ("1", "2"):
+        d = s.line_detail(line_id)
+        rows = [*d["checks"], *d["trace"], *d["item"]["lines"], *d["options"]["options"], *d["rejected"]]
+        assert rows and not [r for r in rows if "source" in r]
+        text = " ".join(str(v) for r in rows for v in r.values()) + " ".join(d["item"]["problems"])
+        assert not re.search(r"\(NOAH\)|\(삼보|ISG|카탈로그|DESIGN", text), text
+
+
 def test_inherited_columns_live_in_one_layer() -> None:
     """값은 한 층에 한 번 — 물려받는 열은 자식 시트에 없다(정의와 원본 엑셀의 1행 열 키 모두)."""
     from sizing.master.schema import WORKBOOKS, inherited

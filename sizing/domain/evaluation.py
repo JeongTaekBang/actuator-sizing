@@ -1,7 +1,7 @@
 """평가 결과 — 조합 하나를 규칙(rules.py)으로 평가한 것 (SST SelectedMatchedProduct)과 그 성능 값 (SST Cb*).
 
-- `Check`: 판정 하나 — RQM Warning 이름(`CheckName`) · 판정 · 말 · 출처.
-- `TraceLine`: 계산 근거 한 줄 — 무엇을 · 식 · 결과 · 출처. 화면과 데이터시트가 같은 줄을 쓴다.
+- `Check`: 판정 하나 — RQM Warning 이름(`CheckName`) · 판정 · 말. 규칙의 근거는 rules.py docstring에 둔다(화면 · 결과물에 내지 않는다).
+- `TraceLine`: 계산 근거 한 줄 — 무엇을 · 식 · 결과.
 - `Performance`: 조합의 성능 값 — 타입 있는 필드. `as_sst()`가 SST 이름(CbRatedTorque …)으로 낸다. 계산하지 않았거나
   미확인인 값(None)은 빼고 낸다(SST 데이터시트의 빈 칸과 같다).
 - `Evaluation`: 평가가 끝난 결과 — 바뀌지 않는다. 순위(ranking.py)는 순위를 붙인 새 결과를 낸다.
@@ -41,17 +41,15 @@ class Check:
     name: str
     status: Status
     message: str
-    source: str | None = None
 
 
 @dataclass(frozen=True)
 class TraceLine:
-    """계산 근거 한 줄: 무엇을 · 식 · 결과 · 출처. 화면과 데이터시트가 같은 줄을 쓴다."""
+    """계산 근거 한 줄: 무엇을 · 식 · 결과."""
 
     label: str
     expr: str
     result: str
-    source: str | None = None
 
 
 @dataclass(frozen=True)

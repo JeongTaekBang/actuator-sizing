@@ -110,7 +110,7 @@ def test_new_option_token_and_modulating_rating_come_from_data(tmp_path: Path) -
     item = s.final("1")
     assert item.name == "XA10/1kW/30RPM/MODULATING/XP"
     assert [(line.item, line.price_krw) for line in item.cost.lines] == [("XA10 1kW", 1000), ("MOD", 100), ("XP", 50)]   # XP: 계열 가격
-    assert "XP: XA10에서 쓸 수 없다" not in item.problems and "XP: XA10 가능 여부 미확인 (Xact)" in item.problems
+    assert "XP: XA10에서 쓸 수 없다" not in item.problems and "XP: XA10 가능 여부 미확인" in item.problems
     assert any(p.startswith("MOD: 모듈레이팅 정격(최대 토크의 40%)으로 선정한다 — 100 < 200 N·m") for p in item.problems)
 
 
@@ -119,13 +119,12 @@ def test_range_values_are_inherited_and_overrides_change_one_size(tmp_path: Path
     plain = session(tmp_path / "a", {"min_starts_per_hour": 100}, DIRECT)
     assert plain.results["1"].matches == []
     starts = [c for e in plain.results["1"].rejected for c in e.checks if c.name == "Starts"]
-    assert starts and all(c.status.name == "FAIL" and c.message == "60 < 100회/h" and c.source.startswith("계열 XA")
-                          for c in starts)
+    assert starts and all(c.status.name == "FAIL" and c.message == "60 < 100회/h" for c in starts)
     override = {"sheet": "ActuatorSizes", "row_key": "XA10", "column": "max_starts_per_hour", "value": 120, "source": "Xact 회신"}
     s = session(tmp_path / "b", {"min_starts_per_hour": 100}, DIRECT, [override])
     best = s.chosen("1")
     assert best.label.startswith("XA10") and best.status.name == "OK"
-    assert next(c for c in best.checks if c.name == "Starts").source == "크기 XA10 (Overrides) — Xact 회신"
+    assert next(c for c in best.checks if c.name == "Starts").message == "120 ≥ 100회/h"
 
 
 def test_new_bevel_series_with_mating_known(tmp_path: Path) -> None:
@@ -153,7 +152,7 @@ def test_new_worm_series_for_part_turn(tmp_path: Path) -> None:
 
 
 def test_engine_messages_name_the_data_not_noah_or_sambo(tmp_path: Path) -> None:
-    """빈 칸 경고는 그 물건의 제조사를 부른다 — 엔진에 박힌 이름(NOAH · 삼보 · MA)이 나오지 않는다."""
+    """판정 사유는 원본의 물건 이름으로 말한다 — 엔진에 박힌 이름(NOAH · 삼보 · MA)도, 출처 · 제조사 꼬리표도 나오지 않는다."""
     blank_input = tables()[SIZING]["BevelGearboxes"][0] | {"max_input_torque_nm": None}
     folder = tmp_path / "master"
     data = tables()
@@ -166,6 +165,6 @@ def test_engine_messages_name_the_data_not_noah_or_sambo(tmp_path: Path) -> None
     s.set_input("1", "requires_gearbox", "Yes")
     s.match()
     messages = [c.message for e in s.results["1"].matches + s.results["1"].rejected for c in e.checks]
-    assert any("최대 입력 토크 미확인 (Gearco)" in m for m in messages)
+    assert any(m == "XB-1 최대 입력 토크 미확인" for m in messages)
     assert any("stall" in m for m in messages)                                            # MAST 2000 N·m 줄 → 계열 stall 1.6배
-    assert not [m for m in messages if "NOAH" in m or "삼보" in m or "MA " in m]
+    assert not [m for m in messages if "NOAH" in m or "삼보" in m or "MA " in m or "Gearco" in m or "Xact" in m or "DESIGN" in m]

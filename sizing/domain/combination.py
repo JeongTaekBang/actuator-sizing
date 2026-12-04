@@ -27,7 +27,6 @@ class Combination(ABC):
 
     gearbox: ClassVar[Gearbox | None] = None
     kind: ClassVar[str]           # "direct" | "geared" — 규칙이 어느 조합에 쓰이는지 (rules.Step.kinds)
-    stroke_source: ClassVar[str]  # 작동시간 식의 근거
 
     @property
     @abstractmethod
@@ -97,8 +96,8 @@ class Combination(ABC):
         """모듈레이팅 정격의 계산 근거 식과 보이는 소수 자리."""
 
     @abstractmethod
-    def thrust_support(self) -> tuple[str, str, str | None]:
-        """추력을 받는 곳 — (이름, 한도가 비었을 때의 말, 출처)."""
+    def thrust_support(self) -> tuple[str, str]:
+        """추력을 받는 곳 — (이름, 한도가 비었을 때의 말)."""
 
     @property
     @abstractmethod
@@ -117,7 +116,6 @@ class DirectDrive(Combination):
     coupling_type: str
 
     kind: ClassVar[str] = "direct"
-    stroke_source: ClassVar[str] = "ISG-2026 p.69–70"
 
     @property
     def base(self) -> Base:
@@ -150,8 +148,8 @@ class DirectDrive(Combination):
     def modulating_expr(self, actuator_torque: float) -> tuple[str, int]:
         return f"{fmt(actuator_torque)} × {fmt(self.model.modulating_torque_pct)}%", 1
 
-    def thrust_support(self) -> tuple[str, str, str | None]:
-        return "베이스", f"{self.speed.size} 베이스 최대 추력이 비었다 ({self.model.who})", self.base.source
+    def thrust_support(self) -> tuple[str, str]:
+        return "베이스", f"{self.speed.size} 베이스 최대 추력이 비었다"
 
     @property
     def flange_owner(self) -> str:
@@ -170,7 +168,6 @@ class GearedDrive(Combination):
     gearbox: Gearbox  # type: ignore[assignment]  # 기어 조합에서는 늘 있다
 
     kind: ClassVar[str] = "geared"
-    stroke_source: ClassVar[str] = "ISG-2026 p.80–81"
 
     @property
     def base(self) -> Base:
@@ -226,9 +223,9 @@ class GearedDrive(Combination):
         g = self.gearbox
         return f"min({fmt(actuator_torque)} × {fmt(self.model.modulating_torque_pct)}% × MA {fmt(g.ma)}, {fmt(g.output_limit)})", 0
 
-    def thrust_support(self) -> tuple[str, str, str | None]:
+    def thrust_support(self) -> tuple[str, str]:
         g = self.gearbox
-        return g.name, f"{g.name} 최대 추력이 비었다 ({g.who})", g.source
+        return g.name, f"{g.name} 최대 추력이 비었다"
 
     @property
     def flange_owner(self) -> str:

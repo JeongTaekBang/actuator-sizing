@@ -265,9 +265,8 @@ def detail(m: Evaluation | None, res: LineResult | None) -> dict[str, Any]:
         return {"input_issues": res.input_issues if res else []}
     return {
         "matching_result": m.label, "status": status_text(m.status),
-        "checks": [{"name": c.name, "status": status_text(c.status), "message": c.message, "source": c.source or ""}
-                   for c in m.checks],
-        "trace": [{"label": t.label, "expr": t.expr, "result": t.result, "source": t.source or ""} for t in m.trace],
+        "checks": [{"name": c.name, "status": status_text(c.status), "message": c.message} for c in m.checks],
+        "trace": [{"label": t.label, "expr": t.expr, "result": t.result} for t in m.trace],
         "values": m.values, "input_issues": res.input_issues if res else [],
     }
 

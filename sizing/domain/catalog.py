@@ -295,11 +295,6 @@ class ActuatorModel:
         return self.actuator_range.maker if self.actuator_range else None
 
     @property
-    def who(self) -> str:
-        """빈 칸을 채울 곳 — 판정 문구의 꼬리표 (계열의 제조사)."""
-        return str(self.maker) if known(self.maker) else "제조사"
-
-    @property
     def modulating_factor(self) -> float | None:
         """모듈레이팅 정격 = 최대 토크 × 이 비율 (계열 값 modulating_torque_pct). 비면 None — 기본값을 지어내지 않는다."""
         pct = num(self.spec["modulating_torque_pct"])
@@ -320,10 +315,6 @@ class ActuatorModel:
         if name in RANGE_SPEC or name in SIZE_SPEC:
             return self.spec[name]
         raise AttributeError(name)
-
-    @property
-    def exp_source(self) -> str | None:
-        return self.spec.source("exp")
 
     @property
     def row_key(self) -> str:
@@ -438,11 +429,6 @@ class Gearbox(ABC):
     @property
     def maker(self) -> Any:
         return self.gearbox_range.maker if self.gearbox_range else None
-
-    @property
-    def who(self) -> str:
-        """빈 칸을 채울 곳 — 판정 문구의 꼬리표 (기어 계열의 제조사)."""
-        return str(self.maker) if known(self.maker) else "제조사"
 
     @property
     def ip(self) -> Any:

@@ -1,4 +1,5 @@
 """Batch settings — AX2009 RQM General 탭(docs/rqm.md) + SST Inputs 기본값. 모든 줄이 물려받는 기본값이다.
+화면에는 문서 이름 · 쪽수를 적지 않는다(근거는 엔진 docstring에 있다).
 
 줄마다 다른 값은 Batch 격자 칸에서 덮어쓴다(굵게). 폼 ↔ Settings 바꾸기는 서비스가 한다(sizing/service/forms.py).
 """
@@ -70,10 +71,10 @@ def open_settings(session: SizingSession, applied: Callable[[], None]) -> None:
                     .bind_value(form, "gearbox_ranges").props("dense use-chips").classes("w-full")
                 ui.select(["Any", "Yes", "No"], label="Requires gearbox").bind_value(form, "requires_gearbox")\
                     .props("dense").classes("w-full")
-                ui.label("Any = 직결이 되면 직결을 먼저, 기어 조합은 그 뒤 대안 (ISG p.84) · Yes = 기어 조합만 · No = 직결만")\
+                ui.label("Any = 직결이 되면 직결을 먼저, 기어 조합은 그 뒤 대안 · Yes = 기어 조합만 · No = 직결만")\
                     .classes("text-caption text-grey-7")
 
-        ui.label("Safety factors (%) — 지정된 경우에만 넣는다 (Inside Sales Guide p.54–55)").classes("panel-title q-mt-md")
+        ui.label("Safety factors (%) — 지정된 경우에만 넣는다").classes("panel-title q-mt-md")
         with ui.grid(columns=5).classes("items-center gap-x-4 gap-y-0"):
             for head in ("Turn type", "Duty", "Seating %", "Modulating %", "Included %"):
                 ui.label(head).classes("text-weight-medium")
@@ -84,7 +85,7 @@ def open_settings(session: SizingSession, applied: Callable[[], None]) -> None:
                     for key in ("seating", "modulating", "included"):
                         ui.number().bind_value(sf[(t, d)], key).props("dense").classes("w-24")
         ui.label("Included % = 밸브 토크 · 추력에 이미 들어 있는 SF다. 두 SF를 겹치지 않는다: 요구 = max(밸브 값, "
-                 "밸브 값 ÷ (1 + Included %) × (1 + Seating %)) (p.55). 비우면 0이다.").classes("text-caption text-grey-7")
+                 "밸브 값 ÷ (1 + Included %) × (1 + Seating %)). 비우면 0이다.").classes("text-caption text-grey-7")
 
         def apply() -> None:
             session.apply_settings_form(form, sf)

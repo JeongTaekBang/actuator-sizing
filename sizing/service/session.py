@@ -558,7 +558,7 @@ class SizingSession:
             "handwheel": current, "coupling": output_values(item).get("CouplingType"),
             "power_supply": m.values.get("PowerSupplyName"),
             "options": [{"code": c.code, "name": c.name, "available": c.available, "blocked_by": c.blocked_by,
-                         "note": c.note, "on": c.code in chosen} for c in self.option_choices(line_id)],
+                         "condition": c.condition, "on": c.code in chosen} for c in self.option_choices(line_id)],
         }
 
     def match_rows(self, line_id: str) -> list[dict[str, Any]]:
@@ -635,8 +635,7 @@ class SizingSession:
             return {}
         q = self._quote(f, self._line(line_id).quantity)
         return {"name": f.name, "problems": list(f.problems), "missing": list(f.cost.missing),
-                "lines": [{"item": p.item, "price": p.price_krw, "source": p.source or "", "note": p.note or ""}
-                          for p in f.cost.lines],
+                "lines": [{"item": p.item, "price": p.price_krw, "note": p.note or ""} for p in f.cost.lines],
                 "total": f.cost.total, "multiplier": q.multiplier, "multiplier_from": q.multiplier_from,
                 "proposal": q.unit_price, "quantity": q.quantity, "amount": q.amount}
 

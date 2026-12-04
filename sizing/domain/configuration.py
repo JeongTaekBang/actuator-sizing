@@ -28,7 +28,6 @@ class Option:
     group: str | None
     name: str | None
     description: str | None
-    source: str | None
     available_for: Any = None  # 계열 · 크기 목록 (빈 칸 = 미확인)
     not_for: Any = None        # 쓸 수 없는 크기 (N/A = 없다)
     condition: str | None = None
@@ -51,7 +50,6 @@ class OptionRule:
     when: str
     option: str
     reason: str | None
-    source: str | None
 
 
 @dataclass(frozen=True)
@@ -62,7 +60,6 @@ class Exclusion:
     option: str
     excludes: str
     reason: str | None
-    source: str | None
 
 
 def _option_voltage(req: Requirement, e: Evaluation | None) -> bool:
@@ -87,13 +84,13 @@ class OptionCatalog:
     """구성 원본의 객체 — 옵션 · 옵션 규칙 · 배제."""
 
     def __init__(self, configuration: Tables) -> None:
-        self.options = {r["option"]: Option(r["option"], r.get("group"), r.get("name"), r.get("description"), r.get("source"),
+        self.options = {r["option"]: Option(r["option"], r.get("group"), r.get("name"), r.get("description"),
                                             listed(r.get("available_for")), listed(r.get("not_for")), r.get("condition"),
                                             r.get("item_name_token"), r.get("modulating_rating"))
                         for r in _rows(configuration, "Options")}
-        self.rules = [OptionRule(r["rule"], r.get("when"), r.get("option"), r.get("reason"), r.get("source"))
+        self.rules = [OptionRule(r["rule"], r.get("when"), r.get("option"), r.get("reason"))
                       for r in _rows(configuration, "OptionRules")]
-        self.exclusions = [Exclusion(r["rule"], r.get("option"), r.get("excludes"), r.get("reason"), r.get("source"))
+        self.exclusions = [Exclusion(r["rule"], r.get("option"), r.get("excludes"), r.get("reason"))
                            for r in _rows(configuration, "Exclusions")]
 
     def availability(self, code: str, model: ActuatorModel) -> str | None:
@@ -101,7 +98,8 @@ class OptionCatalog:
         o = self.options.get(code)
         return None if o is None else o.availability(model)
 
-    def note(self, code: str, model: ActuatorModel) -> str | None:
+    def condition(self, code: str, model: ActuatorModel) -> str | None:
+        """그 옵션을 쓸 때의 조건(원본 Options.condition, 예: S2-15분 정격) — 그 모델에 쓸 수 있는지 아는 옵션만."""
         o = self.options.get(code)
         return o.condition if o is not None and o.availability(model) is not None else None
 
@@ -118,7 +116,7 @@ class OptionChoice:
     available: object  # 'Y' · 'N' · None
     blocked_by: str | None
     default: bool
-    note: str | None
+    condition: str | None
 
 
 @dataclass
@@ -158,7 +156,7 @@ class Configurator:
         current = defaults if chosen is None else chosen
         blocked = self.blocked(current)
         return [OptionChoice(o.code, o.name or o.code, o.group, self.catalog.availability(o.code, model),
-                             blocked.get(o.code), o.code in defaults, self.catalog.note(o.code, model))
+                             blocked.get(o.code), o.code in defaults, self.catalog.condition(o.code, model))
                 for o in self.catalog.options.values()]
 
     def final(self, evaluation: Evaluation, req: Requirement, options: set[str], handwheel: str | None = None) -> FinalModel:
@@ -170,7 +168,7 @@ class Configurator:
             if avail == "N":
                 problems.append(f"{code}: {size}에서 쓸 수 없다")
             elif avail is None:
-                problems.append(f"{code}: {size} 가능 여부 미확인 ({model.who})")
+                problems.append(f"{code}: {size} 가능 여부 미확인")
         for code, why in self.blocked(options).items():
             if code in options:
                 problems.append(f"{code}: 함께 쓸 수 없다 — {why}")
@@ -183,11 +181,10 @@ class Configurator:
                 mod_need = req.required_seating_torque_nm
             pct = model.modulating_torque_pct
             if mod_rated is None:
-                problems.append(f"{', '.join(modulating)}: {model.range_name} 모듈레이팅 정격 비율 미확인 ({model.who})")
+                problems.append(f"{', '.join(modulating)}: {model.range_name} 모듈레이팅 정격 비율 미확인")
             elif mod_need is not None and mod_rated < mod_need:
                 problems.append(f"{', '.join(modulating)}: 모듈레이팅 정격(최대 토크의 {fmt(pct)}%)으로 선정한다 — "
-                                f"{mod_rated:.0f} < {mod_need:.0f} N·m. 줄의 Duty를 Modulating으로 바꿔 다시 Match한다 "
-                                f"({model.spec.source('modulating_torque_pct')})")
+                                f"{mod_rated:.0f} < {mod_need:.0f} N·m. 줄의 Duty를 Modulating으로 바꿔 다시 Match한다")
         tokens = [self.catalog.options[c].item_name_token for c in sorted(options)
                   if c in self.catalog.options and self.catalog.options[c].item_name_token]
         default_control = model.actuator_range.default_control if model.actuator_range else None

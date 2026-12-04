@@ -208,9 +208,9 @@
     "L6": 5317640,
     "L7": 8492500,
     "L8": 8992500,
-    "M19": "PCU: 모듈레이팅 정격(최대 토크의 50%)으로 선정한다 — 308 < 600 N·m. 줄의 Duty를 Modulating으로 바꿔 다시 Match한다 (계열 MA — MA 카탈로그 2025 p.4 (전원 · 듀티 · 외함 · 온도 · 모듈레이팅 50 % 각주); GECK 카탈로그 Ver.A p.6 (방폭) · p.7 (표준 핸들); ON-OFF 표기는 NOAH 품명 관례; 기본 선택은 사용자 확인 2026-12-02)",
+    "M19": "PCU: 모듈레이팅 정격(최대 토크의 50%)으로 선정한다 — 308 < 600 N·m. 줄의 Duty를 Modulating으로 바꿔 다시 Match한다",
     "M3": "Problems",
-    "M4": "PCU: 모듈레이팅 정격(최대 토크의 50%)으로 선정한다 — 270 < 501 N·m. 줄의 Duty를 Modulating으로 바꿔 다시 Match한다 (계열 MA — MA 카탈로그 2025 p.4 (전원 · 듀티 · 외함 · 온도 · 모듈레이팅 50 % 각주); GECK 카탈로그 Ver.A p.6 (방폭) · p.7 (표준 핸들); ON-OFF 표기는 NOAH 품명 관례; 기본 선택은 사용자 확인 2026-12-02)"
+    "M4": "PCU: 모듈레이팅 정격(최대 토크의 50%)으로 선정한다 — 270 < 501 N·m. 줄의 Duty를 Modulating으로 바꿔 다시 Match한다"
    },
    "Table": {
     "A10": "4",
@@ -869,7 +869,7 @@
      "PCU"
     ],
     "problems": [
-     "PCU: 모듈레이팅 정격(최대 토크의 50%)으로 선정한다 — 270 < 501 N·m. 줄의 Duty를 Modulating으로 바꿔 다시 Match한다 (계열 MA — MA 카탈로그 2025 p.4 (전원 · 듀티 · 외함 · 온도 · 모듈레이팅 50 % 각주); GECK 카탈로그 Ver.A p.6 (방폭) · p.7 (표준 핸들); ON-OFF 표기는 NOAH 품명 관례; 기본 선택은 사용자 확인 2026-12-02)"
+     "PCU: 모듈레이팅 정격(최대 토크의 50%)으로 선정한다 — 270 < 501 N·m. 줄의 Duty를 Modulating으로 바꿔 다시 Match한다"
     ],
     "proposal": 3246250,
     "quantity": 1.0,
@@ -1100,7 +1100,7 @@
    "L6": 5317640,
    "L7": 7867500,
    "L8": 8992500,
-   "M19": "PCU: 모듈레이팅 정격(최대 토크의 50%)으로 선정한다 — 308 < 600 N·m. 줄의 Duty를 Modulating으로 바꿔 다시 Match한다 (계열 MA — MA 카탈로그 2025 p.4 (전원 · 듀티 · 외함 · 온도 · 모듈레이팅 50 % 각주); GECK 카탈로그 Ver.A p.6 (방폭) · p.7 (표준 핸들); ON-OFF 표기는 NOAH 품명 관례; 기본 선택은 사용자 확인 2026-12-02)",
+   "M19": "PCU: 모듈레이팅 정격(최대 토크의 50%)으로 선정한다 — 308 < 600 N·m. 줄의 Duty를 Modulating으로 바꿔 다시 Match한다",
    "M3": "Problems"
   },
   "Table": {
@@ -1765,7 +1765,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA02 F14 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA02 F14 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -1850,7 +1850,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -1930,7 +1930,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -2015,7 +2015,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -2100,7 +2100,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -2185,7 +2185,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -2270,7 +2270,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -2352,14 +2352,14 @@
     }
    ],
    "matches_count": 7,
-   "matches_sha256": "c83a011cf501a863c32334ac9b071665be7e77dd55d7a20e5c681a061c4ee9d3",
+   "matches_sha256": "f88090b79b64a4062c69f4646a38c5e71710ae75be2ef507d6c271d8ae74e70b",
    "rejected": [
     {
      "checks": [
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -2397,7 +2397,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -2435,7 +2435,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -2473,7 +2473,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -2511,7 +2511,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -2549,7 +2549,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -2587,7 +2587,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -2625,7 +2625,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -2660,7 +2660,7 @@
     }
    ],
    "rejected_count": 26,
-   "rejected_sha256": "3bdba0069808dd4abf2ee2544b188ede3e25889b2b4319c250f3c60d678da155",
+   "rejected_sha256": "fae49e50de48d1bc0a9f5dbb1a1d7dd8fb713bdb430b9cdfad57b0edc5778954",
    "screened": {
     "작동시간 구간 밖": 120,
     "토크 부족": 45
@@ -2721,7 +2721,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -2832,7 +2832,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -2943,7 +2943,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -3054,7 +3054,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -3165,7 +3165,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -3276,7 +3276,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -3359,14 +3359,14 @@
     }
    ],
    "matches_count": 6,
-   "matches_sha256": "a0905bb7acef37e8be66750b65f10d34c6b20e6e7abbc4ba81a5d2c2059fcfa6",
+   "matches_sha256": "ef0c9b8d10d3d2ff241a757ebb6c37157e96a6accb90482218ad9f9dfb27e9f1",
    "rejected": [
     {
      "checks": [
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -3409,7 +3409,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -3452,7 +3452,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -3495,7 +3495,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -3538,7 +3538,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -3581,7 +3581,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -3624,7 +3624,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -3667,7 +3667,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -3707,7 +3707,7 @@
     }
    ],
    "rejected_count": 33,
-   "rejected_sha256": "9302cfdc5eadab354c66e0f07cf7542107531734af79ea79ca3aaa82615e9a58",
+   "rejected_sha256": "6b64b1ce8d800dcf72124bb819af0eb700fe6c0cf744ed45ada523263cd73eef",
    "screened": {
     "작동시간 구간 밖": 102,
     "토크 부족": 57
@@ -3743,7 +3743,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -3828,7 +3828,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -3918,7 +3918,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -4008,7 +4008,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -4098,7 +4098,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -4208,7 +4208,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -4319,7 +4319,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -4430,7 +4430,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -4513,14 +4513,14 @@
     }
    ],
    "matches_count": 11,
-   "matches_sha256": "5277f7d04886207d1a8c262f751d60d9e3decbd07c0a74b1bf328e5d90b336ee",
+   "matches_sha256": "ec0cd60a0203ce53363f28b4c68c3237ab306755d8b1af7e8c990a54b781c140",
    "rejected": [
     {
      "checks": [
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -4563,7 +4563,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -4606,7 +4606,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -4649,7 +4649,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -4692,7 +4692,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -4735,7 +4735,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -4778,7 +4778,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -4821,7 +4821,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -4861,7 +4861,7 @@
     }
    ],
    "rejected_count": 28,
-   "rejected_sha256": "f3ccdc80e2610e8e2ff2c1f339fc465919e107a634ffdfa42c64cabac688cca4",
+   "rejected_sha256": "629547810b0b75791808e62adbe4b4b884eaa09edd304ed8ed8eaf63a16cd456",
    "screened": {
     "작동시간 구간 밖": 102,
     "토크 부족": 57
@@ -4908,7 +4908,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -4988,7 +4988,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -5073,7 +5073,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -5158,7 +5158,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -5243,7 +5243,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -5348,7 +5348,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -5454,7 +5454,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -5560,7 +5560,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -5638,14 +5638,14 @@
     }
    ],
    "matches_count": 11,
-   "matches_sha256": "7395375e209b47816920e69240d779e64229fb59c3865b99ae349c23d357e7b7",
+   "matches_sha256": "b5112d0e5e73beb53187faf83835099445248549cd150a2682550fdc1c510497",
    "rejected": [
     {
      "checks": [
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -5683,7 +5683,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -5721,7 +5721,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -5759,7 +5759,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -5797,7 +5797,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -5835,7 +5835,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -5873,7 +5873,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -5911,7 +5911,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -5946,7 +5946,7 @@
     }
    ],
    "rejected_count": 28,
-   "rejected_sha256": "67416bcb21cbdb7881b57d90624f9704f2f681324d4043980814312b66338b7a",
+   "rejected_sha256": "b9e8ea32b29bad7b46b6e0188bda5d5a6f75854c7396d833b93a77ec78b3a434",
    "screened": {
     "작동시간 구간 밖": 102,
     "토크 부족": 57
@@ -6002,7 +6002,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -6083,7 +6083,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -6164,7 +6164,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -6240,7 +6240,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-00M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-00M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -6316,7 +6316,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-00M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-00M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -6392,7 +6392,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-00M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-00M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -6473,7 +6473,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -6554,7 +6554,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -6617,7 +6617,7 @@
     }
    ],
    "matches_count": 12,
-   "matches_sha256": "d59c1c119675e818bf308360d9ae91a9d4caf9d2262761b72a0cc1447cb1457c",
+   "matches_sha256": "a4bf20bd0e3bbf751004d026b6513eec8e388183515f7c331193d1ac5e9a333a",
    "rejected": [
     {
      "checks": [
@@ -6639,7 +6639,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-BFM 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-BFM 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -6677,7 +6677,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-BFM 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-BFM 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -6715,7 +6715,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-BFM 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-BFM 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -6753,7 +6753,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-BFM 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-BFM 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -6773,7 +6773,7 @@
     }
    ],
    "rejected_count": 4,
-   "rejected_sha256": "064edda1a7feb596bcf638a6391b1688d1d5ad9bda2a44a2508491c3e369e110",
+   "rejected_sha256": "37facab428ba0539dccc34174d77523e3bcf30866ce08989b620da3f6770fb48",
    "screened": {
     "작동시간 구간 밖": 83
    },
@@ -6792,7 +6792,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -6830,7 +6830,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -6868,7 +6868,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -6906,7 +6906,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -6944,7 +6944,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -6982,7 +6982,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7020,7 +7020,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7058,7 +7058,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7093,7 +7093,7 @@
     }
    ],
    "rejected_count": 33,
-   "rejected_sha256": "2e8de1ce57cff1d54651b9eac041895869a8bbbae592354732344fb06d328985",
+   "rejected_sha256": "3e009ad236bd0e0eb97d684e5ad6efe8e1bcb5deb8d8a696d915b5ff07eb6e75",
    "screened": {
     "토크 부족": 165
    },
@@ -7128,7 +7128,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7208,7 +7208,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7288,7 +7288,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7373,7 +7373,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7458,7 +7458,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7543,7 +7543,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7628,7 +7628,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7713,7 +7713,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7795,14 +7795,14 @@
     }
    ],
    "matches_count": 116,
-   "matches_sha256": "a07ab050db64178c32a1d414eb0ef78268e6f5962618cc279c627215f1df724e",
+   "matches_sha256": "c956d115ee6cdac1fd80bd69cfa427612e8a917499b350980c7b8b6e24a495bf",
    "rejected": [
     {
      "checks": [
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7840,7 +7840,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7878,7 +7878,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7916,7 +7916,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7954,7 +7954,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -7992,7 +7992,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -8030,7 +8030,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -8068,7 +8068,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -8103,7 +8103,7 @@
     }
    ],
    "rejected_count": 25,
-   "rejected_sha256": "1f7ac239a6a965f40720338067954c139d3e55ef8a48289a865eb234d03d592b",
+   "rejected_sha256": "e511f6545b14147d779b57b6b36274f799a2c77b2694e283ae26db6fc3e771c2",
    "screened": {
     "토크 부족": 57
    },
@@ -8137,7 +8137,7 @@
      "PCU"
     ],
     "problems": [
-     "PCU: 모듈레이팅 정격(최대 토크의 50%)으로 선정한다 — 308 < 600 N·m. 줄의 Duty를 Modulating으로 바꿔 다시 Match한다 (계열 MA — MA 카탈로그 2025 p.4 (전원 · 듀티 · 외함 · 온도 · 모듈레이팅 50 % 각주); GECK 카탈로그 Ver.A p.6 (방폭) · p.7 (표준 핸들); ON-OFF 표기는 NOAH 품명 관례; 기본 선택은 사용자 확인 2026-12-02)"
+     "PCU: 모듈레이팅 정격(최대 토크의 50%)으로 선정한다 — 308 < 600 N·m. 줄의 Duty를 Modulating으로 바꿔 다시 Match한다"
     ],
     "proposal": 4183750,
     "quantity": 2.0,
@@ -8149,7 +8149,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -8229,7 +8229,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -8314,7 +8314,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -8399,7 +8399,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -8484,7 +8484,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -8589,7 +8589,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -8695,7 +8695,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -8801,7 +8801,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -8879,14 +8879,14 @@
     }
    ],
    "matches_count": 11,
-   "matches_sha256": "59d31f74f21824858599ca88ae0261c8fb3799dcdf1136566232062eebbb50b0",
+   "matches_sha256": "3118fe191ac6d94d54b8b56f8ce40b3e41541db97589a9b5eb824a6584e5426d",
    "rejected": [
     {
      "checks": [
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -8924,7 +8924,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -8962,7 +8962,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9000,7 +9000,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9038,7 +9038,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9076,7 +9076,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9114,7 +9114,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9152,7 +9152,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9187,7 +9187,7 @@
     }
    ],
    "rejected_count": 28,
-   "rejected_sha256": "9d56705f3bc9090bb0e4ccec80f5cfdadf09c7f39fb7d8e1aa1013d9fb15da16",
+   "rejected_sha256": "344d72df62406841af2d7aad7fa53161e3467f10c16f065bd85677b3754c096f",
    "screened": {
     "작동시간 구간 밖": 102,
     "토크 부족": 57
@@ -9468,7 +9468,7 @@
     }
    ],
    "rejected_count": 39,
-   "rejected_sha256": "1cf1c47768491d4ab30a8846c2de8533718f421016d6853f9c832cfaba76e518",
+   "rejected_sha256": "b4f59afac5ec405e9e0217e09c0e4b3502666fe7254d299e7718533751a0ed7f",
    "screened": {
     "작동시간 구간 밖": 102,
     "토크 부족": 57
@@ -9488,7 +9488,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9526,7 +9526,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9564,7 +9564,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9602,7 +9602,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9640,7 +9640,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9678,7 +9678,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9716,7 +9716,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9754,7 +9754,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9789,7 +9789,7 @@
     }
    ],
    "rejected_count": 39,
-   "rejected_sha256": "e8b6e1f13bb78279482ad1934f0ff0f026dfc6acb1cc73a38ba5f0a83313e94d",
+   "rejected_sha256": "f9f3af6306249047e49a30446b5e86a571b505302d31c46bf00e769c234f923f",
    "screened": {
     "작동시간 구간 밖": 102,
     "토크 부족": 57
@@ -9827,7 +9827,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9901,7 +9901,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -9975,7 +9975,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -10054,7 +10054,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -10133,7 +10133,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -10212,7 +10212,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -10291,7 +10291,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -10370,7 +10370,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -10446,14 +10446,14 @@
     }
    ],
    "matches_count": 116,
-   "matches_sha256": "f1fae8f8ee7976edb7250367dc658153937ea9d7726c6f889883ec396eff4e6c",
+   "matches_sha256": "7c8323096ed40896df831cee1086ce0f39d2f85522ed8bfd87926d742b93893f",
    "rejected": [
     {
      "checks": [
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -10491,7 +10491,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -10529,7 +10529,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -10567,7 +10567,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -10605,7 +10605,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -10643,7 +10643,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -10681,7 +10681,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -10719,7 +10719,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -10754,7 +10754,7 @@
     }
    ],
    "rejected_count": 25,
-   "rejected_sha256": "88cf62e0bea35a8ada1cbef39d99b3b11b227d0eaa1f13632f6f862e963399c9",
+   "rejected_sha256": "42b030fb5e20c1fa0d13512d2ff2d77c40556562e7363e1d1cba6f2ef10ad1dc",
    "screened": {
     "토크 부족": 57
    },
@@ -10809,7 +10809,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Power supply",
@@ -10885,7 +10885,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Power supply",
@@ -10961,7 +10961,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Power supply",
@@ -11032,7 +11032,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-0M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Power supply",
@@ -11103,7 +11103,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-00M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-00M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Power supply",
@@ -11174,7 +11174,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-00M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-00M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Power supply",
@@ -11245,7 +11245,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-00M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-00M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Power supply",
@@ -11316,7 +11316,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA01 + SBWG-00M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA01 + SBWG-00M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Power supply",
@@ -11374,7 +11374,7 @@
     }
    ],
    "matches_count": 39,
-   "matches_sha256": "f2528d5d63a23b6d7af3aa3e2cbe1ee79ce8105131103eeb15b94a6b223f6c2f",
+   "matches_sha256": "90a4c75a4cf082b3d06b0ac9a6be7cabe7179f45031db97fcad79e80d5855856",
    "rejected": [],
    "rejected_count": 0,
    "rejected_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -11413,7 +11413,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -11493,7 +11493,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -11578,7 +11578,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -11663,7 +11663,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -11748,7 +11748,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -11830,14 +11830,14 @@
     }
    ],
    "matches_count": 5,
-   "matches_sha256": "c8b06f2aa62174a32714263a87b17cabfe5d6110d0f22c9ef32bd9a7b4677ad7",
+   "matches_sha256": "b7be9299df0f276926165bcea0e4e5d90b07172ca8e50e4acb294eca378af5d7",
    "rejected": [
     {
      "checks": [
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -11875,7 +11875,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -11913,7 +11913,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -11951,7 +11951,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -11989,7 +11989,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -12027,7 +12027,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -12065,7 +12065,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -12103,7 +12103,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -12138,7 +12138,7 @@
     }
    ],
    "rejected_count": 28,
-   "rejected_sha256": "9d56705f3bc9090bb0e4ccec80f5cfdadf09c7f39fb7d8e1aa1013d9fb15da16",
+   "rejected_sha256": "344d72df62406841af2d7aad7fa53161e3467f10c16f065bd85677b3754c096f",
    "screened": {},
    "status": "⚠ Check"
   },
@@ -12196,7 +12196,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -12302,7 +12302,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -12403,7 +12403,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V2M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V2M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -12504,7 +12504,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V2M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V2M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -12600,7 +12600,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V3M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V3M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -12706,7 +12706,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -12812,7 +12812,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -12918,7 +12918,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V2M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V2M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -12996,7 +12996,7 @@
     }
    ],
    "matches_count": 21,
-   "matches_sha256": "9666fa7ad4ecb4a803b23b12624a560c566540e8f11d1a8627b925749b4accbc",
+   "matches_sha256": "938b2a485ac6288c2ea1fafb8f08902aeeeda6d72550f04749099522471fca58",
    "rejected": [],
    "rejected_count": 0,
    "rejected_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -13054,7 +13054,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V2HM 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V2HM 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -13150,7 +13150,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V2HM 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V2HM 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -13251,7 +13251,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V4M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V4M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -13352,7 +13352,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V2HM 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V2HM 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -13453,7 +13453,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V2HM 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V2HM 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -13549,7 +13549,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V2HM 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V2HM 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -13650,7 +13650,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V4M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V4M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -13728,7 +13728,7 @@
     }
    ],
    "matches_count": 7,
-   "matches_sha256": "48a2d0e8c643e2cf899fd58966f3ee5f6865fc237d21596ebd47cd3fd22994ab",
+   "matches_sha256": "3d426a5c91623bbb1a8803ab7d4c14613b057fa6bbae5833af4bd9e0d0db844d",
    "rejected": [],
    "rejected_count": 0,
    "rejected_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -13768,7 +13768,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -13848,7 +13848,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -13933,7 +13933,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -14018,7 +14018,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -14103,7 +14103,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -14208,7 +14208,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -14314,7 +14314,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -14420,7 +14420,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -14498,14 +14498,14 @@
     }
    ],
    "matches_count": 11,
-   "matches_sha256": "59d31f74f21824858599ca88ae0261c8fb3799dcdf1136566232062eebbb50b0",
+   "matches_sha256": "3118fe191ac6d94d54b8b56f8ce40b3e41541db97589a9b5eb824a6584e5426d",
    "rejected": [
     {
      "checks": [
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -14543,7 +14543,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -14581,7 +14581,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -14619,7 +14619,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -14657,7 +14657,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -14695,7 +14695,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -14733,7 +14733,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -14771,7 +14771,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -14806,7 +14806,7 @@
     }
    ],
    "rejected_count": 28,
-   "rejected_sha256": "9d56705f3bc9090bb0e4ccec80f5cfdadf09c7f39fb7d8e1aa1013d9fb15da16",
+   "rejected_sha256": "344d72df62406841af2d7aad7fa53161e3467f10c16f065bd85677b3754c096f",
    "screened": {
     "작동시간 구간 밖": 102,
     "토크 부족": 57
@@ -14851,7 +14851,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -14952,7 +14952,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -15053,7 +15053,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -15154,7 +15154,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -15285,7 +15285,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -15407,7 +15407,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -15529,7 +15529,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -15651,7 +15651,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -15735,14 +15735,14 @@
     }
    ],
    "matches_count": 10,
-   "matches_sha256": "cca80184f4c831af53985c0ae96df6863976ee0e8178bd9798fce39983fef4ef",
+   "matches_sha256": "0053bdac6c233514f073c70da3b5e02234b8787b69da2196afa53aa91c7582a7",
    "rejected": [
     {
      "checks": [
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -15790,7 +15790,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -15838,7 +15838,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -15886,7 +15886,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -15934,7 +15934,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -15982,7 +15982,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -16030,7 +16030,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -16078,7 +16078,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -16123,7 +16123,7 @@
     }
    ],
    "rejected_count": 29,
-   "rejected_sha256": "3a365f321bcaabed12cc4377e5b81b6de2defde1b4c7f852e2df0ea96a87d3b9",
+   "rejected_sha256": "b48c97ce85c32ff6f23f739cdba9850b495a27ce31acf56e3551dade280dcc20",
    "screened": {
     "작동시간 구간 밖": 114,
     "토크 부족": 45
@@ -16170,7 +16170,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -16255,7 +16255,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -16345,7 +16345,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -16435,7 +16435,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -16525,7 +16525,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -16635,7 +16635,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -16655,7 +16655,7 @@
       [
        "Enclosure",
        "CHECK",
-       "방폭 미확인 (SB-V1M) — 삼보산업"
+       "방폭 미확인 (SB-V1M)"
       ]
      ],
      "label": "MA02 1.5kW 72.5rpm / SB-V1M",
@@ -16751,7 +16751,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -16771,7 +16771,7 @@
       [
        "Enclosure",
        "CHECK",
-       "방폭 미확인 (SB-V1M) — 삼보산업"
+       "방폭 미확인 (SB-V1M)"
       ]
      ],
      "label": "MA02 2.2kW 72.5rpm / SB-V1M",
@@ -16867,7 +16867,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -16887,7 +16887,7 @@
       [
        "Enclosure",
        "CHECK",
-       "방폭 미확인 (SB-V1M) — 삼보산업"
+       "방폭 미확인 (SB-V1M)"
       ]
      ],
      "label": "MA03 2.2kW 72.5rpm / SB-V1M",
@@ -16955,14 +16955,14 @@
     }
    ],
    "matches_count": 11,
-   "matches_sha256": "fe43f136534916432d01caee175d8007ad0b0c699a66e8bbf7165df95fc5d8ce",
+   "matches_sha256": "a1859924ac572024b5c9dc5d53162fdb1a47f657265c20f98a60074faaca5a3d",
    "rejected": [
     {
      "checks": [
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -17005,7 +17005,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -17048,7 +17048,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -17091,7 +17091,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -17134,7 +17134,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -17177,7 +17177,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -17220,7 +17220,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -17263,7 +17263,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -17303,7 +17303,7 @@
     }
    ],
    "rejected_count": 28,
-   "rejected_sha256": "7f666cbc5a70e869b72a76ba8c888090f8b26c356217ac9ca45cafe83bbb8e35",
+   "rejected_sha256": "165cf5185a8a0e6fbbe4a5307e8fc384f46f14b7e725ac007f63a41898183a7d",
    "screened": {
     "작동시간 구간 밖": 102,
     "토크 부족": 57
@@ -17375,7 +17375,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -17395,7 +17395,7 @@
       [
        "Enclosure",
        "CHECK",
-       "방폭 미확인 (SB-V1M) — 삼보산업"
+       "방폭 미확인 (SB-V1M)"
       ]
      ],
      "label": "MA02 1.5kW 72.5rpm / SB-V1M",
@@ -17491,7 +17491,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -17511,7 +17511,7 @@
       [
        "Enclosure",
        "CHECK",
-       "방폭 미확인 (SB-V1M) — 삼보산업"
+       "방폭 미확인 (SB-V1M)"
       ]
      ],
      "label": "MA02 2.2kW 72.5rpm / SB-V1M",
@@ -17607,7 +17607,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -17627,7 +17627,7 @@
       [
        "Enclosure",
        "CHECK",
-       "방폭 미확인 (SB-V1M) — 삼보산업"
+       "방폭 미확인 (SB-V1M)"
       ]
      ],
      "label": "MA03 2.2kW 72.5rpm / SB-V1M",
@@ -17723,7 +17723,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -17743,7 +17743,7 @@
       [
        "Enclosure",
        "CHECK",
-       "방폭 미확인 (SB-V1M) — 삼보산업"
+       "방폭 미확인 (SB-V1M)"
       ]
      ],
      "label": "MA03 3.7kW 72.5rpm / SB-V1M",
@@ -17839,7 +17839,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -17859,7 +17859,7 @@
       [
        "Enclosure",
        "CHECK",
-       "방폭 미확인 (SB-V1M) — 삼보산업"
+       "방폭 미확인 (SB-V1M)"
       ]
      ],
      "label": "MA03 5.5kW 72.5rpm / SB-V1M",
@@ -17955,7 +17955,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -17975,7 +17975,7 @@
       [
        "Enclosure",
        "CHECK",
-       "방폭 미확인 (SB-V1M) — 삼보산업"
+       "방폭 미확인 (SB-V1M)"
       ]
      ],
      "label": "MA03 7.5kW 72.5rpm / SB-V1M",
@@ -18043,7 +18043,7 @@
     }
    ],
    "matches_count": 6,
-   "matches_sha256": "b10494dabbd283b766f050b9dd4da232448027d66e01b3e28497bc1124880e05",
+   "matches_sha256": "bbb92c34d1720f6b915bfbef72a23e131b779efe1fbcd18dd0e3aefeba29cb0d",
    "rejected": [],
    "rejected_count": 0,
    "rejected_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -18082,7 +18082,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -18112,7 +18112,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA03 2.2kW 43rpm",
@@ -18167,7 +18167,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -18202,7 +18202,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA03 3.7kW 43rpm",
@@ -18257,7 +18257,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -18292,7 +18292,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA03 3.7kW 56rpm",
@@ -18347,7 +18347,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -18382,7 +18382,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA03 5.5kW 43rpm",
@@ -18437,7 +18437,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -18472,7 +18472,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA03 5.5kW 56rpm",
@@ -18547,7 +18547,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -18562,7 +18562,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA02 1.5kW 72.5rpm / SB-V1M",
@@ -18658,7 +18658,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -18673,7 +18673,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA02 2.2kW 72.5rpm / SB-V1M",
@@ -18769,7 +18769,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -18784,7 +18784,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA03 2.2kW 72.5rpm / SB-V1M",
@@ -18852,14 +18852,14 @@
     }
    ],
    "matches_count": 11,
-   "matches_sha256": "d4c34c15fa8d630f14b3cf6b19f2df130bec48b64037a51d3908cc123dde10be",
+   "matches_sha256": "7eb5aac292496e3ab68198d5ab9c4c27be110aa4bbf6eca64f73e97a9ce87289",
    "rejected": [
     {
      "checks": [
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -18889,7 +18889,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA01 0.2kW 19rpm",
@@ -18902,7 +18902,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -18932,7 +18932,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA01 0.2kW 24.5rpm",
@@ -18945,7 +18945,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -18975,7 +18975,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA01 0.2kW 34rpm",
@@ -18988,7 +18988,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -19018,7 +19018,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA01 0.2kW 43rpm",
@@ -19031,7 +19031,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -19061,7 +19061,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA01 0.2kW 56rpm",
@@ -19074,7 +19074,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -19104,7 +19104,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA01 0.4kW 19rpm",
@@ -19117,7 +19117,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -19147,7 +19147,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA01 0.4kW 24.5rpm",
@@ -19160,7 +19160,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -19190,7 +19190,7 @@
       [
        "Starts",
        "CHECK",
-       "요구 60회/h — Noah MA 최대 starts/h 미확인 (NOAH)"
+       "요구 60회/h — Noah MA 최대 starts/h 미확인"
       ]
      ],
      "label": "MA01 0.4kW 34rpm",
@@ -19200,7 +19200,7 @@
     }
    ],
    "rejected_count": 28,
-   "rejected_sha256": "3258c73dd0e9689480acd07d6349b1dcc336f14f0efe3b1b401c8f945b8ef0a4",
+   "rejected_sha256": "418b317f82a6c981c8756f47bf139b495f2c686b8010febd47132a0aace26ea4",
    "screened": {
     "작동시간 구간 밖": 102,
     "토크 부족": 57
@@ -19236,7 +19236,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -19331,7 +19331,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -19431,7 +19431,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -19531,7 +19531,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -19631,7 +19631,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA03 F16 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -19751,7 +19751,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -19872,7 +19872,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA02 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -19993,7 +19993,7 @@
       [
        "Adaption",
        "CHECK",
-       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인 (삼보산업)"
+       "MA03 + SB-V1M 입력 플랜지·축이 맞는지 미확인"
       ],
       [
        "Coupling dimension",
@@ -20086,14 +20086,14 @@
     }
    ],
    "matches_count": 11,
-   "matches_sha256": "a3981629bc3154422e70b7ec4433eab3c2831e0a903d98c2852bb21158ba76e7",
+   "matches_sha256": "7ac2b6cc619c8b2b0e589e6576941da340e1f3565a8024d9b6b4f01e73dc8e35",
    "rejected": [
     {
      "checks": [
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -20141,7 +20141,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -20189,7 +20189,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -20237,7 +20237,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -20285,7 +20285,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -20333,7 +20333,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -20381,7 +20381,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -20429,7 +20429,7 @@
       [
        "Low torque",
        "CHECK",
-       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다 (NOAH)"
+       "MA01 F10 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다"
       ],
       [
        "Low torque",
@@ -20474,7 +20474,7 @@
     }
    ],
    "rejected_count": 28,
-   "rejected_sha256": "9d38c8b88cbe01ad6e6d0aeea133490de72960947df9adcc7089de067bae70ee",
+   "rejected_sha256": "e77ac29d81bc0d9cac66bc15a742ffb8374773b06a3537b088a3bd9e06c20fac",
    "screened": {
     "작동시간 구간 밖": 102,
     "토크 부족": 57

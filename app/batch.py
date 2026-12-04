@@ -351,7 +351,7 @@ def page(session: SizingSession) -> None:
                                   on_change=lambda e, code=c["code"]: toggle_option(code, e.value)).props("dense")
                 if c["available"] == "N" or (c["blocked_by"] and not c["on"]):
                     box.disable()
-                hint = "; ".join(x for x in (c["note"], c["blocked_by"]) if x)
+                hint = "; ".join(x for x in (c["condition"], c["blocked_by"]) if x)
                 if hint:
                     ui.label(hint).classes("text-caption text-grey-7 q-ml-lg")
             ui.button("Apply options to all lines", icon="content_copy", on_click=options_to_all).props("flat dense no-caps")
@@ -365,8 +365,8 @@ def page(session: SizingSession) -> None:
             ui.label(it["name"]).classes("text-subtitle1 text-teal-9")
             for problem in it["problems"]:
                 ui.label(problem).classes("text-warning text-caption")
-            rows = [{"item": x["item"], "price": krw(x["price"]), "source": x["source"] or x["note"]} for x in it["lines"]]
-            table((("item", "Item"), ("price", "Cost (KRW)"), ("source", "Source")), rows)
+            rows = [{"item": x["item"], "price": krw(x["price"]), "note": x["note"]} for x in it["lines"]]
+            table((("item", "Item"), ("price", "Cost (KRW)"), ("note", "Note")), rows)
             if it["total"] is not None:
                 ui.label(f"Cost: {krw(it['total'])} KRW").classes("text-body2")
             else:
@@ -434,9 +434,9 @@ def page(session: SizingSession) -> None:
             with ui.card().classes("col q-pa-sm"):
                 ui.label("Warnings").classes("panel-title")
                 if d.get("checks"):
-                    table((("name", "Warning"), ("status", "Status"), ("message", "Reason"), ("source", "Source")), d["checks"])
+                    table((("name", "Warning"), ("status", "Status"), ("message", "Reason")), d["checks"])
             item_card(d["item"])
         with ui.expansion("Calculation", icon="functions").classes("w-full q-mt-xs"):
-            table((("label", "What"), ("expr", "Expression"), ("result", "Result"), ("source", "Source")), d.get("trace", []))
+            table((("label", "What"), ("expr", "Expression"), ("result", "Result")), d.get("trace", []))
 
     details()

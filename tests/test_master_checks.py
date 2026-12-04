@@ -159,11 +159,6 @@ def test_override_of_an_override_compares_with_the_nearest_parent() -> None:
     assert [(i.level, i.row) for i in out] == [(WARN, FIRST_DATA_ROW + 1)]
 
 
-def test_rows_with_values_need_a_source() -> None:
-    out = issues(sizing={"Actuators": [{**SIZING["Actuators"][0], "source": None}]})["sizing"]
-    assert [(i.level, i.sheet, i.column) for i in out] == [(WARN, "Actuators", "source")]
-
-
 def test_optional_volts_need_an_option_rule() -> None:
     """옵션 전압이 있는 계열이 있는데 붙일 옵션 규칙(supply=option)이 없으면 Product options 기본값에서 빠진다 — 알린다."""
     rng = {**SIZING["ActuatorRanges"][0], "volts_option": ("600",)}
