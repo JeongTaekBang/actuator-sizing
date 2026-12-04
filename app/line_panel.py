@@ -1,0 +1,299 @@
+"""고른 줄의 탭 넷 — Input(입력 폼) · Result(성능 · Warnings · Calculation) · Alternatives(Matched · Rejected) ·
+Options & price(Product options · Item & price). 격자에서 줄을 누르면 그 줄로 바뀐다.
+
+Input 폼은 격자와 같은 칸이다: 서비스가 준 묶음 · 칸(session.input_form)을 그리고, 고치면 격자와 같이 session.edit_cell을 부른다
+(검증이 한 곳). 줄 설정 칸은 Batch defaults를 물려받은 값이 흐리게, 덮어쓴 값이 굵게 보이고, 비우면 다시 물려받는다.
+폼을 고칠 때는 폼을 다시 그리지 않는다(다음 칸으로 옮긴 포커스 · 치고 있는 글자를 잃지 않게) — 고친 칸과 값이 달라진 칸만 맞추고,
+머리 줄 · 나머지 탭 · 격자를 다시 그린다. 화면은 서비스가 준 것을 그리기만 한다.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from nicegui import ui
+
+from app.parts import chip, krw, table
+from sizing.service import SizingSession
+
+TABS = ("Input", "Result", "Alternatives", "Options & price")
+INPUT, RESULT, ALTERNATIVES, OPTIONS = TABS
+AVAILABLE = {"Y": "", "N": " (not available)"}
+LOOKS = "inherited-field override-field"
+TYPED = "(e) => emit(e.target.value)"  # 칸을 떠날 때 그 칸에 적힌 글자를 그대로 보낸다 (값 갱신 이벤트의 순서에 기대지 않는다)
+
+
+def _look(f: dict[str, Any]) -> str:
+    """줄 설정 칸의 모양 — 물려받은 값은 흐리게, 덮어쓴 값은 굵게. 밸브 값 칸은 그대로."""
+    if f["kind"] != "input":
+        return ""
+    return "override-field" if f["overridden"] else "inherited-field"
+
+
+def _shown(f: dict[str, Any]) -> Any:
+    """위젯에 넣는 값 — 체크 칸은 참 · 거짓, 글자 칸은 빈 글자."""
+    if f["editor"] == "flag":
+        return bool(f["value"])
+    return f["value"] or "" if f["editor"] == "text" else f["value"]
+
+
+def _same(a: Any, b: Any) -> bool:
+    return (None if a == "" else a) == (None if b == "" else b)
+
+
+def _typed(editor: str, text: Any) -> Any:
+    """칸에 친 글자 → 넣을 값. 빈 칸은 None, 숫자 칸은 숫자(읽을 수 없으면 글자 그대로 넘겨 서비스의 검증이 알린다)."""
+    text = str(text or "").strip()
+    if not text:
+        return None
+    if editor == "number":
+        try:
+            return float(text.replace(",", ""))
+        except ValueError:
+            return text
+    return text
+
+
+def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[[], None]) -> Callable[[], None]:
+    """고른 줄(state["line"])의 탭을 그린다. 돌려주는 함수는 탭 전체를 다시 그린다(줄을 바꿨거나 격자에서 고쳤을 때).
+    rows_changed = 이 탭에서 줄을 고쳤을 때 격자 줄 · 개수 칩을 다시 그리는 함수."""
+    widgets: dict[str, Any] = {}
+    known: dict[str, dict[str, Any]] = {}   # 칸 → 마지막으로 그린 값 · 모양
+    parts: dict[str, Any] = {"syncing": False}
+
+    # ── 머리 줄 ──
+    @ui.refreshable
+    def head(d: dict[str, Any]) -> None:
+        with ui.row().classes("items-center w-full q-gutter-x-md"):
+            ui.label(f"Line {d['line_id']}").classes("text-subtitle1 text-weight-medium")
+            if d["valve_tag"]:
+                ui.label(d["valve_tag"]).classes("text-subtitle1")
+            chip(d["status"], d["tone"])
+            if d.get("matching_result"):
+                ui.label(d["matching_result"] + ("  (Alt.)" if d["alternative"] else "")).classes("text-subtitle1 text-teal-9")
+        for issue in d.get("input_issues", []):
+            ui.label(issue).classes("text-warning text-caption")
+
+    def refresh_outputs() -> None:
+        """머리 줄과 결과 탭 셋을 다시 그린다 (Input 폼은 그대로 둔다)."""
+        d = session.line_detail(state["line"])
+        head.refresh(d)
+        result.refresh(d)
+        alternatives.refresh(d)
+        options.refresh(d)
+        parts["alternatives_tab"].set_label(alternatives_label(d))
+
+    def changed() -> None:
+        rows_changed()
+        refresh_outputs()
+
+    # ── Input ──
+    def commit(name: str, value: Any) -> None:
+        if parts["syncing"] or _same(value, known[name]["value"]):
+            return
+        try:
+            session.edit_cell(state["line"], name, value)
+        except (ValueError, KeyError) as err:
+            ui.notify(str(err), type="negative", multi_line=True)
+        sync(name)
+        changed()
+
+    def sync(committed: str) -> None:
+        """고친 칸과 세션 값이 달라진 칸의 값 · 모양을 세션에 맞춘다. 다른 칸은 건드리지 않는다(치고 있는 글자를 지우지 않게)."""
+        parts["syncing"] = True
+        try:
+            for group in session.input_form(state["line"]):
+                for f in group["fields"]:
+                    name, w, before = f["field"], widgets[f["field"]], known[f["field"]]
+                    if name == committed or not _same(f["value"], before["value"]):
+                        w.set_value(_shown(f))
+                    if _look(f) != before["look"]:
+                        w.classes(remove=LOOKS, add=_look(f))
+                    known[name] = {"value": f["value"], "look": _look(f)}
+        finally:
+            parts["syncing"] = False
+
+    def field(f: dict[str, Any]) -> Any:
+        name = f["field"]
+        if f["editor"] == "choice":
+            w = ui.select(f["choices"], value=_shown(f), label=f["label"], clearable=f["kind"] == "input",
+                          on_change=lambda e: commit(name, e.value))
+        elif f["editor"] == "list":
+            w = ui.select(f["choices"], value=_shown(f), label=f["label"], multiple=True, clearable=True,
+                          on_change=lambda e: commit(name, e.value)).props("use-chips")
+        elif f["editor"] == "flag":
+            w = ui.checkbox(f["label"], value=_shown(f), on_change=lambda e: commit(name, e.value))
+        else:  # 글자 · 숫자 — 치는 동안이 아니라 칸을 떠날 때(또는 Enter) 넣는다
+            w = (ui.number if f["editor"] == "number" else ui.input)(f["label"], value=_shown(f))
+            for event in ("blur", "keydown.enter"):
+                w.on(event, lambda e: commit(name, _typed(f["editor"], e.args)), js_handler=TYPED)
+        if f["editor"] != "flag":
+            w.props("dense outlined stack-label")
+        return w.classes(f"w-44 {_look(f)}").mark(f"field {name}")
+
+    def form() -> None:
+        with ui.row().classes("w-full items-start q-gutter-md"):
+            for group in session.input_form(state["line"]):
+                with ui.card().props("flat bordered").classes("q-pa-sm"):
+                    ui.label(group["title"]).classes("panel-title q-mb-xs")
+                    with ui.grid(columns=2).classes("gap-x-3 gap-y-2 items-center"):
+                        for f in group["fields"]:
+                            widgets[f["field"]] = field(f)
+                            known[f["field"]] = {"value": f["value"], "look": _look(f)}
+
+    # ── Result ──
+    def not_ready(d: dict[str, Any]) -> bool:
+        """결과가 없으면 그 까닭을 한 줄로 보이고 True."""
+        if not d["sized"]:
+            ui.label("Not sized — [Match]를 누르면 결과가 나온다.").classes("text-grey-7")
+        elif not d.get("matching_result"):
+            ui.label("No match — Alternatives 탭의 Rejected에서 이유를 본다.").classes("text-grey-7")
+        return not d.get("matching_result")
+
+    @ui.refreshable
+    def result(d: dict[str, Any]) -> None:
+        if not_ready(d):
+            return
+        with ui.row().classes("w-full items-stretch no-wrap q-gutter-md"):
+            for panel in d["performance"]:
+                with ui.card().props("flat bordered").classes("col q-pa-sm"):
+                    ui.label(panel["title"]).classes("panel-title")
+                    with ui.grid(columns=2).classes("w-full gap-x-3 gap-y-0 text-body2"):
+                        for r in panel["rows"]:
+                            ui.label(r["label"]).classes("text-grey-7")
+                            ui.label(str(r["value"]))
+        ui.label("Warnings").classes("panel-title q-mt-md")
+        table((("name", "Warning"), ("status", "Status"), ("message", "Reason")), d.get("checks", []))
+        with ui.expansion("Calculation", icon="functions").classes("w-full q-mt-xs"):
+            table((("label", "What"), ("expr", "Expression"), ("result", "Result")), d.get("trace", []))
+
+    # ── Alternatives ──
+    def alternatives_label(d: dict[str, Any]) -> str:
+        return f"{ALTERNATIVES} ({len(d['matched'])})" if d["sized"] else ALTERNATIVES
+
+    def pick(label: str) -> None:
+        try:
+            session.select(state["line"], label)
+        except ValueError as err:
+            ui.notify(str(err), type="negative")
+            return
+        changed()
+        ui.notify(f"Line {state['line']}: {label}")
+
+    @ui.refreshable
+    def alternatives(d: dict[str, Any]) -> None:
+        if not d["sized"]:
+            not_ready(d)
+            return
+        ui.label(f"Matched — {len(d['matched'])}").classes("panel-title")
+        if d["matched"]:
+            matched = ui.aggrid({
+                "columnDefs": [{"field": k, "headerName": h, "resizable": True} for k, h in session.matched_columns()],
+                "rowData": d["matched"], "autoSizeStrategy": {"type": "fitCellContents"},
+                "rowSelection": {"mode": "singleRow", "checkboxes": False, "enableClickSelection": True},
+                "defaultColDef": {"suppressHeaderMenuButton": True}, "rowHeight": 28,
+            }, theme="balham", auto_size_columns=False).classes("w-full")\
+                .style(f"height: {min(330, 64 + 28 * len(d['matched']))}px").mark("matched-grid")
+            matched.on("cellClicked", lambda e: pick(e.args["data"]["matching_result"]))
+            matched.tooltip("Click a row to make it the Matching result of this line")
+        if d["rejected"]:
+            ui.label(f"Rejected — first {len(d['rejected'])}").classes("panel-title q-mt-md")
+            table((("matching_result", "Matching result"), ("status", "Status"), ("reasons", "Reasons")), d["rejected"])
+
+    # ── Options & price ──
+    def set_handwheel(value: str | None) -> None:
+        session.set_handwheel(state["line"], value)
+        changed()
+
+    def toggle_option(code: str, on: bool) -> None:
+        current = session.selected_options(state["line"])
+        session.set_options(state["line"], current | {code} if on else current - {code})
+        changed()
+
+    def options_to_all() -> None:
+        session.apply_options_to_all(session.selected_options(state["line"]))
+        rows_changed()
+        ui.notify("Options applied to all matched lines")
+
+    def product_options(o: dict[str, Any]) -> None:
+        with ui.card().props("flat bordered").classes("w-80 q-pa-sm"):
+            ui.label("Product options").classes("panel-title")
+            if o["handwheels"]:
+                ui.select(o["handwheels"], value=o["handwheel"], label="Actuator handwheel",
+                          on_change=lambda e: set_handwheel(e.value)).props("dense").classes("w-full")
+            else:
+                ui.input("Actuator handwheel", value="—").props("dense readonly").classes("w-full")
+            ui.input("Coupling", value=o["coupling"] or "—").props("dense readonly").classes("w-full")
+            ui.input("Power supply", value=o["power_supply"] or "—").props("dense readonly").classes("w-full")
+            ui.label("Options").classes("text-weight-medium q-mt-sm")
+            for c in o["options"]:
+                avail = AVAILABLE.get(c["available"], " (availability unknown)")
+                box = ui.checkbox(f"{c['code']} — {c['name']}{avail}", value=c["on"],
+                                  on_change=lambda e, code=c["code"]: toggle_option(code, e.value)).props("dense")
+                if c["available"] == "N" or (c["blocked_by"] and not c["on"]):
+                    box.disable()
+                hint = "; ".join(x for x in (c["condition"], c["blocked_by"]) if x)
+                if hint:
+                    ui.label(hint).classes("text-caption text-grey-7 q-ml-lg")
+            ui.button("Apply options to all lines", icon="content_copy", on_click=options_to_all).props("flat dense no-caps")
+
+    def item_card(it: dict[str, Any]) -> None:
+        with ui.card().props("flat bordered").classes("col q-pa-sm"):
+            ui.label("Item & price (internal)").classes("panel-title")
+            if not it:
+                ui.label("—")
+                return
+            ui.label(it["name"]).classes("text-subtitle1 text-teal-9")
+            for problem in it["problems"]:
+                ui.label(problem).classes("text-warning text-caption")
+            rows = [{"item": x["item"], "price": krw(x["price"]), "note": x["note"]} for x in it["lines"]]
+            table((("item", "Item"), ("price", "Cost (KRW)"), ("note", "Note")), rows)
+            if it["total"] is not None:
+                ui.label(f"Cost: {krw(it['total'])} KRW").classes("text-body2")
+            else:
+                ui.label(f"Cost: unknown — missing prices: {', '.join(it['missing'])}").classes("text-body2 text-warning")
+            if it["multiplier"] is not None:
+                ui.label(f"Multiplier: × {it['multiplier']} ({it['multiplier_from']})").classes("text-body2")
+            if it["proposal"] is not None:
+                ui.label(f"Price: {krw(it['proposal'])} KRW").classes("text-subtitle2")
+                if it.get("amount") is not None and it.get("quantity") not in (None, 1, 1.0):
+                    ui.label(f"Quantity {it['quantity']:g} × Price = {krw(it['amount'])} KRW").classes("text-body2")
+
+    @ui.refreshable
+    def options(d: dict[str, Any]) -> None:
+        if not_ready(d):
+            return
+        with ui.row().classes("w-full items-stretch no-wrap q-gutter-md"):
+            if d["options"]:
+                product_options(d["options"])
+            item_card(d["item"])
+
+    # ── 탭 ──
+    @ui.refreshable
+    def panel() -> None:
+        widgets.clear()
+        known.clear()
+        d = session.line_detail(state["line"])
+        with ui.card().classes("w-full q-pa-none q-mt-sm gap-0"):
+            with ui.column().classes("w-full q-px-md q-pt-sm gap-0"):
+                head(d)
+            with ui.tabs(value=state["tab"], on_change=lambda e: state.update(tab=e.value))\
+                    .props("dense no-caps align=left active-color=teal-9 indicator-color=teal-9").classes("w-full").mark("line-tabs") as tabs:
+                ui.tab(INPUT)
+                ui.tab(RESULT)
+                parts["alternatives_tab"] = ui.tab(ALTERNATIVES, label=alternatives_label(d))
+                ui.tab(OPTIONS)
+            ui.separator()
+            with ui.tab_panels(tabs, value=state["tab"], animated=False).classes("w-full"):
+                with ui.tab_panel(INPUT):
+                    form()
+                with ui.tab_panel(RESULT):
+                    result(d)
+                with ui.tab_panel(ALTERNATIVES):
+                    alternatives(d)
+                with ui.tab_panel(OPTIONS):
+                    options(d)
+
+    panel()
+    return panel.refresh

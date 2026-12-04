@@ -1,4 +1,5 @@
 """화면 틀 — SST처럼 앱바(가운데 "Sizing & Selection") + 경로 표시줄 + 페이지 셋(Home · Batch · Data Admin).
+Batch 화면은 줄 격자 + 고른 줄의 탭이다(app/batch.py · app/line_panel.py).
 
 세션은 앱에 하나다(`SizingSession.shared`) — 창을 새로 열어도 다시 계산하지 않는다. 화면은 sizing.service만 부르고,
 계산 · 바꾸기를 하지 않는다. 원본 상태는 앱바 오른쪽 Data 칩이 알린다(누르면 Data Admin).
@@ -17,8 +18,16 @@ CSS = """
 .app-title { font-size: 1.2rem; font-weight: 500; letter-spacing: .02em; }
 .result-cell { background-color: rgba(243, 242, 241, 0.6); }
 .override-cell { font-weight: 700; color: #0b5563; }
+.current-line .ag-cell { background-color: #e0f2f1; }
 .crumb a { text-decoration: none; }
 .panel-title { font-size: .95rem; font-weight: 600; color: #263238; }
+.band { background-color: #fff; border: 1px solid #e0e0e0; border-radius: 4px; }
+.band-blocked { border-color: #ef9a9a; background-color: #ffebee; }
+.inherited-field .q-field__native, .inherited-field .q-field__input, .inherited-field .q-chip,
+.inherited-field .q-checkbox__label { color: #9e9e9e; }
+.inherited-field .q-field__focusable-action { display: none; }
+.override-field .q-field__native, .override-field .q-field__input, .override-field .q-chip,
+.override-field .q-checkbox__label { font-weight: 700; color: #0b5563; }
 """
 
 

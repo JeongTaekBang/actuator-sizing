@@ -1,4 +1,4 @@
-"""화면 조각 — 경로 표시줄 · 값 표 · 금액. 페이지마다 같은 모양으로 그린다(SST 경로 "Home / Batch")."""
+"""화면 조각 — 경로 표시줄 · 값 표 · 개수 칩 · 금액. 페이지마다 같은 모양으로 그린다(SST 경로 "Home / Batch")."""
 
 from __future__ import annotations
 
@@ -7,6 +7,8 @@ from typing import Any
 from nicegui import ui
 
 LINKS = {"Home": "/", "Batch": "/batch", "Data Admin": "/admin"}
+TONES = {"positive": ("green-1", "green-9"), "warning": ("amber-2", "brown-9"), "negative": ("red-1", "red-9"),
+         "grey": ("grey-3", "grey-8"), None: ("teal-1", "teal-10")}  # 색조 → (바탕, 글자)
 
 
 def crumbs(*items: str) -> None:
@@ -27,6 +29,12 @@ def table(columns: tuple[tuple[str, str], ...], rows: list[dict[str, Any]], row_
     if row_key is None:
         rows, row_key = [{**r, "_i": i} for i, r in enumerate(rows)], "_i"
     return ui.table(columns=cols, rows=rows, row_key=row_key).props("dense flat wrap-cells").classes("w-full")
+
+
+def chip(text: str, tone: str | None = None) -> ui.badge:
+    """작은 칩 — 개수 · 상태. tone은 서비스가 준 색조(positive · warning · negative · grey)."""
+    background, color = TONES.get(tone, TONES[None])
+    return ui.badge(text, color=background, text_color=color).classes("q-px-sm q-py-xs text-body2")
 
 
 def krw(value: Any) -> str:

@@ -1,16 +1,20 @@
-"""화면 시험 — 브라우저 없이 NiceGUI user_simulation으로 돈다. SST 배치 화면 구조(docs/sst.md "화면 구조")를 본다:
-앱바 · 경로, 배치 머리, 열 보기 여섯, [+ Line] [Delete] [Reset] [Match], Batch 격자(겹친 머리 · 덮어쓴 칸 굵게),
-고른 줄의 Matched · Product options · 성능 패널 넷, 그리고 Batch settings · Data Admin."""
+"""화면 시험 — 브라우저 없이 NiceGUI user_simulation으로 돈다. Batch 화면(줄 목록 + 탭)을 본다:
+앱바 · 경로, 배치 머리, 도구 줄 하나, Batch defaults 요약, 개수 칩 · 열 보기 셋, Batch 격자(겹친 머리 · 덮어쓴 칸 굵게),
+고른 줄의 탭 넷(Input 폼 · Result · Alternatives · Options & price), 빈 화면 카드, 그리고 Batch settings · Data Admin."""
 
+import asyncio
 import runpy
 import sys
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 from nicegui import ui
+from openpyxl import load_workbook
 from nicegui.testing import user_simulation
 
 from app.layout import root
+from sizing.domain.requirement import Units
 from sizing.service import VIEWS, SizingSession
 from tests.conftest import GATE, batch_bytes
 
@@ -24,6 +28,11 @@ def prepared(lines: list[dict] = (GATE,)) -> SizingSession:
     s = SizingSession.shared()
     assert s.import_batch(batch_bytes(list(lines)), "gate.xlsx") == []
     return s
+
+
+async def redrawn() -> None:
+    """화면이 다시 그려지기를 기다린다 — NiceGUI의 refresh는 이벤트 루프의 다음 차례에 돈다."""
+    await asyncio.sleep(0.05)
 
 
 def headers(defs: list[dict]) -> list[str]:
@@ -58,24 +67,42 @@ async def test_home_lists_batches_and_new_batch_opens_the_batch_screen() -> None
         await user.should_see("고객A Q-1  (open)")
 
 
-async def test_batch_screen_has_the_sst_structure() -> None:
+async def test_batch_screen_is_one_toolbar_a_line_grid_and_the_line_tabs() -> None:
     prepared()
     async with user_simulation(root) as user:
         await user.open("/batch")
-        for text in ("Sizing & Selection", "Home", "Batch reference number:", "Assignee:", "Units — Length mm",
-                     "Batch settings", "Import Excel", "Datasheet", "Columns", "+ Line", "Delete", "Reset", "Match",
-                     "Lines 1 — Not sized 1", "Not sized — [Match]"):
+        for text in ("Sizing & Selection", "Home", "Batch reference number: —", "Import Excel", "+ Line", "Duplicate", "Delete",
+                     "Reset", "Match", "Datasheet", "Batch defaults", "Multi · Isolating · 3ph 380 V 60 Hz", "Lines 1",
+                     "Not sized 1", "Columns", "Line 1", "GV-101", "Input", "Result", "Alternatives", "Options & price",
+                     "Torque & thrust", "Seating torque (N·m)", "Not sized — [Match]"):
             await user.should_see(text)
-        assert list(user.find(ui.toggle).elements.pop().options) == list(VIEWS)
+        assert list(user.find(marker="views").elements.pop().options) == list(VIEWS)
+        assert user.find(marker="line-tabs").elements.pop().value == "Input"
         grid = user.find(marker="batch-grid").elements.pop()
         heads = headers(grid.options["columnDefs"])
-        assert {"Line ID", "Status", "Warnings", "Alternatives", "Valve", "Seating", "Modulating", "Coupling", "Stroke",
-                "MAST", "Range name", "Matching result", "Alt.", "Rated", "Resultant thrust (kN)"} <= set(heads)
+        assert {"Line ID", "Status", "Warnings", "Alternatives", "Valve tag", "Matching result", "Valve", "Seating", "Modulating",
+                "MAST", "Coupling", "Stroke", "Power supply", "Available actuators"} <= set(heads) and "Rated" not in heads
         row = grid.options["rowData"][0]
-        assert (row["line_id"], row["status"], row["voltage_v"]) == ("1", "Not sized", 380.0)
+        assert (row["line_id"], row["status"], row["voltage_v"], row["_current"]) == ("1", "Not sized", 380.0, True)
 
 
-async def test_match_fills_the_grid_and_the_line_panels() -> None:
+async def test_an_empty_batch_offers_two_ways_to_start() -> None:
+    s = SizingSession.shared()
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        for text in ("Enter lines here", "Input template", "Batch defaults"):
+            await user.should_see(text)
+        await user.should_not_see(marker="batch-grid")
+        user.find(marker="empty-import").click()
+        await user.should_see("or a file path on this PC")                                # 가져오기 창
+        user.find(marker="empty-add").click()                                             # 여기서 입력
+        assert [ln.line_id for ln in s.project.lines] == ["1"]
+        await user.should_see("Seating torque (N·m)")
+        await user.should_not_see("Enter lines here")
+        assert user.find(marker="batch-grid").elements.pop().options["rowData"][0]["line_id"] == "1"
+
+
+async def test_match_fills_the_grid_and_the_line_tabs() -> None:
     prepared()
     async with user_simulation(root) as user:
         await user.open("/batch")
@@ -83,16 +110,31 @@ async def test_match_fills_the_grid_and_the_line_panels() -> None:
         await user.should_see("Output performance", retries=100)
         for text in ("Matched — ", "Product options", "Actuator handwheel", "Coupling", "Power supply", "Actuator performance",
                      "Gearbox performance", "Warnings", "Item & price (internal)", "Calculation", "MA03/2.2kW/43RPM/ON-OFF",
-                     "Lines 1 — ⚠ Check 1"):
+                     "⚠ Check 1", "Alternatives ("):
             await user.should_see(text)
+        for text in ("Source", "Inside Sales Guide"):                                     # 화면에 출처 · 문서 이름이 없다
+            await user.should_not_see(text)
+        assert user.find(marker="line-tabs").elements.pop().value == "Result"            # Match 뒤에는 결과 탭을 보인다
         grid = user.find(marker="batch-grid").elements.pop()
         assert grid.options["rowData"][0]["matching_result"] == "MA03 2.2kW 43rpm"
         user.find(marker="matched-grid").trigger("cellClicked", {"data": {"matching_result": "MA03 3.7kW 43rpm"}})
-        await user.should_see("Matching result: MA03 3.7kW 43rpm  (Alt.)")              # 대안을 고르면 Alt.
+        await user.should_see("MA03 3.7kW 43rpm  (Alt.)")                               # 대안을 고르면 Alt.
         assert grid.options["rowData"][0]["alt"] == "✓"
 
 
-async def test_grid_cell_overrides_batch_settings_and_bad_values_are_refused() -> None:
+async def test_the_datasheet_button_downloads_the_sized_batch() -> None:
+    prepared()
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="match").click()
+        await user.should_see("Output performance", retries=100)
+        user.find(marker="datasheet").click()
+        response = await user.download.next()
+        sheet = load_workbook(BytesIO(response.content))["Table"]
+        assert (sheet["W6"].value, sheet["W7"].value) == ("Matching result", "MA03 2.2kW 43rpm")
+
+
+async def test_grid_cell_overrides_batch_defaults_and_bad_values_are_refused() -> None:
     s = prepared()
     async with user_simulation(root) as user:
         await user.open("/batch")
@@ -101,13 +143,55 @@ async def test_grid_cell_overrides_batch_settings_and_bad_values_are_refused() -
         assert s.line_inputs("1") == {"voltage_v": 415.0}
         grid = cells.elements.pop()
         assert grid.options["rowData"][0]["_overridden"] == ["voltage_v"]                  # 굵게 보이는 칸
+        await redrawn()
+        assert "override-field" in user.find(marker="field voltage_v").elements.pop().classes   # 폼도 같이 바뀐다
         columns = {c.get("field"): c for d in grid.options["columnDefs"] for c in d.get("children", [d])}
-        assert "override-cell" in columns["turn_type"]["cellClassRules"]                  # 줄 입력 열(Valve details의 Turn type)
-        assert "cellClassRules" not in columns["seating_torque_nm"]                          # 밸브 값 열은 물려받지 않는다
+        assert "override-cell" in columns["turn_type"]["cellClassRules"]                  # 줄 설정 열
+        assert "cellClassRules" not in columns["seating_torque_nm"]                        # 밸브 값 열은 물려받지 않는다
         user.find(marker="batch-grid").trigger("cellValueChanged",
                                                {"data": {"line_id": "1"}, "colId": "requires_gearbox", "newValue": "Maybe"})
         assert user.notify.contains("requires_gearbox")                                     # 고를 수 없는 값은 받지 않고 알린다
         assert s.line_inputs("1") == {"voltage_v": 415.0}
+
+
+async def test_the_input_tab_edits_the_line_and_shows_inherited_cells() -> None:
+    """Input 탭의 칸 = 격자 칸. 고치면 격자도 바뀐다. 줄 설정은 물려받은 값이 흐리게, 덮어쓰면 굵게, 비우면 다시 물려받는다."""
+    s = prepared()
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="field seating_torque_nm").trigger("blur", "450")                # 칸을 떠날 때 그 칸의 글자를 넣는다
+        assert s.project.lines[0].seating_torque_nm == 450.0
+        assert user.find(marker="field seating_torque_nm").elements.pop().value == 450.0
+        user.find(marker="field valve_tag").trigger("keydown.enter", "GV-101A")           # Enter도 넣는다
+        assert s.project.lines[0].valve_tag == "GV-101A"
+        user.find(marker="field number_of_turns").trigger("blur", "many")                 # 읽을 수 없는 값은 받지 않고 알린다
+        assert user.notify.contains("number_of_turns") and s.project.lines[0].number_of_turns == 30
+        grid = user.find(marker="batch-grid").elements.pop()
+        assert grid.options["rowData"][0]["seating_torque_nm"] == 450.0
+        duty = user.find(marker="field duty").elements.pop()
+        assert "inherited-field" in duty.classes
+        duty.value = "Modulating"
+        assert s.line_inputs("1") == {"duty": "Modulating"} and grid.options["rowData"][0]["duty"] == "Modulating"
+        assert "override-field" in duty.classes and "inherited-field" not in duty.classes
+        duty.value = None                                                                 # 비우면 Batch defaults를 다시 물려받는다
+        assert s.line_inputs("1") == {} and duty.value == "Isolating" and "inherited-field" in duty.classes
+        ranges = user.find(marker="field gearbox_ranges").elements.pop()
+        ranges.value = ["SBWG"]
+        assert s.line_inputs("1") == {"gearbox_ranges": ["SBWG"]}
+
+
+async def test_a_kgfm_batch_shows_and_takes_kgfm_on_the_screen() -> None:
+    s = prepared()
+    s.apply_settings(s.settings.with_(units=Units(torque="kgf.m", force="kgf")))
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        for text in ("Seating torque (kgf·m)", "Seating thrust (kgf)", "kgf·m · kgf · mm"):
+            await user.should_see(text)
+        grid = user.find(marker="batch-grid").elements.pop()
+        assert "Torque (kgf·m)" in headers(grid.options["columnDefs"])
+        assert user.find(marker="field seating_torque_nm").elements.pop().value == 51.0204
+        user.find(marker="field seating_torque_nm").trigger("blur", "10")
+        assert s.project.lines[0].seating_torque_nm == pytest.approx(98.0)                # 10 kgf·m = 98 N·m
 
 
 async def test_column_views_switch_the_grid_columns() -> None:
@@ -116,25 +200,34 @@ async def test_column_views_switch_the_grid_columns() -> None:
         await user.open("/batch")
         grid = user.find(marker="batch-grid").elements.pop()
         assert "Seating" in headers(grid.options["columnDefs"])
-        user.find(ui.toggle).elements.pop().value = "Result details"
+        user.find(marker="views").elements.pop().value = "Result"
         heads = headers(grid.options["columnDefs"])
-        assert {"Item name", "Price (KRW)", "Weight", "Calculated safety factors"} <= set(heads) and "Seating" not in heads
+        assert {"Valve tag", "Matching result", "Item name", "Price (KRW)", "Weight", "Calculated safety factors"} <= set(heads)
+        assert "Seating" not in heads
+        user.find(marker="views").elements.pop().value = "All"
+        assert {"Seating", "Rated"} <= set(headers(grid.options["columnDefs"]))
 
 
-async def test_add_reset_and_delete_lines() -> None:
+async def test_add_duplicate_reset_and_delete_lines() -> None:
     s = prepared()
     async with user_simulation(root) as user:
         await user.open("/batch")
         user.find(marker="add-line").click()
         assert [ln.line_id for ln in s.project.lines] == ["1", "2"]
+        await user.should_see("Line 2")                                                   # 새 줄을 본다
         s.set_input("1", "voltage_v", 415.0)
         user.find(marker="reset").click()
-        user.find(marker="confirm Reset").click()                                         # 고른 줄이 없으면 모든 줄
+        user.find(marker="confirm Reset").click()                                         # 체크한 줄이 없으면 모든 줄
         assert s.line_inputs("1") == {}
+        s.set_input("1", "voltage_v", 440.0)
+        user.find(marker="batch-grid").trigger("cellClicked", {"data": {"line_id": "1"}})  # 1번 줄을 본다
+        user.find(marker="duplicate").click()                                             # 체크한 줄이 없으면 보고 있는 줄
+        assert [ln.line_id for ln in s.project.lines] == ["1", "2", "3"]
+        assert s.project.lines[2].valve_tag == "GV-101" and s.line_inputs("3") == {"voltage_v": 440.0}
         user.find(marker="batch-grid").trigger("rowSelected", {"data": {"line_id": "2"}, "selected": True})
         user.find(marker="delete").click()
         user.find(marker="confirm Delete").click()
-        assert [ln.line_id for ln in s.project.lines] == ["1"]
+        assert [ln.line_id for ln in s.project.lines] == ["1", "3"]
 
 
 async def test_batch_settings_dialog_applies_to_all_lines() -> None:

@@ -1,14 +1,16 @@
 """SizingSession 끝까지 — 시험 원본(검증한 예제, tests/fixtures/master)으로 돈다. 줄은 중립 게이트 밸브(GATE)다.
 실주문 줄(양식-2 · SJV · SABIYA)은 tests/test_examples.py에만 있다."""
 
+from dataclasses import replace
 from io import BytesIO
 
 import pytest
 from openpyxl import load_workbook
 
+from sizing.batch import INPUT_COLUMNS, LINE_COLUMNS
 from sizing.domain.pricing import Bom
-from sizing.domain.requirement import Units
-from sizing.service import VIEWS, SizingSession
+from sizing.domain.requirement import LINE_INPUTS, Units
+from sizing.service import VIEWS, SizingSession, views
 from tests.conftest import GATE, batch_bytes
 
 
@@ -257,7 +259,7 @@ def test_a_kgfm_batch_is_shown_and_entered_in_kgfm(ready: SizingSession) -> None
     nm, nm_sheet = ready.chosen("1"), load_workbook(BytesIO(ready.datasheet()))["Table"]
     ready.apply_settings(ready.settings.with_(units=Units(torque="kgf.m", force="kgf")))   # 값은 그대로, 보이는 단위만 바뀐다
     assert ready.project.lines[0].seating_torque_nm == 500 and ready.results == {}
-    heads = {c["field"]: c["header"] for c in ready.grid_columns("Valve details")}
+    heads = {c["field"]: c["header"] for c in ready.grid_columns("All")}
     assert (heads["seating_torque_nm"], heads["seating_thrust_kn"], heads["rated_torque"], heads["stroke_length_mm"]) ==         ("Torque (kgf·m)", "Thrust (kgf)", "Torque (kgf·m)", "Length (mm)")
     assert dict(ready.matched_columns())["torque"] == "Torque (kgf·m)"
     ready.match()
@@ -375,22 +377,71 @@ def test_quote_is_cost_times_multiplier_times_quantity(ready: SizingSession) -> 
 
 
 # ── Batch 격자 · 아래 패널 (화면이 그대로 그린다) ──
-def test_grid_columns_follow_the_six_sst_views(ready: SizingSession) -> None:
-    """열 보기 여섯(SST). 줄 열(Line ID · Status · Warnings · Alternatives)과 결과 핵심(Matching result · Alt. · Stroke time)은
-    모든 보기에 있다. 묶음 머리는 SST HeaderText 이름이다."""
-    assert VIEWS == ("Valve details", "Actuator details", "Actuator options details", "Safety factor details",
-                     "Sizing data details", "Result details")
+def test_grid_columns_follow_the_three_views(ready: SizingSession) -> None:
+    """열 보기 셋: Input(밸브 값 + 줄 설정) · Result(결과) · All. 줄 열(Line ID · Status · Warnings · Alternatives)과
+    Valve tag · Matching result는 모든 보기에서 왼쪽에 고정된다. 묶음 머리는 SST HeaderText 이름이다."""
+    assert VIEWS == ("Input", "Result", "All")
+    kinds = {}
     for view in VIEWS:
-        fields = [c["field"] for c in ready.grid_columns(view)]
-        assert fields[:5] == ["line_id", "status", "warnings", "alternatives", "valve_tag"]
-        assert {"range_name", "matching_result", "alt", "stroke_time"} <= set(fields)
-    valve = {c["field"]: c for c in ready.grid_columns("Valve details")}
-    assert valve["seating_torque_nm"]["group"] == "Seating" and valve["seating_torque_nm"]["kind"] == "valve"
-    actuator = {c["field"]: c for c in ready.grid_columns("Actuator details")}
-    assert actuator["voltage_v"]["group"] == "Power supply" and actuator["voltage_v"]["kind"] == "input"
-    assert actuator["requires_gearbox"]["choices"] == ["Any", "Yes", "No"] and "F14" in actuator["output_flange"]["choices"]
+        cols = ready.grid_columns(view)
+        assert [c["field"] for c in cols if c["pinned"]] == ["line_id", "status", "warnings", "alternatives", "valve_tag",
+                                                              "matching_result"]
+        kinds[view] = {c["kind"] for c in cols if not c["pinned"]}
+    assert kinds == {"Input": {"valve", "input"}, "Result": {"result"}, "All": {"valve", "input", "result"}}
+    cols = {c["field"]: c for c in ready.grid_columns("Input")}
+    assert (cols["seating_torque_nm"]["group"], cols["seating_torque_nm"]["header"], cols["seating_torque_nm"]["name"]) == \
+        ("Seating", "Torque (N·m)", "Seating torque (N·m)")
+    assert cols["voltage_v"]["group"] == "Power supply" and cols["voltage_v"]["kind"] == "input"
+    assert cols["requires_gearbox"]["choices"] == ["Any", "Yes", "No"] and "F14" in cols["output_flange"]["choices"]
     with pytest.raises(ValueError):
         ready.grid_columns("Everything")
+
+
+def test_the_grid_the_form_and_the_excel_file_have_the_same_cells() -> None:
+    """고칠 수 있는 격자 열 = 입력 폼의 칸 = 입력 엑셀의 칸(A–V 밸브 값 + BH–BW 줄 설정). 줄 설정은 엑셀과 같은 순서다."""
+    editable = [c.field for c in views.GRID_COLUMNS if c.editor]
+    form = [name for _, fields in views.FORM for name in fields]
+    assert sorted(form) == sorted(editable) and len(set(form)) == len(form)
+    excel = [c.key for c in INPUT_COLUMNS if c.key and c.key != "line_id"] + [c.key for c in LINE_COLUMNS]
+    assert sorted(editable) == sorted(excel)
+    assert tuple(c.field for c in views.GRID_COLUMNS if c.kind == "input") == LINE_INPUTS
+
+
+def test_input_form_has_the_grid_cells_and_tells_inherited_from_overridden(ready: SizingSession) -> None:
+    """고른 줄의 입력 폼 — 격자와 같은 값. 줄 설정 칸은 물려받았는지 덮어썼는지 알린다. 여럿 고르는 칸은 목록으로 준다."""
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    ready.edit_cell("1", "voltage_v", 415)
+    groups = ready.input_form("1")
+    assert [g["title"] for g in groups] == ["Valve", "Torque & thrust", "Stroke", "Duty & power supply", "Selection", "Safety factors"]
+    cells = {f["field"]: f for g in groups for f in g["fields"]}
+    torque = cells["seating_torque_nm"]
+    assert (torque["label"], torque["value"], torque["kind"], torque["editor"]) == ("Seating torque (N·m)", 500.0, "valve", "number")
+    assert (cells["voltage_v"]["value"], cells["voltage_v"]["overridden"]) == (415.0, True)
+    duty = cells["duty"]
+    assert (duty["value"], duty["overridden"], duty["choices"]) == ("Isolating", False, ["Isolating", "Modulating"])
+    assert cells["actuator_ranges"]["value"] == ["MA"] and cells["gearbox_ranges"]["value"] == []
+    assert "PCU" in cells["option_cards"]["choices"] and cells["match_torque_only"]["value"] is False
+
+
+def test_duplicate_line_copies_values_and_overrides_but_not_results(ready: SizingSession) -> None:
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    ready.edit_cell("1", "voltage_v", 415)
+    ready.match()
+    assert ready.duplicate_line("1") == "2"
+    one, two = ready.project.lines
+    assert replace(two, line_id="1") == one and ready.line_inputs("2") == {"voltage_v": 415.0}
+    assert ready.line_status("1") == "⚠ Check" and ready.line_status("2") == "Not sized"   # 결과는 베끼지 않는다
+    ready.edit_cell("2", "voltage_v", 440)
+    assert ready.line_inputs("1") == {"voltage_v": 415.0}                                   # 두 줄은 따로다
+
+
+def test_status_counts_and_the_defaults_summary(ready: SizingSession) -> None:
+    ready.import_batch(batch_bytes([GATE, {**GATE, "A": 2, "I": 50000}]), "two.xlsx")
+    assert ready.status_counts() == [{"status": "Not sized", "count": 2, "tone": "grey"}]
+    ready.match()
+    assert [(c["status"], c["count"], c["tone"]) for c in ready.status_counts()] == [("⚠ Check", 1, "warning"),
+                                                                                     ("No match", 1, "negative")]
+    assert ready.defaults_summary() == "Multi · Isolating · 3ph 380 V 60 Hz · Watertight · Time −50 / +50 % · Gearbox Any · N·m · kN · mm"
 
 
 def test_batch_rows_show_inherited_and_overridden_inputs_and_results(ready: SizingSession) -> None:
