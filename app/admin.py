@@ -1,5 +1,5 @@
-"""Data Admin — 원본 엑셀(사이징 · Product options · 가격)의 상태를 파일마다 보인다: ✓ · ⚠ 읽은 뒤 바뀜 · ✗ 오류,
-시트별 행 수, 점검 오류 · 경고, 채울 빈 칸. 엑셀을 고친 뒤 [Reload]로 다시 읽는다 — 읽을 때마다 전부 점검한다.
+"""Data Admin — 원본 엑셀(사이징 · 가격)의 상태를 파일마다 보인다: ✓ · ⚠ 읽은 뒤 바뀜 · ✗ 오류, 시트별 행 수,
+점검 오류 · 경고, 빈 칸(시트 · 열별). 엑셀을 고친 뒤 [Reload]로 다시 읽는다 — 읽을 때마다 전부 점검한다.
 """
 
 from __future__ import annotations
@@ -26,6 +26,8 @@ def page(session: SizingSession, refresh_chrome: Callable[[], None]) -> None:
                     ui.icon(ICON[wb["state"]], color=COLOR[wb["state"]], size="md")
                     ui.label(f"{wb['workbook']} — {wb['title']}").classes("text-h6")
                 ui.label(wb["path"]).classes("text-caption text-grey-7")
+                if wb["about"]:
+                    ui.label(wb["about"]).classes("text-caption")
                 if wb["changed"]:
                     ui.label("File changed since it was read — Reload").classes("text-caption text-warning")
                 for err in wb["errors"][:20]:
@@ -38,13 +40,11 @@ def page(session: SizingSession, refresh_chrome: Callable[[], None]) -> None:
                             ui.label(w).classes("text-caption text-warning")
                 if wb["sheets"]:
                     table((("name", "Sheet"), ("rows", "Rows")), wb["sheets"], "name")
-        groups = session.blank_cells()
-        if groups:
+        blanks = session.blank_cells()
+        if blanks:
             with ui.card().classes("w-full q-mb-md"):
-                ui.label("Blank cells (unknown)").classes("text-h6")
-                for g in groups:
-                    with ui.expansion(f"{g['provider']} — {g['count']}").classes("w-full"):
-                        table((("sheet", "Sheet"), ("column", "Column"), ("count", "Blank"), ("keys", "Rows (first few)")), g["cells"])
+                with ui.expansion(f"Blank cells (unknown) — {sum(c['count'] for c in blanks)}", icon="help_outline").classes("w-full"):
+                    table((("sheet", "Sheet"), ("column", "Column"), ("count", "Blank"), ("keys", "Rows (first few)")), blanks)
 
     def reload() -> None:
         session.reload_master()

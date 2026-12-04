@@ -231,11 +231,10 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
                 avail = AVAILABLE.get(c["available"], " (availability unknown)")
                 box = ui.checkbox(f"{c['code']} — {c['name']}{avail}", value=c["on"],
                                   on_change=lambda e, code=c["code"]: toggle_option(code, e.value)).props("dense")
-                if c["available"] == "N" or (c["blocked_by"] and not c["on"]):
+                if c["available"] == "N":
                     box.disable()
-                hint = "; ".join(x for x in (c["condition"], c["blocked_by"]) if x)
-                if hint:
-                    ui.label(hint).classes("text-caption text-grey-7 q-ml-lg")
+                if c["condition"]:
+                    ui.label(c["condition"]).classes("text-caption text-grey-7 q-ml-lg")
             ui.button("Apply options to all lines", icon="content_copy", on_click=options_to_all).props("flat dense no-caps")
 
     def item_card(it: dict[str, Any]) -> None:

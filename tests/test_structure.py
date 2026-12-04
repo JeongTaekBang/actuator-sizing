@@ -162,17 +162,3 @@ def test_screens_and_results_carry_no_sources() -> None:
         text = " ".join(str(v) for r in rows for v in r.values()) + " ".join(d["item"]["problems"])
         assert not re.search(r"\(NOAH\)|\(삼보|ISG|카탈로그|DESIGN", text), text
 
-
-def test_inherited_columns_live_in_one_layer() -> None:
-    """값은 한 층에 한 번 — 물려받는 열은 자식 시트에 없다(정의와 원본 엑셀의 1행 열 키 모두)."""
-    from sizing.master.schema import WORKBOOKS, inherited
-    for book in WORKBOOKS:
-        wb = load_workbook(ROOT / "master" / book.filename, read_only=True)
-        for sheet in book.sheets:
-            passed_down = set(inherited(sheet))
-            assert not set(sheet.keys) & passed_down, sheet.name
-            if sheet.name in wb.sheetnames:
-                header = {c for c in next(wb[sheet.name].iter_rows(min_row=1, max_row=1, values_only=True)) if c}
-                assert not header & passed_down, sheet.name
-        wb.close()
-    assert inherited(next(s for s in WORKBOOKS[0].sheets if s.name == "Actuators"))     # 상속이 실제로 있다

@@ -1,4 +1,4 @@
-"""빈 원본 엑셀(master/sizing.xlsx · configuration.xlsx · prices.xlsx)을 schema.py 정의대로 만든다.
+"""빈 원본 엑셀(master/sizing.xlsx · prices.xlsx)을 schema.py 정의대로 만든다.
 
 이미 있는 파일은 덮어쓰지 않는다(값이 든 원본을 지우지 않기 위해서다). 시트를 고치려면 schema.py를 고치고
 새 폴더에 만들어 비교한다.
@@ -12,31 +12,54 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import Any
 
 from openpyxl import Workbook as XlWorkbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from sizing.domain.values import NA  # noqa: E402
 from sizing.master.schema import (  # noqa: E402
-    FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, WORKBOOKS, Sheet, Workbook,
+    FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, LIST_SEP, NOT_APPLICABLE, WORKBOOKS, Sheet, Workbook,
 )
-from sizing.master.writer import add_validations, excel_value  # noqa: E402
 
-CARD_COLORS = {"Actuator": "2D788C", "Gearbox": "6A5ACD", "Options": "2E8B57", "Exclusions": "B22222",
-               "Reference": "708090", "Prices": "C71585"}
+MAX_ROWS = 2000  # 허용값 드롭다운을 거는 마지막 행
 HEADER_FILL = PatternFill("solid", fgColor="DDEBF7")
 LABEL_FONT = Font(italic=True, color="595959", size=9)
 KEY_FONT = Font(bold=True)
 RULES = (
     "1. 빈 칸 = 미확인 · N/A = 해당 없음 · 0 = 실제 0. 빈 칸을 0이나 추정값으로 채우지 않는다.",
-    "2. 값은 한 층에 한 번 둔다(계열 → 크기 → 모델). 자식은 부모 값을 물려받는다 — 자식 시트에는 그 열이 없다.",
-    "3. 자식이 부모와 다르면 Overrides 시트에 한 줄을 적는다(시트 · 행 키 · 열 · 값 · 출처).",
-    "4. 행마다 source(문서 · 쪽)와 note를 적는다. 실주문 · 견적 내용은 쓰지 않는다.",
-    "5. 1행 = 열 키(바꾸지 않는다) · 2행 = 설명 · 단위 · 3행부터 값. 고친 뒤 앱의 Data Admin에서 [Load]를 누른다.",
+    "2. 값은 그 값이 달린 대상의 시트에 한 번 둔다 — 계열 값은 계열 행에, 크기 값은 크기 행에, 모델 값은 모델 행에.",
+    "3. 한 시트의 행은 굵은 열(키)로 가린다. 다른 시트를 가리키는 열(크기 · 계열 · 플랜지 …)의 값은 그 시트에 있어야 한다.",
+    "4. 1행 = 열 키(바꾸지 않는다) · 2행 = 설명 · 단위 · 3행부터 값. 숫자는 숫자 칸에 쓴다.",
+    "5. 고친 뒤 `python -m sizing check`(또는 앱의 Data Admin → Reload)로 오류 · 경고 · 빈 칸을 본다.",
 )
+
+
+def excel_value(value: Any) -> Any:
+    """원본 값 → 엑셀 칸: N/A는 글자 'N/A', 목록은 '|'로 이은 글자, 정수인 수는 정수."""
+    if value is NA:
+        return NOT_APPLICABLE
+    if isinstance(value, (tuple, list)):
+        return LIST_SEP.join(str(v) for v in value)
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return value
+
+
+def add_validations(ws, sheet: Sheet) -> None:
+    """허용값(enum) 열에 드롭다운을 건다."""
+    for j, col in enumerate(sheet.columns, start=1):
+        if col.dtype == "enum":
+            letter = get_column_letter(j)
+            dv = DataValidation(type="list", formula1='"' + ",".join((*col.allowed, NOT_APPLICABLE)) + '"', allow_blank=True)
+            dv.error = f"{col.key}: " + " · ".join(col.allowed) + f" · {NOT_APPLICABLE} 또는 빈 칸"
+            ws.add_data_validation(dv)
+            dv.add(f"{letter}{FIRST_DATA_ROW}:{letter}{MAX_ROWS}")
 
 
 def _readme(ws, book: Workbook) -> None:
@@ -55,7 +78,6 @@ def _readme(ws, book: Workbook) -> None:
 
 
 def _sheet(ws, sheet: Sheet) -> None:
-    ws.sheet_properties.tabColor = CARD_COLORS.get(sheet.card, "808080")
     for j, col in enumerate(sheet.columns, start=1):
         head = ws.cell(row=HEADER_ROW, column=j, value=col.key)
         head.fill = HEADER_FILL

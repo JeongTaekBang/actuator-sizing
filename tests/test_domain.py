@@ -1,4 +1,4 @@
-"""판단 단위 시험 — 작은 사이징 원본(v3 상속 꼴: 계열 → 크기 → 모델 · 토크표, 기어 계열 → 웜 · 베벨) + Product options로 규칙마다 본다."""
+"""판단 단위 시험 — 작은 사이징 원본(계열 → 크기 → 모델 · 토크표, 기어 계열 → 기어) + Product options로 규칙마다 본다."""
 
 from dataclasses import replace
 
@@ -13,6 +13,7 @@ from sizing.domain.pricing import PriceBook, won
 from sizing.domain.requirement import Requirement, SafetyFactor, Settings, ValveLine
 from sizing.domain.status import Status
 from sizing.domain.units import Quantity, from_unit, to_unit, unit_name
+from sizing.domain.values import NA
 from tests.builders import actuator_range, gearbox, gearbox_range, model, size, sizing, speed
 
 # MA01: Thrust 베이스 토크 한도는 미확인(빈 칸), Key 베이스 최대토크 138 · 보어 20–30. MA02: Thrust 토크 미확인, Key 415.
@@ -23,12 +24,9 @@ SIZING = sizing(
 )
 CONFIGURATION = {
     "Options": [{"option": "PCU", "group": "control", "available_for": ("MA",), "item_name_token": "MODULATING",
-                 "modulating_rating": "Y"},
-                {"option": "EXP", "group": "enclosure", "available_for": ("MA",)},
-                {"option": "SCP", "group": "control"}],                                  # 쓸 수 있는 크기 미확인
-    "OptionRules": [{"rule": "R1", "when": "duty=Modulating", "option": "PCU"},
-                    {"rule": "R2", "when": "enclosure=Explosionproof", "option": "EXP"}],
-    "Exclusions": [{"rule": "X1", "option": "EXP", "excludes": "SCP", "reason": "SCP는 방폭 인증이 없다"}],
+                 "modulating_rating": "Y", "added_when": "duty=Modulating"},
+                {"option": "EXP", "group": "enclosure", "available_for": ("MA",), "added_when": "enclosure=Explosionproof"},
+                {"option": "SCP", "group": "control", "added_when": NA}],               # 쓸 수 있는 크기 미확인
 }
 PRICES = {
     "ActuatorPrices": [{"size": "MA01", "motor_kw": 0.4, "price_krw": 1883000}, {"size": "MA02", "motor_kw": 0.75, "price_krw": 2175000}],
@@ -186,13 +184,12 @@ def test_rank_price_and_ties(catalog) -> None:
     assert res.matches[0].rank_price == 1883000
 
 
-def test_configuration_defaults_exclusions_and_price(catalog) -> None:
+def test_configuration_defaults_and_price(catalog) -> None:
     prices = PriceBook(PRICES)
     m = by_label(Matcher(catalog).match(req()), "MA02 0.75kW 19rpm")
     conf = Configurator(OptionCatalog(CONFIGURATION), prices)
     r = Requirement(req().line, req().settings.with_(duty="Modulating", enclosure_type="Explosionproof"))
-    assert conf.defaults(r) == {"PCU", "EXP"}                                           # 구성 원본 OptionRules R1 · R2
-    assert conf.blocked({"EXP"}) == {"SCP": "X1: option=EXP → option=SCP (SCP는 방폭 인증이 없다)"}
+    assert conf.defaults(r) == {"PCU", "EXP"}                                           # Options.added_when
     final = conf.final(m, r, {"PCU"})
     assert final.name == "MA02/0.75kW/19RPM/MODULATING"
     assert final.cost.total == 2175000 + 200000
@@ -208,7 +205,7 @@ WORM = {
     **SIZING,
     "ActuatorSpeeds": SIZING["ActuatorSpeeds"] + [speed("MA01", 0.4, 146, 101)],
     "GearboxRanges": [gearbox_range("SBWG", "worm")],
-    "WormGearboxes": [  # SBWG-01-1SM 입력 F10 · 축 25 → MA01(F10, 보어 20–30)에 맞고 MA02(F14)에는 안 맞는다. SBWG-0M 입력은 미확인
+    "Gearboxes": [  # SBWG-01-1SM 입력 F10 · 축 25 → MA01(F10, 보어 20–30)에 맞고 MA02(F14)에는 안 맞는다. SBWG-0M 입력은 미확인
         gearbox("SBWG-01-1SM", "SBWG", ratio=88, mech_advantage=27.8, max_input_torque_nm=71.8, max_output_torque_nm=2000,
                 turns_to_close=22, output_flanges=("F14", "F16"), bore_max_mm=60, weight_kg=40, input_flange="F10",
                 input_shaft_mm=25),
@@ -287,10 +284,10 @@ def test_gearbox_kinds_own_their_rules() -> None:
 
 def test_model_supply_and_option_availability() -> None:
     """전원 목록 · 옵션 가능 여부는 계산한다 — 빈 목록은 미확인(None), N/A는 없다, 목록 밖은 N."""
-    supply = SupplyRange(("3",), ("50", "60"), ("380",), ("500",), "S")
+    supply = SupplyRange(("3",), ("50", "60"), ("380",), ("500",))
     assert [supply.availability(v, "3", "60") for v in (380.0, 500.0, 220.0)] == ["표준", "옵션", "N"]
     assert supply.availability(380.0, "1", "60") == "N"
-    assert SupplyRange(("3",), ("60",), ("380",), None, "S").availability(500.0, "3", "60") is None
+    assert SupplyRange(("3",), ("60",), ("380",), None).availability(500.0, "3", "60") is None
     opt = Option("EXP", "enclosure", None, None, available_for=("MA",), not_for=("MA06",))
     cat = Catalog(sizing([model("MA01", "F10"), model("MA06", "F10"), model("MS01", "F10")], [],
                          ranges=[actuator_range(), actuator_range("MS")],
@@ -311,7 +308,7 @@ def test_worm_bore_and_flange() -> None:
 BEVEL = {
     **SIZING,
     "GearboxRanges": [gearbox_range("SB-V", "bevel"), gearbox_range("SB-VH", "bevel")],
-    "BevelGearboxes": [
+    "Gearboxes": [
         gearbox("SB-V1M", "SB-V", ratio=3.5, mech_advantage=3.3, max_input_torque_nm=294.7, max_output_torque_nm=980,
                 max_thrust_kn=141, output_flanges=("F16", "F14"), bore_max_mm=45, stem_max_mm=55),
         gearbox("SB-V2HM", "SB-VH", ratio=4, mech_advantage=3.8, max_input_torque_nm=763.2, max_output_torque_nm=2900,
@@ -462,32 +459,45 @@ def test_match_torque_only_turns_flange_and_bore_into_warnings() -> None:
     assert len(relaxed) == 2 and all(c.status is Status.CHECK for c in relaxed) and m.status.selectable
 
 
-def test_overrides_change_only_that_child_and_say_where_from() -> None:
-    """상속: 모델은 크기 · 계열 값을 물려받는다. Overrides 한 줄은 그 자식만 바꾸고, 값이 어디서 왔는지 남긴다."""
-    tables = {**SIZING, "Overrides": [
-        {"sheet": "ActuatorSizes", "row_key": "MA02", "column": "volts_std", "value": ("400",), "source": "NOAH 회신"},
-        {"sheet": "Actuators", "row_key": "MA01|F10", "column": "weight_kg", "value": 21.0, "source": "NOAH 회신"},
-        {"sheet": "Actuators", "row_key": "MA01|F10", "column": "range", "value": "MS", "source": "X"}]}   # 물려받는 열이 아니다
+def test_a_model_reads_the_values_of_its_size_and_range() -> None:
+    """값은 그 값이 달린 행에 한 번 있다 — 모델은 무게 · 핸들을 크기 행에서, 전원 · 외함을 계열 행에서 읽는다."""
+    tables = {**SIZING, "ActuatorRanges": [actuator_range(ip="IP68"), actuator_range("MB", volts_std=("400",))],
+              "ActuatorSizes": [size("MA01", weight_kg=21.0, hw_side_ratio=14.3), size("MA02", "MB")]}
     cat = Catalog(tables)
     ma01, ma02 = cat.models_of("MA01")[0], cat.models_of("MA02")[0]
-    assert ma01.supply.std_volts == {380.0} and ma02.supply.std_volts == {400.0}              # 크기 MA02만 바뀌었다
-    assert str(ma01.spec.origin("volts_std")) == "계열 MA — R"
-    assert str(ma02.spec.origin("volts_std")) == "크기 MA02 (Overrides) — NOAH 회신"
-    assert (ma01.weight_kg, ma02.weight_kg) == (21.0, None) and ma01.range == "MA"            # 모델 한 줄만, 키 열은 그대로
+    assert (ma01.range, ma02.range) == ("MA", "MB")
+    assert (ma01.weight_kg, ma02.weight_kg) == (21.0, None)                                   # 크기 값은 그 크기만
+    assert (ma01.ip, ma02.ip) == ("IP68", None)                                               # 계열 값은 그 계열의 크기만
+    assert ma01.supply.std_volts == {380.0} and ma02.supply.std_volts == {400.0}
+    assert [(h.hw_type, h.standard, h.ratio) for h in ma01.handwheels] == [("side", True, 14.3)] and ma02.handwheels == ()
+    orphan = Catalog({**tables, "ActuatorSizes": tables["ActuatorSizes"][:1]}).models_of("MA02")[0]
+    assert (orphan.range, orphan.ip, orphan.weight_kg, orphan.handwheels) == (None, None, None, ())   # 크기 행이 없으면 미확인
+    with pytest.raises(AttributeError):
+        ma01.no_such_value
     r = Requirement(req().line, req().settings.with_(voltage_v=400.0))
     res = Matcher(cat).match(r)
     assert by_label(res, "MA02 0.75kW 19rpm").status is Status.OK
-    assert by_label(res, "MA01 0.4kW 19rpm").status is Status.FAIL                            # MA01은 400 V가 없다
+    assert by_label(res, "MA01 0.4kW 19rpm").status is Status.FAIL                            # MA 계열에는 400 V가 없다
+
+
+def test_a_gearbox_is_worm_or_bevel_by_its_range() -> None:
+    """기어 한 종의 종류는 계열(GearboxRanges.gear_type)이 정한다. 계열 행이 없거나 종류가 빈 기어는 후보가 되지 않는다."""
+    tables = {**SIZING, "GearboxRanges": [gearbox_range("SBWG", "worm", ip="IP67"), gearbox_range("SB-V", "bevel"),
+                                          gearbox_range("NEW", None)],
+              "Gearboxes": [gearbox("W1", "SBWG"), gearbox("B1", "SB-V"), gearbox("N1", "NEW"), gearbox("X1", "NOPE")]}
+    cat = Catalog(tables)
+    assert {name: type(g) for name, g in cat.gearboxes.items()} == {"W1": WormGearbox, "B1": BevelGearbox}
+    assert (cat.gearboxes["W1"].ip, cat.gearboxes["B1"].ip, cat.gearboxes["W1"].maker) == ("IP67", None, "삼보")
+    assert [g.name for g in cat.gearboxes_for("Part")] == ["W1"] and [g.name for g in cat.gearboxes_for("Multi")] == ["B1"]
 
 
 def test_option_voltage_is_the_models_and_its_option_comes_in_configuration() -> None:
     """500–600 V는 계열의 옵션 전압이다 — 엔진은 모델이 받는지만 본다(옵션을 모른다, 사용자 결정 2026-12-02).
-    붙일 옵션(OptionRules supply=option → HV600)은 Product options 기본값과 Item name에 들어가고, 그 크기에 쓸 수 있는지는
+    붙일 옵션(Options.added_when = supply=option → HV600)은 Product options 기본값과 Item name에 들어가고, 그 크기에 쓸 수 있는지는
     Product options가 알린다."""
     tables = {**SIZING, "ActuatorRanges": [actuator_range(volts_option=("500",))]}
-    conf = {**CONFIGURATION,
-            "Options": CONFIGURATION["Options"] + [{"option": "HV600", "group": "power", "available_for": ("MA02",)}],
-            "OptionRules": [{"rule": "R3", "when": "supply=option", "option": "HV600"}]}
+    conf = {"Options": CONFIGURATION["Options"] + [{"option": "HV600", "group": "power", "available_for": ("MA02",),
+                                                    "added_when": "supply=option"}]}
     r = Requirement(req().line, req().settings.with_(voltage_v=500.0))
     res = Matcher(Catalog(tables)).match(r)
     m = by_label(res, "MA02 0.75kW 19rpm")
@@ -554,11 +564,11 @@ def test_rules_are_objects_in_one_order() -> None:
 
 
 # ── Product options · 가격 조립 ──
-def test_option_rules_are_data() -> None:
-    """옵션을 붙이는 규칙은 OptionRules(데이터)다 — 코드에 없다. 규칙을 빼면 그 옵션은 기본값에서 빠진다."""
+def test_what_adds_an_option_is_data() -> None:
+    """옵션이 기본으로 붙는 요구는 Options.added_when(데이터)이다 — 코드에 없다. 그 칸이 N/A면 그 옵션은 기본값에서 빠진다."""
     r = Requirement(req().line, req().settings.with_(duty="Modulating", enclosure_type="Explosionproof"))
     assert configurator().defaults(r) == {"PCU", "EXP"}
-    no_rules = {**CONFIGURATION, "OptionRules": []}
+    no_rules = {"Options": [{**o, "added_when": NA} for o in CONFIGURATION["Options"]]}
     assert configurator(no_rules).defaults(r) == set()
     cards = Requirement(r.line, r.settings.with_(option_cards=("SCP",)))
     assert configurator(no_rules).defaults(cards) == {"SCP"}                           # Control type 카드는 그대로 켠다

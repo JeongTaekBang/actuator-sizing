@@ -1,11 +1,11 @@
-"""사이징 원본(sizing.xlsx)의 도메인 객체 — 상속 나무. 엔진이 보는 것은 이것뿐이다(옵션은 Product options 층 configuration.py).
+"""사이징 원본(sizing.xlsx)의 도메인 객체. 엔진이 보는 것은 이것뿐이다(옵션은 Product options 층 configuration.py).
 
 원본 행(dict)을 받아 객체를 만든다 — 파일 형식은 모른다(층 ④). 값은 빈 칸(None) · N/A(NA) · 실제 값을 그대로 둔다.
 - 액추에이터: 계열(ActuatorRange) → 크기(ActuatorSize) → 모델(ActuatorModel = 크기 + 출력 플랜지). 토크표(Speed)는 크기에 붙는다.
-  값은 한 층에 한 번 있다. 아래 층은 위 층의 사양(Spec)을 물려받고, Overrides 행이 있으면 그 값으로 덮는다.
-  물려받은 값마다 온 곳(Origin: 층 · 행 · 출처)을 든다 — 계산 근거에 보인다.
-- 기어: 계열(GearboxRange: 제조사 · 종류 · IP · 방폭) → 웜(WormGearboxes) · 베벨(BevelGearboxes) 한 종. 하위 클래스는 시트가 정하고,
-  종류마다 입력 회전수 · 추력 · 스템 · 최소 작동시간을 저마다 정한다(삼보 카탈로그 2020, ISG p.61 · 80–81 · 84–85).
+  값은 그 값이 달린 대상의 행에 한 번 있다 — 전원 · 듀티 · 외함은 계열 행에, 무게 · 핸들은 크기 행에, 베이스는 모델 행에.
+  모델은 제 행에 없는 값을 크기 · 계열 객체에서 그대로 읽는다(model.weight_kg · model.ip).
+- 기어: 계열(GearboxRange: 제조사 · 종류 · IP · 방폭) → 기어 한 종(Gearboxes 한 행). 웜 · 베벨 하위 클래스는 계열의 종류(gear_type)가
+  정하고, 종류마다 입력 회전수 · 추력 · 스템 · 최소 작동시간을 저마다 정한다(삼보 카탈로그 2020, ISG p.61 · 80–81 · 84–85).
 - 옵션은 엔진이 모른다 — 모델을 고른 뒤 Product options(configuration.py)가 붙인다(사용자 결정 2026-12-02).
 - 계산에 쓰는 수(빈 칸 · N/A = None)는 객체마다 한 번만 바꿔 둔다(cached_property) — 조합 미리 거르기가 한 줄에 수천 번 돈다.
 """
@@ -13,13 +13,12 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections import defaultdict
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, fields
 from functools import cached_property
 from typing import Any, ClassVar
 
-from sizing.domain.values import NA, known, row_key
+from sizing.domain.values import NA, known
 
 Row = dict[str, Any]
 Tables = dict[str, list[Row]]
@@ -27,12 +26,6 @@ Tables = dict[str, list[Row]]
 GEAR_MIN_STROKE_S = 5.0  # ISG p.61: multi-turn + part-turn 기어 조합은 최소 5초 (사이징 툴이 막는다)
 PART_TURN_ANGLE = 90.0
 MATE_OK, MATE_NO, MATE_UNKNOWN = "ok", "no", "unknown"
-
-# 물려주는 열 — 원본 스키마의 inherit 열과 같아야 한다(tests/test_structure.py가 지킨다)
-RANGE_SPEC = ("phases", "frequencies", "volts_std", "volts_option", "duty_rating", "ip", "ambient_min_c", "ambient_max_c",
-              "exp", "max_starts_per_hour", "max_turns", "modulating_torque_pct", "stall_factor", "hw_standard")
-SIZE_SPEC = ("weight_kg", "hw_side_ratio", "hw_side_diameter_mm", "hw_top_ratio", "hw_top_diameter_mm")
-GEAR_RANGE_SPEC = ("ip", "exp")
 
 
 def fmt(x: Any) -> str:
@@ -63,90 +56,37 @@ def items(v: Any) -> tuple:
     return v if isinstance(v, tuple) else ()
 
 
-# ── 상속 ─────────────────────────────────────────────────────────
-
-LEVELS = {"ActuatorRanges": "계열", "ActuatorSizes": "크기", "Actuators": "모델", "GearboxRanges": "기어 계열",
-          "WormGearboxes": "웜기어", "BevelGearboxes": "베벨기어"}
-
-
-@dataclass(frozen=True)
-class Origin:
-    """값이 온 곳 — 원본 시트 · 행 키 · 출처. override = Overrides 행이 덮은 값. 계산 근거 · 판정 출처에 그대로 보인다
-    (예: "계열 MA — MA 카탈로그 2025 p.4", "크기 MA02 (Overrides) — NOAH 회신")."""
-
-    sheet: str
-    key: str
-    source: str | None
-    override: bool = False
-
-    def __str__(self) -> str:
-        where = f"{LEVELS.get(self.sheet, self.sheet)} {self.key}" + (" (Overrides)" if self.override else "")
-        return f"{where} — {self.source}" if self.source else where
-
-
-@dataclass(frozen=True)
-class Spec:
-    """물려받는 값 묶음 — 열 → 값, 열 → 온 곳. 아래 층은 위 층의 Spec에 제 값을 더하고 Overrides로 덮는다."""
-
-    values: Mapping[str, Any]
-    origins: Mapping[str, Origin]
-
-    @classmethod
-    def own(cls, row: Row, fields: Iterable[str], origin: Origin) -> Spec:
-        fields = tuple(fields)
-        return cls({f: row.get(f) for f in fields}, {f: origin for f in fields})
-
-    def plus(self, child: Spec) -> Spec:
-        return Spec({**self.values, **child.values}, {**self.origins, **child.origins})
-
-    def overridden(self, rows: Iterable[Row], sheet: str, key: str, allowed: Iterable[str]) -> Spec:
-        """Overrides 행(이 시트 · 이 행)의 값으로 덮는다 — 물려받는 열(allowed)만. 그 밖의 행은 원본 점검이 오류로 알린다."""
-        allowed = set(allowed)
-        values, origins = dict(self.values), dict(self.origins)
-        for r in rows:
-            col = r.get("column")
-            if col in allowed:
-                values[col] = r.get("value")
-                origins[col] = Origin(sheet, key, r.get("source"), True)
-        return Spec(values, origins)
-
-    def __getitem__(self, field: str) -> Any:
-        return self.values.get(field)
-
-    def origin(self, field: str) -> Origin | None:
-        return self.origins.get(field)
-
-    def source(self, field: str) -> str | None:
-        o = self.origins.get(field)
-        return str(o) if o else None
-
-
-def _empty(fields: Iterable[str], sheet: str, key: str) -> Spec:
-    """부모 행이 없을 때(원본 점검이 오류로 막는다)의 빈 사양 — 모든 값이 미확인."""
-    return Spec.own({}, fields, Origin(sheet, key, None))
-
-
 # ── 액추에이터 ───────────────────────────────────────────────────
 
 @dataclass(frozen=True)
 class ActuatorRange:
-    """계열 한 행 (sizing.xlsx ActuatorRanges) — 크기 · 모델이 물려받는 사양(spec)을 든다."""
+    """계열 한 행 (sizing.xlsx ActuatorRanges) — 그 계열의 모든 크기 · 모델에 같은 값(전원 · 듀티 · 외함 · 방폭 …)."""
 
     range: str
-    maker: Any
-    name_external: str | None
-    turn_type: str | None
-    default_selected: Any
-    description: str | None
-    default_control: Any
-    spec: Spec
-    source: str | None
+    maker: Any = None
+    name_external: Any = None
+    turn_type: Any = None
+    default_selected: Any = None
+    description: Any = None
+    phases: Any = None
+    frequencies: Any = None
+    volts_std: Any = None
+    volts_option: Any = None
+    duty_rating: Any = None
+    ip: Any = None
+    ambient_min_c: Any = None
+    ambient_max_c: Any = None
+    exp: Any = None
+    max_starts_per_hour: Any = None
+    max_turns: Any = None
+    modulating_torque_pct: Any = None
+    stall_factor: Any = None
+    hw_standard: Any = None
+    default_control: Any = None
 
     @classmethod
     def from_row(cls, r: Row) -> ActuatorRange:
-        origin = Origin("ActuatorRanges", r["range"], r.get("source"))
-        return cls(r["range"], r.get("maker"), r.get("name_external"), r.get("turn_type"), r.get("default_selected"),
-                   r.get("description"), r.get("default_control"), Spec.own(r, RANGE_SPEC, origin), r.get("source"))
+        return cls(**{f.name: r.get(f.name) for f in fields(cls)})
 
 
 Range = ActuatorRange  # 이름 (matching.py가 계열 설명을 쓴다)
@@ -166,7 +106,6 @@ class Base:
     min_dim_mm: Any
     max_torque_nm: Any
     max_thrust_kn: Any  # key 베이스는 N/A
-    source: str | None
 
     @property
     def name(self) -> str:
@@ -192,19 +131,17 @@ class Handwheel:
     standard: bool
     ratio: Any
     diameter_mm: Any
-    source: str | None
 
 
 @dataclass(frozen=True)
 class SupplyRange:
-    """모델이 받는 전원 — 상 · 주파수 · 표준 전압 · 옵션 전압 목록 (계열 값을 물려받는다).
+    """모델이 받는 전원 — 상 · 주파수 · 표준 전압 · 옵션 전압 목록 (계열 값).
     목록이 N/A면 빈 목록(없다), 빈 칸이면 미확인이다."""
 
     phases: Any
     frequencies: Any
     volts_std: Any
     volts_option: Any
-    source: str | None
 
     @cached_property
     def std_volts(self) -> frozenset[float]:
@@ -230,21 +167,21 @@ class SupplyRange:
         return set(self.std_volts | self.option_volts)
 
 
-def _handwheels(spec: Spec) -> tuple[Handwheel, ...]:
-    """핸들 (크기 값) — 비가 N/A인 핸들은 없다."""
-    return tuple(Handwheel(kind, spec["hw_standard"] == kind, spec[f"hw_{kind}_ratio"], spec[f"hw_{kind}_diameter_mm"],
-                           spec.source(f"hw_{kind}_ratio"))
-                 for kind in ("side", "top") if spec[f"hw_{kind}_ratio"] is not NA)
-
-
 @dataclass(frozen=True)
 class ActuatorSize:
-    """크기 한 행 (sizing.xlsx ActuatorSizes) — 계열 사양 + 크기 값(무게 · 핸들) + 그 크기의 Overrides."""
+    """크기 한 행 (sizing.xlsx ActuatorSizes) — 무게 · 핸들. 계열 값은 계열 객체에 있다."""
 
     size: str
     actuator_range: ActuatorRange | None
-    spec: Spec
-    source: str | None
+    weight_kg: Any = None
+    hw_side_ratio: Any = None
+    hw_side_diameter_mm: Any = None
+    hw_top_ratio: Any = None
+    hw_top_diameter_mm: Any = None
+
+    @classmethod
+    def from_row(cls, r: Row, actuator_range: ActuatorRange | None) -> ActuatorSize:
+        return cls(r["size"], actuator_range, **{name: r.get(name) for name in SIZE_VALUES})
 
     @property
     def range(self) -> str | None:
@@ -252,34 +189,42 @@ class ActuatorSize:
 
     @property
     def handwheels(self) -> tuple[Handwheel, ...]:
-        return _handwheels(self.spec)
+        """핸들 — 비가 N/A인 핸들은 없다. 어느 것이 표준인지는 계열 값(hw_standard)이다."""
+        standard = self.actuator_range.hw_standard if self.actuator_range else None
+        return tuple(Handwheel(kind, standard == kind, getattr(self, f"hw_{kind}_ratio"), getattr(self, f"hw_{kind}_diameter_mm"))
+                     for kind in ("side", "top") if getattr(self, f"hw_{kind}_ratio") is not NA)
+
+
+RANGE_VALUES = frozenset(f.name for f in fields(ActuatorRange)) - {"range"}                    # 모델이 계열에서 읽는 값
+SIZE_VALUES = tuple(f.name for f in fields(ActuatorSize) if f.name not in ("size", "actuator_range"))  # 모델이 크기에서 읽는 값
 
 
 @dataclass(frozen=True)
 class ActuatorModel:
-    """모델 = 크기 + 출력 플랜지 (sizing.xlsx Actuators 한 행 — MA04는 F25 · F30 두 모델). 베이스 두 개를 들고,
-    전원 · 듀티 · 외함 · 방폭 · 무게 · 핸들 같은 값은 크기 · 계열에서 물려받는다(spec)."""
+    """모델 = 크기 + 출력 플랜지 (sizing.xlsx Actuators 한 행 — MA04는 F25 · F30 두 모델). 베이스 두 개를 든다.
+    무게 · 핸들은 크기 행에서, 전원 · 듀티 · 외함 · 방폭은 계열 행에서 읽는다."""
 
     size: str
     flange: str
-    actuator_range: ActuatorRange | None
+    actuator_size: ActuatorSize | None
     thrust_base: Base
     key_base: Base
-    spec: Spec
-    source: str | None
 
     @classmethod
-    def from_row(cls, r: Row, size: ActuatorSize | None, spec: Spec) -> ActuatorModel:
-        s, flange, src = r["size"], r["flange"], r.get("source")
+    def from_row(cls, r: Row, size: ActuatorSize | None) -> ActuatorModel:
+        s, flange = r["size"], r["flange"]
         return cls(
-            s, flange, size.actuator_range if size else None,
+            s, flange, size,
             Base("thrust", s, flange, r.get("thrust_stem_max_mm"), r.get("thrust_stem_min_mm"), r.get("thrust_max_torque_nm"),
-                 r.get("thrust_max_kn"), src),
-            Base("non-thrust", s, flange, r.get("key_bore_max_mm"), r.get("key_bore_min_mm"), r.get("key_max_torque_nm"), NA, src),
-            spec, src,
+                 r.get("thrust_max_kn")),
+            Base("non-thrust", s, flange, r.get("key_bore_max_mm"), r.get("key_bore_min_mm"), r.get("key_max_torque_nm"), NA),
         )
 
-    # ── 물려받은 값 ──
+    # ── 크기 · 계열의 값 ──
+    @property
+    def actuator_range(self) -> ActuatorRange | None:
+        return self.actuator_size.actuator_range if self.actuator_size else None
+
     @property
     def range(self) -> str | None:
         return self.actuator_range.range if self.actuator_range else None
@@ -291,35 +236,28 @@ class ActuatorModel:
         return (r.name_external or r.range) if r else None
 
     @property
-    def maker(self) -> Any:
-        return self.actuator_range.maker if self.actuator_range else None
-
-    @property
     def modulating_factor(self) -> float | None:
         """모듈레이팅 정격 = 최대 토크 × 이 비율 (계열 값 modulating_torque_pct). 비면 None — 기본값을 지어내지 않는다."""
-        pct = num(self.spec["modulating_torque_pct"])
+        pct = num(self.modulating_torque_pct)
         return None if pct is None else pct / 100
 
     @cached_property
     def supply(self) -> SupplyRange:
-        s = self.spec
-        return SupplyRange(listed(s["phases"]), listed(s["frequencies"]), listed(s["volts_std"]), listed(s["volts_option"]),
-                           s.source("volts_std"))
+        return SupplyRange(listed(self.phases), listed(self.frequencies), listed(self.volts_std), listed(self.volts_option))
 
     @property
     def handwheels(self) -> tuple[Handwheel, ...]:
-        return _handwheels(self.spec)
+        return self.actuator_size.handwheels if self.actuator_size else ()
 
     def __getattr__(self, name: str) -> Any:
-        """물려받는 열(계열 · 크기 사양)은 이름 그대로 읽는다: model.ip · model.exp · model.weight_kg …"""
-        if name in RANGE_SPEC or name in SIZE_SPEC:
-            return self.spec[name]
+        """모델 행에 없는 값은 크기 · 계열 행에서 읽는다: model.weight_kg · model.ip · model.exp …
+        그 행이 없으면(원본 점검이 오류로 막는다) 미확인(None)이다."""
+        if name in SIZE_VALUES:
+            return getattr(self.actuator_size, name) if self.actuator_size else None
+        if name in RANGE_VALUES:
+            rng = self.actuator_range
+            return getattr(rng, name) if rng else None
         raise AttributeError(name)
-
-    @property
-    def row_key(self) -> str:
-        """원본 행 키 (Overrides row_key 꼴)."""
-        return row_key(self.size, self.flange)
 
     def base(self, coupling_type: str) -> Base:
         return self.thrust_base if coupling_type == "thrust" else self.key_base
@@ -350,7 +288,6 @@ class Speed:
     rpm: float
     max_torque_nm: Any
     rated_torque_nm: Any
-    source: str | None
 
     @property
     def label(self) -> str:
@@ -361,36 +298,30 @@ class Speed:
         """모터 최대 토크 (계산에 쓰는 수)."""
         return num(self.max_torque_nm)
 
-    @property
-    def row_key(self) -> str:
-        return row_key(self.size, self.phase, self.motor_kw, self.frequency_hz, self.rpm)
-
 
 # ── 기어박스 ─────────────────────────────────────────────────────
 
 @dataclass(frozen=True)
 class GearboxRange:
-    """기어 계열 한 행 (sizing.xlsx GearboxRanges) — 제조사 · 종류 · 입력 형식, 기어가 물려받는 IP · 방폭(spec)."""
+    """기어 계열 한 행 (sizing.xlsx GearboxRanges) — 그 계열의 모든 기어에 같은 값(제조사 · 종류 · 입력 형식 · IP · 방폭)."""
 
     series: str
-    maker: Any
-    gear_type: Any
-    input_type: Any
-    description: Any
-    spec: Spec
-    source: str | None
+    maker: Any = None
+    gear_type: Any = None
+    input_type: Any = None
+    ip: Any = None
+    exp: Any = None
+    description: Any = None
 
     @classmethod
     def from_row(cls, r: Row) -> GearboxRange:
-        origin = Origin("GearboxRanges", r["series"], r.get("source"))
-        return cls(r["series"], r.get("maker"), r.get("gear_type"), r.get("input_type"), r.get("description"),
-                   Spec.own(r, GEAR_RANGE_SPEC, origin), r.get("source"))
+        return cls(**{f.name: r.get(f.name) for f in fields(cls)})
 
 
 @dataclass(frozen=True)
 class Gearbox(ABC):
-    """삼보 기어박스 한 종 (WormGearboxes · BevelGearboxes 한 행). 종류(웜 · 베벨)마다 하위 클래스가 회전수 · 추력 · 스템 ·
-    최소 작동시간을 정한다. bore_max_mm = 키 보어 최대(웜 보어 · 베벨 KEY). 제조사 · IP · 방폭은 계열에서 물려받는다."""
+    """기어박스 한 종 (sizing.xlsx Gearboxes 한 행). 종류(웜 · 베벨)마다 하위 클래스가 회전수 · 추력 · 스템 ·
+    최소 작동시간을 정한다. bore_max_mm = 키 보어 최대(웜 보어 · 베벨 KEY). 제조사 · 종류 · IP · 방폭은 계열 행에서 읽는다."""
 
     name: str
     series: Any
@@ -405,25 +336,22 @@ class Gearbox(ABC):
     output_flanges: tuple[str, ...]
     bore_max_mm: Any
     weight_kg: Any
-    spec: Spec
-    source: str | None
 
-    gear_type: ClassVar[str]
-    sheet: ClassVar[str]                        # 이 종류의 원본 시트
+    gear_type: ClassVar[str]                    # 계열의 종류(GearboxRanges.gear_type)가 이 클래스를 고른다
     valve_turn_type: ClassVar[str]              # 이 기어로 다는 밸브 (Part · Multi — Requirement.required_turn_type)
     takes_thrust: ClassVar[bool] = False       # 밸브 추력을 기어가 받는가 (베벨, ISG p.84–85)
     min_stroke_s: ClassVar[float | None] = None  # 조합의 최소 작동시간 (웜, ISG p.61)
-    OWN: ClassVar[tuple[str, ...]] = ()          # 이 종류에만 있는 열
+    OWN: ClassVar[tuple[str, ...]] = ()          # 이 종류에만 있는 열 (다른 종류의 행에서는 N/A)
 
     @classmethod
-    def from_row(cls, r: Row, gearbox_range: GearboxRange | None, spec: Spec) -> Gearbox:
+    def from_row(cls, r: Row, gearbox_range: GearboxRange | None) -> Gearbox:
         out = r.get("output_flanges")
         common = dict(name=r["gearbox"], series=r.get("series"), gearbox_range=gearbox_range, ratio=r.get("ratio"),
                       mech_advantage=r.get("mech_advantage"), max_input_torque_nm=r.get("max_input_torque_nm"),
                       max_output_torque_nm=r.get("max_output_torque_nm"), max_input_rpm=r.get("max_input_rpm"),
                       input_flange=r.get("input_flange"), input_shaft_mm=r.get("input_shaft_mm"),
                       output_flanges=tuple(listed(out)) if known(out) else (), bore_max_mm=r.get("bore_max_mm"),
-                      weight_kg=r.get("weight_kg"), spec=spec, source=r.get("source"))
+                      weight_kg=r.get("weight_kg"))
         return cls(**common, **{k: r.get(k) for k in cls.OWN})
 
     @property
@@ -432,11 +360,11 @@ class Gearbox(ABC):
 
     @property
     def ip(self) -> Any:
-        return self.spec["ip"]
+        return self.gearbox_range.ip if self.gearbox_range else None
 
     @property
     def exp(self) -> Any:
-        return self.spec["exp"]
+        return self.gearbox_range.exp if self.gearbox_range else None
 
     @cached_property
     def ma(self) -> float | None:
@@ -490,7 +418,6 @@ class WormGearbox(Gearbox):
     turns_to_close: Any = None
 
     gear_type: ClassVar[str] = "worm"
-    sheet: ClassVar[str] = "WormGearboxes"
     valve_turn_type: ClassVar[str] = "Part"
     min_stroke_s: ClassVar[float | None] = GEAR_MIN_STROKE_S
     OWN: ClassVar[tuple[str, ...]] = ("turns_to_close",)
@@ -521,7 +448,6 @@ class BevelGearbox(Gearbox):
     stem_max_mm: Any = None
 
     gear_type: ClassVar[str] = "bevel"
-    sheet: ClassVar[str] = "BevelGearboxes"
     valve_turn_type: ClassVar[str] = "Multi"
     takes_thrust: ClassVar[bool] = True
     OWN: ClassVar[tuple[str, ...]] = ("max_thrust_kn", "stem_max_mm")
@@ -562,7 +488,6 @@ class FlangeLimit:
     flange: str
     max_torque_nm: Any
     max_thrust_kn: Any
-    source: str | None
 
 
 def _rows(tables: Tables, name: str) -> list[Row]:
@@ -570,41 +495,25 @@ def _rows(tables: Tables, name: str) -> list[Row]:
 
 
 class Catalog:
-    """사이징 원본의 객체 나무 — 계열 → 크기 → 모델 · 토크표, 기어 계열 → 웜 · 베벨, 플랜지. 엔진은 이 객체만 본다."""
+    """사이징 원본의 객체 — 계열 → 크기 → 모델 · 토크표, 기어 계열 → 기어, 플랜지. 엔진은 이 객체만 본다."""
 
     def __init__(self, sizing: Tables) -> None:
-        overrides: dict[tuple[str, str], list[Row]] = defaultdict(list)
-        for r in _rows(sizing, "Overrides"):
-            overrides[(r.get("sheet"), str(r.get("row_key")))].append(r)
-
         self.ranges = {r["range"]: ActuatorRange.from_row(r) for r in _rows(sizing, "ActuatorRanges")}
-        self.sizes: dict[str, ActuatorSize] = {}
-        for r in _rows(sizing, "ActuatorSizes"):
-            rng = self.ranges.get(r.get("range"))
-            parent = rng.spec if rng else _empty(RANGE_SPEC, "ActuatorRanges", str(r.get("range")))
-            own = Spec.own(r, SIZE_SPEC, Origin("ActuatorSizes", r["size"], r.get("source")))
-            spec = parent.overridden(overrides[("ActuatorSizes", r["size"])], "ActuatorSizes", r["size"], RANGE_SPEC).plus(own)
-            self.sizes[r["size"]] = ActuatorSize(r["size"], rng, spec, r.get("source"))
-        self.models: list[ActuatorModel] = []
-        for r in _rows(sizing, "Actuators"):
-            size = self.sizes.get(r["size"])
-            parent = size.spec if size else _empty(RANGE_SPEC + SIZE_SPEC, "ActuatorSizes", r["size"])
-            key = row_key(r["size"], r["flange"])
-            spec = parent.overridden(overrides[("Actuators", key)], "Actuators", key, RANGE_SPEC + SIZE_SPEC)
-            self.models.append(ActuatorModel.from_row(r, size, spec))
+        self.sizes = {r["size"]: ActuatorSize.from_row(r, self.ranges.get(r.get("range"))) for r in _rows(sizing, "ActuatorSizes")}
+        self.models = [ActuatorModel.from_row(r, self.sizes.get(r["size"])) for r in _rows(sizing, "Actuators")]
         self.speeds = [Speed(r["size"], r["phase"], r["motor_kw"], r["frequency_hz"], r["rpm"], r.get("max_torque_nm"),
-                             r.get("rated_torque_nm"), r.get("source")) for r in _rows(sizing, "ActuatorSpeeds")]
+                             r.get("rated_torque_nm")) for r in _rows(sizing, "ActuatorSpeeds")]
 
         self.gearbox_ranges = {r["series"]: GearboxRange.from_row(r) for r in _rows(sizing, "GearboxRanges")}
+        kinds = {cls.gear_type: cls for cls in GEARBOX_TYPES}
         self.gearboxes: dict[str, Gearbox] = {}
-        for cls in GEARBOX_TYPES:
-            for r in _rows(sizing, cls.sheet):
-                rng = self.gearbox_ranges.get(r.get("series"))
-                parent = rng.spec if rng else _empty(GEAR_RANGE_SPEC, "GearboxRanges", str(r.get("series")))
-                spec = parent.overridden(overrides[(cls.sheet, r["gearbox"])], cls.sheet, r["gearbox"], GEAR_RANGE_SPEC)
-                self.gearboxes[r["gearbox"]] = cls.from_row(r, rng, spec)
+        for r in _rows(sizing, "Gearboxes"):
+            rng = self.gearbox_ranges.get(r.get("series"))
+            cls = kinds.get(rng.gear_type) if rng else None
+            if cls is not None:  # 계열 행이 없거나 종류가 빈 기어는 후보가 되지 않는다 (원본 점검이 알린다)
+                self.gearboxes[r["gearbox"]] = cls.from_row(r, rng)
         self.flange_limits = {(r["standard"], r["flange"]): FlangeLimit(r["standard"], r["flange"], r.get("max_torque_nm"),
-                                                                        r.get("max_thrust_kn"), r.get("source"))
+                                                                        r.get("max_thrust_kn"))
                               for r in _rows(sizing, "Flanges")}
 
     # ── 찾기 ──
@@ -637,7 +546,7 @@ class Catalog:
         return [g for g in self.gearboxes.values() if g.valve_turn_type == valve_turn_type and (not wanted or g.series in wanted)]
 
     def handwheels_for(self, size: str) -> list[Handwheel]:
-        """크기의 핸들 (크기 값 — 같은 크기의 모델은 핸들을 물려받는다)."""
+        """크기의 핸들 (크기 값)."""
         s = self.sizes.get(size)
         return list(s.handwheels) if s else []
 
@@ -650,6 +559,6 @@ class Catalog:
 
 
 __all__ = ["Catalog", "ActuatorRange", "Range", "ActuatorSize", "ActuatorModel", "Base", "Handwheel", "SupplyRange", "Speed",
-           "GearboxRange", "Gearbox", "WormGearbox", "BevelGearbox", "FlangeLimit", "Origin", "Spec", "Row", "Tables",
-           "RANGE_SPEC", "SIZE_SPEC", "GEAR_RANGE_SPEC", "fmt", "shown", "num", "listed", "items", "NA", "known",
+           "GearboxRange", "Gearbox", "WormGearbox", "BevelGearbox", "GEARBOX_TYPES", "FlangeLimit", "Row", "Tables",
+           "RANGE_VALUES", "SIZE_VALUES", "fmt", "shown", "num", "listed", "items", "NA", "known",
            "MATE_OK", "MATE_NO", "MATE_UNKNOWN", "GEAR_MIN_STROKE_S"]

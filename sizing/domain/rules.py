@@ -422,8 +422,8 @@ class OutputFlange(Rule):
 # ── 전원 · 외함 · starts · MAST ───────────────────────────────
 
 class PowerSupply(Rule):
-    """전원 (SST PowerSupplyName 380-3-60): 모델이 계열에서 물려받은 표준 · 옵션 전압 · 상 · 주파수.
-    옵션 전압이면 모델은 받는다 — 붙일 옵션(OptionRules supply=option, 예: HV600)은 Product options가 붙인다."""
+    """전원 (SST PowerSupplyName 380-3-60): 모델의 계열 값인 표준 · 옵션 전압 · 상 · 주파수.
+    옵션 전압이면 모델은 받는다 — 붙일 옵션(Options.added_when = supply=option, 예: HV600)은 Product options가 붙인다."""
 
     name = CheckName.POWER_SUPPLY
 
@@ -447,7 +447,7 @@ class PowerSupply(Rule):
 
 
 class Enclosure(Rule):
-    """외함: 방폭 요구면 모델이 방폭(Ex d)으로 나와야 한다 — 계열 값 exp를 물려받는다. 기어는 기어 계열 값 exp.
+    """외함: 방폭 요구면 모델이 방폭(Ex d)으로 나와야 한다 — 계열 값 exp. 기어는 기어 계열 값 exp.
     비면 ⚠(미확인). 방폭 옵션(EXP)은 Product options가 붙인다."""
 
     name = CheckName.ENCLOSURE
@@ -468,7 +468,7 @@ class Enclosure(Rule):
 
 
 class Starts(Rule):
-    """Starts: 요구 시동 횟수 ≤ 계열(또는 Overrides)의 최대 starts/h (ISG p.15–17). 비면 ⚠(미확인)."""
+    """Starts: 요구 시동 횟수 ≤ 계열의 최대 starts/h (ISG p.15–17). 비면 ⚠(미확인)."""
 
     name = CheckName.STARTS
 

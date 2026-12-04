@@ -1,18 +1,16 @@
-"""원본 세 파일의 무결성 점검 — 스키마 선언(sizing/master/schema.py)에서 끌어낸다. 값 규칙 · 채울 곳별 빈 칸도 본다.
+"""원본 두 파일의 무결성 점검 — 스키마에 선언한 관계(sizing/master/schema.py)와 표 사이 · 값 사이 규칙. 빈 칸(미확인)도 센다.
 
 시트 하나 안의 점검(열 머리 · 형 · 허용값 · 키)은 reader.py가 한다. 여기서는 시트 · 원본 사이와 값 사이를 본다.
-- **참조**(Ref · RowRef): 값이 가리키는 시트 열에 있어야 한다. 수준은 `level_of` 한 곳에서 정한다 —
-  같은 원본 안의 자식 → 부모(part) · 짝(assoc) 관계가 끊기면 **오류**([Match]를 막는다), 기준표 찾기(lookup) ·
-  다른 원본으로 가는 관계는 **경고**. 오타 하나가 조용히 "후보 없음"이 되지 않게 한다.
-- **거꾸로 덮기**(Cover): 속도 · 기어마다 가격 행이 있어야 한다 — 경고.
-- **Overrides**: 자식 시트가 물려받는 열만, 있는 행만, 값을 적어 덮는다 — 어기면 **오류**. 부모와 같은 값이면 경고.
+- **관계**(Column.ref): 값이 가리키는 시트 열에 있어야 한다. 부모 행이 없는 자식 행은 **오류**([Match]를 막는다 — 오타 하나가
+  조용히 "후보 없음"이 되지 않게), 기준표 · 가격처럼 나중에 채워질 수 있는 것은 **경고**. 수준은 스키마의 `Ref.must`가 정한다.
+- **가격 행**: 토크표의 (크기, kW)마다 · 기어마다 가격 행이 있어야 하고, 가격 행의 (크기, kW)는 토크표에 있어야 한다 — 경고.
+- **기어 종류**: 그 종류에 없는 값(웜의 추력 · 스템, 베벨의 Turns to close)은 `N/A`로 적는다 — 빈 칸이면 경고.
 - **값 규칙**: 정격 ≤ 최대 토크, kW가 크면 토크 · 가격도 크거나 같다, 기어 MA < 비, 최대 입력 × MA ≈ 최대 출력,
   웜 Turns to close ≈ 비 ÷ 4, 베벨 TW ≥ KEY, 기어 배율 ≥ 1, 가격 > 0 — 경고.
-- **구성 규칙**: 옵션 전압이 있는 계열이 있으면 OptionRules에 supply=option 규칙이 있어야 한다 — 경고.
-- **빈 칸** = 미확인. 열마다 적은 채울 곳(NOAH 기술 · NOAH 영업 · 삼보 · RCK 내부)으로 센다. N/A는 세지 않는다.
-  물려받는 값은 값을 든 층에서 한 번만 센다.
+- **옵션 전압**: 옵션 전압이 있는 계열이 있으면 그 전압에 붙는 옵션(Options.added_when = supply=option)이 있어야 한다 — 경고.
+- **빈 칸** = 미확인. 시트 · 열별로 센다. 키 열 · 설명 열과 N/A는 세지 않는다.
 
-읽기 오류가 있는 원본은 점검하지 않는다(빈 표로 보면 모든 참조가 끊긴 것으로 나온다). 그 원본을 가리키는 참조도 건너뛴다.
+읽기 오류가 있는 원본은 점검하지 않는다(빈 표로 보면 모든 관계가 끊긴 것으로 나온다). 그 원본을 가리키는 관계도 건너뛴다.
 """
 
 from __future__ import annotations
@@ -22,7 +20,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from sizing.domain.values import NA, known, row_key, text_of
+from sizing.domain.catalog import GEARBOX_TYPES
+from sizing.domain.values import known, text_of
 from sizing.master import schema
 from sizing.master.reader import Issue, LoadedWorkbook
 
@@ -30,11 +29,6 @@ ERROR, WARN = "오류", "경고"
 WORM_TTC_TOL = 0.02   # 웜 Turns to close ≈ 비 ÷ 4 (90°)
 IO_TOL = 0.02         # 최대 입력 × MA ≈ 최대 출력 (삼보는 입력 = 출력 ÷ MA로 인쇄한다)
 SHOWN = 12  # 묶은 경고 한 줄에 보이는 행 수
-
-
-def level_of(ref: schema.Ref | schema.RowRef, same_book: bool) -> str:
-    """관계 점검 수준 — 한 곳에서 정한다."""
-    return ERROR if same_book and ref.kind in ("part", "assoc") else WARN
 
 
 @dataclass
@@ -45,20 +39,13 @@ class BlankCells:
     keys: list[str] = field(default_factory=list)  # 빈 칸이 있는 행의 키 (앞 몇 개)
 
 
-@dataclass
-class BlankGroup:
-    provider: str
-    count: int
-    cells: list[BlankCells]
-
-
 def _num(v: Any) -> float | None:
     return float(v) if known(v) and isinstance(v, (int, float)) else None
 
 
 def key_of(sheet: schema.Sheet, row: Mapping[str, Any]) -> str:
-    """행 키 글자 (Overrides.row_key 꼴)."""
-    return row_key(*(row[k] for k in sheet.key))
+    """행 키 글자 — 키 값을 |로 잇는다 (예: 'MA04|F30')."""
+    return "|".join(text_of(row[k]) for k in sheet.key)
 
 
 def _items(v: Any) -> tuple:
@@ -84,8 +71,8 @@ class _Master:
         t = self.books[self.where[sheet][0]].tables[sheet]
         return list(zip(t.row_numbers, t.rows))
 
-    def has(self, sheet: str) -> bool:
-        return sheet in self.where
+    def has(self, *sheets: str) -> bool:
+        return all(s in self.where for s in sheets)
 
     def values(self, target: str) -> set | None:
         """'Sheet.column'의 값 모음 (목록 칸은 항목마다). 그 시트를 못 읽었으면 None."""
@@ -98,10 +85,9 @@ class _Master:
         self.issues[self.where[sheet][0]].append(Issue(level, sheet, row, column, message))
 
 
-# ── 참조 · 거꾸로 덮기 ───────────────────────────────────────────
+# ── 관계 ─────────────────────────────────────────────────────────
 def _references(m: _Master) -> None:
-    for sheet_name, (book, sheet) in m.where.items():
-        failed_rows: set[int] = set()
+    for sheet_name, (_, sheet) in m.where.items():
         for col in sheet.columns:
             ref = col.ref
             if ref is None:
@@ -110,109 +96,61 @@ def _references(m: _Master) -> None:
             if any(p is None for p in pools):
                 continue
             allowed = set(ref.allow).union(*pools)
-            same = all(m.where[t.split(".")[0]][0] == book for t in ref.targets)
-            level = level_of(ref, same)
             missing: dict[str, list[tuple[int, str]]] = defaultdict(list)
             for n, r in m.rows(sheet_name):
                 for v in _items(r.get(col.key)):
                     if v not in allowed:
                         missing[text_of(v)].append((n, key_of(sheet, r)))
-                        failed_rows.add(n)
             where = " · ".join(ref.targets)
             for v, hits in missing.items():
-                if level == ERROR:
+                if ref.must:
                     for n, _ in hits:
                         m.add(ERROR, sheet_name, n, col.key, f"'{v}'이 {where}에 없다 — 이름이 틀렸거나 그 행이 빠졌다")
                 else:
                     keys = [k for _, k in hits]
                     m.add(WARN, sheet_name, hits[0][0] if len(hits) == 1 else None, col.key,
                           f"'{v}'이 {where}에 없다 — {len(keys)}행: {', '.join(keys[:SHOWN])}" + (" …" if len(keys) > SHOWN else ""))
-        for rr in sheet.row_refs:
-            if not m.has(rr.target):
-                continue
-            target_book = m.where[rr.target][0]
-            pool = {tuple(r.get(c) for c in rr.target_columns) for _, r in m.rows(rr.target)}
-            for n, r in m.rows(sheet_name):
-                if n in failed_rows:
-                    continue  # 한 열 참조에서 이미 알렸다
-                if tuple(r.get(c) for c in rr.columns) not in pool:
-                    desc = " ".join(text_of(r.get(c)) for c in rr.columns)
-                    m.add(level_of(rr, target_book == book), sheet_name, n, rr.columns[-1],
-                          f"{desc} 행이 {rr.target}에 없다")
-        for cover in sheet.covers:
-            if not m.has(cover.source):
-                continue
-            src_sheet = m.where[cover.source][1]
-            have = {tuple(r.get(c) for c in cover.columns) for _, r in m.rows(sheet_name)}
-            need = []
-            for _, r in m.rows(cover.source):
-                k = tuple(r.get(c) for c in cover.columns)
-                if k not in have and k not in need:
-                    need.append(k)
-            if need:
-                provider = next((c.provider for c in sheet.columns if c.provider), "")
-
-                def show(k: tuple) -> str:
-                    return " ".join(text_of(v) + (f" {src_sheet.column(c).unit}" if src_sheet.column(c).unit else "")
-                                    for c, v in zip(cover.columns, k))
-                m.add(WARN, sheet_name, None, None, f"{sheet_name} 행이 없는 {cover.what} {len(need)}개: "
-                      + ", ".join(show(k) for k in need) + (f" ({provider})" if provider else ""))
 
 
-# ── Overrides · 출처 ─────────────────────────────────────────────
-def _parent_value(m: _Master, sheet: schema.Sheet, row: Mapping[str, Any], column: str,
-                  overrides: Mapping[tuple[str, str, str], Any]) -> Any:
-    """자식 행이 덮기 전에 물려받는 값 — 부모 행(부모의 Overrides 포함)에서 찾는다. 모르면 None."""
-    if sheet.parent is None or not m.has(sheet.parent.sheet):
-        return None
-    parent = m.where[sheet.parent.sheet][1]
-    prow = next((r for _, r in m.rows(parent.name) if r.get(parent.key[0]) == row.get(sheet.parent.column)), None)
-    if prow is None:
-        return None
-    k = (parent.name, key_of(parent, prow), column)
-    if k in overrides:
-        return overrides[k]
-    if column in parent.keys:
-        return prow.get(column)
-    return _parent_value(m, parent, prow, column, overrides)
+# ── 표 사이 ──────────────────────────────────────────────────────
+def _price_rows(m: _Master) -> None:
+    """토크표의 (크기, kW)마다 · 기어마다 가격 행이 있는가. 가격 행의 (크기, kW)가 토크표에 있는가."""
+    if m.has("ActuatorPrices", "ActuatorSpeeds", "ActuatorSizes"):
+        speeds = list(dict.fromkeys((r["size"], r["motor_kw"]) for _, r in m.rows("ActuatorSpeeds")))
+        priced = {(r["size"], r["motor_kw"]) for _, r in m.rows("ActuatorPrices")}
+        need = [k for k in speeds if k not in priced]
+        if need:
+            m.add(WARN, "ActuatorPrices", None, None, f"ActuatorPrices 행이 없는 액추에이터 {len(need)}개: "
+                  + ", ".join(f"{size} {text_of(kw)} kW" for size, kw in need))
+        sizes = m.values("ActuatorSizes.size")
+        for n, r in m.rows("ActuatorPrices"):
+            if r["size"] in sizes and (r["size"], r["motor_kw"]) not in speeds:   # 크기가 없는 행은 관계 점검이 알렸다
+                m.add(WARN, "ActuatorPrices", n, "motor_kw", f"{r['size']} {text_of(r['motor_kw'])} 행이 ActuatorSpeeds에 없다")
+    if m.has("GearboxPrices", "Gearboxes"):
+        priced = {r["gearbox"] for _, r in m.rows("GearboxPrices")}
+        need = [g["gearbox"] for _, g in m.rows("Gearboxes") if g["gearbox"] not in priced]
+        if need:
+            m.add(WARN, "GearboxPrices", None, None, f"GearboxPrices 행이 없는 기어박스 {len(need)}개: " + ", ".join(need))
 
 
-def _overrides(m: _Master) -> None:
-    if not m.has(schema.OVERRIDES.name):
-        return
-    defined = {s.name for b in schema.WORKBOOKS for s in b.sheets}
-    given = {(r.get("sheet"), str(r.get("row_key")), r.get("column")): r.get("value") for _, r in m.rows(schema.OVERRIDES.name)}
-    for n, r in m.rows(schema.OVERRIDES.name):
-        name, key, col, value = r.get("sheet"), str(r.get("row_key")), r.get("column"), r.get("value")
-
-        def error(column: str, message: str) -> None:
-            m.add(ERROR, schema.OVERRIDES.name, n, column, message)
-
-        if not m.has(name):
-            if name not in defined:  # 정의에 있는데 그 원본을 못 읽었으면 건너뛴다
-                error("sheet", f"시트 '{name}'이 없다")
-            continue
-        sheet = m.where[name][1]
-        if sheet.parent is None:
-            error("sheet", f"{name}은 물려받는 시트가 아니다 — 값은 그 시트에 바로 적는다")
-            continue
-        inherits = schema.inherited(sheet)
-        if col not in inherits:
-            error("column", f"{name}이 물려받는 열이 아니다 — 물려받는 열: {', '.join(inherits)}")
-            continue
-        target = next((x for _, x in m.rows(name) if key_of(sheet, x) == key), None)
-        if target is None:
-            error("row_key", f"{name}에 행 '{key}'이 없다")
-            continue
-        if value is None:
-            error("value", "값이 비었다 — 덮을 값을 적는다(모르면 Overrides에 두지 않는다)")
-            continue
-        parent_value = _parent_value(m, sheet, target, col, {k: v for k, v in given.items() if k != (name, key, col)})
-        if parent_value is not None and parent_value == value:
-            m.add(WARN, schema.OVERRIDES.name, n, "value", f"{name} {key} {col}: 부모 값과 같다 — 지워도 된다")
+def _gear_types(m: _Master) -> None:
+    """기어 종류는 계열이 정한다. 그 종류에 없는 값은 N/A로 적는다 — 빈 칸으로 두면 물을 것(미확인)으로 세어진다."""
+    own = {cls.gear_type: cls.OWN for cls in GEARBOX_TYPES}
+    kinds: dict[Any, Any] = {}
+    for n, r in m.rows("GearboxRanges"):
+        kinds[r["series"]] = r.get("gear_type")
+        if not known(r.get("gear_type")):
+            m.add(WARN, "GearboxRanges", n, "gear_type", f"{r['series']}: 종류가 비었다 — 이 계열의 기어는 후보가 되지 않는다")
+    for n, g in m.rows("Gearboxes"):
+        kind = kinds.get(g.get("series"))
+        if kind not in own:
+            continue  # 계열 행이 없거나(관계 점검이 알렸다) 종류가 비었다
+        for col in (c for other, columns in own.items() if other != kind for c in columns):
+            if g.get(col) is None:
+                m.add(WARN, "Gearboxes", n, col, f"{g['gearbox']}: {kind} 기어에는 없는 값이다 — N/A로 적는다")
 
 
-# ── 값 규칙 · 구성 규칙 ─────────────────────────────────────────
+# ── 값 규칙 ──────────────────────────────────────────────────────
 def _values(m: _Master) -> None:
     by_speed: dict[tuple, list[tuple[float, float, int]]] = defaultdict(list)
     for n, r in m.rows("ActuatorSpeeds"):
@@ -227,23 +165,22 @@ def _values(m: _Master) -> None:
             if t2 < t1:
                 m.add(WARN, "ActuatorSpeeds", n2, "max_torque_nm",
                       f"{size} {rpm:g} rpm {hz} Hz: {kw2:g} kW 토크 {t2:g} < {kw1:g} kW 토크 {t1:g} N·m")
-    for sheet in ("WormGearboxes", "BevelGearboxes"):
-        for n, g in m.rows(sheet):
-            ratio, ma = _num(g.get("ratio")), _num(g.get("mech_advantage"))
-            g_in, g_out = _num(g.get("max_input_torque_nm")), _num(g.get("max_output_torque_nm"))
-            name = g["gearbox"]
-            if ratio and ma and ma >= ratio:
-                m.add(WARN, sheet, n, "mech_advantage", f"{name}: MA {ma:g} ≥ 비 {ratio:g} (효율이 1 이상)")
-            if g_in and ma and g_out and abs(g_in * ma / g_out - 1) > IO_TOL:
-                m.add(WARN, sheet, n, "max_input_torque_nm",
-                      f"{name}: 최대 입력 {g_in:g} × MA {ma:g} = {g_in * ma:.0f} ≠ 최대 출력 {g_out:g} N·m (±{IO_TOL:.0%} 밖)")
-            ttc = _num(g.get("turns_to_close"))
-            if ratio and ttc and abs(ttc / (ratio / 4) - 1) > WORM_TTC_TOL:
-                m.add(WARN, sheet, n, "turns_to_close",
-                      f"{name}: Turns to close {ttc:g} ≠ 비 {ratio:g} ÷ 4 = {ratio / 4:g} (±{WORM_TTC_TOL:.0%} 밖)")
-            tw, bore = _num(g.get("stem_max_mm")), _num(g.get("bore_max_mm"))
-            if tw is not None and bore is not None and tw < bore:
-                m.add(WARN, sheet, n, "stem_max_mm", f"{name}: TW {tw:g} < KEY {bore:g} mm")
+    for n, g in m.rows("Gearboxes"):
+        ratio, ma = _num(g.get("ratio")), _num(g.get("mech_advantage"))
+        g_in, g_out = _num(g.get("max_input_torque_nm")), _num(g.get("max_output_torque_nm"))
+        name = g["gearbox"]
+        if ratio and ma and ma >= ratio:
+            m.add(WARN, "Gearboxes", n, "mech_advantage", f"{name}: MA {ma:g} ≥ 비 {ratio:g} (효율이 1 이상)")
+        if g_in and ma and g_out and abs(g_in * ma / g_out - 1) > IO_TOL:
+            m.add(WARN, "Gearboxes", n, "max_input_torque_nm",
+                  f"{name}: 최대 입력 {g_in:g} × MA {ma:g} = {g_in * ma:.0f} ≠ 최대 출력 {g_out:g} N·m (±{IO_TOL:.0%} 밖)")
+        ttc = _num(g.get("turns_to_close"))
+        if ratio and ttc and abs(ttc / (ratio / 4) - 1) > WORM_TTC_TOL:
+            m.add(WARN, "Gearboxes", n, "turns_to_close",
+                  f"{name}: Turns to close {ttc:g} ≠ 비 {ratio:g} ÷ 4 = {ratio / 4:g} (±{WORM_TTC_TOL:.0%} 밖)")
+        tw, bore = _num(g.get("stem_max_mm")), _num(g.get("bore_max_mm"))
+        if tw is not None and bore is not None and tw < bore:
+            m.add(WARN, "Gearboxes", n, "stem_max_mm", f"{name}: TW {tw:g} < KEY {bore:g} mm")
     by_size: dict[str, list[tuple[float, float, int]]] = defaultdict(list)
     for n, r in m.rows("ActuatorPrices"):
         p = _num(r.get("price_krw"))
@@ -265,41 +202,39 @@ def _values(m: _Master) -> None:
                 m.add(WARN, sheet, n, col, f"가격 {p:g} ≤ 0")
 
 
-def _configuration_rules(m: _Master) -> None:
-    if not (m.has("ActuatorRanges") and m.has("OptionRules")):
+def _option_voltage(m: _Master) -> None:
+    if not m.has("ActuatorRanges", "Options"):
         return
     optional = [r["range"] for _, r in m.rows("ActuatorRanges") if _items(r.get("volts_option"))]
-    if optional and not any(r.get("when") == "supply=option" for _, r in m.rows("OptionRules")):
-        m.add(WARN, "OptionRules", None, "when", f"옵션 전압이 있는 계열({', '.join(optional[:SHOWN])})에 "
-              "붙일 옵션 규칙(supply=option)이 없다 — Product options 기본값에서 빠진다")
+    if optional and not any(r.get("added_when") == "supply=option" for _, r in m.rows("Options")):
+        m.add(WARN, "Options", None, "added_when", f"옵션 전압이 있는 계열({', '.join(optional[:SHOWN])})에 "
+              "붙일 옵션(added_when = supply=option)이 없다 — Product options 기본값에서 빠진다")
 
 
 def check(books: Mapping[str, LoadedWorkbook]) -> dict[str, list[Issue]]:
-    """원본 이름(sizing · configuration · prices) → 더할 오류 · 경고. 읽기 오류가 있는 원본은 건너뛴다."""
+    """원본 이름(sizing · prices) → 더할 오류 · 경고. 읽기 오류가 있는 원본은 건너뛴다."""
     m = _Master(books)
     _references(m)
-    _overrides(m)
+    _price_rows(m)
+    _gear_types(m)
     _values(m)
-    _configuration_rules(m)
+    _option_voltage(m)
     return m.issues
 
 
-def blanks(loaded: Iterable[LoadedWorkbook], sample: int = 5) -> list[BlankGroup]:
-    """채울 곳별 빈 칸(미확인). 계산 · 점검 · 가격 열만 센다 — 키 · 표시 · 출처 열과 N/A는 세지 않는다."""
-    groups: dict[str, list[BlankCells]] = defaultdict(list)
+def blanks(loaded: Iterable[LoadedWorkbook], sample: int = 5) -> list[BlankCells]:
+    """빈 칸(미확인) — 시트 · 열별. 키 열 · 설명 열과 N/A는 세지 않는다."""
+    out: list[BlankCells] = []
     for lw in loaded:
         for sheet in lw.book.sheets:
             rows = lw.tables[sheet.name].rows
             for col in sheet.columns:
-                if col.use not in ("calc", "check", "price") or not col.provider:
+                if col.info or col.key in sheet.key:
                     continue
                 empty = [r for r in rows if r.get(col.key) is None]
                 if empty:
-                    groups[col.provider].append(BlankCells(sheet.name, col.key, len(empty),
-                                                           [key_of(sheet, r) for r in empty[:sample]]))
-    order = {p: i for i, p in enumerate(schema.PROVIDERS)}
-    return [BlankGroup(p, sum(c.count for c in cells), sorted(cells, key=lambda c: -c.count))
-            for p, cells in sorted(groups.items(), key=lambda kv: order.get(kv[0], 99))]
+                    out.append(BlankCells(sheet.name, col.key, len(empty), [key_of(sheet, r) for r in empty[:sample]]))
+    return out
 
 
-__all__ = ["ERROR", "WARN", "BlankCells", "BlankGroup", "blanks", "check", "key_of", "level_of", "NA"]
+__all__ = ["ERROR", "WARN", "BlankCells", "blanks", "check", "key_of"]

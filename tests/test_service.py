@@ -17,8 +17,10 @@ from tests.conftest import GATE, batch_bytes
 def test_master_is_ready_as_soon_as_it_reads_without_errors() -> None:
     """원본은 읽을 때마다 전부 점검한다 — 오류가 없으면 바로 쓴다(따로 불러오기가 없다)."""
     s = SizingSession()
-    assert [w["workbook"] for w in s.master_status()] == ["sizing.xlsx", "configuration.xlsx", "prices.xlsx"]
-    assert [w["state"] for w in s.master_status()] == ["✓", "✓", "✓"]
+    assert [(w["workbook"], w["state"]) for w in s.master_status()] == [("sizing.xlsx", "✓"), ("prices.xlsx", "✓")]
+    assert [w["about"] for w in s.master_status()] == ["", "Price list: NOAH 가격 BACK DATA · 2024-02-15 · KRW"]
+    blanks = {(c["sheet"], c["column"]): c for c in s.blank_cells()}                    # 빈 칸(미확인)은 시트 · 열별로
+    assert blanks[("ActuatorSizes", "weight_kg")]["count"] == 3 and blanks[("ActuatorSizes", "weight_kg")]["keys"] == "MA01, MA02, MA03"
     assert s.data_ready and s.data_state == "✓" and s.match_blocked() is None
 
 
@@ -71,7 +73,7 @@ def test_choose_configure_and_datasheet(ready: SizingSession) -> None:
 
 def test_rank_price_is_sizing_items_only(ready: SizingSession) -> None:
     """순위 가격 = 액추에이터(크기 × kW) + 기어 — 사이징 물건만이다(사용자 결정 2026-12-02). 옵션은 Product options에서
-    붙는다: Modulating → PCU, 500–600 V → HV600 (OptionRules). 옵션 가격이 없어도(HV600) 순위는 가격 순으로 돈다.
+    붙는다: Modulating → PCU, 500–600 V → HV600 (Options.added_when). 옵션 가격이 없어도(HV600) 순위는 가격 순으로 돈다.
     Item 원가 · 견적에는 옵션이 들어가고, 가격이 없는 옵션이 있으면 견적은 미확인이다."""
     def sizing_items(e) -> float:
         return ready.prices.cost(Bom(e.speed.size, e.speed.motor_kw, e.gearbox.name if e.gearbox else None)).total

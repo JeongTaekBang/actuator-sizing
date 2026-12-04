@@ -592,8 +592,8 @@ class SizingSession:
         return d
 
     def product_options(self, line_id: str) -> dict[str, Any]:
-        """Product options — SST 드롭다운 셋(Actuator handwheel · Coupling · Power supply) + 구성 원본의 옵션(가능 여부 ·
-        막힘 이유). Coupling · Power supply는 엔진이 정한 하나다(요구 전원 · 베이스로 고른다)."""
+        """Product options — SST 드롭다운 셋(Actuator handwheel · Coupling · Power supply) + 원본의 옵션(Options — 가능 여부 ·
+        조건). Coupling · Power supply는 엔진이 정한 하나다(요구 전원 · 베이스로 고른다)."""
         item = self.sheet_line(line_id)
         m = item.match
         if m is None:
@@ -605,8 +605,8 @@ class SizingSession:
             "handwheels": {h.hw_type: h.hw_type.title() + (" (standard)" if h.standard else "") for h in hws},
             "handwheel": current, "coupling": output_values(item).get("CouplingType"),
             "power_supply": m.values.get("PowerSupplyName"),
-            "options": [{"code": c.code, "name": c.name, "available": c.available, "blocked_by": c.blocked_by,
-                         "condition": c.condition, "on": c.code in chosen} for c in self.option_choices(line_id)],
+            "options": [{"code": c.code, "name": c.name, "available": c.available, "condition": c.condition,
+                         "on": c.code in chosen} for c in self.option_choices(line_id)],
         }
 
     def match_rows(self, line_id: str) -> list[dict[str, Any]]:
@@ -624,13 +624,10 @@ class SizingSession:
 
     def option_choices(self, line_id: str) -> list[OptionChoice]:
         m = self.chosen(line_id)
-        if not m:
-            return []
-        chosen = set(self.project.options[line_id]) if line_id in self.project.options else None
-        return self.configurator().choices(m, self.requirement(line_id), chosen)
+        return self.configurator().choices(m, self.requirement(line_id)) if m else []
 
     def selected_options(self, line_id: str) -> set[str]:
-        """고른 옵션 — 고른 적이 없으면 기본(그 줄의 옵션 카드 + 구성 원본 OptionRules)."""
+        """고른 옵션 — 고른 적이 없으면 기본(그 줄의 옵션 카드 + 요구가 붙이는 옵션 Options.added_when)."""
         if line_id in self.project.options:
             return set(self.project.options[line_id])
         return self.configurator().defaults(self.requirement(line_id), self.chosen(line_id))

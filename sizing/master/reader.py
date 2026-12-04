@@ -4,7 +4,6 @@
 - 1행 열 키가 정의와 다르면 그 시트는 오류다. 키가 비거나 겹쳐도 오류다.
 - 파일을 열 수 없으면(엑셀이 저장하는 중 · 동기화 중 · 깨진 파일) 그 원본의 오류 한 줄이 된다.
 - 읽은 때의 파일 도장(고친 시각 · 크기)을 남긴다 — 읽은 뒤 파일이 바뀌었는지 본다(`LoadedWorkbook.stale`).
-- Overrides 시트의 value는 덮는 열의 형으로 다시 읽는다(숫자 · 목록 · 허용값). 대상이 틀린 행은 점검(checks.py)이 알린다.
 """
 
 from __future__ import annotations
@@ -16,10 +15,8 @@ from zipfile import BadZipFile
 
 from openpyxl import load_workbook
 
-from sizing.domain.values import NA, known
-from sizing.master.schema import (
-    FIRST_DATA_ROW, HEADER_ROW, LIST_SEP, NOT_APPLICABLE, OVERRIDES, Column, Sheet, Workbook, inherited,
-)
+from sizing.domain.values import NA
+from sizing.master.schema import FIRST_DATA_ROW, HEADER_ROW, LIST_SEP, NOT_APPLICABLE, Column, Sheet, Workbook
 
 Row = dict[str, Any]
 
@@ -166,24 +163,4 @@ def read_workbook(path: Path, book: Workbook) -> LoadedWorkbook:
         tables[sheet.name] = table
         issues += sheet_issues
     wb.close()
-    if OVERRIDES.name in tables:
-        issues += _type_overrides(book, tables[OVERRIDES.name])
     return LoadedWorkbook(book, path, tables, issues, stamp)
-
-
-def _type_overrides(book: Workbook, table: Table) -> list[Issue]:
-    """Overrides.value를 덮는 열의 형으로 바꾼다 — 같은 원본 안의 자식 시트가 물려받는 열일 때만."""
-    issues: list[Issue] = []
-    names = {s.name for s in book.sheets}
-    for n, row in zip(table.row_numbers, table.rows):
-        value = row.get("value")
-        if row.get("sheet") not in names or not known(value):
-            continue
-        target = inherited(book.sheet(row["sheet"])).get(row.get("column"))
-        if target is None:
-            continue
-        typed, err = convert(target[1], value)
-        if err:
-            issues.append(Issue("오류", OVERRIDES.name, n, "value", f"{row['sheet']}.{row['column']}: {err}"))
-        row["value"] = typed
-    return issues

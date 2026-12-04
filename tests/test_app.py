@@ -245,9 +245,10 @@ async def test_batch_settings_dialog_applies_to_all_lines() -> None:
 async def test_data_admin_shows_the_master_and_reloads_it() -> None:
     async with user_simulation(root) as user:
         await user.open("/admin")
-        for text in ("Data Admin", "sizing.xlsx — Sizing data — actuators and gearboxes", "configuration.xlsx — Product options",
-                     "prices.xlsx — Prices (internal)", "Blank cells (unknown)", "Data ✓"):
+        for text in ("Data Admin", "sizing.xlsx — Sizing data — actuators, gearboxes, options", "prices.xlsx — Prices (internal)",
+                     "Price list: NOAH 가격 BACK DATA · 2024-02-15 · KRW", "Blank cells (unknown)", "Data ✓"):
             await user.should_see(text)
+        await user.should_not_see("configuration.xlsx")
         await user.should_not_see("Load")                                                 # 따로 불러오는 단계가 없다
         user.find(marker="reload").click()
         assert user.notify.contains("Reloaded")

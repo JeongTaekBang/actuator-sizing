@@ -102,6 +102,8 @@ def check(args: argparse.Namespace) -> int:
     errors = 0
     for wb in session.master_status():
         print(f"{wb['state']} {wb['workbook']} — {wb['title']}  ({wb['path']})")
+        if wb["about"]:
+            print(f"    {wb['about']}")
         if wb["sheets"]:
             print("    " + " · ".join(f"{s['name']} {s['rows']}" for s in wb["sheets"]))
         for err in wb["errors"]:
@@ -109,9 +111,10 @@ def check(args: argparse.Namespace) -> int:
         for warn in wb["warnings"]:
             print(f"    경고  {warn}")
         errors += len(wb["errors"])
-    for group in session.blank_cells():
-        print(f"빈 칸(미확인) — {group['provider']}: {group['count']}")
-        for cell in group["cells"]:
+    blanks = session.blank_cells()
+    if blanks:
+        print(f"빈 칸(미확인) {sum(c['count'] for c in blanks)}개 — 시트.열  개수  (행)")
+        for cell in blanks:
             print(f"    {cell['sheet']}.{cell['column']}  {cell['count']}  ({cell['keys']})")
     print(f"오류 {errors}개" if errors else "오류 없음")
     return 1 if errors else 0

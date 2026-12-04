@@ -1,5 +1,5 @@
 """일반성 — "하나를 알면 열을 안다". 엔진은 제품 이름을 모른다: 가상의 제조사 · 계열(Xact XA)과 기어(Gearco 웜 · 베벨) ·
-옵션을 원본 행으로만 만들면, 코드를 고치지 않고 직결 · 베벨 · 웜 · Product options · 데이터시트 · Overrides까지 돈다.
+옵션을 원본 행으로만 만들면, 코드를 고치지 않고 직결 · 베벨 · 웜 · Product options · 데이터시트까지 돈다.
 
 값이 모두 찬 원본이면 판정은 ⚠가 아니라 ✅다(예제 원본의 ⚠는 빈 칸 때문이다).
 """
@@ -11,7 +11,7 @@ import pytest
 from openpyxl import load_workbook
 
 from sizing.domain.values import NA
-from sizing.master.schema import CONFIGURATION, PRICES, SIZING
+from sizing.master.schema import PRICES, SIZING
 from sizing.service import SizingSession
 from tests.conftest import batch_bytes
 from tools.make_master_templates import build
@@ -19,65 +19,60 @@ from tools.make_master_templates import build
 XA = {"range": "XA", "maker": "Xact", "name_external": "Xact XA", "turn_type": "Multi-turn", "default_selected": "Y",
       "phases": ("3",), "frequencies": ("50",), "volts_std": ("400",), "volts_option": NA, "duty_rating": "S2-15", "ip": "IP67",
       "ambient_min_c": -25, "ambient_max_c": 60, "exp": "N", "max_starts_per_hour": 60, "max_turns": NA,
-      "modulating_torque_pct": 40, "stall_factor": 1.6, "hw_standard": "side", "default_control": "OPEN-CLOSE", "source": "가상 카탈로그"}
+      "modulating_torque_pct": 40, "stall_factor": 1.6, "hw_standard": "side", "default_control": "OPEN-CLOSE"}
 
 
-def tables(overrides: list[dict] = ()) -> dict:
+def tables() -> dict:
     return {
         SIZING: {
             "ActuatorRanges": [XA],
             "ActuatorSizes": [{"size": "XA10", "range": "XA", "weight_kg": 20, "hw_side_ratio": 10, "hw_side_diameter_mm": 200,
-                               "hw_top_ratio": NA, "hw_top_diameter_mm": NA, "source": "가상"},
+                               "hw_top_ratio": NA, "hw_top_diameter_mm": NA},
                               {"size": "XA20", "range": "XA", "weight_kg": 35, "hw_side_ratio": 20, "hw_side_diameter_mm": 300,
-                               "hw_top_ratio": NA, "hw_top_diameter_mm": NA, "source": "가상"}],
+                               "hw_top_ratio": NA, "hw_top_diameter_mm": NA}],
             "Actuators": [{"size": "XA10", "flange": "F10", "thrust_max_kn": 50, "thrust_stem_max_mm": 30, "thrust_stem_min_mm": 8,
-                           "thrust_max_torque_nm": 300, "key_bore_max_mm": 28, "key_bore_min_mm": 10, "key_max_torque_nm": 300,
-                           "source": "가상"},
+                           "thrust_max_torque_nm": 300, "key_bore_max_mm": 28, "key_bore_min_mm": 10, "key_max_torque_nm": 300},
                           {"size": "XA20", "flange": "F14", "thrust_max_kn": 100, "thrust_stem_max_mm": 45, "thrust_stem_min_mm": 10,
-                           "thrust_max_torque_nm": 700, "key_bore_max_mm": 40, "key_bore_min_mm": 12, "key_max_torque_nm": 700,
-                           "source": "가상"}],
+                           "thrust_max_torque_nm": 700, "key_bore_max_mm": 40, "key_bore_min_mm": 12, "key_max_torque_nm": 700}],
             "ActuatorSpeeds": [{"size": s, "phase": "3", "motor_kw": kw, "frequency_hz": "50", "rpm": rpm, "max_torque_nm": t,
-                                "rated_torque_nm": t / 2, "source": "가상"}
+                                "rated_torque_nm": t / 2}
                                for s, kw, rpm, t in (("XA10", 1.0, 30, 250), ("XA10", 1.0, 60, 200),
                                                      ("XA20", 2.0, 30, 600), ("XA20", 2.0, 60, 500))],
-            "GearboxRanges": [{"series": "XW", "maker": "Gearco", "gear_type": "worm", "ip": "IP67", "exp": "Y", "source": "가상"},
-                              {"series": "XB", "maker": "Gearco", "gear_type": "bevel", "ip": "IP67", "exp": "N", "source": "가상"}],
-            "WormGearboxes": [{"gearbox": "XW-1", "series": "XW", "ratio": 40, "mech_advantage": 12, "max_input_torque_nm": 100,
-                               "max_output_torque_nm": 1200, "turns_to_close": 10, "max_input_rpm": 200, "input_flange": "F10",
-                               "input_shaft_mm": 20, "output_flanges": ("F12",), "bore_max_mm": 40, "weight_kg": 15, "source": "가상"}],
-            "BevelGearboxes": [{"gearbox": "XB-1", "series": "XB", "ratio": 3, "mech_advantage": 2.8, "max_input_torque_nm": 300,
-                                "max_output_torque_nm": 840, "max_thrust_kn": 150, "max_input_rpm": 200, "input_flange": "F10",
-                                "input_shaft_mm": 20, "output_flanges": ("F16",), "bore_max_mm": 45, "stem_max_mm": 50,
-                                "weight_kg": 25, "source": "가상"}],
-            "Flanges": [{"standard": "ISO5210", "flange": f, "max_torque_nm": t, "max_thrust_kn": k, "source": "가상"}
+            "GearboxRanges": [{"series": "XW", "maker": "Gearco", "gear_type": "worm", "ip": "IP67", "exp": "Y"},
+                              {"series": "XB", "maker": "Gearco", "gear_type": "bevel", "ip": "IP67", "exp": "N"}],
+            "Gearboxes": [{"gearbox": "XW-1", "series": "XW", "ratio": 40, "mech_advantage": 12, "max_input_torque_nm": 100,
+                           "max_output_torque_nm": 1200, "turns_to_close": 10, "max_thrust_kn": NA, "max_input_rpm": 200,
+                           "input_flange": "F10", "input_shaft_mm": 20, "output_flanges": ("F12",), "bore_max_mm": 40,
+                           "stem_max_mm": NA, "weight_kg": 15},
+                          {"gearbox": "XB-1", "series": "XB", "ratio": 3, "mech_advantage": 2.8, "max_input_torque_nm": 300,
+                           "max_output_torque_nm": 840, "turns_to_close": NA, "max_thrust_kn": 150, "max_input_rpm": 200,
+                           "input_flange": "F10", "input_shaft_mm": 20, "output_flanges": ("F16",), "bore_max_mm": 45,
+                           "stem_max_mm": 50, "weight_kg": 25}],
+            "Flanges": [{"standard": "ISO5210", "flange": f, "max_torque_nm": t, "max_thrust_kn": k}
                         for f, t, k in (("F10", 100, 40), ("F12", 250, 70), ("F14", 400, 100), ("F16", 700, 150))],
-            "Overrides": list(overrides),
-        },
-        CONFIGURATION: {
             "Options": [{"option": "MOD", "group": "control", "name": "Modulating unit", "available_for": ("XA",), "not_for": NA,
-                         "item_name_token": "MODULATING", "modulating_rating": "Y", "source": "가상"},
+                         "added_when": "duty=Modulating", "item_name_token": "MODULATING", "modulating_rating": "Y"},
                         {"option": "XP", "group": "enclosure", "name": "Flameproof", "available_for": ("XA20",), "not_for": NA,
-                         "modulating_rating": "N", "source": "가상"}],
-            "OptionRules": [{"rule": "R1", "when": "duty=Modulating", "option": "MOD", "source": "가상"}],
+                         "added_when": NA, "modulating_rating": "N"}],
         },
         PRICES: {
-            "ActuatorPrices": [{"size": "XA10", "motor_kw": 1.0, "price_krw": 1000, "source": "가상"},
-                               {"size": "XA20", "motor_kw": 2.0, "price_krw": 2000, "source": "가상"}],
-            "OptionPrices": [{"option": "MOD", "applies_to": "*", "price_krw": 100, "source": "가상"},
-                             {"option": "XP", "applies_to": "XA", "price_krw": 50, "source": "가상"}],
-            "GearboxPrices": [{"gearbox": "XW-1", "cost_krw": 300, "markup": 1.5, "source": "가상"},
-                              {"gearbox": "XB-1", "cost_krw": 400, "markup": 1.5, "source": "가상"}],
-            "Customers": [{"customer": "*", "multiplier": 2.0, "source": "가상"}],
+            "ActuatorPrices": [{"size": "XA10", "motor_kw": 1.0, "price_krw": 1000},
+                               {"size": "XA20", "motor_kw": 2.0, "price_krw": 2000}],
+            "OptionPrices": [{"option": "MOD", "applies_to": "*", "price_krw": 100},
+                             {"option": "XP", "applies_to": "XA", "price_krw": 50}],
+            "GearboxPrices": [{"gearbox": "XW-1", "cost_krw": 300, "markup": 1.5},
+                              {"gearbox": "XB-1", "cost_krw": 400, "markup": 1.5}],
+            "Customers": [{"customer": "*", "multiplier": 2.0}],
         },
     }
 
 
-def session(tmp_path: Path, settings: dict, line: dict, overrides: list[dict] = (), requires_gearbox: str | None = None) -> SizingSession:
+def session(tmp_path: Path, settings: dict, line: dict, requires_gearbox: str | None = None) -> SizingSession:
     folder = tmp_path / "master"
-    for book, data in tables(overrides).items():
+    for book, data in tables().items():
         build(book, folder / book.filename, data)
     s = SizingSession(master_dir=folder)
-    assert not [e for lw in s.loaded.values() for e in lw.errors]
+    assert not [i for lw in s.loaded.values() for i in lw.issues]                       # 오류도 경고도 없는 원본
     s.apply_settings(s.settings.with_(voltage_v=400.0, phase="3", frequency_hz="50", safety={}, **settings))
     assert s.import_batch(batch_bytes([{"A": 1, "B": "X-1", "C": 1, **line}]), "x.xlsx") == []
     if requires_gearbox:
@@ -114,17 +109,13 @@ def test_new_option_token_and_modulating_rating_come_from_data(tmp_path: Path) -
     assert any(p.startswith("MOD: 모듈레이팅 정격(최대 토크의 40%)으로 선정한다 — 100 < 200 N·m") for p in item.problems)
 
 
-def test_range_values_are_inherited_and_overrides_change_one_size(tmp_path: Path) -> None:
-    """starts/h는 계열 값(60)이다. XA10 한 크기만 Overrides로 120이면, 100회/h 요구에 XA10만 남는다."""
-    plain = session(tmp_path / "a", {"min_starts_per_hour": 100}, DIRECT)
-    assert plain.results["1"].matches == []
-    starts = [c for e in plain.results["1"].rejected for c in e.checks if c.name == "Starts"]
+def test_a_range_value_holds_for_every_size_of_the_range(tmp_path: Path) -> None:
+    """starts/h는 계열 값(60)이다 — 계열 행에 한 번 적으면 그 계열의 모든 크기에서 100회/h 요구가 걸러진다."""
+    s = session(tmp_path, {"min_starts_per_hour": 100}, DIRECT)
+    assert s.results["1"].matches == []
+    starts = [c for e in s.results["1"].rejected for c in e.checks if c.name == "Starts"]
     assert starts and all(c.status.name == "FAIL" and c.message == "60 < 100회/h" for c in starts)
-    override = {"sheet": "ActuatorSizes", "row_key": "XA10", "column": "max_starts_per_hour", "value": 120, "source": "Xact 회신"}
-    s = session(tmp_path / "b", {"min_starts_per_hour": 100}, DIRECT, [override])
-    best = s.chosen("1")
-    assert best.label.startswith("XA10") and best.status.name == "OK"
-    assert next(c for c in best.checks if c.name == "Starts").message == "120 ≥ 100회/h"
+    assert {e.model.size for e in s.results["1"].rejected} == {"XA10", "XA20"}
 
 
 def test_new_bevel_series_with_mating_known(tmp_path: Path) -> None:
@@ -153,10 +144,10 @@ def test_new_worm_series_for_part_turn(tmp_path: Path) -> None:
 
 def test_engine_messages_name_the_data_not_noah_or_sambo(tmp_path: Path) -> None:
     """판정 사유는 원본의 물건 이름으로 말한다 — 엔진에 박힌 이름(NOAH · 삼보 · MA)도, 출처 · 제조사 꼬리표도 나오지 않는다."""
-    blank_input = tables()[SIZING]["BevelGearboxes"][0] | {"max_input_torque_nm": None}
     folder = tmp_path / "master"
     data = tables()
-    data[SIZING]["BevelGearboxes"] = [blank_input]
+    worm, bevel = data[SIZING]["Gearboxes"]
+    data[SIZING]["Gearboxes"] = [worm, bevel | {"max_input_torque_nm": None}]
     for book, d in data.items():
         build(book, folder / book.filename, d)
     s = SizingSession(master_dir=folder)

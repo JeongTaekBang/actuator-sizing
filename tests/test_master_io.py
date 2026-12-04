@@ -1,25 +1,23 @@
-"""원본 엑셀 읽기·쓰기 (sizing/master/reader · writer)."""
+"""원본 엑셀 읽기 (sizing/master/reader) — 형 바꾸기 · 키 · 열 머리 · 파일 도장."""
 
 from pathlib import Path
 
-import pytest
 from openpyxl import load_workbook
 
 from sizing.domain.values import NA, known
 from sizing.master.reader import convert, read_workbook
-from sizing.master.schema import ACTUATOR_SPEEDS, BEVEL_GEARBOXES, FIRST_DATA_ROW, GEARBOX_RANGES, HEADER_ROW, OPTIONS, SIZING
-from sizing.master.writer import sync_header, write_rows
-from tools import make_master_templates
-
-
-@pytest.fixture
-def blank(tmp_path: Path) -> Path:
-    make_master_templates.main(["--out", str(tmp_path)])
-    return tmp_path / SIZING.filename
-
+from sizing.master.schema import ACTUATOR_SPEEDS, FIRST_DATA_ROW, HEADER_ROW, OPTIONS, SIZING
+from tools.make_master_templates import build
 
 SPEED = {"size": "MA01", "phase": "3", "motor_kw": 0.2, "frequency_hz": "60", "rpm": 19.0,
-         "max_torque_nm": 75.0, "rated_torque_nm": None, "source": "REVG-2024", "note": None}
+         "max_torque_nm": 75.0, "rated_torque_nm": None}
+
+
+def book(tmp_path: Path, **tables: list[dict]) -> Path:
+    """정의대로 만든 sizing.xlsx — 준 시트만 행이 있다."""
+    path = tmp_path / SIZING.filename
+    build(SIZING, path, tables)
+    return path
 
 
 def test_blank_na_zero_stay_apart() -> None:
@@ -43,70 +41,43 @@ def test_code_like_na_is_text_not_blank() -> None:
     assert convert(OPTIONS.column("option"), "NA") == ("NA", None)
 
 
-def test_write_then_read_round_trip(blank: Path) -> None:
-    write_rows(blank, ACTUATOR_SPEEDS, [SPEED, {**SPEED, "rpm": 24.5, "rated_torque_nm": NA}])
-    loaded = read_workbook(blank, SIZING)
+def test_rows_are_read_as_the_schema_says(tmp_path: Path) -> None:
+    path = book(tmp_path, ActuatorSpeeds=[SPEED, {**SPEED, "rpm": 24.5, "rated_torque_nm": NA}],
+                ActuatorRanges=[{"range": "MA", "phases": ("3",), "volts_std": ("380", "440")}])
+    assert load_workbook(path)["ActuatorSpeeds"].cell(row=FIRST_DATA_ROW, column=1).value == "MA01"
+    loaded = read_workbook(path, SIZING)
     assert loaded.errors == []
     rows = loaded.table("ActuatorSpeeds").rows
-    assert rows[0]["max_torque_nm"] == 75.0 and rows[0]["rated_torque_nm"] is None
-    assert rows[1]["rated_torque_nm"] is NA
-    ws = load_workbook(blank)["ActuatorSpeeds"]
-    assert ws.cell(row=FIRST_DATA_ROW, column=1).value == "MA01"
-    assert list((blank.parent / "_backup").glob("*.xlsx")), "쓰기 전에 사본을 남긴다"
+    assert rows[0]["max_torque_nm"] == 75.0 and rows[0]["rated_torque_nm"] is None      # 빈 칸 = 미확인
+    assert rows[1]["rated_torque_nm"] is NA and rows[1]["rpm"] == 24.5                  # N/A = 해당 없음
+    rng = loaded.table("ActuatorRanges").rows[0]
+    assert rng["volts_std"] == ("380", "440") and rng["volts_option"] is None           # 목록 칸은 |로 나눈다
 
 
-def test_duplicate_and_blank_keys_are_errors(blank: Path) -> None:
-    write_rows(blank, ACTUATOR_SPEEDS, [SPEED, SPEED, {**SPEED, "size": None, "rpm": 30.0}])
-    errors = [str(e) for e in read_workbook(blank, SIZING).errors]
+def test_duplicate_and_blank_keys_are_errors(tmp_path: Path) -> None:
+    path = book(tmp_path, ActuatorSpeeds=[SPEED, SPEED, {**SPEED, "size": None, "rpm": 30.0}])
+    errors = [str(e) for e in read_workbook(path, SIZING).errors]
     assert any("겹친다" in e for e in errors)
     assert any("키가 비었거나" in e for e in errors)
 
 
-def test_a_workbook_knows_when_its_file_changed_after_reading(blank: Path) -> None:
-    write_rows(blank, ACTUATOR_SPEEDS, [SPEED])
-    loaded = read_workbook(blank, SIZING)
+def test_a_sheet_whose_header_is_not_the_schema_is_an_error(tmp_path: Path) -> None:
+    """1행 열 키가 정의와 다르면(정의에 없는 열 · 빠진 열 · 없는 시트) 그 시트는 읽지 않고 오류로 알린다."""
+    path = book(tmp_path, ActuatorSpeeds=[SPEED])
+    wb = load_workbook(path)
+    ws = wb["ActuatorSpeeds"]
+    ws.cell(row=HEADER_ROW, column=len(ACTUATOR_SPEEDS.columns) + 1, value="source")     # 정의에 없는 열
+    del wb["Flanges"]
+    wb.save(path)
+    loaded = read_workbook(path, SIZING)
+    assert sorted((e.sheet, e.message.split(".")[0].split(" —")[0]) for e in loaded.errors) == [
+        ("ActuatorSpeeds", "1행 열 키가 정의와 다르다"), ("Flanges", "시트가 없다")]
+    assert loaded.table("ActuatorSpeeds").rows == []
+
+
+def test_a_workbook_knows_when_its_file_changed_after_reading(tmp_path: Path) -> None:
+    path = book(tmp_path, ActuatorSpeeds=[SPEED])
+    loaded = read_workbook(path, SIZING)
     assert not loaded.stale
-    write_rows(blank, ACTUATOR_SPEEDS, [{**SPEED, "max_torque_nm": 80.0}, {**SPEED, "rpm": 24.5}])
-    assert loaded.stale and not read_workbook(blank, SIZING).stale
-
-
-def test_sync_header_inserts_new_column_in_place(blank: Path) -> None:
-    """정의에 새로 생긴 열을 제자리에 끼운다 — 값이 든 다른 열은 그대로이고, 허용값 드롭다운을 정의대로 다시 건다."""
-    row = {"series": "SBWG", "maker": "삼보산업", "gear_type": "worm", "description": "웜", "note": "메모"}
-    write_rows(blank, GEARBOX_RANGES, [row])
-    wb = load_workbook(blank)
-    ws = wb[GEARBOX_RANGES.name]
-    ws.delete_cols(GEARBOX_RANGES.keys.index("ip") + 1)    # 열이 생기기 전의 원본을 흉내 낸다
-    wb.save(blank)
-    assert read_workbook(blank, SIZING).errors      # 1행이 정의와 다르면 읽기 오류다
-    assert sync_header(blank, GEARBOX_RANGES) == ["ip"]
-    assert sync_header(blank, GEARBOX_RANGES) == []        # 두 번째는 할 일이 없다
-    got = read_workbook(blank, SIZING)
-    assert not got.errors
-    r = got.table(GEARBOX_RANGES.name).rows[0]
-    assert (r["series"], r["gear_type"], r["ip"], r["description"], r["note"]) == ("SBWG", "worm", None, "웜", "메모")
-    dv = load_workbook(blank)[GEARBOX_RANGES.name].data_validations.dataValidation
-    assert [str(d.sqref) for d in dv] == ["C3:C2000", "F3:F2000"]   # gear_type · exp 드롭다운
-
-
-def test_sync_header_refuses_unknown_columns(blank: Path) -> None:
-    wb = load_workbook(blank)
-    ws = wb[BEVEL_GEARBOXES.name]
-    ws.cell(row=HEADER_ROW, column=len(BEVEL_GEARBOXES.columns) + 1, value="mystery")
-    wb.save(blank)
-    with pytest.raises(ValueError, match="정의에 없는 열"):
-        sync_header(blank, BEVEL_GEARBOXES)
-
-
-def test_failed_replace_leaves_no_temp_file(blank: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """원본이 엑셀에 열려 있어 바꿔치기가 실패해도 임시 파일(.sizing.tmp.xlsx)이 남지 않는다."""
-    import sizing.master.writer as writer
-    from sizing.master.schema import ACTUATOR_RANGES
-
-    def locked(src, dst):
-        raise PermissionError("locked")
-
-    monkeypatch.setattr(writer.os, "replace", locked)
-    with pytest.raises(PermissionError, match="열려 있으면"):
-        write_rows(blank, ACTUATOR_RANGES, [{"range": "MA"}])
-    assert not list(blank.parent.glob(".*.tmp.xlsx"))
+    book(tmp_path, ActuatorSpeeds=[{**SPEED, "max_torque_nm": 80.0}, {**SPEED, "rpm": 24.5}])
+    assert loaded.stale and not read_workbook(path, SIZING).stale
