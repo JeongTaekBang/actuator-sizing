@@ -24,7 +24,6 @@ Use = Literal["key", "calc", "check", "display", "meta", "price"]
 NOT_APPLICABLE = "N/A"
 LIST_SEP = "|"
 HEADER_ROW, LABEL_ROW, FIRST_DATA_ROW = 1, 2, 3
-LAYOUT = 3  # 원본 구조 판 — 지난 불러온 기록과 다르면 처음 불러오는 원본으로 본다(registry.py)
 
 # 빈 칸을 채워 줄 곳 (빈 칸을 채울 곳별로 묶는다)
 NOAH_TECH, NOAH_SALES, SAMBO, RCK = "NOAH 기술", "NOAH 영업", "삼보", "RCK 내부"
@@ -119,7 +118,6 @@ class Workbook:
     filename: str
     title: str
     sheets: tuple[Sheet, ...]
-    layout: int = LAYOUT
 
     def sheet(self, name: str) -> Sheet:
         for s in self.sheets:

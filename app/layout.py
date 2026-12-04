@@ -29,10 +29,11 @@ def root() -> None:
 
     @ui.refreshable
     def data_chip() -> None:
-        ready = session.data_ready
-        chip = ui.button("Data ✓" if ready else "Data ⚠", on_click=lambda: ui.navigate.to("/admin"))
-        chip.props(f"flat dense no-caps text-color={'white' if ready else 'amber-3'}")
-        chip.tooltip("Sizing data loaded" if ready else "원본에 점검 오류가 있거나 바뀐 원본을 아직 불러오지 않았다 — Data Admin")
+        state = session.data_state
+        chip = ui.button(f"Data {state}", on_click=lambda: ui.navigate.to("/admin"))
+        chip.props(f"flat dense no-caps text-color={'white' if state == '✓' else 'amber-3'}")
+        chip.tooltip({"✓": "Master data read, no errors", "⚠": "Master files changed since they were read — Reload in Data Admin",
+                      "✗": "Master data has errors — see Data Admin"}[state])
 
     with ui.header().classes("items-center bg-teal-9 q-px-md q-py-xs"):
         ui.label(BRAND).classes("text-caption text-teal-2")

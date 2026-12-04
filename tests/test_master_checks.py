@@ -21,7 +21,7 @@ def loaded(book: schema.Workbook, data: dict[str, list[dict]]) -> LoadedWorkbook
     for sheet in book.sheets:
         rows = [{c: r.get(c) for c in sheet.keys} for r in data.get(sheet.name, [])]
         tables[sheet.name] = Table(sheet, rows, list(range(FIRST_DATA_ROW, FIRST_DATA_ROW + len(rows))))
-    return LoadedWorkbook(book, Path(book.filename), "x", tables, [])
+    return LoadedWorkbook(book, Path(book.filename), tables, [])
 
 
 SIZING = {
@@ -220,8 +220,8 @@ def test_working_master_follows_the_schema() -> None:
         assert not read_workbook(ROOT / "master" / b.filename, b).errors, b.filename
 
 
-def test_price_read_error_keeps_sizing_checks_and_accept_is_all_or_nothing(tmp_path: Path) -> None:
-    """가격 파일에 읽기 오류가 있어도 사이징 원본 점검은 한다(끊긴 참조는 그대로 ✗). [불러오기]는 셋 다 아니면 하나도 적지 않는다."""
+def test_price_read_error_keeps_sizing_checks(tmp_path: Path) -> None:
+    """가격 파일에 읽기 오류가 있어도 사이징 원본 점검은 한다(끊긴 참조는 그대로 ✗). 오류가 하나라도 있으면 [Match]가 막힌다."""
     from openpyxl import load_workbook
     target = _copy_master(tmp_path)
     _ma99(target)
@@ -232,18 +232,27 @@ def test_price_read_error_keeps_sizing_checks_and_accept_is_all_or_nothing(tmp_p
     s = SizingSession(master_dir=target)
     siz = next(w for w in s.master_status() if w["workbook"] == "sizing.xlsx")
     assert siz["state"] == "✗" and any("MA99" in e for e in siz["errors"])
-    with pytest.raises(ValueError, match="오류"):
-        s.accept_master()
-    assert all(w["accepted_at"] is None for w in SizingSession(master_dir=target).master_status())
+    assert [w["state"] for w in s.master_status()] == ["✗", "✓", "✗"] and not s.data_ready and s.data_state == "✗"
 
 
-def test_broken_reference_blocks_accept(tmp_path: Path) -> None:
-    """원본에 끊긴 참조가 생기면 ✗가 되고 [불러오기]가 막힌다. 계산도 하지 않는다."""
+def test_broken_reference_blocks_match_until_fixed_and_reloaded(tmp_path: Path) -> None:
+    """원본에 끊긴 참조가 생기면 ✗가 되고 [Match]가 막힌다. 고치고 다시 읽으면 풀린다."""
     target = _copy_master(tmp_path)
     _ma99(target)
     s = SizingSession(master_dir=target)
     siz = next(w for w in s.master_status() if w["workbook"] == "sizing.xlsx")
     assert siz["state"] == "✗" and any("MA99" in e for e in siz["errors"])
-    assert s.catalog is None
-    with pytest.raises(ValueError, match="오류"):
-        s.accept_master()
+    assert s.catalog is None and "Data Admin" in s.match_blocked()
+    shutil.copy(EXAMPLE_MASTER / "sizing.xlsx", target / "sizing.xlsx")
+    s.reload_master()
+    assert s.data_ready and s.match_blocked() is None
+
+
+def test_a_file_that_cannot_be_opened_is_one_error_line(tmp_path: Path) -> None:
+    """엑셀이 저장하는 중이거나 깨진 파일 — traceback이 아니라 그 원본의 오류 한 줄이 된다."""
+    target = _copy_master(tmp_path)
+    (target / "prices.xlsx").write_bytes(b"not a workbook")
+    s = SizingSession(master_dir=target)
+    prices = next(w for w in s.master_status() if w["workbook"] == "prices.xlsx")
+    assert prices["state"] == "✗" and len(prices["errors"]) == 1 and "열 수 없다" in prices["errors"][0]
+    assert s.catalog is not None and s.prices is None and not s.data_ready

@@ -5,7 +5,7 @@ import pytest
 from openpyxl import load_workbook
 
 from sizing.batch import FIRST_ROW, template_bytes
-from sizing.master.registry import ENV_HOME
+from sizing.project import ENV_HOME
 from sizing.service import ENV_MASTER
 
 EXAMPLE_MASTER = Path(__file__).parent / "fixtures" / "master"  # 시험으로 검증한 예제 원본 (사람이 채우는 master/와 따로)

@@ -17,10 +17,15 @@ from pathlib import Path
 from typing import Any
 
 from sizing.domain.requirement import SafetyFactor, Settings, Units, ValveLine
-from sizing.master.registry import home
 
 FORMAT = "actuator-sizing project"
 VERSION = 2  # v2: 줄 입력(inputs) — v1의 줄 requires_gearbox는 열 때 inputs로 옮긴다
+ENV_HOME = "ACTUATOR_SIZING_HOME"
+
+
+def home() -> Path:
+    """앱 홈 — `%LOCALAPPDATA%\\actuator-sizing`. 환경 변수 `ACTUATOR_SIZING_HOME`이 바꾼다(시험)."""
+    return Path(os.environ.get(ENV_HOME) or os.path.join(os.environ.get("LOCALAPPDATA", str(Path.home())), "actuator-sizing"))
 
 
 def projects_dir() -> Path:

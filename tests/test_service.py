@@ -11,20 +11,17 @@ from sizing.service import VIEWS, SizingSession
 from tests.conftest import GATE, batch_bytes
 
 
-def test_master_needs_accept_once_then_auto_check() -> None:
+def test_master_is_ready_as_soon_as_it_reads_without_errors() -> None:
+    """원본은 읽을 때마다 전부 점검한다 — 오류가 없으면 바로 쓴다(따로 불러오기가 없다)."""
     s = SizingSession()
     assert [w["workbook"] for w in s.master_status()] == ["sizing.xlsx", "configuration.xlsx", "prices.xlsx"]
-    assert [w["state"] for w in s.master_status()] == ["⚠", "⚠", "⚠"], "처음에는 불러온 기록이 없다"
-    assert not s.data_ready
-    s.accept_master()
-    again = SizingSession()
-    assert [w["state"] for w in again.master_status()] == ["✓", "✓", "✓"] and again.data_ready
+    assert [w["state"] for w in s.master_status()] == ["✓", "✓", "✓"]
+    assert s.data_ready and s.data_state == "✓" and s.match_blocked() is None
 
 
 @pytest.fixture
 def ready() -> SizingSession:
     s = SizingSession()
-    s.accept_master()
     s.apply_settings(s.settings.with_(voltage_v=380.0, frequency_hz="60"))
     return s
 
@@ -197,15 +194,23 @@ def test_saved_alternative_missing_after_match_goes_back_to_first(ready: SizingS
     assert ready.notices == ["Line 1: 고른 대안 MA03 3.7kW 43rpm이 새 결과에 없어 1순위로 돌렸다"]
 
 
-def test_match_is_blocked_until_the_master_is_loaded_and_the_file_is_clean() -> None:
-    """[Match]는 원본을 불러오기 전(Data Admin)과 가져온 Batch 파일에 고칠 것이 있을 때 막힌다 — 이유를 돌려준다."""
-    s = SizingSession()
+def test_match_is_blocked_while_the_master_changed_on_disk_or_the_batch_file_has_errors(tmp_path) -> None:
+    """[Match]는 읽은 뒤 원본 파일이 바뀌었을 때(다시 읽기 전)와 가져온 Batch 파일에 고칠 것이 있을 때 막힌다 — 이유를 돌려준다."""
+    import os
+    import shutil
+
+    from tests.conftest import EXAMPLE_MASTER
+    target = shutil.copytree(EXAMPLE_MASTER, tmp_path / "master")
+    s = SizingSession(master_dir=target)
     s.import_batch(batch_bytes([GATE]), "gate.xlsx")
-    assert "Data Admin" in s.match_blocked()
-    with pytest.raises(RuntimeError, match="Data Admin"):
-        s.match()
-    s.accept_master()
     assert s.match_blocked() is None and s.match()
+    stat = (target / "sizing.xlsx").stat()
+    os.utime(target / "sizing.xlsx", ns=(stat.st_atime_ns, stat.st_mtime_ns + 5_000_000_000))    # 엑셀에서 저장했다
+    assert s.data_state == "⚠" and "sizing.xlsx" in s.match_blocked() and "Reload" in s.match_blocked()
+    with pytest.raises(RuntimeError, match="Reload"):
+        s.match()
+    s.reload_master()
+    assert s.data_state == "✓" and s.results == {} and s.match()                                  # 다시 읽으면 결과를 버리고 풀린다
     s.import_batch(batch_bytes([{**GATE, "I": None}]), "blank.xlsx")                   # Valve required torque 빈 칸
     assert "Batch 파일" in s.match_blocked()
 

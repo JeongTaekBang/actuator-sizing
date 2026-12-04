@@ -57,7 +57,6 @@ LINES: tuple[tuple[dict[str, Any], dict[str, Any]], ...] = (
 
 def session() -> SizingSession:
     s = SizingSession()
-    s.accept_master()
     s.apply_settings(s.settings.with_(safety={("Multi", "Modulating"): SafetyFactor(30.0, 20.0, 10.0)}))
     cells = [{**c, "A": i} for i, (c, _) in enumerate(LINES, start=1)]
     assert s.import_batch(batch_bytes(cells), "golden.xlsx") == []

@@ -29,11 +29,10 @@ from sizing.domain.matching import Matcher
 from sizing.domain.pricing import Bom, PriceBook, Quote
 from sizing.domain.requirement import (DUTIES, ENCLOSURES, LINE_INPUTS, REQUIRES_GEARBOX, TURN_TYPES, Requirement,
                                        Settings, ValveLine, line_input, line_settings)
-from sizing.master import registry
 from sizing.master.reader import LoadedWorkbook
 from sizing.output.content import SheetLine, output_values
 from sizing.output.datasheet import datasheet_bytes
-from sizing.project import Project, recent_projects
+from sizing.project import Project, home, recent_projects
 from sizing.service import forms, views
 from sizing.service.master import MasterData
 
@@ -86,7 +85,7 @@ class SizingSession:
         페이지를 열 때마다 resume하면 계산을 다시 하는데, part-turn(MA × 웜기어)은 15줄에 2초가 넘게 걸려
         그동안 이벤트 루프가 막히고 브라우저 연결이 끊겼다. 원본 엑셀을 고친 뒤에는 다시 읽기(reload_master)로 다시 읽는다.
         """
-        key = registry.home()
+        key = home()
         if key not in cls._shared:
             cls._shared[key] = cls.resume()
         return cls._shared[key]
@@ -173,20 +172,28 @@ class SizingSession:
     def blank_cells(self) -> list[dict[str, Any]]:
         return self.master.blank_cells()
 
-    def accept_master(self) -> None:
-        self.master.accept()
-
     @property
     def data_ready(self) -> bool:
+        """원본을 모두 읽었고 오류가 없다."""
         return self.master.ready
 
+    @property
+    def data_state(self) -> str:
+        """앱바 Data 칩 — ✓ 읽었고 오류 없음 · ⚠ 읽은 뒤 원본 파일이 바뀌었다 · ✗ 오류."""
+        if not self.data_ready:
+            return "✗"
+        return "⚠" if self.master.changed_files() else "✓"
+
     def match_blocked(self) -> str | None:
-        """[Match]를 막는 이유 — 없으면 None. 원본을 읽지 못했거나, 점검 오류가 있거나 바뀐 원본을 아직 불러오지 않았거나,
-        가져온 Batch 파일에 고칠 것이 있다(그대로 두면 값이 말없이 '요구 없음'이 된다)."""
+        """[Match]를 막는 이유 — 없으면 None. 원본을 읽지 못했거나, 점검 오류가 있거나, 읽은 뒤 원본 파일이 바뀌었거나
+        (옛 값으로 계산하지 않게 — 다시 읽는다), 가져온 Batch 파일에 고칠 것이 있다(그대로 두면 값이 말없이 '요구 없음'이 된다)."""
         if not self.catalog:
             return "사이징 원본을 읽지 못했다 — Data Admin에서 확인한다"
         if not self.data_ready:
-            return "원본에 점검 오류가 있거나 바뀐 원본을 아직 불러오지 않았다 — Data Admin에서 확인하고 불러온다"
+            return "원본에 점검 오류가 있다 — Data Admin에서 확인한다"
+        changed = self.master.changed_files()
+        if changed:
+            return f"원본 파일이 바뀌었다 ({', '.join(changed)}) — Data Admin에서 [Reload]로 다시 읽는다"
         if self.project.batch_errors:
             return "가져온 Batch 파일에 고칠 것이 있다 — 엑셀을 고쳐 다시 가져온다"
         return None

@@ -117,7 +117,6 @@ def test_datasheet_output_has_no_slang() -> None:
     from sizing.service import SizingSession
     from tests.conftest import GATE, batch_bytes
     s = SizingSession()
-    s.accept_master()
     s.import_batch(batch_bytes([GATE]), "gate.xlsx")
     s.match()
     text = _cell_text(load_workbook(BytesIO(s.datasheet())))

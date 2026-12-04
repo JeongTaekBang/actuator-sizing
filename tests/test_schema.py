@@ -19,7 +19,6 @@ def test_three_workbooks_by_object() -> None:
     """사이징 원본은 두 물건(액추에이터 · 기어박스)과 참조뿐이다. 옵션은 Product options 원본에, 가격은 가격 원본에 둔다
     (사용자 결정 2026-12-02). 조합(SST Combinations)은 계산한다. 출처는 행마다 한 칸이라 Sources · Conflicts 시트가 없다."""
     assert [b.filename for b in WORKBOOKS] == ["sizing.xlsx", "configuration.xlsx", "prices.xlsx"]
-    assert all(b.layout == 3 for b in WORKBOOKS)
     assert {s.card for s in SIZING.sheets} == {"Actuator", "Gearbox", "Reference"}
     assert {s.card for s in CONFIGURATION.sheets} == {"Options", "Exclusions"}
     assert not any(s.name in ("Combinations", "Sources", "Conflicts", "Gearboxes", "PowerSupplies", "OptionAvailability")

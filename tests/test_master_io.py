@@ -1,4 +1,4 @@
-"""원본 엑셀 읽기·쓰기·변경 기록 (sizing/master/reader · writer · registry)."""
+"""원본 엑셀 읽기·쓰기 (sizing/master/reader · writer)."""
 
 from pathlib import Path
 
@@ -6,7 +6,6 @@ import pytest
 from openpyxl import load_workbook
 
 from sizing.domain.values import NA, known
-from sizing.master import registry
 from sizing.master.reader import convert, read_workbook
 from sizing.master.schema import ACTUATOR_SPEEDS, BEVEL_GEARBOXES, FIRST_DATA_ROW, GEARBOX_RANGES, HEADER_ROW, OPTIONS, SIZING
 from sizing.master.writer import sync_header, write_rows
@@ -17,12 +16,6 @@ from tools import make_master_templates
 def blank(tmp_path: Path) -> Path:
     make_master_templates.main(["--out", str(tmp_path)])
     return tmp_path / SIZING.filename
-
-
-@pytest.fixture(autouse=True)
-def app_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv(registry.ENV_HOME, str(tmp_path / "home"))
-    return tmp_path / "home"
 
 
 SPEED = {"size": "MA01", "phase": "3", "motor_kw": 0.2, "frequency_hz": "60", "rpm": 19.0,
@@ -69,28 +62,12 @@ def test_duplicate_and_blank_keys_are_errors(blank: Path) -> None:
     assert any("키가 비었거나" in e for e in errors)
 
 
-def test_registry_auto_check_and_cell_changes(blank: Path) -> None:
+def test_a_workbook_knows_when_its_file_changed_after_reading(blank: Path) -> None:
     write_rows(blank, ACTUATOR_SPEEDS, [SPEED])
-    first = read_workbook(blank, SIZING)
-    assert registry.status(first).state == "⚠", "처음에는 불러온 기록이 없다"
-    registry.accept(first)
-    assert registry.status(read_workbook(blank, SIZING)).state == "✓"
-
-    write_rows(blank, ACTUATOR_SPEEDS, [{**SPEED, "max_torque_nm": 80.0}, {**SPEED, "rpm": 24.5}])
-    st = registry.status(read_workbook(blank, SIZING))
-    assert st.state == "⚠"
-    speeds = next(s for s in st.sheets if s.name == "ActuatorSpeeds")
-    assert speeds.counts() == {"New": 1, "Modified": 1, "Deleted": 0}
-    modified = next(c for c in speeds.changes if c.kind == "Modified")
-    assert [(c.column, c.before, c.after) for c in modified.cells] == [("max_torque_nm", 75.0, 80.0)]
-
-
-def test_errors_block_accept(blank: Path) -> None:
-    write_rows(blank, ACTUATOR_SPEEDS, [SPEED, SPEED])
     loaded = read_workbook(blank, SIZING)
-    assert registry.status(loaded).state == "✗"
-    with pytest.raises(ValueError):
-        registry.accept(loaded)
+    assert not loaded.stale
+    write_rows(blank, ACTUATOR_SPEEDS, [{**SPEED, "max_torque_nm": 80.0}, {**SPEED, "rpm": 24.5}])
+    assert loaded.stale and not read_workbook(blank, SIZING).stale
 
 
 def test_sync_header_inserts_new_column_in_place(blank: Path) -> None:

@@ -22,7 +22,6 @@ pytestmark = pytest.mark.anyio
 def prepared(lines: list[dict] = (GATE,)) -> SizingSession:
     """화면이 쓰는 세션(앱 홈에 하나)을 미리 채운다 — 원본을 불러오고 Batch 엑셀을 가져온다."""
     s = SizingSession.shared()
-    s.accept_master()
     assert s.import_batch(batch_bytes(list(lines)), "gate.xlsx") == []
     return s
 
@@ -49,7 +48,7 @@ def test_run_app_opens_browser_unless_preview(args: list[str], show: bool, monke
 async def test_home_lists_batches_and_new_batch_opens_the_batch_screen() -> None:
     async with user_simulation(root) as user:
         await user.open("/")
-        for text in ("Sizing & Selection", "Home", "Batches", "Data ⚠"):
+        for text in ("Sizing & Selection", "Home", "Batches", "Data ✓"):
             await user.should_see(text)
         user.find(marker="new-batch").click()
         user.find(kind=ui.input).type("고객A Q-1")
@@ -150,14 +149,15 @@ async def test_batch_settings_dialog_applies_to_all_lines() -> None:
         assert s.settings.actuator_ranges == ("MA",)                                      # 폼이 원본의 기본 선택 계열을 보였다
 
 
-async def test_data_admin_shows_the_master_and_loads_it() -> None:
+async def test_data_admin_shows_the_master_and_reloads_it() -> None:
     async with user_simulation(root) as user:
         await user.open("/admin")
         for text in ("Data Admin", "sizing.xlsx — Sizing data — actuators and gearboxes", "configuration.xlsx — Product options",
-                     "prices.xlsx — Prices (internal)", "Not loaded yet", "Data ⚠"):
+                     "prices.xlsx — Prices (internal)", "Blank cells (unknown)", "Data ✓"):
             await user.should_see(text)
-        user.find(marker="load").click()
-        assert user.notify.contains("Loaded")
+        await user.should_not_see("Load")                                                 # 따로 불러오는 단계가 없다
+        user.find(marker="reload").click()
+        assert user.notify.contains("Reloaded")
         await user.should_see("Data ✓")
 
 

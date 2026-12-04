@@ -29,7 +29,6 @@ def workbook(lines: list[dict], fmt: dict[str, str] | None = None, merge: str | 
 @pytest.fixture
 def session() -> SizingSession:
     s = SizingSession()
-    s.accept_master()
     s.apply_settings(s.settings.with_(voltage_v=380.0, frequency_hz="60"))
     return s
 

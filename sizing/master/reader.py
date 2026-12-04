@@ -2,17 +2,17 @@
 
 - 빈 칸 → None(미확인), `N/A` → NA(해당 없음), 0 → 0. 셋을 섞지 않는다.
 - 1행 열 키가 정의와 다르면 그 시트는 오류다. 키가 비거나 겹쳐도 오류다.
-- 시트마다 내용 해시(canonical JSON의 sha256)를 낸다. 서식이 아니라 값이 바뀔 때만 바뀐다.
+- 파일을 열 수 없으면(엑셀이 저장하는 중 · 동기화 중 · 깨진 파일) 그 원본의 오류 한 줄이 된다.
+- 읽은 때의 파일 도장(고친 시각 · 크기)을 남긴다 — 읽은 뒤 파일이 바뀌었는지 본다(`LoadedWorkbook.stale`).
 - Overrides 시트의 value는 덮는 열의 형으로 다시 읽는다(숫자 · 목록 · 허용값). 대상이 틀린 행은 점검(checks.py)이 알린다.
 """
 
 from __future__ import annotations
 
-import hashlib
-import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from zipfile import BadZipFile
 
 from openpyxl import load_workbook
 
@@ -42,43 +42,46 @@ class Table:
     sheet: Sheet
     rows: list[Row] = field(default_factory=list)
     row_numbers: list[int] = field(default_factory=list)
-    sha256: str = ""
 
     def key_of(self, row: Row) -> tuple[Any, ...]:
         return tuple(row[k] for k in self.sheet.key)
+
+
+Stamp = tuple[int, int]  # 파일의 고친 시각(ns) · 크기
+
+
+def file_stamp(path: Path) -> Stamp | None:
+    try:
+        st = Path(path).stat()
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
 
 
 @dataclass
 class LoadedWorkbook:
     book: Workbook
     path: Path
-    file_sha256: str
     tables: dict[str, Table]
     issues: list[Issue]
+    stamp: Stamp | None = None
 
     @property
     def errors(self) -> list[Issue]:
         return [i for i in self.issues if i.level == "오류"]
 
+    @property
+    def stale(self) -> bool:
+        """읽은 뒤 파일이 바뀌었다(또는 없어졌다) — 다시 읽어야 한다."""
+        return file_stamp(self.path) != self.stamp
+
     def table(self, name: str) -> Table:
         return self.tables[name]
 
 
-def file_sha256(path: Path) -> str:
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
-def to_json_value(value: Any) -> Any:
-    if value is NA:
-        return NOT_APPLICABLE
-    if isinstance(value, tuple):
-        return list(value)
-    return value
-
-
-def rows_sha256(rows: list[Row]) -> str:
-    canon = json.dumps([{k: to_json_value(v) for k, v in r.items()} for r in rows], ensure_ascii=False, sort_keys=True)
-    return hashlib.sha256(canon.encode("utf-8")).hexdigest()
+def _key_value(value: Any) -> Any:
+    """겹친 키를 찾을 때 견주는 값 — N/A는 글자로."""
+    return NOT_APPLICABLE if value is NA else value
 
 
 def _number_text(value: float) -> str:
@@ -134,19 +137,24 @@ def read_sheet(ws, sheet: Sheet) -> tuple[Table, list[Issue]]:
         for k in sheet.key:
             if row[k] is None or row[k] is NA:
                 issues.append(Issue("오류", sheet.name, r, k, "키가 비었거나 N/A다"))
-        key = tuple(to_json_value(row[k]) for k in sheet.key)
+        key = tuple(_key_value(row[k]) for k in sheet.key)
         if key in seen:
             issues.append(Issue("오류", sheet.name, r, None, f"키가 {seen[key]}행과 겹친다: {key}"))
         seen.setdefault(key, r)
         table.rows.append(row)
         table.row_numbers.append(r)
-    table.sha256 = rows_sha256(table.rows)
     return table, issues
 
 
 def read_workbook(path: Path, book: Workbook) -> LoadedWorkbook:
     path = Path(path)
-    wb = load_workbook(path, data_only=True)
+    stamp = file_stamp(path)
+    try:
+        wb = load_workbook(path, data_only=True)
+    except (OSError, BadZipFile, KeyError, ValueError) as err:
+        why = f"파일을 열 수 없다 ({type(err).__name__}: {err}) — 엑셀이 저장하는 중이거나 동기화 중이면 잠시 뒤 다시 읽는다"
+        return LoadedWorkbook(book, path, {s.name: Table(s) for s in book.sheets}, [Issue("오류", book.filename, None, None, why)],
+                              stamp)
     tables: dict[str, Table] = {}
     issues: list[Issue] = []
     for sheet in book.sheets:
@@ -160,7 +168,7 @@ def read_workbook(path: Path, book: Workbook) -> LoadedWorkbook:
     wb.close()
     if OVERRIDES.name in tables:
         issues += _type_overrides(book, tables[OVERRIDES.name])
-    return LoadedWorkbook(book, path, file_sha256(path), tables, issues)
+    return LoadedWorkbook(book, path, tables, issues, stamp)
 
 
 def _type_overrides(book: Workbook, table: Table) -> list[Issue]:
@@ -178,5 +186,4 @@ def _type_overrides(book: Workbook, table: Table) -> list[Issue]:
         if err:
             issues.append(Issue("오류", OVERRIDES.name, n, "value", f"{row['sheet']}.{row['column']}: {err}"))
         row["value"] = typed
-    table.sha256 = rows_sha256(table.rows)
     return issues

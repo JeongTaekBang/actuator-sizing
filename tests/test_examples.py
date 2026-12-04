@@ -26,7 +26,6 @@ TIME_10_120 = (120 - 10) / 120 * 100   # "10 ~ 120 s" → 요구 120 s, Time −
 def sized(settings: dict, cells: dict, inputs: dict | None = None) -> SizingSession:
     """예제 한 줄을 배치로 사이징한다. settings = Batch settings, inputs = 그 줄이 덮어쓴 칸."""
     s = SizingSession()
-    s.accept_master()
     s.apply_settings(s.settings.with_(**settings))
     assert s.import_batch(batch_bytes([cells]), "example.xlsx") == []
     for name, value in (inputs or {}).items():
@@ -144,7 +143,6 @@ def test_one_batch_holds_all_three_examples_with_line_inputs() -> None:
     """입력도 상속이다: 세 줄이 한 Batch settings(E1 조건)를 물려받고, E2 · E3 줄은 다른 칸만 줄 입력으로 덮어쓴다
     (SST a_* 줄 속성). 줄마다 따로 돌린 것과 같은 조합 · 순위 가격을 고른다."""
     s = SizingSession()
-    s.accept_master()
     s.apply_settings(s.settings.with_(**E1_SETTINGS))
     assert s.import_batch(batch_bytes([E1_LINE, {**E2_LINE, "A": 2}, {**E3_LINE, "A": 3}]), "examples.xlsx") == []
     for line_id, conditions in (("2", E2_SETTINGS), ("3", {**E3_SETTINGS, "requires_gearbox": "Yes"})):
