@@ -26,7 +26,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 | ② 사이징 · 구성 원본 | `master/sizing.xlsx`(시트 8: 액추에이터 계열 · 크기 · 모델 · 토크표, 기어 계열 · 기어, 플랜지, 옵션) | 구조 + 시험으로 검증한 예제 몇 줄로 시작하고, 나머지는 사람이 채우며 쓰면서 검증한다. 모르는 값은 빈 칸 |
 | ③ 가격 | `master/prices.xlsx`(시트 5) | 가격표 이름 · 날짜 · 통화는 `Meta` 시트에 한 번 적는다 |
 | ④ 판단 | `sizing/domain/` | 순수 코드. openpyxl·pandas·nicegui를 import하지 않는다(시험이 막는다) |
-| ⑤ 출력 | `sizing/output/` · 견적서 양식 `templates/quotation.xlsx` | 내용 객체와 엑셀 렌더러를 나눈다. 견적서 양식은 사람이 엑셀로 고치는 파일이다 — 값 칸은 `{{이름}}`으로 적고, 코드로 다시 만들지 않는다. 견적서에 원가 · 고객 배수를 싣지 않는다 |
+| ⑤ 출력 | `sizing/output/` · 견적서 양식 `templates/quotation.xlsx` | 내용 객체와 엑셀 렌더러를 나눈다. 견적서 양식은 사람이 엑셀로 고치는 파일이다 — 값 칸은 `{{이름}}`으로 적고, 코드로 다시 만들거나 openpyxl로 다시 저장하지 않는다(묶은 그림 · 도형이 사라진다). 견적서에 원가 · 고객 배수를 싣지 않는다 |
 | ⑥ 화면 · 명령줄 | `app/` (NiceGUI, 진입점 `main.py`) · `sizing/cli.py`(`python -m sizing`) | `sizing.service`만 부른다. 판단·가격 계산을 넣지 않는다 |
 
 ## 데이터 규칙 (틀린 사양 한 줄이 견적 오류가 된다)

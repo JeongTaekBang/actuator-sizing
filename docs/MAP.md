@@ -192,19 +192,19 @@ actuatorSizing/
 │  └─ cli.py · __main__.py        ⑥ 명령줄 (run · template · check)
 ├─ app/                           ⑥ layout · home · batch(격자) · line_panel(탭 넷) · settings_dialog · admin · parts
 ├─ tools/                         make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시)
-└─ tests/                         시험 291개 (아래) · builders.py · fixtures/master(예제 원본) · fixtures/master_backdata(BACK DATA를 넣은 고정본)
+└─ tests/                         시험 292개 (아래) · builders.py · fixtures/master(예제 원본) · fixtures/master_backdata(BACK DATA를 넣은 고정본)
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 291개)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 292개)
 
 | 시험 | 지키는 것 |
 |---|---|
 | `test_examples.py` | 예제 E1–E3(직결 · 웜 · 베벨): 1순위 = NOAH 선정, 값이 식대로. E4 Product options. 세 줄을 한 배치에 줄 입력으로 |
 | `test_quote_lines.py` | 실견적 한 건(버터플라이 15줄 · MA + 웜)을 BACK DATA 고정본으로: 실제 선정이 Matched 안에 15 / 15, 엔진 1순위 = 실제 선정 3 / 15. 바뀐 시간 구간에서는 작은 세 줄의 실제 선정이 구간 밖 |
-| `test_xlsx_template.py` | 양식 채우기 규칙(작은 양식으로): `{{이름}}` 칸 = 값 · 글 안 = 글자, 줄 틀 되풀이(서식 · 병합 · 행 높이), 아래 줄 내려가기, 수식(줄 안 · `SUM` 범위 · 다른 시트의 참조), 인쇄 영역, 여러 행 = 자리(차례로 · 남는 행 빈 칸 · 모자라면 거절 · 칸이 다르면 거절), 모르는 이름 · 세로 병합 거절, 병합 칸 테두리 그대로, 결과에 양식 작성자 이름 없음 |
-| `test_quotation.py` | 견적서(실제 양식 + 예제 원본): 시트 둘 · 머리말 · 로고, 줄마다 고른 조합과 단가 = 물건 값(액추에이터 + 기어), 옵션은 1쪽 OPTION PRICE 줄(옵션마다 한 줄 · 수량 합 · 값이 다르면 줄을 나눔), 합계 수식 · 1쪽이 상세 합계를 가리킴, No match · 물건 값이 빠진 줄 · 가격 없는 옵션은 싣고 알린다, 원가 · 배수 없음, Batch 단위, Match 전 · 양식 없음은 막힘, 양식을 고치면 그대로 나온다 |
+| `test_xlsx_template.py` | 양식 채우기 규칙(작은 양식으로): `{{이름}}` 칸 = 값 · 글 안 = 글자, 줄 틀 되풀이(서식 · 병합 · 행 높이), 아래 줄 내려가기, 수식(줄 안 · `SUM` 범위 · 다른 시트의 참조), 인쇄 영역, 여러 행 = 자리(차례로 · 남는 행 빈 칸 · 모자라면 거절 · 칸이 다르면 거절), 모르는 이름 · 세로 병합 거절, 병합 칸 테두리 그대로, 결과에 양식 작성자 이름 없음, 양식의 그림 부분(묶은 그림 포함)이 그대로 |
+| `test_quotation.py` | 견적서(실제 양식 + 예제 원본): 시트 둘 · 머리말 · 양식의 그림이 그대로, 줄마다 고른 조합과 단가 = 물건 값(액추에이터 + 기어), 옵션은 1쪽 OPTION PRICE 줄(옵션마다 한 줄 · 수량 합 · 값이 다르면 줄을 나눔), 합계 수식 · 1쪽이 상세 합계를 가리킴, No match · 물건 값이 빠진 줄 · 가격 없는 옵션은 싣고 알린다, 원가 · 배수 없음, Batch 단위, Match 전 · 양식 없음은 막힘, 양식을 고치면 그대로 나온다 |
 | `test_cli.py` | 엑셀 한 파일 → `run` → 1순위 = NOAH 선정 · 데이터시트. `--quotation`(견적서도 쓴다 · 못 만들면 아무것도 쓰지 않는다). 덮어쓰기 거절 · 입력/원본 오류는 종료 코드 1 · 맞는 것 없음은 결과 · `template` · `check` · 예시 파일 |
 | `test_generality.py` | 가상 계열 · 웜 · 베벨이 코드 수정 없이 끝까지 돈다. 계열 값은 모든 크기에 통한다. 사유 글에 박힌 이름 · 꼬리표가 없다 |
 | `test_domain.py` | 규칙마다 작은 예(빌더): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원 · 웜 · 베벨 · 직결 우선 · 줄 입력 · MAST(stall) · 베이스 한도 · Included % · 나무 · 옵션 조건 · 단위 |
