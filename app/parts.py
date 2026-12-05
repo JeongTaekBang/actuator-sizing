@@ -1,4 +1,4 @@
-"""화면 조각 — 경로 표시줄 · 값 표 · 개수 칩 · 금액. 페이지마다 같은 모양으로 그린다(SST 경로 "Home / Batch")."""
+"""화면 조각 — 경로 표시줄 · 값 표 · 개수 칩 · 금액 · 대화창. 페이지마다 같은 모양으로 그린다(SST 경로 "Home / Batch")."""
 
 from __future__ import annotations
 
@@ -35,6 +35,13 @@ def chip(text: str, tone: str | None = None) -> ui.badge:
     """작은 칩 — 개수 · 상태. tone은 서비스가 준 색조(positive · warning · negative · grey)."""
     background, color = TONES.get(tone, TONES[None])
     return ui.badge(text, color=background, text_color=color).classes("q-px-sm q-py-xs text-body2")
+
+
+def reopened(dialog: ui.dialog) -> ui.dialog:
+    """페이지에 하나 둔 대화창을 비워 돌려준다 — 여는 쪽이 `with reopened(popup) as dialog:` 안에서 내용을 새로 채우고 open()한다.
+    열 때마다 대화창을 새로 만들면 닫힌 대화창과 그 칸들의 값 묶기(bind)가 페이지에 쌓인다."""
+    dialog.clear()
+    return dialog
 
 
 def krw(value: Any) -> str:

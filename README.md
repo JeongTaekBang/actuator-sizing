@@ -12,7 +12,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 **① 엑셀 한 파일 → 데이터시트 (화면 없이)**
 1. `templates/sst_batch_input.xlsx`를 복사해 채운다. `Table` 시트 = 밸브 줄(SST Batch 양식 A–V) + 그 줄만 다른 조건(BH–BW),
    `Settings` 시트 = 배치 공통 조건 · 안전율. 빈 칸은 기본값을 쓴다. 채운 보기는 `templates/example_batch.xlsx`다.
-2. 그 파일을 `run_sizing.bat`에 끌어다 놓는다 → 줄마다 Status · Matching result · Warnings가 찍히고, 옆에 `<이름>_datasheet.xlsx`가 생긴다.
+2. 그 파일을 `run_sizing.bat`에 끌어다 놓는다(여러 파일도 된다) → 줄마다 Status · Matching result · Warnings가 찍히고, 옆에 `<이름>_datasheet.xlsx`가 생긴다.
    명령줄에서 `--quotation`을 붙이면 견적서 `<이름>_quotation.xlsx`(1쪽 견적서 + 상세)도 생긴다.
    입력 파일은 고치지 않는다. 틀린 칸은 "7행 BK열 Voltage: …"처럼 알리고 멈춘다.
 

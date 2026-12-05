@@ -1,20 +1,28 @@
 @echo off
 chcp 65001 > nul
-rem Drop a filled-in input Excel file (templates\sst_batch_input.xlsx) on this file.
-rem It is sized and <name>_datasheet.xlsx is written next to it. The input file is not changed.
-cd /d "%~dp0"
+rem Drop one or more filled-in input Excel files (templates\sst_batch_input.xlsx) on this file.
+rem Each is sized and <name>_datasheet.xlsx is written next to it. The input files are not changed.
+rem The files are taken by their full path, so this also works when it is run from another folder.
+set "HERE=%~dp0"
 set "PY=%LOCALAPPDATA%\miniconda3\envs\actuator-sizing\python.exe"
 if "%~1"=="" goto usage
+:next
+if "%~1"=="" goto done
+set "INPUT=%~f1"
 set "FORCE="
 if not exist "%~dpn1_datasheet.xlsx" goto size
 choice /m "%~n1_datasheet.xlsx already exists. Overwrite it"
-if errorlevel 2 goto done
+if errorlevel 2 goto skip
 set "FORCE=--force"
 :size
-"%PY%" -X utf8 -m sizing run "%~1" %FORCE%
-goto done
+pushd "%HERE%"
+"%PY%" -X utf8 -m sizing run "%INPUT%" %FORCE%
+popd
+:skip
+shift /1
+goto next
 :usage
-echo Drop a filled-in input Excel file on run_sizing.bat, or run:  run_sizing.bat INPUT.xlsx
+echo Drop filled-in input Excel files on run_sizing.bat, or run:  run_sizing.bat INPUT.xlsx [INPUT2.xlsx ...]
 echo A blank input file is in templates\sst_batch_input.xlsx
 :done
 pause

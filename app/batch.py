@@ -16,7 +16,7 @@ from typing import Any
 from nicegui import events, run, ui
 
 from app import line_panel, settings_dialog
-from app.parts import chip, crumbs
+from app.parts import chip, crumbs, reopened
 from sizing.service import VIEWS, SizingSession
 
 EDITORS = {"number": "agNumberCellEditor", "choice": "agSelectCellEditor", "text": "agTextCellEditor", "list": "agTextCellEditor"}
@@ -59,8 +59,9 @@ def grid_height(lines: int) -> int:
 def page(session: SizingSession) -> None:
     ids = [ln.line_id for ln in session.project.lines]
     state: dict[str, Any] = {"view": VIEWS[0], "line": ids[0] if ids else None, "tab": line_panel.TABS[0], "selected": set(),
-                             "hidden": set(), "rows": [], "height": 0, "grid": None, "panel": None}
+                             "hidden": set(), "rows": [], "height": 0, "grid": None, "panel": None, "matching": False}
     crumbs("Home", "Batch")
+    popup = ui.dialog()  # 이 페이지의 대화창 하나 — 열 때마다 내용을 새로 채운다(가져오기 · 설정 · 열 · 확인)
 
     def line_ids() -> list[str]:
         return [ln.line_id for ln in session.project.lines]
@@ -108,7 +109,7 @@ def page(session: SizingSession) -> None:
             ui.label("Batch defaults").classes("text-weight-medium")\
                 .tooltip("Every line inherits these. A bold cell overrides them for its line; clear the cell to inherit again.")
             ui.label(session.defaults_summary()).classes("col text-body2 text-grey-8 ellipsis")
-            ui.button("Edit", icon="tune", on_click=lambda: settings_dialog.open_settings(session, refresh_all))\
+            ui.button("Edit", icon="tune", on_click=lambda: settings_dialog.open_settings(popup, session, refresh_all))\
                 .props("flat dense no-caps").mark("batch-settings")
 
     @ui.refreshable
@@ -171,8 +172,9 @@ def page(session: SizingSession) -> None:
             session.edit_cell(line_id, field, value)
         except (ValueError, KeyError) as err:
             ui.notify(str(err), type="negative", multi_line=True)
-        if not refresh_rows() and state["line"] == line_id:
-            state["panel"]()
+        finally:  # 받지 않은 값이 격자에 남지 않게 — 무슨 일이 있어도 세션 값으로 다시 그린다
+            if not refresh_rows() and state["line"] == line_id:
+                state["panel"]()
 
     def on_row_selected(e: events.GenericEventArguments) -> None:
         line_id = (e.args.get("data") or {}).get("line_id")
@@ -195,6 +197,9 @@ def page(session: SizingSession) -> None:
 
     # ── 버튼 ──
     async def match() -> None:
+        if state["matching"]:  # 도는 중에 또 눌렀다(두 번 누르기) — 한 번만 돈다
+            return
+        state["matching"] = True
         ids = checked_lines()
         match_button.props(add="loading")
         try:
@@ -203,6 +208,7 @@ def page(session: SizingSession) -> None:
             ui.notify(str(err), type="negative", multi_line=True)
             return
         finally:
+            state["matching"] = False
             match_button.props(remove="loading")
         if not committed:
             ui.notify("Match 하는 동안 입력 · 설정 · 원본이 바뀌어 결과를 버렸다 — [Match]를 다시 누른다", type="warning")
@@ -237,7 +243,7 @@ def page(session: SizingSession) -> None:
         ui.download.content(content, f"{session.project.slug}_quotation.xlsx")
 
     def confirm(title: str, text: str, action) -> None:
-        with ui.dialog() as dialog, ui.card():
+        with reopened(popup) as dialog, ui.card():
             ui.label(title).classes("text-h6")
             ui.label(text)
             with ui.row().classes("w-full justify-end"):
@@ -298,7 +304,7 @@ def page(session: SizingSession) -> None:
                   type="negative" if errors else "positive")
 
     def import_dialog() -> None:
-        with ui.dialog() as dialog, ui.card().classes("w-[42rem]"):
+        with reopened(popup) as dialog, ui.card().classes("w-[42rem]"):
             ui.label("Import Excel").classes("text-h6")
             if session.project.lines:
                 ui.label(f"Replaces the current {len(session.project.lines)} line(s).").classes("text-caption text-warning")
@@ -333,7 +339,7 @@ def page(session: SizingSession) -> None:
             (state["hidden"].discard if shown else state["hidden"].add)(field)
             rebuild_grid()
 
-        with ui.dialog() as dialog, ui.card().classes("w-96"):
+        with reopened(popup) as dialog, ui.card().classes("w-96"):
             ui.label(f"Columns — {state['view']}").classes("text-h6")
             with ui.scroll_area().classes("h-96 w-full"):
                 for c in session.grid_columns(state["view"]):
@@ -408,10 +414,9 @@ def page(session: SizingSession) -> None:
         ui.space()
         match_button = ui.button("Match", icon="play_arrow", on_click=match).props(PRIMARY).mark("match")\
             .tooltip("Find a match for the given requirements")
-        ui.button("Datasheet", icon="download",
-                  on_click=datasheet)\
-            .props("outline no-caps").mark("datasheet")
-        ui.button("Quotation", icon="request_quote", on_click=quotation).props("outline no-caps").mark("quotation")            .tooltip("1-page quotation + detail sheet, from templates/quotation.xlsx")
+        ui.button("Datasheet", icon="download", on_click=datasheet).props("outline no-caps").mark("datasheet")
+        ui.button("Quotation", icon="request_quote", on_click=quotation).props("outline no-caps").mark("quotation")\
+            .tooltip("1-page quotation + detail sheet, from templates/quotation.xlsx")
     notes()
     defaults()
     work()

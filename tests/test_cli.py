@@ -1,5 +1,8 @@
 """명령줄 (sizing/cli.py) — 화면 없이 입력 엑셀 한 파일 → 데이터시트. 화면과 같은 창구 · 같은 검증을 쓴다."""
 
+import os
+import subprocess
+import sys
 from io import BytesIO
 from pathlib import Path
 
@@ -12,6 +15,7 @@ from tests.conftest import GATE, batch_bytes
 from tests.test_examples import E1_LINE, E2_LINE, E3_LINE, TIME_10_120
 
 ROOT = Path(__file__).resolve().parents[1]
+BAT_PYTHON = Path(os.environ.get("LOCALAPPDATA", "")) / "miniconda3" / "envs" / "actuator-sizing" / "python.exe"   # run_sizing.bat이 쓰는 Python
 E1_SETTINGS = {"Voltage [V]": 380, "Frequency [Hz]": 60, "Time − [%]": 100, "Time + [%]": -10}     # 배치 공통 = E1 조건
 E2_INPUTS = {"BH": "Part", "BK": 440, "BT": "SBWG", "BQ": TIME_10_120, "BR": 0}                    # 줄 설정 = 그 줄만 다른 조건
 E3_INPUTS = {"BK": 415, "BL": 50, "BU": "Yes", "BQ": TIME_10_120, "BR": 0}
@@ -74,6 +78,37 @@ def test_run_with_quotation_writes_nothing_when_a_file_exists_or_no_line_is_size
     assert main(["run", str(path), "--quotation"]) == 1
     assert "견적서를 만들 수 없다 — 사이징된 줄이 없다" in capsys.readouterr().out
     assert not path.with_name("big_datasheet.xlsx").exists() and not path.with_name("big_quotation.xlsx").exists()
+
+
+def test_run_takes_the_input_after_the_quotation_flag(examples: Path, capsys) -> None:
+    """`run --quotation 입력.xlsx` — 뒤에 적은 파일이 입력이고 견적서는 기본 이름이다. 입력이 아예 없으면 쓰는 법을 알리고 멈춘다."""
+    assert main(["run", "--quotation", str(examples)]) == 0
+    assert examples.with_name("examples_datasheet.xlsx").is_file() and examples.with_name("examples_quotation.xlsx").is_file()
+    with pytest.raises(SystemExit):
+        main(["run"])
+    assert "input Excel file is required" in capsys.readouterr().err
+
+
+def test_run_writes_neither_file_when_one_of_them_cannot_be_written(examples: Path, capsys) -> None:
+    """견적서 파일을 쓸 수 없으면(엑셀에서 열려 있다) 데이터시트도 바꾸지 않는다 — 하나만 바뀐 채로 끝나지 않는다."""
+    sheet, quote = examples.with_name("examples_datasheet.xlsx"), examples.with_name("held")
+    sheet.write_bytes(b"old")
+    quote.mkdir()                                                                         # 열 수 없는 자리 — 엑셀이 잡고 있는 파일처럼
+    assert main(["run", str(examples), "--quotation", str(quote), "--force"]) == 1
+    out = capsys.readouterr().out
+    assert sheet.read_bytes() == b"old" and "쓸 수 없다" in out and "아무것도 쓰지 않았다" in out
+
+
+@pytest.mark.skipif(sys.platform != "win32" or not BAT_PYTHON.is_file(), reason="run_sizing.bat은 Windows와 이 PC의 conda env로 돈다")
+def test_the_drop_file_sizes_every_file_it_is_given(tmp_path: Path) -> None:
+    """run_sizing.bat — 다른 폴더에서 상대 경로로 불러도(파일의 전체 경로를 쓴다), 여러 파일을 주어도 파일마다 데이터시트를 쓴다."""
+    (tmp_path / "in dir").mkdir()
+    for name in ("in dir/one.xlsx", "two (b).xlsx"):
+        (tmp_path / name).write_bytes(batch_bytes([GATE]))
+    done = subprocess.run([str(ROOT / "run_sizing.bat"), "in dir\\one.xlsx", "two (b).xlsx"], cwd=tmp_path,
+                          stdin=subprocess.DEVNULL, capture_output=True, timeout=120, check=False)
+    said = done.stdout.decode("utf-8", "replace") + done.stderr.decode("utf-8", "replace")
+    assert (tmp_path / "in dir" / "one_datasheet.xlsx").is_file() and (tmp_path / "two (b)_datasheet.xlsx").is_file(), said
 
 
 def test_run_stops_on_input_errors_and_writes_nothing(tmp_path: Path, capsys) -> None:

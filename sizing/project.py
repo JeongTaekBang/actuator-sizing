@@ -2,6 +2,7 @@
 결과는 열 때 다시 계산한다.
 
 폴더: `%LOCALAPPDATA%\\actuator-sizing\\projects\\` (OneDrive 밖, 동기화 잠금을 피한다). 같은 폴더 임시 파일 → 바꿔치기.
+임시 파일 이름은 쓸 때마다 다르다(같은 배치를 두 곳에서 저장해도 서로의 임시 파일을 덮지 않는다).
 연 파일은 같은 파일에 다시 쓴다. 새 프로젝트는 이름에서 파일 이름을 만들고, 이미 있으면 -2, -3 …을 붙인다(덮어쓰지 않는다).
 지운 배치는 없애지 않고 그 폴더의 `_deleted`로 옮긴다(목록에서 빠진다 — 탐색기에서 되돌릴 수 있다).
 """
@@ -11,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import tempfile
 import time
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
@@ -122,15 +124,25 @@ class Project:
         content = json.dumps({k: v for k, v in body.items() if k != "updated"}, ensure_ascii=False, sort_keys=True)
         if content == self._saved and self.path.exists():
             return self.path
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(body, ensure_ascii=False, indent=1), encoding="utf-8")
-        _replace(tmp, self.path)
+        handle, name = tempfile.mkstemp(dir=self.path.parent, prefix=f"{self.path.stem}.", suffix=".tmp")
+        tmp = Path(name)
+        try:
+            with os.fdopen(handle, "w", encoding="utf-8") as f:
+                f.write(json.dumps(body, ensure_ascii=False, indent=1))
+            _replace(tmp, self.path)
+        except BaseException:
+            tmp.unlink(missing_ok=True)  # 바꿔치기가 끝내 막혔다 — 임시 파일을 남기지 않는다
+            raise
         self._saved = content
         return self.path
 
     @classmethod
     def load(cls, path: Path) -> Project:
-        project = cls.from_json(json.loads(Path(path).read_text(encoding="utf-8")))
+        """파일을 연다. 열 수 없으면 OSError(읽지 못했다) 또는 ValueError(JSON이 아니다 · 프로젝트 파일이 아니다 · 내용이 맞지 않다)."""
+        try:
+            project = cls.from_json(json.loads(Path(path).read_text(encoding="utf-8")))
+        except (KeyError, TypeError, AttributeError) as err:
+            raise ValueError(f"프로젝트 파일의 내용이 맞지 않다 ({type(err).__name__}: {err})") from err
         project.path = Path(path)
         return project
 
@@ -165,8 +177,17 @@ def _free_path(folder: Path, stem: str) -> Path:
     return folder / name
 
 
-def recent_projects(limit: int = 10) -> list[Path]:
-    return sorted(projects_dir().glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]
+def recent_projects() -> list[Path]:
+    """프로젝트 폴더의 배치 파일 전부 — 최근에 고친 것부터."""
+    return sorted(projects_dir().glob("*.json"), key=modified, reverse=True)
+
+
+def modified(path: Path) -> float:
+    """파일을 고친 때. 목록을 만드는 사이에 없어진 파일은 0(맨 뒤)."""
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return 0.0
 
 
 def delete_project(path: Path) -> Path:

@@ -175,7 +175,8 @@
   줄을 고치면 그 줄의 결과만, Batch settings · 원본이 바뀌면 모든 줄의 결과를 지운다(Not sized).
   `match_blocked`: 원본을 못 읽었다 · 점검 오류 · 읽은 뒤 원본 파일이 바뀌었다 · Batch 파일 오류.
 - 배치: `new_project` · `open_project` · `delete_batch`(배치 파일을 `_deleted`로 옮긴다. 열려 있는 배치를 지우면 빈 새 배치가 되고,
-  그 파일은 무엇을 넣을 때 생긴다. 프로젝트 폴더의 배치 파일이 아니면 손대지 않는다).
+  그 파일은 무엇을 넣을 때 생긴다. 프로젝트 폴더의 배치 파일이 아니면 손대지 않는다) · `batches()`(Home 목록 — 배치 파일 전부, 최근에 고친 것부터.
+  [Open]과 같은 읽기(`Project.load`)를 거치므로 읽을 수 없는 파일은 "읽을 수 없음: 까닭"으로 남고, 까닭이 없는 줄은 열린다).
 - `select(line, label)`: 그 줄의 Matched에 있는 대안만 고른다(1순위가 아니면 Alt.). 다시 Match해 고른 대안이 없어지면 1순위로 돌리고 알린다.
 - Product options: 줄에는 **사람이 더한 것 · 뺀 것만** 적어 둔다. `selected_options(line)` = (자동 옵션 − 뺀 것) ∪ 더한 것이고,
   자동 옵션(Control type 카드 + `Options.added_when`)은 늘 지금의 요구 · 조합으로 다시 계산한다 — 옵션을 누른 뒤에 Duty · 전압 ·
@@ -188,7 +189,8 @@
   `batch_rows()` · `status_counts()` · `defaults_summary()` · `input_form(line)`(묶음별 칸: 지금 값 · 물려받았는가 · Batch 기본값) ·
   `line_detail(line)`(Matched · Rejected · Product options · 성능 패널 넷 · Warnings · 계산 근거 · Item & price).
 - 프로젝트(배치) 파일 JSON v3(`%LOCALAPPDATA%\actuator-sizing\projects`): 바뀔 때마다 저장한다(내용이 같으면 쓰지 않는다, Windows가
-  잠깐 잡으면 바꿔치기를 다시 한다). 저장은 안쪽 단위다. v1 파일의 줄 Requires gearbox는 열 때 줄 입력으로 옮긴다.
+  잠깐 잡으면 바꿔치기를 다시 한다). 임시 파일 이름은 쓸 때마다 다르고(서로 덮지 않는다), 바꿔치기가 끝내 막히면 임시 파일을 지운다.
+  저장은 안쪽 단위다. v1 파일의 줄 Requires gearbox는 열 때 줄 입력으로 옮긴다.
   v3의 `options`는 줄마다 `{"add": […], "remove": […]}`이다. v2 파일의 옵션(고른 옵션 전체 목록)은 그 목록 그대로 쓰고,
   그 줄의 옵션을 다시 고르면 v3 꼴로 적힌다.
 - 데이터시트: `datasheet_notes()`([Match]를 돌리지 않은 줄 — Output 칸이 빈 채로 나간다) · `datasheet()`(파일).
@@ -197,16 +199,24 @@
 - 명령줄(`sizing/cli.py`, service만 부른다): `run 입력.xlsx [-o 출력] [--quotation [파일]] [--master 폴더] [--force]` — 줄마다 Status · Matching result · Warnings를 찍고
   데이터시트를 쓴다(기본 `<입력>_datasheet.xlsx`, 있으면 `--force`가 있어야 덮는다). 입력 · 원본 오류는 종료 코드 1이고 아무것도 쓰지 않는다.
   맞는 것이 없는 줄은 오류가 아니라 결과다. `--quotation`을 붙이면 견적서도 쓴다(기본 `<입력>_quotation.xlsx`) — 견적서를 만들 수 없으면
-  (사이징된 줄이 없다 · 양식이 틀렸다) 데이터시트도 쓰지 않는다. `template [-o 경로]` · `check [--master 폴더]`.
+  (사이징된 줄이 없다 · 양식이 틀렸다) 데이터시트도 쓰지 않는다. 두 파일의 내용을 다 만들고, 이미 있는 파일을 쓸 수 있는지(엑셀에서 열려 있지 않은지)
+  본 뒤에 쓴다 — 하나만 바뀐 채로 끝나지 않는다. `run --quotation 입력.xlsx`처럼 입력을 뒤에 적어도 된다(그 파일이 입력, 견적서는 기본 이름).
+  `template [-o 경로]` · `check [--master 폴더]`.
+  `run_sizing.bat`: 끌어다 놓은 파일마다 `run`을 돌린다(여러 파일도 된다). 파일은 전체 경로로 넘기므로 다른 폴더에서 불러도 된다.
+  데이터시트가 이미 있으면 덮을지 묻고, 답이 없으면 그 파일은 건너뛴다.
 
 ## 7. 화면 (`app/`, NiceGUI) — 줄 목록 + 탭
 - `layout.py`: 앱바 가운데 "Sizing & Selection", 오른쪽 Data 칩(✓ · ⚠ 파일이 바뀜 · ✗ 오류 → Data Admin), 경로 "Home / Batch".
-- `home.py`: 배치 목록(Batch · Batch reference number · Customer · Lines · Last modified) · New batch · Open · Delete.
+  버튼 · 칸 처리기가 잡지 못한 오류는 여기 한 곳(`report`, `ui.on_exception`)에서 화면에 알린다("처리하지 못했다 (TypeError): …") —
+  눌렀는데 아무 일도 없는 것처럼 보이지 않는다. 자세한 것은 콘솔 기록에 남는다.
+- 대화창은 페이지마다 하나다(`parts.reopened`) — 열 때마다 내용을 새로 채운다. 열 때마다 새로 만들면 닫힌 대화창과 그 칸의 값 묶기가 쌓인다.
+- `home.py`: 배치 목록 전부(Batch · Batch reference number · Customer · Lines · Last modified) · New batch · Open · Delete. 읽을 수 없는 파일은 까닭을 보이고 [Open]이 없다.
   Delete는 한 번 확인하고 지운다 — 파일은 없애지 않고 프로젝트 폴더의 `_deleted`로 옮긴다(탐색기에서 되돌릴 수 있다). 열 수 없는 파일도 지울 수 있다.
 - `batch.py` — 위에서 아래로:
   1. 머리(Batch 이름 · reference · Customer · Assignee · 가져온 파일).
   2. 도구 줄 하나: 왼쪽 = 입력([Import Excel] [+ Line] [Duplicate] [Delete] [Reset]), 오른쪽 = 결과([Match] 주 단추 · [Datasheet] · [Quotation]).
      막혀 있으면 이유를 한 줄 띠로 보인다. Delete · Duplicate는 체크한 줄에, 없으면 보고 있는 줄에 한다. Match · Reset은 체크한 줄에, 없으면 모든 줄에 한다.
+     [Match]는 도는 중에 또 눌러도 한 번만 돈다.
   3. Batch defaults 한 줄 요약(조건 · 단위) + [Edit] → Batch settings 창.
   4. 상태 칩(Lines · OK · Check · No match · Not sized) + 열 보기 셋(Input · Result · All) + [Columns].
   5. 줄 격자: 칸에서 바로 고친다. 덮어쓴 칸은 굵게, 결과 열은 회색. Matching result와 Valve tag는 어느 보기에서나 왼쪽에 고정이다.
@@ -287,6 +297,7 @@
   엔진 1순위 = NOAH 선정, 정격 토크 · 작동시간 · % of Seating · 순위 가격이 식대로다. E4는 Product options(Item name · 원가 · × 고객 배수 ·
   모듈레이팅 정격 점검). 세 줄을 한 배치에 넣고 줄 입력으로 조건을 덮어써도 같은 결과다.
 - 명령줄 시험(`tests/test_cli.py`): 예제 세 줄을 엑셀 하나에 넣고 `run` → 1순위 = NOAH 선정, 덮어쓰기 거절 · 입력/원본 오류의 종료 코드 · `template` · `check` ·
+  `--quotation 입력.xlsx` 차례 · 한 파일을 쓸 수 없으면 둘 다 안 씀 · `run_sizing.bat`(다른 폴더 · 상대 경로 · 두 파일 — Windows에서만 돈다) ·
   커밋된 예시 파일이 돈다.
 - 견적서 시험: 채우는 규칙은 시험 안에서 만든 작은 양식으로(`tests/test_xlsx_template.py`: 값 · 글, 줄 되풀이의 서식 · 병합 · 행 높이, 수식, 인쇄 영역,
   자리 행(차례로 · 남는 행 빈 칸 · 모자라면 오류 · 칸이 다르면 오류), 모르는 이름, 병합 칸 테두리, 문서 속성, 양식의 그림(묶은 그림 포함)이 그대로,

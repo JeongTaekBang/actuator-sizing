@@ -35,7 +35,7 @@ from sizing.master.reader import LoadedWorkbook
 from sizing.output.content import SheetLine, output_values, quotation_options
 from sizing.output.datasheet import datasheet_bytes
 from sizing.output.quotation import FORM_NAME, quotation_bytes
-from sizing.project import Project, delete_project, home, recent_projects
+from sizing.project import Project, delete_project, home, modified, recent_projects
 from sizing.service import forms, views
 from sizing.service.master import MasterData
 
@@ -175,19 +175,20 @@ class SizingSession:
         return [{"path": str(p), "name": p.stem} for p in recent_projects()]
 
     def batches(self) -> list[dict[str, Any]]:
-        """Home — 최근 배치(프로젝트 파일) 목록: 이름 · Quote Number · Customer · 줄 수 · 고친 때. 열지 못하는 파일도 이유와 함께 보인다."""
+        """Home — 배치(프로젝트 파일) 목록 전부, 최근에 고친 것부터: 이름 · Quote Number · Customer · 줄 수 · 고친 때.
+        읽을 수 없는 파일(깨짐 · 프로젝트 파일이 아님 · 더 새 판)도 까닭과 함께 보인다 — 목록에서 지울 수 있게. [Open]과 같은 읽기를
+        거치므로, 까닭이 없는 줄은 열린다."""
         out = []
         for path in recent_projects():
             row: dict[str, Any] = {"path": str(path), "name": path.stem, "current": path == self.project.path,
-                                   "updated": datetime.fromtimestamp(path.stat().st_mtime).strftime("%Y-%m-%d %H:%M"),
+                                   "updated": datetime.fromtimestamp(modified(path)).strftime("%Y-%m-%d %H:%M"),
                                    "quote_number": "", "customer": "", "lines": None, "problem": ""}
             try:
-                d = json.loads(path.read_text(encoding="utf-8"))
-                header = d.get("header") or {}
-                row.update(name=d.get("name") or path.stem, quote_number=header.get("quote_number") or "",
-                           customer=header.get("customer") or d.get("customer") or "", lines=len(d.get("lines") or []))
-            except (OSError, ValueError, AttributeError) as err:
-                row.update(problem=f"열 수 없다: {err}")
+                p = Project.load(path)
+                row.update(name=p.name or path.stem, quote_number=p.header.get("quote_number") or "",
+                           customer=p.header.get("customer") or p.customer or "", lines=len(p.lines))
+            except (OSError, ValueError) as err:
+                row.update(problem=f"읽을 수 없음: {err}")
             out.append(row)
         return out
 

@@ -3,6 +3,7 @@ Batch 화면은 줄 격자 + 고른 줄의 탭이다(app/batch.py · app/line_pa
 
 세션은 앱에 하나다(`SizingSession.shared`) — 창을 새로 열어도 다시 계산하지 않는다. 화면은 sizing.service만 부르고,
 계산 · 바꾸기를 하지 않는다. 원본 상태는 앱바 오른쪽 Data 칩이 알린다(누르면 Data Admin).
+버튼 · 칸 처리기가 잡지 못한 오류는 여기 한 곳(`report`)에서 화면에 알린다 — 자세한 것은 콘솔 기록에 남는다.
 """
 
 from __future__ import annotations
@@ -31,9 +32,15 @@ CSS = """
 """
 
 
+def report(err: Exception) -> None:
+    """처리기(버튼 · 칸 · 올리기)가 잡지 못한 오류를 화면에 알린다 — 눌렀는데 아무 일도 없는 것처럼 보이지 않게."""
+    ui.notify(f"처리하지 못했다 ({type(err).__name__}): {err}", type="negative", multi_line=True)
+
+
 def root() -> None:
     session = SizingSession.shared()
     ui.add_css(CSS)
+    ui.on_exception(report)
     ui.query("body").style("background-color: #f5f6f7")
 
     @ui.refreshable

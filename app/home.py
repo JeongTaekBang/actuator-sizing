@@ -7,7 +7,7 @@ from typing import Any
 
 from nicegui import run, ui
 
-from app.parts import crumbs
+from app.parts import crumbs, reopened
 from sizing.service import SizingSession
 
 HEADS = (("name", "Batch", "col-3"), ("quote_number", "Batch reference number", "col-2"), ("customer", "Customer", "col-2"),
@@ -16,9 +16,10 @@ HEADS = (("name", "Batch", "col-3"), ("quote_number", "Batch reference number", 
 
 def page(session: SizingSession) -> None:
     crumbs("Home")
+    popup = ui.dialog()  # 이 페이지의 대화창 하나 — 열 때마다 내용을 새로 채운다
 
     def new_batch() -> None:
-        with ui.dialog() as dialog, ui.card().classes("w-96"):
+        with reopened(popup) as dialog, ui.card().classes("w-96"):
             ui.label("New batch").classes("text-h6")
             name = ui.input("Batch name (예: 고객 · 견적번호)").classes("w-full")
 
@@ -51,7 +52,7 @@ def page(session: SizingSession) -> None:
         ui.notify(f"Deleted batch {b['name']}")
 
     def confirm_delete(b: dict[str, Any]) -> None:
-        with ui.dialog() as dialog, ui.card().classes("w-96"):
+        with reopened(popup) as dialog, ui.card().classes("w-96"):
             ui.label("Delete batch").classes("text-h6")
             ui.label(b["name"] + ("" if b["lines"] is None else f" — {b['lines']} line(s)")).classes("text-weight-medium")
             ui.label("The batch leaves this list. Its file is moved to the _deleted folder, not erased.").classes("text-grey-7")

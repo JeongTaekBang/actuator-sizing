@@ -7,7 +7,9 @@
 `run`은 입력 파일을 고치지 않고 프로젝트 파일도 쓰지 않는다. 출력 기본값은 `<입력>_datasheet.xlsx`이고, 이미 있으면 `--force`가
 있어야 덮는다. 입력 · 원본에 오류가 있으면 아무것도 쓰지 않고 종료 코드 1을 낸다(맞는 것이 없는 줄은 오류가 아니라 결과다).
 `--quotation`을 붙이면 견적서(1쪽 견적서 + 상세, 양식 templates/quotation.xlsx)도 쓴다 — 기본값 `<입력>_quotation.xlsx`.
-견적서를 만들 수 없으면(사이징된 줄이 없다 · 양식이 틀렸다) 데이터시트도 쓰지 않는다.
+견적서를 만들 수 없으면(사이징된 줄이 없다 · 양식이 틀렸다) 데이터시트도 쓰지 않는다. 두 파일의 내용을 다 만들고,
+이미 있는 파일을 쓸 수 있는지(엑셀에서 열려 있지 않은지) 본 뒤에 쓴다 — 하나만 바뀐 채로 끝나지 않게.
+`run --quotation INPUT.xlsx`처럼 입력 파일을 뒤에 적어도 된다(그 파일이 입력이고 견적서는 기본 이름이다).
 끌어다 놓기는 `run_sizing.bat`이 `run`을 부른다.
 """
 
@@ -26,6 +28,17 @@ TEMPLATE_NAME = "sst_batch_input.xlsx"
 def _master_problems(session: SizingSession) -> list[str]:
     """원본의 오류 — 파일마다 한 줄씩."""
     return [f"{wb['workbook']}: {err}" for wb in session.master_status() for err in wb["errors"]]
+
+
+def _locked(path: Path) -> str | None:
+    """이미 있는 파일을 쓸 수 없는 까닭(엑셀에서 열려 있다 · 폴더다 …) — 쓸 수 있으면 None. 파일은 바꾸지 않는다."""
+    if not path.exists():
+        return None
+    try:
+        with open(path, "ab"):
+            return None
+    except OSError as err:
+        return f"{path} — 쓸 수 없다 ({err.strerror or err}). 엑셀에서 열려 있으면 닫는다"
 
 
 def _write(path: Path, content: bytes, force: bool) -> str | None:
@@ -97,21 +110,22 @@ def run(args: argparse.Namespace) -> int:
         except ValueError as err:
             print(f"견적서를 만들 수 없다 — {err}. 아무것도 쓰지 않았다")
             return 1
-    failed = _write(out, session.datasheet(), args.force)
-    if failed:
-        print(failed)
-        return 1
-    for note in session.datasheet_notes():
-        print(f"  알림  {note}")
-    print(f"Datasheet → {out}")
+    files = [("Datasheet", out, session.datasheet(), session.datasheet_notes())]
     if quote and quotation:
-        for note in session.quotation_notes():
-            print(f"  알림  {note}")
-        failed = _write(quote, quotation, args.force)
+        files.append(("Quotation", quote, quotation, session.quotation_notes()))
+    locked = [why for _, path, _, _ in files if (why := _locked(path))]
+    if locked:  # 하나라도 쓸 수 없으면 아무것도 쓰지 않는다
+        print("\n".join(locked))
+        print("아무것도 쓰지 않았다")
+        return 1
+    for title, path, content, file_notes in files:
+        failed = _write(path, content, args.force)
         if failed:
             print(failed)
             return 1
-        print(f"Quotation → {quote}")
+        for note in file_notes:
+            print(f"  알림  {note}")
+        print(f"{title} → {path}")
     return 0
 
 
@@ -149,7 +163,7 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m sizing", description="NOAH MA·MS + Sambo gearbox sizing — Excel in, datasheet (and quotation) out.")
     sub = p.add_subparsers(dest="command", required=True)
     r = sub.add_parser("run", help="size an input Excel file and write the datasheet")
-    r.add_argument("input", help="input Excel file (templates/sst_batch_input.xlsx, filled in)")
+    r.add_argument("input", nargs="?", help="input Excel file (templates/sst_batch_input.xlsx, filled in)")
     r.add_argument("-o", "--output", help="datasheet file (default: <input>_datasheet.xlsx next to the input)")
     r.add_argument("--quotation", nargs="?", const="", metavar="FILE",
                    help="also write the quotation: 1-page quote + detail sheet (default: <input>_quotation.xlsx next to the input)")
@@ -170,5 +184,10 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):  # 한글 · 기호(⚠ ✓)가 콘솔 코드 페이지에서 깨지지 않게
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
-    args = parser().parse_args(argv)
+    p = parser()
+    args = p.parse_args(argv)
+    if args.command == "run" and args.input is None:
+        if not args.quotation:
+            p.error("run: the input Excel file is required")
+        args.input, args.quotation = args.quotation, ""  # `run --quotation INPUT.xlsx` — 뒤에 적은 파일이 입력이다
     return args.func(args)

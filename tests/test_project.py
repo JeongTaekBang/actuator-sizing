@@ -1,11 +1,12 @@
 """프로젝트 파일 — 다른 프로젝트를 덮어쓰지 않고, 파일 하나가 깨져도 앱이 열린다 (리뷰 반영 2026-12-02)."""
 
+import json
 import os
 from pathlib import Path
 
 import pytest
 
-from sizing.project import DELETED_DIR, Project, delete_project, projects_dir, recent_projects
+from sizing.project import DELETED_DIR, FORMAT, Project, delete_project, projects_dir, recent_projects
 from sizing.service import SizingSession
 
 
@@ -82,6 +83,46 @@ def test_save_retries_when_windows_holds_the_new_file(tmp_path: Path, monkeypatc
     monkeypatch.setattr(project_module.time, "sleep", lambda s: None)
     path = Project(name="잡힌 파일").save(tmp_path)
     assert len(calls) == 3 and Project.load(path).name == "잡힌 파일"
+
+
+def test_save_writes_through_its_own_temporary_file_and_leaves_none_behind(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """임시 파일 이름은 쓸 때마다 다르다 — 다른 저장이 쓰는 `<이름>.tmp`를 덮지 않는다. 바꿔치기가 끝내 막혀도 임시 파일은 남지 않는다."""
+    import sizing.project as project_module
+    theirs = tmp_path / "임시.tmp"
+    theirs.write_text("남의 것", encoding="utf-8")
+    p = Project(name="임시")
+    p.save(tmp_path)
+    assert theirs.read_text(encoding="utf-8") == "남의 것"
+    assert sorted(f.name for f in tmp_path.iterdir()) == ["임시.json", "임시.tmp"]
+
+    def held(a, b):
+        raise PermissionError(5, "access denied")
+
+    monkeypatch.setattr(project_module.os, "replace", held)
+    monkeypatch.setattr(project_module.time, "sleep", lambda s: None)
+    p.header = {"quote_number": "Q-2"}
+    with pytest.raises(PermissionError):
+        p.save(tmp_path)
+    assert sorted(f.name for f in tmp_path.iterdir()) == ["임시.json", "임시.tmp"]
+    assert Project.load(tmp_path / "임시.json").header == {}                           # 쓰던 파일은 그대로다
+
+
+def test_every_batch_file_is_listed_and_unreadable_ones_say_why() -> None:
+    """목록은 배치 파일 전부다(최근 10개만이 아니다). 읽을 수 없는 파일은 까닭과 함께 남는다 — [Open]과 같은 읽기를 거친다."""
+    names = [f"배치 {i:02d}" for i in range(12)]
+    for name in names:
+        Project(name=name).save()
+    folder = projects_dir()
+    (folder / "깨진.json").write_text("{", encoding="utf-8")
+    (folder / "다른것.json").write_text('{"hello": 1}', encoding="utf-8")
+    (folder / "모자란.json").write_text(json.dumps({"format": FORMAT, "version": 3}), encoding="utf-8")   # name · settings가 없다
+    assert len(recent_projects()) == 15
+    rows = {b["name"]: b for b in SizingSession().batches()}
+    assert all(rows[name]["problem"] == "" and rows[name]["lines"] == 0 for name in names)
+    assert rows["깨진"]["problem"].startswith("읽을 수 없음: ") and rows["깨진"]["lines"] is None
+    assert "프로젝트 파일이 아니다" in rows["다른것"]["problem"] and "내용이 맞지 않다" in rows["모자란"]["problem"]
+    with pytest.raises(ValueError, match="내용이 맞지 않다"):
+        Project.load(folder / "모자란.json")
 
 
 def test_a_deleted_batch_leaves_the_list_and_its_file_is_kept_aside(tmp_path: Path) -> None:

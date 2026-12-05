@@ -11,6 +11,7 @@ from collections.abc import Callable
 
 from nicegui import ui
 
+from app.parts import reopened
 from sizing.service import DUTIES, TURNS, SizingSession
 
 UNITS = (("u_length", "Length", ["mm", "in"]), ("u_mass", "Mass", ["kg", "lb"]), ("u_force", "Force", ["kN", "kgf", "lbf"]),
@@ -19,14 +20,15 @@ HEADER = (("quote_number", "Batch reference number (Quote Number)"), ("revision"
           ("customer", "Customer (고객 배수에 쓴다)"), ("description", "Description"), ("assignee", "Assignee"))
 
 
-def open_settings(session: SizingSession, applied: Callable[[], None]) -> None:
+def open_settings(popup: ui.dialog, session: SizingSession, applied: Callable[[], None]) -> None:
+    """popup = 페이지의 대화창(하나) — 열 때마다 지금 설정으로 새로 채운다."""
     form, sf = session.settings_form()
     choices = session.settings_choices()
     voltages = list(choices["voltages"] or [380.0])
     if form["voltage_v"] not in (None, "") and form["voltage_v"] not in voltages:
         voltages.append(form["voltage_v"])  # 저장된 전압이 고른 계열의 목록에 없어도 그대로 보인다 — [Apply]가 지우지 않게
 
-    with ui.dialog().props("maximized=false") as dialog, ui.card().classes("w-[72rem] max-w-full"):
+    with reopened(popup) as dialog, ui.card().classes("w-[72rem] max-w-full"):
         ui.label("Batch settings — defaults for every line").classes("text-h6")
         with ui.row().classes("w-full items-start no-wrap q-gutter-md"):
             with ui.column().classes("w-72"):

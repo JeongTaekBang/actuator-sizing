@@ -5,6 +5,7 @@
 import asyncio
 import runpy
 import sys
+import time
 from io import BytesIO
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from nicegui.testing import user_simulation
 
 from app.layout import root
 from sizing.domain.requirement import Units
+from sizing.project import projects_dir
 from sizing.service import VIEWS, SizingSession
 from tests.conftest import GATE, batch_bytes
 
@@ -65,6 +67,21 @@ async def test_home_lists_batches_and_new_batch_opens_the_batch_screen() -> None
         await user.should_see("Batch 고객A Q-1")
         await user.open("/")
         await user.should_see("고객A Q-1  (open)")
+
+
+async def test_home_lists_every_batch_and_marks_the_ones_it_cannot_read() -> None:
+    """Home은 배치를 전부 보인다(최근 10개만이 아니다). 읽을 수 없는 파일은 까닭과 함께 보이고 [Open]이 없다 — 지울 수는 있다."""
+    s = SizingSession.shared()
+    for i in range(12):
+        s.new_project(f"배치 {i:02d}")
+    (projects_dir() / "깨진.json").write_text("{", encoding="utf-8")
+    async with user_simulation(root) as user:
+        await user.open("/")
+        for i in range(12):
+            await user.should_see(marker=f"open 배치 {i:02d}")
+        await user.should_see("읽을 수 없음")
+        await user.should_not_see(marker="open 깨진")
+        await user.should_see(marker="delete 깨진")
 
 
 async def test_home_deletes_a_batch_after_confirming() -> None:
@@ -140,6 +157,59 @@ async def test_match_fills_the_grid_and_the_line_tabs() -> None:
         user.find(marker="matched-grid").trigger("cellClicked", {"data": {"matching_result": "MA03 3.7kW 43rpm"}})
         await user.should_see("MA03 3.7kW 43rpm  (Alt.)")                               # 대안을 고르면 Alt.
         assert grid.options["rowData"][0]["alt"] == "✓"
+
+
+async def test_match_pressed_twice_runs_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """[Match]를 잇달아 두 번 눌러도 한 번만 돈다. 끝난 뒤에는 다시 돈다."""
+    s = prepared()
+    real, calls = s.match, []
+
+    def slow(ids=None) -> bool:
+        calls.append(ids)
+        time.sleep(0.2)
+        return real(ids)
+
+    async def matched(times: int) -> None:
+        for _ in range(100):
+            if user.notify.messages.count("Matched 1 line(s)") == times:
+                return
+            await asyncio.sleep(0.05)
+
+    monkeypatch.setattr(s, "match", slow)
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="match").click()
+        user.find(marker="match").click()                                                 # 도는 중에 또 눌렀다
+        await matched(1)
+        await redrawn()
+        assert len(calls) == 1 and user.notify.messages.count("Matched 1 line(s)") == 1
+        user.find(marker="match").click()
+        await matched(2)
+        assert len(calls) == 2
+
+
+async def test_an_error_no_handler_expected_is_shown_on_the_screen(monkeypatch: pytest.MonkeyPatch) -> None:
+    """처리기가 잡지 않는 오류도 화면에 알린다 — 눌렀는데 아무 일도 없는 것처럼 보이지 않는다. 비동기 처리기([Match])도 같다."""
+    s = prepared()
+
+    def broken(*_) -> None:
+        raise TypeError("boom")
+
+    monkeypatch.setattr(s, "add_line", broken)
+    monkeypatch.setattr(s, "match", broken)
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="add-line").click()
+        assert user.notify.contains("처리하지 못했다 (TypeError): boom")
+        user.find(marker="match").click()
+        for _ in range(100):
+            if len(user.notify.messages) == 2:
+                break
+            await asyncio.sleep(0.05)
+        assert user.notify.messages == ["처리하지 못했다 (TypeError): boom"] * 2
+        monkeypatch.undo()                                                                # 오류 뒤에도 [Match]는 다시 눌린다
+        user.find(marker="match").click()
+        await user.should_see("Output performance", retries=100)
 
 
 async def test_the_datasheet_button_downloads_the_sized_batch() -> None:
@@ -304,8 +374,9 @@ async def test_batch_settings_dialog_keeps_a_voltage_outside_the_list_and_refuse
         assert user.notify.contains("Batch settings applied") and s.settings.voltage_v == 690.0
         user.find(marker="batch-settings").click()
         await user.should_see("Safety factors (%)")
-        tolerance = next(e for e in user.find(kind=ui.number).elements if e.props.get("label") == "Tol. − %")
-        tolerance.value = None
+        tolerances = [e for e in user.find(kind=ui.number).elements if e.props.get("label") == "Tol. − %"]
+        assert len(tolerances) == 1                                                       # 대화창은 하나다 — 닫은 대화창의 칸이 남지 않는다
+        tolerances[0].value = None
         user.find(marker="apply-settings").click()
         assert user.notify.contains("Tol. − %: 비어 있다") and s.settings.stroke_time_tolerance_min_pct == 50.0
 
