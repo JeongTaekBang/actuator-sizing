@@ -43,6 +43,7 @@ SIZING = {
 PRICES = {
     "ActuatorPrices": [{"size": "MA01", "motor_kw": 0.2, "price_krw": 1822000},
                        {"size": "MA01", "motor_kw": 0.4, "price_krw": 1883000}],
+    "OptionPrices": [{"option": "PCU", "applies_to": "*", "price_krw": 200000}, {"option": "EXP", "applies_to": "MA01", "price_krw": 1}],
     "GearboxPrices": [{"gearbox": "SBWG-0M", "cost_krw": 100000, "markup": 1.2}],
     "Customers": [{"customer": "*", "multiplier": 1.25}],
 }
@@ -72,6 +73,54 @@ def test_a_child_row_without_its_parent_row_is_an_error(sheet, change, where) ->
     out = issues(sizing={sheet: [{**SIZING[sheet][0], **change}] + SIZING[sheet][1:]})
     errs = [i for i in out["sizing"] if i.level == ERROR]
     assert [(i.sheet, i.column) for i in errs] == [where] and errs[0].row == FIRST_DATA_ROW
+
+
+@pytest.mark.parametrize("sheet, column, blank", [("ActuatorSizes", "range", None), ("Gearboxes", "series", None),
+                                                 ("Gearboxes", "series", NA)])
+def test_a_child_row_whose_parent_cell_is_blank_is_an_error(sheet, column, blank) -> None:
+    """부모를 가리키는 칸이 빈 자식 행(계열이 빈 크기 · 기어 계열이 빈 기어)은 말없이 후보에서 빠진다 — 오류로 막는다."""
+    out = issues(sizing={sheet: [{**SIZING[sheet][0], column: blank}] + SIZING[sheet][1:]})
+    errs = [i for i in out["sizing"] if i.level == ERROR]
+    assert [(i.sheet, i.row, i.column) for i in errs] == [(sheet, FIRST_DATA_ROW, column)]
+    assert "어느 행인지 비었다 — 이 행은 후보가 되지 않는다" in errs[0].message
+
+
+@pytest.mark.parametrize("sheet, column, value", [
+    ("ActuatorSpeeds", "rpm", 0.0), ("ActuatorSpeeds", "max_torque_nm", -75.0), ("ActuatorSpeeds", "motor_kw", 0.0),
+    ("Gearboxes", "ratio", 0.0), ("Gearboxes", "mech_advantage", -1.0), ("Gearboxes", "max_output_torque_nm", 0.0),
+    ("ActuatorRanges", "stall_factor", 0.0),
+])
+def test_a_value_that_must_be_positive_is_an_error_when_it_is_not(sheet, column, value) -> None:
+    """rpm · kW · 토크 · 기어 비 · MA는 0보다 커야 한다 — 0이면 작동시간 나눗셈이 깨지거나 그 행이 틀린 판정을 낸다.
+    없는 값은 N/A, 모르는 값은 빈 칸이다(둘은 오류가 아니다)."""
+    out = issues(sizing={sheet: [{**SIZING[sheet][0], column: value}] + SIZING[sheet][1:]})
+    errs = [i for i in out["sizing"] + out["prices"] if i.level == ERROR]
+    assert [(i.sheet, i.row, i.column) for i in errs] == [(sheet, FIRST_DATA_ROW, column)] and "0보다 커야 한다" in errs[0].message
+    for fine in () if column in schema.SIZING.sheet(sheet).key else (None, NA):          # 키 열이 빈 것은 읽을 때 오류다
+        quiet = issues(sizing={sheet: [{**SIZING[sheet][0], column: fine}] + SIZING[sheet][1:]})
+        assert not [i for i in quiet["sizing"] if i.level == ERROR and i.column == column]
+
+
+def test_supply_lists_hold_numbers_and_allowed_values() -> None:
+    """전압을 쉼표로 나눠 적으면('380,440') 한 항목이 되어 숫자로 읽히지 않는다 — 오류. 상 · 주파수 항목도 허용값만."""
+    rng = {**SIZING["ActuatorRanges"][0], "volts_std": ("380,440",), "volts_option": ("600", "고전압"), "phases": ("3상",),
+           "frequencies": ("50", "60")}
+    options = SIZING["Options"] + [{"option": "HV600", "available_for": ("MA",), "added_when": "supply=option"}]
+    out = issues(sizing={"ActuatorRanges": [rng], "Options": options},
+                 prices={"OptionPrices": PRICES["OptionPrices"] + [{"option": "HV600", "applies_to": "*", "price_krw": 1}]})["sizing"]
+    assert [(i.level, i.column) for i in out] == [(ERROR, "volts_std"), (ERROR, "volts_option"), (ERROR, "phases")]
+    assert "MA: 전압이 숫자가 아니다: 380,440 — '|'로 나눠 적는다 (예: 380|440)" in out[0].message
+    assert "고전압" in out[1].message and "600" not in out[1].message.split("—")[0]
+    assert "허용값이 아니다: 3상 (허용: 3, 1, DC" in out[2].message
+
+
+def test_option_price_rows_and_customer_multipliers() -> None:
+    """가격 행이 없는 옵션 · 기본 배수(*) 행이 없는 고객 표는 알린다(단가가 미확인이 된다). 0 이하의 배수는 오류다."""
+    out = issues(prices={"OptionPrices": PRICES["OptionPrices"][:1], "Customers": [{"customer": "A사", "multiplier": 1.3}]})["prices"]
+    assert [(i.level, i.sheet) for i in out] == [(WARN, "OptionPrices"), (WARN, "Customers")]
+    assert "OptionPrices 행이 없는 옵션 1개: EXP" in out[0].message and "기본 배수(*) 행이 없다" in out[1].message
+    out = issues(prices={"Customers": [{"customer": "*", "multiplier": 0.0}]})["prices"]
+    assert [(i.level, i.sheet, i.column) for i in out] == [(ERROR, "Customers", "multiplier")]
 
 
 def test_lookups_are_warnings() -> None:
@@ -183,11 +232,12 @@ def _ma99(target: Path) -> None:
 
 
 def test_example_master_is_consistent() -> None:
-    """시험 원본(검증한 예제): 끊긴 관계 없음. 경고는 아는 것 하나 — 플랜지 표에 없는 F20(기어 출력 플랜지)."""
+    """시험 원본(검증한 예제): 끊긴 관계 없음. 경고는 아는 것 둘 — 플랜지 표에 없는 F20(기어 출력 플랜지), 가격 행이 없는 옵션."""
     books = {b.name: read_workbook(EXAMPLE_MASTER / b.filename, b) for b in schema.WORKBOOKS}
     assert not [e for lw in books.values() for e in lw.errors]
     out = [i for v in check(books).values() for i in v]
-    assert [(i.level, i.sheet, i.column) for i in out] == [(WARN, "Gearboxes", "output_flanges")] and "'F20'" in out[0].message
+    assert [(i.level, i.sheet, i.column) for i in out] == [(WARN, "Gearboxes", "output_flanges"), (WARN, "OptionPrices", None)]
+    assert "'F20'" in out[0].message and "OptionPrices 행이 없는 옵션 2개: EXP, HV600" in out[1].message
 
 
 def test_working_master_follows_the_schema() -> None:
@@ -221,6 +271,21 @@ def test_broken_reference_blocks_match_until_fixed_and_reloaded(tmp_path: Path) 
     shutil.copy(EXAMPLE_MASTER / "sizing.xlsx", target / "sizing.xlsx")
     s.reload_master()
     assert s.data_ready and s.match_blocked() is None
+
+
+def test_a_damaged_workbook_is_one_error_line_too(tmp_path: Path) -> None:
+    """zip은 멀쩡한데 안의 XML이 깨진 엑셀(저장하다 끊긴 파일) — 프로그램이 멈추지 않고 그 원본의 오류 한 줄이 된다."""
+    import zipfile
+    target = _copy_master(tmp_path)
+    source, damaged = target / "prices.xlsx", target / "damaged.xlsx"
+    with zipfile.ZipFile(source) as zin, zipfile.ZipFile(damaged, "w") as zout:
+        for item in zin.infolist():
+            zout.writestr(item, b"<workbook" if item.filename == "xl/workbook.xml" else zin.read(item.filename))
+    damaged.replace(source)
+    s = SizingSession(master_dir=target)
+    prices = next(w for w in s.master_status() if w["workbook"] == "prices.xlsx")
+    assert prices["state"] == "✗" and len(prices["errors"]) == 1 and "prices.xlsx: 파일을 열 수 없다" in prices["errors"][0]
+    assert s.catalog is not None and not s.data_ready
 
 
 def test_a_file_that_cannot_be_opened_is_one_error_line(tmp_path: Path) -> None:

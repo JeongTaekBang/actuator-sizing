@@ -133,10 +133,18 @@ class Handwheel:
     diameter_mm: Any
 
 
+def _volt(value: Any) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 @dataclass(frozen=True)
 class SupplyRange:
     """모델이 받는 전원 — 상 · 주파수 · 표준 전압 · 옵션 전압 목록 (계열 값).
-    목록이 N/A면 빈 목록(없다), 빈 칸이면 미확인이다."""
+    목록이 N/A면 빈 목록(없다), 빈 칸이면 미확인이다. 숫자로 읽을 수 없는 전압 항목이 있으면(원본 점검이 오류로 막는다)
+    그 목록에 없는 전압은 "사양에 없다"가 아니라 미확인이다."""
 
     phases: Any
     frequencies: Any
@@ -145,11 +153,15 @@ class SupplyRange:
 
     @cached_property
     def std_volts(self) -> frozenset[float]:
-        return frozenset(float(v) for v in items(self.volts_std))
+        return frozenset(v for v in map(_volt, items(self.volts_std)) if v is not None)
 
     @cached_property
     def option_volts(self) -> frozenset[float]:
-        return frozenset(float(v) for v in items(self.volts_option))
+        return frozenset(v for v in map(_volt, items(self.volts_option)) if v is not None)
+
+    @cached_property
+    def _unread(self) -> bool:
+        return any(_volt(v) is None for v in (*items(self.volts_std), *items(self.volts_option)))
 
     def availability(self, voltage: float, phase: str, frequency_hz: str) -> str | None:
         """'표준' · '옵션' · 'N'(사양에 없다) · None(목록이 비어 미확인)."""
@@ -161,7 +173,7 @@ class SupplyRange:
             return "표준"
         if voltage in self.option_volts:
             return "옵션"
-        return None if self.volts_std is None or self.volts_option is None else "N"
+        return None if self.volts_std is None or self.volts_option is None or self._unread else "N"
 
     def voltages(self) -> set[float]:
         return set(self.std_volts | self.option_volts)

@@ -6,7 +6,7 @@ from openpyxl import load_workbook
 
 from sizing.domain.values import NA, known
 from sizing.master.reader import convert, read_workbook
-from sizing.master.schema import ACTUATOR_SPEEDS, FIRST_DATA_ROW, HEADER_ROW, OPTIONS, SIZING
+from sizing.master.schema import ACTUATOR_SPEEDS, FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, OPTIONS, SIZING
 from tools.make_master_templates import build
 
 SPEED = {"size": "MA01", "phase": "3", "motor_kw": 0.2, "frequency_hz": "60", "rpm": 19.0,
@@ -59,6 +59,18 @@ def test_duplicate_and_blank_keys_are_errors(tmp_path: Path) -> None:
     errors = [str(e) for e in read_workbook(path, SIZING).errors]
     assert any("겹친다" in e for e in errors)
     assert any("키가 비었거나" in e for e in errors)
+
+
+def test_values_typed_in_the_label_row_are_an_error_not_a_lost_row(tmp_path: Path) -> None:
+    """2행은 설명 · 단위 행이다. 그 행을 지우고 값을 2행부터 적으면 첫 행이 말없이 빠진다 — 오류로 알린다."""
+    path = book(tmp_path, ActuatorSpeeds=[SPEED, {**SPEED, "rpm": 30.0}])
+    assert read_workbook(path, SIZING).errors == []
+    wb = load_workbook(path)
+    wb["ActuatorSpeeds"].delete_rows(LABEL_ROW)                                          # 설명 행을 지웠다 → 값이 2행부터
+    wb.save(path)
+    loaded = read_workbook(path, SIZING)
+    assert [(e.sheet, e.row) for e in loaded.errors] == [("ActuatorSpeeds", LABEL_ROW)]
+    assert "2행은 설명 · 단위 행이다 — 값은 3행부터 적는다 (2행에 값이 있는 열: phase, motor_kw, frequency_hz, rpm, max_torque_nm)"         in loaded.errors[0].message
 
 
 def test_a_sheet_whose_header_is_not_the_schema_is_an_error(tmp_path: Path) -> None:

@@ -2,7 +2,9 @@
 
 - 빈 칸 → None(미확인), `N/A` → NA(해당 없음), 0 → 0. 셋을 섞지 않는다.
 - 1행 열 키가 정의와 다르면 그 시트는 오류다. 키가 비거나 겹쳐도 오류다.
-- 파일을 열 수 없으면(엑셀이 저장하는 중 · 동기화 중 · 깨진 파일) 그 원본의 오류 한 줄이 된다.
+- 2행은 설명 · 단위 행이고 값은 3행부터다. 2행에 값(숫자 칸의 숫자 · 고르는 칸의 허용값)이 있으면 오류다 — 그 행이 말없이
+  빠지지 않게.
+- 파일을 열 수 없으면(엑셀이 저장하는 중 · 동기화 중 · 깨진 파일) 그 원본의 오류 한 줄이 된다 — 프로그램은 멈추지 않는다.
 - 읽은 때의 파일 도장(고친 시각 · 크기)을 남긴다 — 읽은 뒤 파일이 바뀌었는지 본다(`LoadedWorkbook.stale`).
 """
 
@@ -11,12 +13,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from zipfile import BadZipFile
-
 from openpyxl import load_workbook
 
 from sizing.domain.values import NA
-from sizing.master.schema import FIRST_DATA_ROW, HEADER_ROW, LIST_SEP, NOT_APPLICABLE, Column, Sheet, Workbook
+from sizing.master.schema import FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, LIST_SEP, NOT_APPLICABLE, Column, Sheet, Workbook
 
 Row = dict[str, Any]
 
@@ -110,6 +110,14 @@ def convert(col: Column, raw: Any) -> tuple[Any, str | None]:
     return text, None
 
 
+def _is_value(col: Column, raw: Any) -> bool:
+    """설명 행(2행)의 칸이 값인가 — 숫자 칸에 숫자가, 고르는 칸에 허용값이 있다. 글 칸은 설명과 가릴 수 없어 보지 않는다."""
+    if col.dtype not in ("number", "enum"):
+        return False
+    value, err = convert(col, raw)
+    return err is None and value is not None and value is not NA
+
+
 def read_sheet(ws, sheet: Sheet) -> tuple[Table, list[Issue]]:
     issues: list[Issue] = []
     header = [c.value for c in ws[HEADER_ROW]]
@@ -119,6 +127,10 @@ def read_sheet(ws, sheet: Sheet) -> tuple[Table, list[Issue]]:
         issues.append(Issue("오류", sheet.name, HEADER_ROW, None,
                             f"1행 열 키가 정의와 다르다. 기대: {list(sheet.keys)} / 실제: {header}"))
         return Table(sheet), issues
+    values = [col.key for j, col in enumerate(sheet.columns) if _is_value(col, ws.cell(row=LABEL_ROW, column=j + 1).value)]
+    if values:
+        issues.append(Issue("오류", sheet.name, LABEL_ROW, values[0], f"{LABEL_ROW}행은 설명 · 단위 행이다 — 값은 {FIRST_DATA_ROW}행부터 "
+                            f"적는다 ({LABEL_ROW}행에 값이 있는 열: {', '.join(values)})"))
     table = Table(sheet)
     seen: dict[tuple[Any, ...], int] = {}
     for r in range(FIRST_DATA_ROW, ws.max_row + 1):
@@ -148,19 +160,19 @@ def read_workbook(path: Path, book: Workbook) -> LoadedWorkbook:
     stamp = file_stamp(path)
     try:
         wb = load_workbook(path, data_only=True)
-    except (OSError, BadZipFile, KeyError, ValueError) as err:
+        tables: dict[str, Table] = {}
+        issues: list[Issue] = []
+        for sheet in book.sheets:
+            if sheet.name not in wb.sheetnames:
+                issues.append(Issue("오류", sheet.name, None, None, "시트가 없다"))
+                tables[sheet.name] = Table(sheet)
+                continue
+            table, sheet_issues = read_sheet(wb[sheet.name], sheet)
+            tables[sheet.name] = table
+            issues += sheet_issues
+        wb.close()
+    except Exception as err:  # noqa: BLE001 — 깨진 엑셀은 어떤 오류든 낼 수 있다(zip · XML · 시트 내용). 프로그램을 멈추지 않는다
         why = f"파일을 열 수 없다 ({type(err).__name__}: {err}) — 엑셀이 저장하는 중이거나 동기화 중이면 잠시 뒤 다시 읽는다"
         return LoadedWorkbook(book, path, {s.name: Table(s) for s in book.sheets}, [Issue("오류", book.filename, None, None, why)],
                               stamp)
-    tables: dict[str, Table] = {}
-    issues: list[Issue] = []
-    for sheet in book.sheets:
-        if sheet.name not in wb.sheetnames:
-            issues.append(Issue("오류", sheet.name, None, None, "시트가 없다"))
-            tables[sheet.name] = Table(sheet)
-            continue
-        table, sheet_issues = read_sheet(wb[sheet.name], sheet)
-        tables[sheet.name] = table
-        issues += sheet_issues
-    wb.close()
     return LoadedWorkbook(book, path, tables, issues, stamp)

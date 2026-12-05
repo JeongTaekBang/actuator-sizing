@@ -324,6 +324,9 @@ class StrokeTime(Rule):
         if turns_in is None:
             ctx.check(self.name, Status.CLARIFY, "Turns가 없어 작동시간을 계산할 수 없다")
             return
+        if not combo.speed.rpm > 0:   # 원본 점검이 오류로 막는 값이다 — 여기서는 멈추지 않는다
+            ctx.check(self.name, Status.CLARIFY, f"rpm {fmt(combo.speed.rpm)}으로는 작동시간을 계산할 수 없다")
+            return
         t = turns_in / combo.speed.rpm * 60
         ctx.explain("작동시간", f"{combo.input_turns_expr(turns)} ÷ {fmt(combo.speed.rpm)} rpm × 60", f"{t:.1f} s")
         ctx.perf["stroke_time"] = t

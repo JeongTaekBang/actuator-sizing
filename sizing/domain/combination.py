@@ -259,7 +259,7 @@ class GearedDrive(Combination):
         if g.takes_thrust and thrust is not None and capacity is not None and capacity < thrust:
             return "추력 부족"
         turns_in = g.input_turns(req.line.number_of_turns)
-        if turns_in is None or req.settings.match_torque_only:
+        if turns_in is None or req.settings.match_torque_only or not sp.rpm > 0:   # rpm ≤ 0은 원본 점검이 오류로 막는다
             return None
         t = turns_in / sp.rpm * 60
         if g.min_stroke_s is not None and t < g.min_stroke_s:
