@@ -1,7 +1,7 @@
 # CLAUDE.md — actuator-sizing
 
 NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-V, 웜 SBWG)를 Rotork Sizing & Selection(SST)과
-같은 방식으로 사이징·구성하고 SST 양식 데이터시트를 내는 Python 도구다. NOAH의 다른 제품(NA·SR 등)은 SST를 쓴다.
+같은 방식으로 사이징·구성하고 SST 양식 데이터시트와 견적서(1쪽 견적서 + 상세)를 내는 Python 도구다. NOAH의 다른 제품(NA·SR 등)은 SST를 쓴다.
 화면은 SST 용어 · 열을 쓰는 한 화면(줄 격자 + 고른 줄의 탭)이고, 화면 없이 명령줄(`python -m sizing run 입력.xlsx`)로도 돈다.
 기본값은 RQM General(Batch settings, Inside Sales Guide Appendix 4)이다. 설계 원문은 `docs/DESIGN.md`이고,
 구현이 달라지면 그 문서도 같이 고친다. 숲을 보는 지도는 `docs/MAP.md`다 — 단계를 마치거나 구조가 바뀌면 지도도 같이 고친다.
@@ -26,7 +26,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 | ② 사이징 · 구성 원본 | `master/sizing.xlsx`(시트 8: 액추에이터 계열 · 크기 · 모델 · 토크표, 기어 계열 · 기어, 플랜지, 옵션) | 구조 + 시험으로 검증한 예제 몇 줄로 시작하고, 나머지는 사람이 채우며 쓰면서 검증한다. 모르는 값은 빈 칸 |
 | ③ 가격 | `master/prices.xlsx`(시트 5) | 가격표 이름 · 날짜 · 통화는 `Meta` 시트에 한 번 적는다 |
 | ④ 판단 | `sizing/domain/` | 순수 코드. openpyxl·pandas·nicegui를 import하지 않는다(시험이 막는다) |
-| ⑤ 출력 | `sizing/output/` | 내용 객체와 엑셀 렌더러를 나눈다 |
+| ⑤ 출력 | `sizing/output/` · 견적서 양식 `templates/quotation.xlsx` | 내용 객체와 엑셀 렌더러를 나눈다. 견적서 양식은 사람이 엑셀로 고치는 파일이다 — 값 칸은 `{{이름}}`으로 적고, 코드로 다시 만들지 않는다. 견적서에 원가 · 고객 배수를 싣지 않는다 |
 | ⑥ 화면 · 명령줄 | `app/` (NiceGUI, 진입점 `main.py`) · `sizing/cli.py`(`python -m sizing`) | `sizing.service`만 부른다. 판단·가격 계산을 넣지 않는다 |
 
 ## 데이터 규칙 (틀린 사양 한 줄이 견적 오류가 된다)
@@ -59,7 +59,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 ## 환경
 - Python: `C:\Users\Jeongtaek.Bang\AppData\Local\miniconda3\envs\actuator-sizing\python.exe` (conda가 PATH에 없다). 한글 출력은 `-X utf8`.
 - 화면: NiceGUI. `run_app.bat`(= `python -X utf8 main.py`) → http://localhost:8510 (127.0.0.1에만 연다).
-- 명령줄: `python -X utf8 -m sizing run 입력.xlsx [-o 출력.xlsx] [--master 폴더] [--force]` · `template` · `check`.
+- 명령줄: `python -X utf8 -m sizing run 입력.xlsx [-o 출력.xlsx] [--quotation [견적서.xlsx]] [--master 폴더] [--force]` · `template` · `check`.
   `run_sizing.bat`에 입력 엑셀을 끌어다 놓으면 `run`이 돈다. 원본을 고친 뒤에는 `check`(또는 Data Admin [Reload])로 오류 · 경고 · 빈 칸을 본다.
 - 테스트: `python -m pytest`. 화면 시험은 NiceGUI `user_simulation`(anyio)으로 브라우저 없이 돈다. Excel이 필요한 시험은 `@pytest.mark.excel`이고 기본 실행에서 건너뛴다(`-m excel`로 돌린다).
 - PDF 추출(pymupdf·pdfplumber)은 env `rotork-work`로 돌린다. 이 도구의 실행 의존성에 넣지 않는다.

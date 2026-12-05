@@ -35,6 +35,7 @@
 | 2026-12-04 | 화면은 줄 목록 + 탭 한 화면이다(Input · Result · Alternatives · Options & price). 설명 문단 대신 상태 칩 · 짧은 안내만 둔다 |
 | 2026-12-04 | 격자 · 폼 · 결과 · 사유 글의 숫자는 Batch 단위(예: kgf·m · kgf · mm)로 받고 보인다 |
 | 2026-12-05 | NOAH BACK DATA(토크표 · 기어박스 · 가격)를 원본에 넣는다 — 제품 · 가격표이지 견적 줄이 아니다. BACK DATA에 없는 값은 빈 칸으로 둔다. 견적 줄은 `tests/`에서만 엔진과 견준다 |
+| 2026-12-05 | 견적서(1쪽 견적서 + 상세)를 낸다. 양식은 `templates/quotation.xlsx` 한 파일이다 — 사람이 엑셀로 고치고 코드로 다시 만들지 않는다. 값이 들어갈 칸은 `{{이름}}`으로 적는다. 금액 · 합계는 수식으로 남긴다(내보낸 뒤 단가를 손으로 고쳐도 합계가 맞게). 가격은 지금 계산 그대로(원가 × 고객 배수)다 — 가산 항목 · 올림은 넣지 않았다. 원가 · 배수는 견적서에 싣지 않는다. Pillow를 고정한다(양식의 로고) |
 
 ## 3. 데이터 — 평범한 표 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
 **규칙**
@@ -152,9 +153,12 @@
   `line_detail(line)`(Matched · Rejected · Product options · 성능 패널 넷 · Warnings · 계산 근거 · Item & price).
 - 프로젝트(배치) 파일 JSON v2(`%LOCALAPPDATA%\actuator-sizing\projects`): 바뀔 때마다 저장한다(내용이 같으면 쓰지 않는다, Windows가
   잠깐 잡으면 바꿔치기를 다시 한다). 저장은 안쪽 단위다. v1 파일의 줄 Requires gearbox는 열 때 줄 입력으로 옮긴다.
-- 명령줄(`sizing/cli.py`, service만 부른다): `run 입력.xlsx [-o 출력] [--master 폴더] [--force]` — 줄마다 Status · Matching result · Warnings를 찍고
+- 견적서: `quotation_blocked()`(양식 파일이 없다 · 사이징된 줄이 없다) · `quotation_notes()`(단가 없이 실리는 줄: No match · 가격 빠짐) · `quotation()`(파일).
+  양식 폴더는 `templates/`이고 환경 변수 `ACTUATOR_SIZING_TEMPLATES`로 바꾼다.
+- 명령줄(`sizing/cli.py`, service만 부른다): `run 입력.xlsx [-o 출력] [--quotation [파일]] [--master 폴더] [--force]` — 줄마다 Status · Matching result · Warnings를 찍고
   데이터시트를 쓴다(기본 `<입력>_datasheet.xlsx`, 있으면 `--force`가 있어야 덮는다). 입력 · 원본 오류는 종료 코드 1이고 아무것도 쓰지 않는다.
-  맞는 것이 없는 줄은 오류가 아니라 결과다. `template [-o 경로]` · `check [--master 폴더]`.
+  맞는 것이 없는 줄은 오류가 아니라 결과다. `--quotation`을 붙이면 견적서도 쓴다(기본 `<입력>_quotation.xlsx`) — 견적서를 만들 수 없으면
+  (사이징된 줄이 없다 · 양식이 틀렸다) 데이터시트도 쓰지 않는다. `template [-o 경로]` · `check [--master 폴더]`.
 
 ## 7. 화면 (`app/`, NiceGUI) — 줄 목록 + 탭
 - `layout.py`: 앱바 가운데 "Sizing & Selection", 오른쪽 Data 칩(✓ · ⚠ 파일이 바뀜 · ✗ 오류 → Data Admin), 경로 "Home / Batch".
@@ -162,7 +166,7 @@
   Delete는 한 번 확인하고 지운다 — 파일은 없애지 않고 프로젝트 폴더의 `_deleted`로 옮긴다(탐색기에서 되돌릴 수 있다). 열 수 없는 파일도 지울 수 있다.
 - `batch.py` — 위에서 아래로:
   1. 머리(Batch 이름 · reference · Customer · Assignee · 가져온 파일).
-  2. 도구 줄 하나: 왼쪽 = 입력([Import Excel] [+ Line] [Duplicate] [Delete] [Reset]), 오른쪽 = 결과([Match] 주 단추 · [Datasheet]).
+  2. 도구 줄 하나: 왼쪽 = 입력([Import Excel] [+ Line] [Duplicate] [Delete] [Reset]), 오른쪽 = 결과([Match] 주 단추 · [Datasheet] · [Quotation]).
      막혀 있으면 이유를 한 줄 띠로 보인다. Delete · Duplicate는 체크한 줄에, 없으면 보고 있는 줄에 한다. Match · Reset은 체크한 줄에, 없으면 모든 줄에 한다.
   3. Batch defaults 한 줄 요약(조건 · 단위) + [Edit] → Batch settings 창.
   4. 상태 칩(Lines · OK · Check · No match · Not sized) + 열 보기 셋(Input · Result · All) + [Columns].
@@ -185,10 +189,31 @@
 - 데이터시트 = SST Batch 표(시트 `Table`, A–BC 55열: Input A–V + Output W–BC) + 내부 시트 `Item & price`(Line ID · Status · Matching result ·
   Item name · Options · Cost · Missing prices · Multiplier · Price · Quantity · Amount · Problems, 맨 위에 고객에게 보내지 않는다고 적는다).
   값은 Batch 단위로 쓴다. 양식은 바꾸지 않았다.
-- 내용 객체(`content.py`)와 엑셀 렌더러(`datasheet.py`)를 나눈다.
+- 내용 객체(`content.py`)와 엑셀 렌더러(`datasheet.py` · `quotation.py` · `xlsx_template.py`)를 나눈다.
+- **견적서** = 양식 `templates/quotation.xlsx`에 값을 채운 파일(`<배치>_quotation.xlsx`). 시트 `Quotation`(1쪽 견적서, A4 세로) · `Detail`(상세, 가로).
+  고객에게 보내는 파일이다 — 원가 · 고객 배수 · 내부 시트가 없다.
+  - 1쪽은 요약 한 줄이다: Model : 실린 액추에이터 크기, 수량 · 금액은 `Detail`의 합계 칸을 가리키는 수식. 줄이 많아도 1쪽이다.
+  - 상세는 밸브 줄마다 한 줄: 밸브 값 · 고른 액추에이터(크기 · kW · rpm · 토크) · 기어박스(종류 · 이름 · 비 · MA · Turns to close · 한도) · 수량 · 단가.
+    작동시간 · 최종 토크는 기어박스가 있으면 기어박스 쪽 칸에, 없으면 액추에이터 쪽 칸에 들어간다. 금액 = 단가 × 수량 수식, 합계 = `SUM` 수식.
+  - 단가 = `Quote.unit_price`(원가 × 고객 배수). 가격이 빠진 줄은 단가 빈 칸 + Remark "Price not available", 맞는 것이 없는 줄은 Remark "No match" —
+    줄을 빼지 않고, 화면 · 명령줄이 그 줄을 알린다. 사이징된 줄이 하나도 없으면 만들지 않는다.
+  - 엔진에 없는 칸(ATTN · TEL · DIR · CP · 압력 · 온도 · TPI · Output setting torque · Wiring/Drawing No. · LOCATION · SPD)은 빈 칸이다 — 손으로 채운다.
+- **양식 고치는 법** (`xlsx_template.py`의 규칙 — 견적을 모르는 일반 도구다):
+  - 글자 · 테두리 · 색 · 로고 · 조건 문구 · 열 너비 · 숨긴 열 · 인쇄 설정은 엑셀에서 고쳐 저장하면 다음 견적서부터 그대로 나온다.
+  - 값이 들어갈 칸에 `{{이름}}`을 적는다. 칸 전체가 `{{이름}}` 하나면 값 그대로(숫자는 숫자), 글 안에 섞여 있으면 글자로 들어간다.
+    배치 값: `date` · `quote_number` · `revision` · `customer` · `description` · `assignee` · `models` · `unit.torque` · `unit.force` · `unit.length` · `unit.mass`.
+    줄 값 `line.…`: 입력 열 키(단위 꼬리 `_nm` · `_kn` · `_mm`는 뗀다 — `line.seating_torque`), 출력 열 키(`line.CbRatedTorque` …),
+    견적서 전용(`duty` · `required_seating_torque` · `required_seating_thrust` · `item_name` · `motor_kw` · `actuator_torque` · `actuator_stroke_time` ·
+    `GearboxName` · `GearboxMechanicalAdvantage` · `gearbox_type` · `gearbox_turns` · `gearbox_max_input` · `gearbox_max_output` · `gearbox_stroke_time` ·
+    `gearbox_output_torque` · `unit_price` · `amount` · `remark`). 값은 Batch 단위다. 모르는 이름은 칸 주소와 비슷한 이름을 알리고 멈춘다.
+  - `{{line.…}}`은 한 시트에서 한 행(줄 틀)에만 적는다. 그 행을 줄 수만큼 되풀이한다 — 서식 · 가로 병합 · 행 높이 · 수식을 같이.
+    아래쪽 병합 · 행 높이 · 인쇄 영역은 같이 내려간다. 수식은 평범하게 적는다: 줄 틀보다 아래 행을 가리키면 따라 내려가고,
+    줄 틀에서 끝나는 범위(`SUM(AK15:AK15)`)는 마지막 줄까지 늘어난다. 줄 틀 아래에 그림 · 조건부 서식 · 데이터 유효성은 두지 않는다.
+  - 양식은 병합 칸의 테두리를 엑셀이 저장한 그대로 읽는다(openpyxl 기본 읽기는 병합 안쪽 선을 가장자리에 다시 그린다 — `open_form`이 막는다).
+  - 처음 양식은 쓰던 견적 엑셀의 두 시트에서 틀만 떠 왔다(고객 · 태그 · 가격 · 담당자 값, 내부 가격 열, 문서 속성은 가져오지 않았다).
 
 ## 9. 검증
-- `python -m pytest` — 모두 통과해야 한다(2026-12-05: 261개).
+- `python -m pytest` — 모두 통과해야 한다(2026-12-05: 284개).
 - 실견적 대조(`tests/test_quote_lines.py`, 고정본 `tests/fixtures/master_backdata`): 실견적 한 건의 버터플라이 15줄(MA + 웜)을 그 견적의 조건으로 돌린다.
   실제 선정이 엔진의 Matched 안에 있다 15 / 15, 엔진 1순위 = 실제 선정 3 / 15 — 나머지는 엔진이 더 싼 조합(같은 기어에 한두 단계 작은 모터)을 먼저 고른다.
   이 숫자가 완전성의 잣대다. 규칙을 숫자에 맞추지 않는다(열린 질문 6).
@@ -197,6 +222,10 @@
   모듈레이팅 정격 점검). 세 줄을 한 배치에 넣고 줄 입력으로 조건을 덮어써도 같은 결과다.
 - 명령줄 시험(`tests/test_cli.py`): 예제 세 줄을 엑셀 하나에 넣고 `run` → 1순위 = NOAH 선정, 덮어쓰기 거절 · 입력/원본 오류의 종료 코드 · `template` · `check` ·
   커밋된 예시 파일이 돈다.
+- 견적서 시험: 채우는 규칙은 시험 안에서 만든 작은 양식으로(`tests/test_xlsx_template.py`: 값 · 글, 줄 되풀이의 서식 · 병합 · 행 높이, 수식, 인쇄 영역,
+  모르는 이름, 병합 칸 테두리), 견적서는 저장소의 실제 양식으로(`tests/test_quotation.py`: 줄 값 · 단가 = 제안가 · 합계 수식 · 1쪽이 상세를 가리킴 ·
+  No match · 가격 빠진 줄 · 원가와 배수가 없음 · Batch 단위 · 양식을 고치면 그대로 나옴). 엑셀에서 확인한 것(2026-12-05): 1쪽은 1쪽, 40줄이면 상세만 2쪽,
+  단가를 손으로 고치면 합계와 1쪽 금액이 따라 바뀐다.
 - 일반성 시험(`tests/test_generality.py`): 가상 계열 · 웜 · 베벨이 코드 수정 없이 사이징 · 순위 · 구성 · 데이터시트까지 돈다. 계열 값은 그 계열의 모든 크기에 통한다.
   사유 글에 엔진에 박힌 이름 · 꼬리표가 없다.
 - 규칙 시험(`tests/test_domain.py`, 빌더 `tests/builders.py`) · 원본 시험(스키마 · 읽기 · 점검) · 입력 엑셀 · 서비스 · 화면(user_simulation) 시험.
@@ -222,3 +251,7 @@
 12. (NOAH 기술) BACK DATA의 MA03 7.5 kW 46/56 rpm(1,175 N·m)은 카탈로그 토크표에 없는 칸이다 — 그 속도가 있는가.
 13. (NOAH 영업) 가격이 없는 기어 14종(SBWG-04M–09M 여덟, SB-V75M · V8M · V85M · V6HM · V75HM · V85HM) — 그 기어가 든 조합은 순위 가격이 미확인이다.
 14. (NOAH 기술) 새 속도 행의 정격 토크(지금 있는 45행의 정격은 토크 상향표에서 왔다), 새 기어 44종의 출력 플랜지 · 보어 · 스템.
+15. (NOAH 영업) 견적서의 가산 항목(도장비 · PLUG · ADAPTOR · warranty · 방폭 · 베이스 종류)과 올림 — 규칙과 값이 정해지면 가격 층에 넣는다.
+    지금은 견적서에서 손으로 더한다(금액 · 합계가 수식이라 따라 맞는다).
+16. (사용자) 견적서 양식에 손으로 적힌 것 — "PAGE : 1 OF 2" · "PAGE : 2 of 2"(상세가 두 쪽을 넘어도 그대로다), 줄 틀의 채움 색(액추에이터 토크 · 기어박스 칸 · SPD).
+    바꾸려면 `templates/quotation.xlsx`에서 고친다.

@@ -21,7 +21,7 @@ flowchart LR
         R["master/ 정의 · 읽기 · 점검"]
         D["domain/ 나무 · 요구 · 조합 · 규칙 · 순위 · 구성 · 가격"]
         S["service/ SizingSession (배치 · 줄)"]
-        O["output/ 데이터시트"]
+        O["output/ 데이터시트 · 견적서"]
     end
     IN["입력 엑셀<br/>Table A–V + 줄 설정 BH–BW<br/>Settings 시트"] --> B["batch.py"] --> S
     MASTER --> R --> D --> S
@@ -29,6 +29,7 @@ flowchart LR
     S --> APP["app/ 화면: 줄 격자 + 탭"]
     S --> CLI["cli.py: run · template · check"]
     S --> O --> OUT["SST Table A–BC + Item & price 시트"]
+    FORM["templates/quotation.xlsx<br/>견적서 양식 (엑셀에서 고친다)"] --> O --> QUOTE["견적서<br/>Quotation 1쪽 + Detail"]
     S <--> P["project.py 배치 JSON (자동 저장, 화면만)"]
 ```
 
@@ -40,7 +41,7 @@ flowchart LR
 | ② 사이징 · 구성 원본 | `master/sizing.xlsx` | 계열 → 크기 → 모델 · 토크표, 기어 계열 → 기어, 플랜지, 옵션 | 값은 그 값이 달린 대상의 표에 한 번. 예외 표 · 출처 열 없음. 빈 칸 = 미확인, N/A = 해당 없음, 0 = 실제 0 |
 | ③ 가격 | `master/prices.xlsx` | 액추에이터(크기 × kW) · 옵션 · 기어 원가 × 배율 · 고객 배수 | 가격표 이름 · 날짜 · 통화는 `Meta`에 한 번 |
 | ④ 판단 | `sizing/domain/` | 나무 → 요구 → 후보 조합 → 규칙 → 순위 → 구성 · 원가 | 순수 코드. 제품 이름 · 상수를 모른다(일반성 시험) |
-| ⑤ 출력 | `sizing/output/` | 내용 객체(content)와 엑셀 렌더러(datasheet) | SST Table A–BC |
+| ⑤ 출력 | `sizing/output/`, `templates/quotation.xlsx` | 내용 객체(content)와 엑셀 렌더러(datasheet · quotation · xlsx_template). 견적서는 양식에 값을 채운다 | SST Table A–BC. 견적서 양식은 사람이 엑셀로 고친다 — 값 칸은 `{{이름}}`, 코드로 다시 만들지 않는다 |
 | ⑥ 화면 · 명령줄 | `app/`, `main.py`, `sizing/cli.py` | 줄 격자 + 탭 한 화면, `python -m sizing` | `sizing.service`만 부른다(시험이 막는다) |
 
 ---
@@ -49,7 +50,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    X["입력 엑셀<br/>templates/sst_batch_input.xlsx"] -->|"run_sizing.bat에 끌어다 놓기"| RUN["python -m sizing run"] --> DS["데이터시트"]
+    X["입력 엑셀<br/>templates/sst_batch_input.xlsx"] -->|"run_sizing.bat에 끌어다 놓기"| RUN["python -m sizing run"] --> DS["데이터시트<br/>(--quotation이면 견적서도)"]
     X -->|"Import Excel"| G
     H["Home<br/>배치 목록 · New batch"] --> E["빈 배치<br/>Import Excel · Enter lines here"]
     E -->|"+ Line"| G["줄 격자 + Input 탭<br/>(Batch 단위로 넣는다)"]
@@ -73,7 +74,7 @@ flowchart LR
 |---|---|---|---|
 | 앱바 | "Sizing & Selection", Data ✓ · ⚠ · ✗ 칩 → Data Admin | `layout.py` | `data_state` |
 | Home | 배치 목록 · New batch · Open · Delete(확인 뒤 파일을 `_deleted`로 옮긴다) | `home.py` | `batches` · `new_project` · `open_project` · `delete_batch` |
-| 도구 줄 | 왼쪽 [Import Excel] [+ Line] [Duplicate] [Delete] [Reset] · 오른쪽 [Match] [Datasheet]. 막힌 이유는 한 줄 띠 | `batch.py` | `import_batch(_path)` · `add_line` · `duplicate_line` · `delete_lines` · `reset` · `match`(스레드) · `match_blocked` · `datasheet` |
+| 도구 줄 | 왼쪽 [Import Excel] [+ Line] [Duplicate] [Delete] [Reset] · 오른쪽 [Match] [Datasheet] [Quotation]. 막힌 이유는 한 줄 띠 | `batch.py` | `import_batch(_path)` · `add_line` · `duplicate_line` · `delete_lines` · `reset` · `match`(스레드) · `match_blocked` · `datasheet` · `quotation_blocked` · `quotation` · `quotation_notes` |
 | Batch defaults | 한 줄 요약 + [Edit] → Batch settings(RQM General 기본값 · 안전율 표 · 단위 · 머리말) | `batch.py` · `settings_dialog.py` | `defaults_summary` · `settings_form` · `apply_settings_form` |
 | 상태 칩 · 열 보기 | Lines · OK · Check · No match · Not sized, 보기 Input · Result · All, [Columns] | `batch.py` | `status_counts` · `grid_columns` |
 | 줄 격자 | 칸에서 바로 고친다(밸브 값 · 줄 입력, Batch 단위). 덮어쓴 칸 굵게 | `batch.py` | `batch_rows` · `edit_cell` |
@@ -173,7 +174,7 @@ actuatorSizing/
 ├─ main.py · run_app.bat          화면 진입점 (http://localhost:8510)
 ├─ run_sizing.bat                 입력 엑셀을 끌어다 놓으면 데이터시트 (python -m sizing run)
 ├─ docs/  MAP.md(이 지도) · DESIGN.md(지금 설계 · 정한 것 · 열린 질문) · sst.md · rqm.md
-├─ templates/                     ① sst_batch_input.xlsx(빈 입력 양식) · example_batch.xlsx(지어낸 예시 세 줄)
+├─ templates/                     ① sst_batch_input.xlsx(빈 입력 양식) · example_batch.xlsx(지어낸 예시 세 줄) · ⑤ quotation.xlsx(견적서 양식)
 ├─ master/                        ②③ 원본 엑셀 둘 (sizing · prices)
 ├─ sizing/
 │  ├─ domain/                     ④ 판단 (순수)
@@ -187,29 +188,31 @@ actuatorSizing/
 │  ├─ master/                     ②③ schema(정의) · reader(읽기) · checks(점검)
 │  ├─ batch.py · project.py       ① 입력 엑셀(Table + 줄 설정 + Settings) · 배치 JSON v2
 │  ├─ service/                    SizingSession(session) · MasterData(master) · forms · views(격자 열 · 줄 · 폼 · 패널)
-│  ├─ output/                     ⑤ content.py(값) · datasheet.py(엑셀)
+│  ├─ output/                     ⑤ content.py(값) · datasheet.py(데이터시트) · quotation.py(견적서) · xlsx_template.py(양식 채우기)
 │  └─ cli.py · __main__.py        ⑥ 명령줄 (run · template · check)
 ├─ app/                           ⑥ layout · home · batch(격자) · line_panel(탭 넷) · settings_dialog · admin · parts
 ├─ tools/                         make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시)
-└─ tests/                         시험 261개 (아래) · builders.py · fixtures/master(예제 원본) · fixtures/master_backdata(BACK DATA를 넣은 고정본)
+└─ tests/                         시험 284개 (아래) · builders.py · fixtures/master(예제 원본) · fixtures/master_backdata(BACK DATA를 넣은 고정본)
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 261개)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 284개)
 
 | 시험 | 지키는 것 |
 |---|---|
 | `test_examples.py` | 예제 E1–E3(직결 · 웜 · 베벨): 1순위 = NOAH 선정, 값이 식대로. E4 Product options. 세 줄을 한 배치에 줄 입력으로 |
 | `test_quote_lines.py` | 실견적 한 건(버터플라이 15줄 · MA + 웜)을 BACK DATA 고정본으로: 실제 선정이 Matched 안에 15 / 15, 엔진 1순위 = 실제 선정 3 / 15. 바뀐 시간 구간에서는 작은 세 줄의 실제 선정이 구간 밖 |
-| `test_cli.py` | 엑셀 한 파일 → `run` → 1순위 = NOAH 선정 · 데이터시트. 덮어쓰기 거절 · 입력/원본 오류는 종료 코드 1 · 맞는 것 없음은 결과 · `template` · `check` · 예시 파일 |
+| `test_xlsx_template.py` | 양식 채우기 규칙(작은 양식으로): `{{이름}}` 칸 = 값 · 글 안 = 글자, 줄 틀 되풀이(서식 · 병합 · 행 높이), 아래 줄 내려가기, 수식(줄 안 · `SUM` 범위 · 다른 시트의 참조), 인쇄 영역, 모르는 이름 · 두 행의 줄 값 · 세로 병합 거절, 병합 칸 테두리 그대로 |
+| `test_quotation.py` | 견적서(실제 양식 + 예제 원본): 시트 둘 · 머리말 · 로고, 줄마다 고른 조합과 단가 = 제안가, 합계 수식 · 1쪽이 상세 합계를 가리킴, No match · 가격 빠진 줄은 싣고 알린다, 원가 · 배수 없음, Batch 단위, Match 전 · 양식 없음은 막힘, 양식을 고치면 그대로 나온다 |
+| `test_cli.py` | 엑셀 한 파일 → `run` → 1순위 = NOAH 선정 · 데이터시트. `--quotation`(견적서도 쓴다 · 못 만들면 아무것도 쓰지 않는다). 덮어쓰기 거절 · 입력/원본 오류는 종료 코드 1 · 맞는 것 없음은 결과 · `template` · `check` · 예시 파일 |
 | `test_generality.py` | 가상 계열 · 웜 · 베벨이 코드 수정 없이 끝까지 돈다. 계열 값은 모든 크기에 통한다. 사유 글에 박힌 이름 · 꼬리표가 없다 |
 | `test_domain.py` | 규칙마다 작은 예(빌더): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원 · 웜 · 베벨 · 직결 우선 · 줄 입력 · MAST(stall) · 베이스 한도 · Included % · 나무 · 옵션 조건 · 단위 |
 | `test_schema.py` · `test_master_io.py` · `test_master_checks.py` | 파일 2 · 시트 13 · 출처 열 없음 · 관계가 키 열을 가리킨다 · 값은 한 표에 · 엔진 = 스키마 · 빈 칸/N/A/0 · 열 머리 · 파일 바뀜 · 오류/경고 · 시트 · 열별 빈 칸 |
 | `test_batch.py` · `test_project.py` | 입력 엑셀(% 서식 SF · 못 읽는 숫자 · 병합 칸 · Line ID 중복 · 줄 설정 열 · Settings 시트 · SST 원래 양식 · 커밋된 양식 = `template_bytes()`) · 배치 파일(덮어쓰지 않음 · 깨진 파일 건너뜀 · 바꿔치기 재시도 · 지운 배치는 `_deleted`로) |
 | `test_service.py` | 배치 · 줄: 줄 입력 상속 · Match/Reset 고른 줄 · 줄 더하기/베끼기/지우기/고치기 · 대안 고르기 · Match 막힘(오류 · 파일 바뀜) · Batch 단위 · 격자 열/줄/폼/패널 · 견적 · 자동 저장 |
-| `test_app.py` | 화면(user_simulation): Home 배치 지우기 · 빈 화면 카드 · 도구 줄 · Match → 탭 넷 · Input 폼에서 고치기 · 물려받은 칸 · Duplicate · 열 보기 · Batch settings · Data Admin · Datasheet 내려받기 |
-| `test_structure.py` | 층 규칙(domain 순수 · app/cli는 service만 · batch는 domain만) · kgf 상수 한 곳 · 상대 import 없음 · 실주문 자료를 읽지 않음 · tests/ 밖에 속어 · 실주문 이름 · 견적 번호 없음 · 화면 · 결과에 출처 없음 |
+| `test_app.py` | 화면(user_simulation): Home 배치 지우기 · 빈 화면 카드 · 도구 줄 · Match → 탭 넷 · Input 폼에서 고치기 · 물려받은 칸 · Duplicate · 열 보기 · Batch settings · Data Admin · Datasheet · Quotation 내려받기 |
+| `test_structure.py` | 층 규칙(domain 순수 · app/cli는 service만 · batch는 domain만) · kgf 상수 한 곳 · 상대 import 없음 · 실주문 자료를 읽지 않음 · tests/ 밖(양식 포함) · 데이터시트 · 견적서에 속어 · 실주문 이름 · 견적 번호 없음 · 화면 · 결과에 출처 없음 |
 
 실주문은 `tests/`의 예제로만 쓴다 — 원본 값 · 규칙 근거로 쓰지 않고, 시험과 맞추려고 규칙을 고르지 않는다.
 
@@ -233,13 +236,15 @@ actuatorSizing/
 | 화면 | 줄 격자 + 탭 넷 · Batch defaults · 상태 칩 · Batch 단위 · Data Admin | ✅ | |
 | 가격 | 원가 · 고객 배수 · 제안가 · 금액 | ◐ | 원가/판매가 기준 · 빈 옵션 가격은 NOAH 영업 |
 | 출력 | SST Table A–BC + Item & price | ✅ | |
-| 출력 | 견적서 | ○ | 상업 조건을 확인한 뒤 |
+| 출력 | 견적서(1쪽 견적서 + 상세) — 양식 `templates/quotation.xlsx`, [Quotation] · `run --quotation` | ✅ | 2026-12-05. 단가 = 원가 × 고객 배수. 금액 · 합계는 수식 |
+| 출력 | 견적서의 가산 항목(도장비 · PLUG · ADAPTOR · warranty · 방폭 …) · 올림 | ○ | NOAH 영업의 규칙 · 값이 먼저다 (DESIGN "열린 질문" 15). 지금은 견적서에서 손으로 더한다 |
 
 **다음 차례 — 실 데이터로 완전성**
 1. MA04–06 모델 행(`Actuators`: 출력 플랜지 · 베이스)을 넣는다 — 카탈로그 국문 · 영문의 플랜지가 달라 확인이 먼저다 → `python -m sizing check`.
 2. NOAH · 삼보 회신으로 빈 칸을 채운다(DESIGN "열린 질문") → 예제의 Check가 OK로 바뀌는지 `run`으로 본다.
 3. 과거 주문을 `tests/`의 예제로 더해 "엔진 1순위 = 실제 선정" 일치 수를 센다 — 이것이 완전성의 잣대다. 첫 건: 15줄 가운데 3줄(`test_quote_lines.py`).
 4. MS 최신 토크표를 받으면 MS 계열 행을 넣는다.
+5. 견적서의 가산 항목 · 올림 규칙이 정해지면 가격 층에 넣고 양식에 칸을 더한다.
 
 ---
 
