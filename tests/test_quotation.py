@@ -10,6 +10,7 @@ from collections.abc import Callable
 from datetime import date
 from io import BytesIO
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 from openpyxl import load_workbook
@@ -55,6 +56,12 @@ def book(s: SizingSession):
     return load_workbook(BytesIO(s.quotation(TODAY)))
 
 
+def pictures(xlsx: bytes) -> list[bytes]:
+    """파일의 그림 부분 — 그림 배치(drawing)와 그림 파일들의 내용."""
+    with ZipFile(BytesIO(xlsx)) as z:
+        return sorted(z.read(name) for name in z.namelist() if name.startswith(("xl/drawings/", "xl/media/")))
+
+
 def values(wb) -> list:
     return [v for ws in wb.worksheets for row in ws.iter_rows(values_only=True) for v in row if v is not None]
 
@@ -69,7 +76,8 @@ def test_the_quotation_is_the_one_page_quote_and_the_detail_sheet(sized: SizingS
     assert q["C19"].value == "Model : MA01, MA03"                                         # 실린 액추에이터 크기
     assert (d["A5"].value, d["P5"].value, d["A6"].value, d["P6"].value) == \
         ("PROJECT : Pump station", "CUSTOMER : 고객A", "QUOTATION NO. : Q-1", "DATE : 2026-12-05")
-    assert (len(q._images), len(d._images)) == (2, 1)                                     # 로고가 남아 있다
+    form = pictures((TEMPLATES_DIR / "quotation.xlsx").read_bytes())
+    assert form and pictures(sized.quotation(TODAY)) == form                              # 양식의 그림(로고 · 묶은 마크)이 그대로다
 
 
 def test_each_line_carries_the_chosen_combination_and_the_proposal_price(sized: SizingSession) -> None:

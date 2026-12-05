@@ -2,7 +2,7 @@
 # 2026-12-01 연기 시험 통과: NiceGUI 4.1.0 — 한글 경로, 실서버(127.0.0.1:8510), ui.aggrid, 내려받기, user_simulation
 nicegui==4.1.0
 openpyxl==3.1.5
-pillow==13.0.0  # openpyxl이 견적서 양식(templates/quotation.xlsx)의 로고를 읽고 쓴다
+pillow==13.0.0  # openpyxl이 견적서(양식 templates/quotation.xlsx)에 그림 부분의 자리를 만든다
 
 # dev
 pytest==9.0.2

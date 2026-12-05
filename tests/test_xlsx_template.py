@@ -2,10 +2,13 @@
 
 from datetime import date
 from io import BytesIO
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from openpyxl.drawing.image import Image
 from openpyxl.styles import Border, Font, Side
+from PIL import Image as PILImage
 
 from sizing.output.xlsx_template import TemplateError, fill, open_form
 
@@ -168,3 +171,66 @@ def test_merged_cells_keep_the_format_excel_saved() -> None:
     assert (line(kept["F3"], "right"), line(kept["F3"], "bottom")) == (None, "thin")
     assert (line(kept["E3"], "right"), line(kept["E3"], "bottom")) == ("thin", None)     # 첫 칸도 그대로
     assert line(load_workbook(BytesIO(form()))["Detail"]["F3"], "right") == "thin"       # 양식을 연 뒤에도 openpyxl은 원래대로다
+
+
+# ── 양식의 그림 ──
+PIC = ('<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="{n}" name="Picture {n}"/><xdr:cNvPicPr/></xdr:nvPicPr>'
+       '<xdr:blipFill><a:blip r:embed="rId{n}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
+       '<xdr:spPr><a:xfrm><a:off x="{x}" y="0"/><a:ext cx="400000" cy="400000"/></a:xfrm>'
+       '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>')
+GROUP = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+         '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"'
+         ' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+         ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><xdr:twoCellAnchor>'
+         '<xdr:from><xdr:col>7</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'
+         '<xdr:to><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>2</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>'
+         '<xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id="9" name="Group 1"/><xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm>'
+         '<a:off x="0" y="0"/><a:ext cx="1000000" cy="400000"/><a:chOff x="0" y="0"/><a:chExt cx="1000000" cy="400000"/>'
+         '</a:xfrm></xdr:grpSpPr>' + PIC.format(n=1, x=0) + PIC.format(n=2, x=600000) +
+         '</xdr:grpSp><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>').encode()
+RELS = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/>'
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/photo.jpeg"/>'
+        '</Relationships>').encode()
+
+
+def picture(kind: str, colour: str) -> bytes:
+    buf = BytesIO()
+    PILImage.new("RGB", (2, 2), colour).save(buf, kind)
+    return buf.getvalue()
+
+
+def parts(xlsx: bytes, *prefixes: str) -> dict[str, bytes]:
+    with ZipFile(BytesIO(xlsx)) as z:
+        return {name: z.read(name) for name in z.namelist() if name.startswith(prefixes)}
+
+
+def form_with_grouped_pictures() -> bytes:
+    """Detail 시트에 그림 둘(PNG · JPEG)을 묶어 넣은 양식 — 엑셀에서 그림을 묶어 저장한 파일과 같은 꼴이다."""
+    wb = load_workbook(BytesIO(form()))
+    wb["Detail"].add_image(Image(BytesIO(picture("PNG", "red"))), "H1")              # 그림 부분의 자리 (drawing1 · image1.png)
+    buf = BytesIO()
+    wb.save(buf)
+    files = parts(buf.getvalue(), "")
+    files["xl/drawings/drawing1.xml"], files["xl/drawings/_rels/drawing1.xml.rels"] = GROUP, RELS
+    files["xl/media/photo.jpeg"] = picture("JPEG", "blue")
+    files["[Content_Types].xml"] = files["[Content_Types].xml"].replace(
+        b"</Types>", b'<Default Extension="jpeg" ContentType="image/jpeg"/></Types>')
+    out = BytesIO()
+    with ZipFile(out, "w", ZIP_DEFLATED) as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return out.getvalue()
+
+
+def test_the_pictures_of_the_form_come_out_as_they_are() -> None:
+    """양식의 그림 부분은 파일째 그대로 옮긴다 — openpyxl은 묶은 그림에서 하나만 읽고 나머지를 버린다."""
+    pictured = form_with_grouped_pictures()
+    assert len(open_form(pictured)["Detail"]._images) == 1                              # 그림 둘 가운데 하나만 읽힌다
+    out = fill(pictured, FIELDS, {"line": LINES, "option": OPTIONS})
+    assert parts(out, "xl/drawings/", "xl/media/") == parts(pictured, "xl/drawings/", "xl/media/")   # 묶음 · 그림 둘 · 다른 것은 없다
+    assert b'Extension="jpeg" ContentType="image/jpeg"' in parts(out, "[Content_Types]")["[Content_Types].xml"]
+    wb = load_workbook(BytesIO(out))                                                     # 값은 그대로 채워졌다
+    assert [wb["Detail"][f"A{r}"].value for r in (3, 4, 5)] == ["V-1", "V-2", "V-3"]
+    assert not parts(fill(form(), FIELDS, {"line": LINES, "option": OPTIONS}), "xl/drawings/", "xl/media/")   # 그림이 없는 양식

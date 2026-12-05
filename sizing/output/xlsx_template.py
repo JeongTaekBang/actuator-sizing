@@ -14,10 +14,13 @@
   조건부 서식 · 데이터 유효성 범위와 그림 자리는 옮기지 않는다 — 줄 틀 아래에 두지 않는다.
 - 모르는 이름, 칸이 서로 다른 자리 행, 줄 틀에 걸친 세로 병합은 TemplateError다(칸 주소와 함께).
 - 양식의 문서 속성(작성자 · 마지막 수정자 …)은 결과 파일에 싣지 않는다 — 양식을 엑셀에서 저장한 사람의 이름이 따라가지 않게.
+- 그림(로고 · 묶은 그림 · 도형 …)은 양식의 그림 부분을 파일째 그대로 옮긴다. openpyxl은 그림을 다시 써서 묶음 · 자르기 · 도형을 잃으므로
+  거치지 않는다 — 엑셀에서 넣고 묶은 그대로 나온다. 같은 까닭으로 양식 파일을 openpyxl로 다시 저장하지 않는다.
 """
 
 from __future__ import annotations
 
+import posixpath
 import re
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -27,9 +30,12 @@ from difflib import get_close_matches
 from io import BytesIO
 from pathlib import Path
 from typing import Any
+from xml.sax.saxutils import quoteattr
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.cell.cell import MergedCell
+from openpyxl.drawing.image import Image
 from openpyxl.formula.tokenizer import Token, Tokenizer
 from openpyxl.formula.translate import Translator
 from openpyxl.packaging.core import DocumentProperties
@@ -37,6 +43,8 @@ from openpyxl.worksheet._reader import WorksheetReader
 from openpyxl.worksheet.cell_range import CellRange, MultiCellRange
 from openpyxl.worksheet.dimensions import RowDimension
 from openpyxl.worksheet.worksheet import Worksheet
+from openpyxl.xml.functions import fromstring
+from PIL import Image as PILImage
 
 NAME = re.compile(r"\{\{\s*([\w.]+)\s*\}\}")
 Lists = Mapping[str, Sequence[Mapping[str, Any]]]  # 목록 이름(line · option …) → 항목들. 항목마다 같은 이름을 갖는다
@@ -87,7 +95,8 @@ def open_form(source: bytes | Path) -> Workbook:
 
 def fill(template: bytes | Path, fields: Mapping[str, Any], lists: Lists) -> bytes:
     """양식의 `{{이름}}`에 fields를, `{{목록.이름}}`이 적힌 행에 lists의 항목을 하나씩 넣은 파일."""
-    wb = open_form(template)
+    form = template if isinstance(template, bytes) else Path(template).read_bytes()
+    wb = open_form(form)
     known = set(fields) | {f"{name}.{key}" for name, items in lists.items() for key in (items[0] if items else ())}
     unknown = [f"{ws.title}!{cell.coordinate}: {{{{{name}}}}}{_close(name, known)}"
                for ws in wb.worksheets for cell in _named(ws) for name in NAME.findall(cell.value)
@@ -110,9 +119,7 @@ def fill(template: bytes | Path, fields: Mapping[str, Any], lists: Lists) -> byt
             else:
                 _put(cell, values.get(cell.row, fields))
     wb.properties = DocumentProperties()
-    buf = BytesIO()
-    wb.save(buf)
-    return buf.getvalue()
+    return _saved_with_form_drawings(wb, form)
 
 
 def _named(ws: Worksheet) -> list[Any]:
@@ -273,3 +280,119 @@ def _follow(formula: str, own: str, target: str, proto: int, extra: int, grow: b
         token.value = ((sheet + "!") if sheet else "") + f"{ref['c1']}{first}" + (f":{ref['c2']}{last}" if last is not None else "")
         changed = True
     return tokens.render() if changed else formula
+
+
+# ── 양식의 그림 ──
+
+def _saved_with_form_drawings(wb: Workbook, form: bytes) -> bytes:
+    """wb를 파일로 쓰되, 시트마다 그림 부분(drawing)과 그것이 가리키는 그림 파일은 양식의 것을 그대로 넣는다.
+
+    openpyxl이 읽은 그림은 쓰지 않는다 — 묶은 그림은 하나만 남고, 자르기 · 도형은 사라진다. 대신 그림이 있던 시트에 점 하나짜리
+    그림을 두어 openpyxl이 그림 부분의 자리(시트의 `<drawing>` · 관계 · Content type)를 만들게 하고, 그 자리에 양식의 그림 부분을 넣는다.
+    """
+    with ZipFile(BytesIO(form)) as src:
+        theirs = _sheet_drawings(src)
+        for ws in wb.worksheets:
+            ws._charts = []
+            ws._images = [Image(_dot())] if ws.title in theirs else []
+        buf = BytesIO()
+        wb.save(buf)
+        if not theirs:
+            return buf.getvalue()
+        with ZipFile(buf) as out:
+            parts = {name: out.read(name) for name in out.namelist()}
+            ours = _sheet_drawings(out)
+            for drawing in ours.values():  # 점 그림을 지운다
+                for _, _, path in _relationships(out, drawing):
+                    parts.pop(path, None)
+                parts.pop(_rels_path(drawing), None)
+        copied: list[str] = []
+        for title, drawing in theirs.items():
+            parts[ours[title]] = src.read(drawing)
+            if _rels_path(drawing) in src.namelist():
+                parts[_rels_path(ours[title])] = src.read(_rels_path(drawing))
+            pending = [path for _, _, path in _relationships(src, drawing)]
+            while pending:  # 그림 부분이 가리키는 것(그림 파일 …)과 그것이 또 가리키는 것
+                path = pending.pop()
+                if path in copied:
+                    continue
+                copied.append(path)
+                parts[path] = src.read(path)
+                if _rels_path(path) in src.namelist():
+                    parts[_rels_path(path)] = src.read(_rels_path(path))
+                pending += [target for _, _, target in _relationships(src, path)]
+        parts[_TYPES] = _with_types(parts[_TYPES], src.read(_TYPES), copied)
+    buf = BytesIO()
+    with ZipFile(buf, "w", ZIP_DEFLATED) as out:
+        for name, data in parts.items():
+            out.writestr(name, data)
+    return buf.getvalue()
+
+
+_TYPES = "[Content_Types].xml"
+
+
+def _dot() -> BytesIO:
+    """점 하나짜리 PNG — openpyxl이 그림 부분의 자리를 만들게 하는 그림(결과 파일에는 남지 않는다)."""
+    buf = BytesIO()
+    PILImage.new("RGBA", (1, 1)).save(buf, "PNG")
+    buf.seek(0)
+    return buf
+
+
+def _rels_path(part: str) -> str:
+    """부분의 관계 파일 경로 (xl/drawings/drawing1.xml → xl/drawings/_rels/drawing1.xml.rels, 파일 뿌리 "" → _rels/.rels)."""
+    return posixpath.join(posixpath.dirname(part), "_rels", posixpath.basename(part) + ".rels")
+
+
+def _relationships(archive: ZipFile, part: str) -> list[tuple[str, str, str]]:
+    """부분이 가리키는 파일 안의 부분들 — (Id, 관계 종류, 경로). 파일 밖을 가리키는 것(External)은 뺀다."""
+    if _rels_path(part) not in archive.namelist():
+        return []
+    found = []
+    for rel in fromstring(archive.read(_rels_path(part))):
+        target = rel.get("Target")
+        if rel.get("TargetMode") != "External" and target:
+            path = target[1:] if target.startswith("/") else posixpath.normpath(posixpath.join(posixpath.dirname(part), target))
+            found.append((rel.get("Id"), rel.get("Type"), path))
+    return found
+
+
+def _sheet_drawings(archive: ZipFile) -> dict[str, str]:
+    """시트 이름 → 그 시트의 그림 부분 경로 (그림이 없는 시트는 없다)."""
+    book = next(path for _, kind, path in _relationships(archive, "") if kind.endswith("/officeDocument"))
+    sheets = {rid: path for rid, _, path in _relationships(archive, book)}
+    found = {}
+    for element in fromstring(archive.read(book)).iter():
+        rid = next((value for key, value in element.attrib.items() if key.endswith("}id")), None)
+        if element.tag.endswith("}sheet") and rid in sheets:
+            drawing = next((path for _, kind, path in _relationships(archive, sheets[rid]) if kind.endswith("/drawing")), None)
+            if drawing:
+                found[element.get("name")] = drawing
+    return found
+
+
+def _with_types(ours: bytes, theirs: bytes, added: Sequence[str]) -> bytes:
+    """Content types(ours)에 added 부분들의 종류를 더한다 — 양식(theirs)에 적힌 대로: 그 부분의 Override, 없으면 확장자의 Default."""
+    def declared(xml: bytes) -> tuple[dict[str, str], dict[str, str]]:
+        defaults, overrides = {}, {}
+        for element in fromstring(xml):
+            if element.tag.endswith("}Default"):
+                defaults[element.get("Extension").lower()] = element.get("ContentType")
+            elif element.tag.endswith("}Override"):
+                overrides[element.get("PartName")] = element.get("ContentType")
+        return defaults, overrides
+
+    (have_ext, have_part), (their_ext, their_part) = declared(ours), declared(theirs)
+    more = []
+    for part in added:
+        name, ext = "/" + part, part.rpartition(".")[2].lower()
+        if name in their_part and name not in have_part:
+            have_part[name] = their_part[name]
+            more.append(f"<Override PartName={quoteattr(name)} ContentType={quoteattr(their_part[name])}/>")
+        elif name not in their_part and ext in their_ext and ext not in have_ext:
+            have_ext[ext] = their_ext[ext]
+            more.append(f"<Default Extension={quoteattr(ext)} ContentType={quoteattr(their_ext[ext])}/>")
+    text = ours.decode("utf-8")
+    cut = text.rindex("</")  # 닫는 Types 태그 앞
+    return (text[:cut] + "".join(more) + text[cut:]).encode("utf-8")
