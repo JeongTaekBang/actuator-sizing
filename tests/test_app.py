@@ -154,6 +154,21 @@ async def test_the_datasheet_button_downloads_the_sized_batch() -> None:
         assert (sheet["W6"].value, sheet["W7"].value) == ("Matching result", "MA03 2.2kW 43rpm")
 
 
+async def test_the_quotation_button_downloads_the_quote_once_the_batch_is_sized() -> None:
+    prepared()
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="quotation").click()
+        await user.should_see("사이징된 줄이 없다")                                        # Match 전에는 까닭을 알린다
+        user.find(marker="match").click()
+        await user.should_see("Output performance", retries=100)
+        user.find(marker="quotation").click()
+        response = await user.download.next()
+        wb = load_workbook(BytesIO(response.content))
+        assert wb.sheetnames == ["Quotation", "Detail"]
+        assert (wb["Detail"]["B15"].value, wb["Detail"]["T15"].value) == ("GV-101", "MA03")
+
+
 async def test_grid_cell_overrides_batch_defaults_and_bad_values_are_refused() -> None:
     s = prepared()
     async with user_simulation(root) as user:

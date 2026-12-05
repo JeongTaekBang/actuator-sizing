@@ -18,7 +18,7 @@ import json
 import os
 from collections.abc import Iterable
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +34,7 @@ from sizing.domain.requirement import (DUTIES, ENCLOSURES, FREQUENCIES, LINE_INP
 from sizing.master.reader import LoadedWorkbook
 from sizing.output.content import SheetLine, output_values
 from sizing.output.datasheet import datasheet_bytes
+from sizing.output.quotation import FORM_NAME, quotation_bytes
 from sizing.project import Project, delete_project, home, recent_projects
 from sizing.service import forms, views
 from sizing.service.master import MasterData
@@ -41,12 +42,19 @@ from sizing.service.master import MasterData
 ROOT = Path(__file__).resolve().parents[2]
 MASTER_DIR = ROOT / "master"
 ENV_MASTER = "ACTUATOR_SIZING_MASTER"  # 원본 폴더를 바꾼다 — 시험은 검증한 예제 원본을 쓴다(tests/conftest.py)
+TEMPLATES_DIR = ROOT / "templates"
+ENV_TEMPLATES = "ACTUATOR_SIZING_TEMPLATES"  # 양식 폴더를 바꾼다 (견적서 양식 quotation.xlsx)
 DESCRIPTIVE = ("valve_tag", "quantity", "valve_type", "valve_size", "valve_class")  # 사이징에 들지 않는 밸브 칸 — 고쳐도 결과는 그대로
 
 
 def default_master_dir() -> Path:
     """원본 폴더: 환경 변수 ACTUATOR_SIZING_MASTER가 있으면 그것, 없으면 저장소 master/."""
     return Path(os.environ.get(ENV_MASTER) or MASTER_DIR)
+
+
+def default_templates_dir() -> Path:
+    """양식 폴더: 환경 변수 ACTUATOR_SIZING_TEMPLATES가 있으면 그것, 없으면 저장소 templates/."""
+    return Path(os.environ.get(ENV_TEMPLATES) or TEMPLATES_DIR)
 
 
 class SizingSession:
@@ -703,3 +711,37 @@ class SizingSession:
     def datasheet(self) -> bytes:
         items = [self.sheet_line(ln.line_id) for ln in self.project.lines]
         return datasheet_bytes(items, self.project.settings.units, self.project.header)
+
+    # ── 견적서 (1쪽 견적서 + 상세) ──
+    def quotation_blocked(self) -> str | None:
+        """견적서를 만들 수 없는 까닭 (없으면 None) — 양식 파일이 없다 · 사이징된 줄이 없다."""
+        form = default_templates_dir() / FORM_NAME
+        if not form.is_file():
+            return f"견적서 양식이 없다: {form}"
+        if not any(self.chosen(ln.line_id) for ln in self.project.lines):
+            return "사이징된 줄이 없다 — [Match]를 먼저 한다"
+        return None
+
+    def quotation_notes(self) -> list[str]:
+        """견적서를 내면서 알릴 것 — 단가 없이 실리는 줄(맞는 것이 없다 · 가격이 빠졌다). 줄을 빼지는 않는다."""
+        notes = []
+        for ln in self.project.lines:
+            item = self.sheet_line(ln.line_id)
+            who = f"Line {ln.line_id}" + (f" {ln.valve_tag}" if ln.valve_tag else "")
+            if item.match is None:
+                notes.append(f"{who}: No match — 단가 없이 실린다")
+            elif item.quote is None or item.quote.unit_price is None:
+                missing = ", ".join(item.final.cost.missing) if item.final else ""
+                notes.append(f"{who}: 가격이 없다{f' ({missing})' if missing else ''} — 단가 빈 칸으로 실린다")
+        return notes
+
+    def quotation(self, today: date | None = None) -> bytes:
+        """견적서 파일 — 양식(templates/quotation.xlsx)에 줄마다 고른 조합과 제안가(원가 × 고객 배수)를 채운다.
+        만들 수 없으면(quotation_blocked) · 양식에 모르는 이름이 있으면(TemplateError) ValueError다."""
+        blocked = self.quotation_blocked()
+        if blocked:
+            raise ValueError(blocked)
+        items = [self.sheet_line(ln.line_id) for ln in self.project.lines]
+        header = {**self.project.header, "customer": self.project.header.get("customer") or self.project.customer,
+                  "description": self.project.header.get("description") or self.project.name}
+        return quotation_bytes(items, self.project.settings.units, header, default_templates_dir() / FORM_NAME, today or date.today())

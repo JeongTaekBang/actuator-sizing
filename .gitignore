@@ -35,8 +35,9 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Datasheets written next to a template by run_sizing.bat
+# Datasheets · quotations written next to a template by run_sizing.bat / python -m sizing run
 templates/*_datasheet.xlsx
+templates/*_quotation.xlsx
 
 # SST session captures (HAR) hold a logged-in session - never commit
 docs/*.har

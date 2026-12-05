@@ -1,11 +1,13 @@
-"""명령줄 — 화면 없이 입력 엑셀 한 파일 → 데이터시트. 화면과 같은 창구(`sizing.service`)만 부른다.
+"""명령줄 — 화면 없이 입력 엑셀 한 파일 → 데이터시트 [+ 견적서]. 화면과 같은 창구(`sizing.service`)만 부른다.
 
-    python -m sizing run INPUT.xlsx [-o OUT.xlsx] [--master DIR] [--force]   읽기 → Match → 데이터시트
+    python -m sizing run INPUT.xlsx [-o OUT.xlsx] [--quotation [FILE]] [--master DIR] [--force]   읽기 → Match → 데이터시트 [+ 견적서]
     python -m sizing template [-o PATH] [--force]                           빈 입력 양식을 쓴다
     python -m sizing check [--master DIR]                                   원본의 오류 · 경고 · 빈 칸
 
 `run`은 입력 파일을 고치지 않고 프로젝트 파일도 쓰지 않는다. 출력 기본값은 `<입력>_datasheet.xlsx`이고, 이미 있으면 `--force`가
 있어야 덮는다. 입력 · 원본에 오류가 있으면 아무것도 쓰지 않고 종료 코드 1을 낸다(맞는 것이 없는 줄은 오류가 아니라 결과다).
+`--quotation`을 붙이면 견적서(1쪽 견적서 + 상세, 양식 templates/quotation.xlsx)도 쓴다 — 기본값 `<입력>_quotation.xlsx`.
+견적서를 만들 수 없으면(사이징된 줄이 없다 · 양식이 틀렸다) 데이터시트도 쓰지 않는다.
 끌어다 놓기는 `run_sizing.bat`이 `run`을 부른다.
 """
 
@@ -44,12 +46,18 @@ def run(args: argparse.Namespace) -> int:
         print(f"입력 파일이 없다: {source}")
         return 1
     out = Path(args.output) if args.output else source.with_name(f"{source.stem}_datasheet.xlsx")
-    if out.resolve() == source.resolve():
-        print("출력 파일이 입력 파일과 같다 — 입력 파일은 고치지 않는다. -o로 다른 이름을 준다")
+    quote = None if args.quotation is None else Path(args.quotation or source.with_name(f"{source.stem}_quotation.xlsx"))
+    outputs = [p for p in (out, quote) if p]
+    if any(p.resolve() == source.resolve() for p in outputs):
+        print("출력 파일이 입력 파일과 같다 — 입력 파일은 고치지 않는다. 다른 이름을 준다")
         return 1
-    if out.exists() and not args.force:
-        print(f"{out} — 이미 있다. 덮어쓰려면 --force를 붙인다")
+    if quote and quote.resolve() == out.resolve():
+        print("견적서 파일이 데이터시트 파일과 같다 — 다른 이름을 준다")
         return 1
+    for p in outputs:
+        if p.exists() and not args.force:
+            print(f"{p} — 이미 있다. 덮어쓰려면 --force를 붙인다")
+            return 1
 
     session = SizingSession(master_dir=args.master, persist=False)
     problems = _master_problems(session)
@@ -82,11 +90,26 @@ def run(args: argparse.Namespace) -> int:
             print(f"      {w}")
     counts = Counter(ln["status"] for ln in lines)
     print("  " + " · ".join(f"{status} {n}" for status, n in counts.items()))
+    quotation = None
+    if quote:
+        try:
+            quotation = session.quotation()
+        except ValueError as err:
+            print(f"견적서를 만들 수 없다 — {err}. 아무것도 쓰지 않았다")
+            return 1
     failed = _write(out, session.datasheet(), args.force)
     if failed:
         print(failed)
         return 1
     print(f"Datasheet → {out}")
+    if quote and quotation:
+        for note in session.quotation_notes():
+            print(f"  알림  {note}")
+        failed = _write(quote, quotation, args.force)
+        if failed:
+            print(failed)
+            return 1
+        print(f"Quotation → {quote}")
     return 0
 
 
@@ -121,13 +144,15 @@ def check(args: argparse.Namespace) -> int:
 
 
 def parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="python -m sizing", description="NOAH MA·MS + Sambo gearbox sizing — Excel in, datasheet out.")
+    p = argparse.ArgumentParser(prog="python -m sizing", description="NOAH MA·MS + Sambo gearbox sizing — Excel in, datasheet (and quotation) out.")
     sub = p.add_subparsers(dest="command", required=True)
     r = sub.add_parser("run", help="size an input Excel file and write the datasheet")
     r.add_argument("input", help="input Excel file (templates/sst_batch_input.xlsx, filled in)")
     r.add_argument("-o", "--output", help="datasheet file (default: <input>_datasheet.xlsx next to the input)")
+    r.add_argument("--quotation", nargs="?", const="", metavar="FILE",
+                   help="also write the quotation: 1-page quote + detail sheet (default: <input>_quotation.xlsx next to the input)")
     r.add_argument("--master", help="master data folder (default: master/)")
-    r.add_argument("--force", action="store_true", help="overwrite the datasheet file if it exists")
+    r.add_argument("--force", action="store_true", help="overwrite the output files if they exist")
     r.set_defaults(func=run)
     t = sub.add_parser("template", help="write a blank input template")
     t.add_argument("-o", "--output", help=f"file to write (default: {TEMPLATE_NAME} in the current folder)")

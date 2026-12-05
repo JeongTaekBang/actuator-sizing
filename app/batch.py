@@ -215,6 +215,21 @@ def page(session: SizingSession) -> None:
         refresh_lines()
         ui.notify(f"Matched {len(ids) or len(session.project.lines)} line(s)", type="positive")
 
+    def quotation() -> None:
+        """견적서(1쪽 견적서 + 상세)를 내려받는다 — 만들 수 없으면 까닭을, 단가 없이 실리는 줄이 있으면 그 줄을 알린다."""
+        blocked = session.quotation_blocked()
+        if blocked:
+            ui.notify(blocked, type="warning", multi_line=True)
+            return
+        try:
+            content = session.quotation()
+        except ValueError as err:  # 양식(templates/quotation.xlsx)에 모르는 이름이 있다
+            ui.notify(str(err), type="negative", multi_line=True)
+            return
+        for note in session.quotation_notes():
+            ui.notify(note, type="warning", multi_line=True)
+        ui.download.content(content, f"{session.project.slug}_quotation.xlsx")
+
     def confirm(title: str, text: str, action) -> None:
         with ui.dialog() as dialog, ui.card():
             ui.label(title).classes("text-h6")
@@ -390,6 +405,7 @@ def page(session: SizingSession) -> None:
         ui.button("Datasheet", icon="download",
                   on_click=lambda: ui.download.content(session.datasheet(), f"{session.project.slug}_datasheet.xlsx"))\
             .props("outline no-caps").mark("datasheet")
+        ui.button("Quotation", icon="request_quote", on_click=quotation).props("outline no-caps").mark("quotation")            .tooltip("1-page quotation + detail sheet, from templates/quotation.xlsx")
     notes()
     defaults()
     work()

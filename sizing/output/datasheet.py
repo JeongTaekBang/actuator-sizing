@@ -13,19 +13,12 @@ from openpyxl.styles import Font
 
 from sizing.batch import FIRST_ROW, INPUT_COLUMNS, OUTPUT_COLUMNS, new_table_sheet
 from sizing.domain.requirement import Units
-from sizing.output.content import SheetLine, output_values
+from sizing.output.content import SheetLine, output_values, to_unit
 
 INTERNAL_SHEET = "Item & price"
 INTERNAL_COLUMNS = (("Line ID", 10), ("Valve tag", 16), ("Status", 14), ("Matching result", 26), ("Item name", 40),
                     ("Options", 22), ("Cost (KRW)", 14), ("Missing prices", 26), ("Multiplier", 11), ("Price (KRW)", 14),
                     ("Quantity", 10), ("Amount (KRW)", 16), ("Problems", 60))
-
-
-def _to_unit(value: Any, kind: str, units: Units) -> Any:
-    """칸에 쓰는 값 — 토크 · 힘 · 길이 · 무게는 Batch 단위로 바꾼다(Units.show). 소수 셋째 자리까지."""
-    if not isinstance(value, (int, float)):
-        return value
-    return round(units.show(kind, value) if kind in ("torque", "force", "length", "mass") else value, 3)
 
 
 def datasheet_bytes(items: list[SheetLine], units: Units, header: dict[str, Any]) -> bytes:
@@ -35,11 +28,11 @@ def datasheet_bytes(items: list[SheetLine], units: Units, header: dict[str, Any]
         line = item.line.__dict__
         for col in INPUT_COLUMNS:
             if col.key:
-                ws[f"{col.letter}{r}"] = _to_unit(line.get(col.key), col.unit, units)
+                ws[f"{col.letter}{r}"] = to_unit(line.get(col.key), col.unit, units)
         out = output_values(item)
         for col in OUTPUT_COLUMNS:
             if col.key:
-                ws[f"{col.letter}{r}"] = _to_unit(out.get(col.key), col.unit, units)
+                ws[f"{col.letter}{r}"] = to_unit(out.get(col.key), col.unit, units)
 
     cs = wb.create_sheet(INTERNAL_SHEET)
     cs["A1"] = "Internal — do not send to the customer (cost and customer multiplier)"

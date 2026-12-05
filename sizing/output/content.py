@@ -1,12 +1,14 @@
-"""데이터시트·화면이 같이 쓰는 내용 — 파일 형식을 모른다 (렌더러는 datasheet.py).
+"""데이터시트 · 견적서 · 화면이 같이 쓰는 내용 — 파일 형식을 모른다 (렌더러는 datasheet.py · quotation.py).
 
 SST Batch 표 Output 열(W–BC)의 값을 SST 이름(docs/sst.md)으로 만든다. `output_values`의 값은 안쪽 단위(N·m · kN · mm · kg)이고
-(데이터시트 렌더러가 Batch 단위로 바꾼다), 화면 격자 줄(`match_row`)은 Batch 단위다.
+(데이터시트 렌더러가 Batch 단위로 바꾼다), 화면 격자 줄(`match_row`)과 견적서 값(`quotation_*`)은 Batch 단위다.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 from sizing.domain.catalog import fmt
@@ -17,6 +19,10 @@ from sizing.domain.requirement import Requirement, Units, ValveLine
 
 COUPLING_NAMES = {"thrust": "Thrust Base - Threaded", "non-thrust": "Non-Thrust (Bore and Key)"}
 GEAR_COUPLING_NAMES = {"thrust": "Thrust Base - Threaded (gearbox output)", "non-thrust": "Bore and Key (gearbox output)"}
+UNIT_TAILS = {"torque": "_nm", "force": "_kn", "length": "_mm"}  # 견적서 이름에서는 떼는 꼬리 — 값을 Batch 단위로 싣는다
+NO_MATCH = "No match"
+PRICE_MISSING = "Price not available"
+HEADER_FIELDS = ("quote_number", "revision", "customer", "description", "assignee")
 
 
 @dataclass
@@ -28,6 +34,13 @@ class SheetLine:
     match: Match | None
     final: FinalModel | None
     quote: Quote | None = None
+
+
+def to_unit(value: Any, kind: str, units: Units) -> Any:
+    """파일 칸에 쓰는 값 — 토크 · 힘 · 길이 · 무게는 Batch 단위로 바꾼다(Units.show). 소수 셋째 자리까지."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return value
+    return round(units.show(kind, value) if kind in ("torque", "force", "length", "mass") else value, 3)
 
 
 def _float(v: Any) -> float | None:
@@ -94,3 +107,64 @@ def match_row(m: Match, units: Units) -> dict[str, Any]:
         "actuator_rpm": v.get("ActuatorSpeedRPM"), "gearbox_ratio": v.get("GearboxRatio"),
         "total_weight": shown("mass", "CbWeight", 3), "rank_price": m.rank_price, "kw": fmt(m.speed.motor_kw),
     }
+
+
+# ── 견적서 (양식 templates/quotation.xlsx의 `{{이름}}`) ──
+
+def quotation_fields(items: list[SheetLine], units: Units, header: Mapping[str, Any], today: date) -> dict[str, Any]:
+    """견적서의 배치 값. models = 실린 액추에이터 크기, unit.* = Batch 단위 이름(표 제목에 적는다)."""
+    sizes = sorted({item.match.speed.size for item in items if item.match})
+    return {"date": today, **{key: header.get(key) for key in HEADER_FIELDS}, "models": ", ".join(sizes),
+            **{f"unit.{kind}": units.label(kind) for kind in ("torque", "force", "length", "mass")}}
+
+
+def quotation_lines(items: list[SheetLine], units: Units, kinds: Mapping[str, str]) -> list[dict[str, Any]]:
+    """견적서 상세의 줄 값(`{{line.이름}}`) — 줄마다 같은 이름을 갖고, 없는 값은 None이다. 토크 · 힘 · 길이 · 무게는 Batch 단위.
+
+    kinds = 입력 · 출력 열 키 → 값의 종류(torque · force · length · mass …). 이름은 그 키 그대로이고, 밸브 값은 단위 꼬리를 뗀다
+    (seating_torque_nm → seating_torque). 그 밖은 견적서에만 있는 이름이다 — 작동시간 · 최종 토크는 기어박스가 있으면
+    기어박스 쪽 이름(gearbox_stroke_time · gearbox_output_torque)에, 없으면 액추에이터 쪽(actuator_stroke_time)에 싣는다.
+    단가 · 금액은 Quote 그대로(원가 × 고객 배수)다. 원가 · 배수는 싣지 않는다.
+    """
+    return [_quotation_line(item, units, kinds) for item in items]
+
+
+def _quotation_line(item: SheetLine, units: Units, kinds: Mapping[str, str]) -> dict[str, Any]:
+    line, req, m, quote = item.line, item.req, item.match, item.quote
+    inputs = vars(line)
+
+    def shown(value: Any, kind: str = "") -> Any:
+        return to_unit(value, kind, units)
+
+    row: dict[str, Any] = {}
+    for key, value in inputs.items():
+        tail = UNIT_TAILS.get(kinds.get(key, ""))
+        row[key[:-len(tail)] if tail and key.endswith(tail) else key] = shown(value, kinds.get(key, ""))
+    row["line_id"] = int(line.line_id) if line.line_id.isdigit() else line.line_id
+    out = output_values(item)
+    row.update({key: shown(out.get(key), kind) for key, kind in kinds.items() if key not in inputs})
+
+    gear = m.gearbox if m else None
+    values = m.values if m else {}
+    row.update({
+        "duty": req.settings.duty,
+        "required_seating_torque": shown(req.required_seating_torque_nm, "torque"),
+        "required_seating_thrust": shown(req.required_seating_thrust_kn, "force"),
+        "item_name": item.final.name if item.final else None,
+        "motor_kw": m.speed.motor_kw if m else None,
+        "actuator_torque": shown(m.speed.torque, "torque") if m else None,
+        "actuator_stroke_time": None if gear else row["StrokeTimeResult"],
+        "GearboxName": values.get("GearboxName"),
+        "GearboxRatio": row["GearboxRatio"] if gear else None,  # 직결은 SST 값이 1이다 — 견적서의 기어박스 칸은 비운다
+        "GearboxMechanicalAdvantage": shown(values.get("GearboxMechanicalAdvantage")),
+        "gearbox_type": gear.gear_type.capitalize() if gear else None,
+        "gearbox_turns": shown(gear.input_turns(line.number_of_turns)) if gear else None,
+        "gearbox_max_input": shown(gear.input_limit, "torque") if gear else None,
+        "gearbox_max_output": shown(gear.output_limit, "torque") if gear else None,
+        "gearbox_stroke_time": row["StrokeTimeResult"] if gear else None,
+        "gearbox_output_torque": row["CbRatedTorque"] if gear else None,
+        "unit_price": quote.unit_price if quote else None,
+        "amount": quote.amount if quote else None,
+        "remark": NO_MATCH if m is None else PRICE_MISSING if quote is None or quote.unit_price is None else None,
+    })
+    return row

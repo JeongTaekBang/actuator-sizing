@@ -47,6 +47,35 @@ def test_run_does_not_overwrite_a_datasheet_without_force(examples: Path, capsys
     assert main(["run", str(examples), "-o", str(examples)]) == 1                       # 입력 파일을 덮지 않는다
 
 
+def test_run_with_quotation_writes_the_quote_next_to_the_datasheet(examples: Path, capsys) -> None:
+    """--quotation: 견적서(1쪽 견적서 + 상세)도 쓴다. 줄 셋이 상세에 한 줄씩, 합계는 수식이다."""
+    assert main(["run", str(examples), "--quotation"]) == 0
+    out = capsys.readouterr().out
+    quote = examples.with_name("examples_quotation.xlsx")
+    assert f"Quotation → {quote}" in out and examples.with_name("examples_datasheet.xlsx").exists()
+    wb = load_workbook(quote)
+    assert wb.sheetnames == ["Quotation", "Detail"]
+    d = wb["Detail"]
+    assert [d[f"T{r}"].value for r in (15, 16, 17)] == ["MA02", "MA01", "MA03"]
+    assert [d[f"AC{r}"].value for r in (15, 16, 17)] == [None, "SBWG-0M", "SB-V2HM"]
+    assert d["AM19"].value == "=SUM(AM15:AM17)" and wb["Quotation"]["Y18"].value == "=Detail!AM19"
+    other = examples.with_name("quote.xlsx")
+    assert main(["run", str(examples), "--quotation", str(other), "--force"]) == 0 and other.exists()   # 파일 이름을 줄 수 있다
+
+
+def test_run_with_quotation_writes_nothing_when_a_file_exists_or_no_line_is_sized(examples: Path, tmp_path: Path, capsys) -> None:
+    quote = examples.with_name("examples_quotation.xlsx")
+    quote.write_bytes(b"mine")
+    assert main(["run", str(examples), "--quotation"]) == 1 and quote.read_bytes() == b"mine"
+    assert "--force" in capsys.readouterr().out and not examples.with_name("examples_datasheet.xlsx").exists()
+    assert main(["run", str(examples), "--quotation", str(examples.with_name("examples_datasheet.xlsx"))]) == 1   # 두 출력이 같은 파일
+    path = tmp_path / "big.xlsx"
+    path.write_bytes(batch_bytes([{**GATE, "I": 50000}]))                                 # 맞는 것이 없는 줄뿐이다
+    assert main(["run", str(path), "--quotation"]) == 1
+    assert "견적서를 만들 수 없다 — 사이징된 줄이 없다" in capsys.readouterr().out
+    assert not path.with_name("big_datasheet.xlsx").exists() and not path.with_name("big_quotation.xlsx").exists()
+
+
 def test_run_stops_on_input_errors_and_writes_nothing(tmp_path: Path, capsys) -> None:
     """틀린 칸은 그 칸 자리와 함께 찍고 종료 코드 1 — 데이터시트를 쓰지 않는다."""
     path = tmp_path / "bad.xlsx"

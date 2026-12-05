@@ -94,7 +94,7 @@ def test_sizing_and_app_never_read_order_fixtures() -> None:
 
 
 def test_output_content_has_no_renderer() -> None:
-    """출력 층은 내용 객체(content)와 엑셀 렌더러(datasheet)를 나눈다 — content는 openpyxl을 모른다."""
+    """출력 층은 내용 객체(content)와 엑셀 렌더러(datasheet · quotation · xlsx_template)를 나눈다 — content는 openpyxl을 모른다."""
     assert not [n for n in _imports(ROOT / "sizing" / "output" / "content.py") if n.split(".")[0] == "openpyxl"]
 
 
@@ -134,6 +134,18 @@ def test_datasheet_output_has_no_slang() -> None:
     s.match()
     text = _cell_text(load_workbook(BytesIO(s.datasheet())))
     assert "Matching result" in text and [w for w in SLANG if w in text] == []
+
+
+def test_quotation_output_has_no_slang_or_order_names() -> None:
+    """견적서는 고객에게 간다 — 양식에서 온 글과 채운 값 어디에도 말버릇 · 실주문 이름 · 번호가 없다."""
+    from sizing.service import SizingSession
+    from tests.conftest import GATE, batch_bytes
+    s = SizingSession()
+    s.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    s.match()
+    text = _cell_text(load_workbook(BytesIO(s.quotation())))
+    assert "ACTUATOR SELECTION DATA SHEET" in text and "GV-101" in text
+    assert [w for w in (*SLANG, *ORDER_NAMES) if w in text] == [] and ORDER_NUMBERS.findall(text) == []
 
 
 def _shown_strings(path: Path) -> list[str]:
