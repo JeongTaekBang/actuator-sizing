@@ -114,7 +114,8 @@ flowchart TB
   | 직결 | min(모터 최대, 베이스 한도) | 밸브 turns ÷ rpm × 60 | 추력 ≤ thrust 베이스 최대, 스템 ≤ 베이스 보어 | ISG p.54–72 |
   | 베벨 | min(min(액추에이터, 기어 최대 입력) × MA, 기어 최대 출력) | turns × 비 ÷ rpm × 60 | 추력 ≤ 기어 최대 추력, 스템 ≤ TW(나사) 또는 KEY | ISG p.81 · 84–85 |
   | 웜 | 위와 같다 | Turns to close × 각도/90 ÷ rpm × 60, 최소 5초 | 스템 ≤ 보어 | ISG p.61 · 80–81 |
-- **Warnings (RQM 이름):** Low torque · Low thrust · Resultant thrust · Stroke time · Coupling dimension · Adaption · Gearbox · Power supply · Enclosure · Starts · MAST.
+- **Warnings (RQM · SST 이름):** Low torque · Low thrust · Resultant thrust · Stroke time · Limited turns · Coupling type · Coupling dimension · Adaption · Gearbox · Gearbox RPM · Power supply · Enclosure · Starts · MAST · Rim pull.
+  요구 값 = 밸브 값 × (1 + Required 또는 Modulating %) ÷ (1 + Included %) (SST 식). 비교할 값이 원본에 없으면 떨어뜨리지 않고 Check다.
 - **판정:** ✅ OK · ⚠ Check(빈 칸 · 확인필요 규칙) · ❓ Input missing · ⬜ Not evaluable · ❌ Fail (`Status.text` 한 곳).
 - **사유 글:** 무엇이 비었는지 · 무엇이 모자란지만 말한다. 출처 · 문서 이름 · 제조사 꼬리표가 없고, 숫자는 그 줄의 Batch 단위다.
 - **제품 사실은 데이터다:** 모듈레이팅 % · stall 배수 · max starts/h · 기어 방폭 · 외부 이름 · 기본 계열 · 제어 표기 · 모듈레이팅 정격 점검 · 옵션이 붙는 조건. 비면 Check.
@@ -208,7 +209,7 @@ actuatorSizing/
 | `test_quotation.py` | 견적서(실제 양식 + 예제 원본): 시트 둘 · 머리말 · 양식의 그림이 그대로, 줄마다 고른 조합과 단가 = 물건 값(액추에이터 + 기어), 옵션은 1쪽 OPTION PRICE 줄(옵션마다 한 줄 · 수량 합 · 값이 다르면 줄을 나눔), 합계 수식 · 1쪽이 상세 합계를 가리킴, No match · 물건 값이 빠진 줄 · 가격 없는 옵션은 싣고 알린다, 원가 · 배수 없음, Batch 단위, Match 전 · 양식 없음은 막힘, 양식을 고치면 그대로 나온다 |
 | `test_cli.py` | 엑셀 한 파일 → `run` → 1순위 = NOAH 선정 · 데이터시트. `--quotation`(견적서도 쓴다 · 못 만들면 아무것도 쓰지 않는다). 덮어쓰기 거절 · 입력/원본 오류는 종료 코드 1 · 맞는 것 없음은 결과 · `template` · `check` · 예시 파일 |
 | `test_generality.py` | 가상 계열 · 웜 · 베벨이 코드 수정 없이 끝까지 돈다. 계열 값은 모든 크기에 통한다. 사유 글에 박힌 이름 · 꼬리표가 없다 |
-| `test_domain.py` | 규칙마다 작은 예(빌더): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원 · 웜 · 베벨 · 직결 우선 · 줄 입력 · MAST(stall) · 베이스 한도 · Included % · 나무 · 옵션 조건 · 단위 |
+| `test_domain.py` | 규칙마다 작은 예(빌더): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원 · 웜 · 베벨 · 직결 우선 · 줄 입력 · MAST(stall) · 베이스 한도 · Included %(SST 식) · 모듈레이팅 추력 · Gearbox RPM · Limited turns · Rim pull · Coupling type · 떨어진 조합의 차례 · 나무 · 옵션 조건 · 단위 |
 | `test_schema.py` · `test_master_io.py` · `test_master_checks.py` | 파일 2 · 시트 13 · 출처 열 없음 · 관계가 키 열을 가리킨다 · 값은 한 표에 · 엔진 = 스키마 · 빈 칸/N/A/0 · 열 머리 · 파일 바뀜 · 오류/경고 · 시트 · 열별 빈 칸 |
 | `test_batch.py` · `test_project.py` | 입력 엑셀(% 서식 SF · 못 읽는 숫자 · 병합 칸 · Line ID 중복 · 줄 설정 열 · Settings 시트 · SST 원래 양식 · 커밋된 양식 = `template_bytes()`) · 배치 파일(덮어쓰지 않음 · 깨진 파일 건너뜀 · 바꿔치기 재시도 · 지운 배치는 `_deleted`로) |
 | `test_service.py` | 배치 · 줄: 줄 입력 상속 · Match/Reset 고른 줄 · 줄 더하기/베끼기/지우기/고치기 · 대안 고르기 · Match 막힘(오류 · 파일 바뀜) · Batch 단위 · 격자 열/줄/폼/패널 · 견적 · 자동 저장 |

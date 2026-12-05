@@ -286,6 +286,16 @@ def test_a_blank_quantity_stays_blank_and_is_a_notice(session) -> None:
     assert out == ["7행 (Line 1): Quantity가 비어 있다 — 견적서는 수량을 채워야 낸다"]
 
 
+def test_a_coupling_type_that_is_not_a_known_name_is_a_notice(session) -> None:
+    """Coupling type 칸의 모르는 글자는 추측하지 않는다 — 가져올 때 칸 자리와 함께 알리고, 결과에는 Check로 남는다."""
+    out = session.import_batch(workbook([{**GATE, "M": "Flanged"}, {**GATE, "A": 2, "M": "Bore and Square Key", "K": None}]), "m.xlsx")
+    assert len(out) == 1 and out[0].startswith("7행 M열 Coupling type: 'Flanged'은 아는 이름이 아니다")
+    assert valves_done(session) and session.requirement("1").coupling_type == "thrust"   # 추력 요구가 있다
+    session.match()
+    assert any(w.startswith("Coupling type") or "Coupling type" in w for w in session.result_lines()[0]["warnings"])
+    assert not any("Coupling type" in w for w in session.result_lines()[1]["warnings"])
+
+
 def test_a_header_that_differs_from_the_batch_is_a_notice(session) -> None:
     """다시 가져올 때 머리말은 배치 값이 남는다 — 파일과 다르면 알린다(고객이 다르면 고객 배수도 다르다)."""
     def with_header(quote: str, customer: str) -> bytes:

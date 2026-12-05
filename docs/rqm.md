@@ -33,7 +33,7 @@ Create lines · Import from Excel · Execute sizing · Alternatives · Datasheet
 | Gearbox selection | Model Range마다 Select 체크 | ABM, IW, IWD, LIW |
 
 - 가이드 글: Match torque only는 seating torque/thrust만 맞추고 stroke time·output flange·coupling dimension을 무시하며 경고를 띄운다. Adaption allowed는 adaption 부품으로 출력 플랜지를 맞추는 결과도 보인다(p.98).
-- 안전율은 "사이징에 쓰는 토크·추력을 늘린다. 조심해서 쓴다"(p.98). Included %는 밸브 토크에 이미 들어 있는 SF다(사용자 확인 2026-12-02). 가이드 p.55: 밸브메이커 토크에 SF가 들어 있으면 사용자 SF를 넣기 전에 빼 달라고 한다 — 둘 다 둘 공학적 이유가 없다.
+- 안전율은 "사이징에 쓰는 토크·추력을 늘린다. 조심해서 쓴다"(p.98). Included %는 밸브 토크에 이미 들어 있는 SF다(사용자 확인 2026-12-02). 가이드 p.55: 밸브메이커 토크에 SF가 들어 있으면 사용자 SF를 넣기 전에 빼 달라고 한다 — 둘 다 둘 공학적 이유가 없다. 이 도구의 식은 SST 식이다(`docs/sst.md`): 값 × (1 + Seating 또는 Modulating %) ÷ (1 + Included %).
 
 ## Valve input 탭 (p.99)
 열: Executed · Line · Tag · Quantity · Valve Type · Valve size · Class · Actuator type · Valve duty · Torque · Modulating torque ·

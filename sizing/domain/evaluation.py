@@ -19,7 +19,8 @@ from sizing.domain.status import Status, worst
 
 
 class CheckName:
-    """AX2009 RQM Warnings 이름 (docs/rqm.md) — 판정 이름은 이것만 쓴다 (글자 그대로 화면 · 데이터시트에 나간다)."""
+    """AX2009 RQM Warnings 이름 (docs/rqm.md: Limited turns · Low torque · Rim pull …)과 SST 경고 이름(Gearbox RPM,
+    docs/sst.md) — 판정 이름은 이것만 쓴다 (글자 그대로 화면 · 데이터시트에 나간다)."""
 
     LOW_TORQUE = "Low torque"
     LOW_THRUST = "Low thrust"
@@ -28,6 +29,10 @@ class CheckName:
     COUPLING_DIMENSION = "Coupling dimension"
     ADAPTION = "Adaption"
     GEARBOX = "Gearbox"
+    GEARBOX_RPM = "Gearbox RPM"
+    LIMITED_TURNS = "Limited turns"
+    RIM_PULL = "Rim pull"
+    COUPLING_TYPE = "Coupling type"
     POWER_SUPPLY = "Power supply"
     ENCLOSURE = "Enclosure"
     STARTS = "Starts"

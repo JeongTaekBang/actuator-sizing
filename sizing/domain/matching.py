@@ -8,11 +8,14 @@
 - 평가 = 규칙(rules.py)을 차례로 돌려 판정 · 계산 근거 · 성능 값을 낸 바뀌지 않는 결과(evaluation.py).
 - 순위 = ranking.py (SST: 순위 가격 오름차순, 같으면 동순위 "=n"; Requires gearbox가 Any면 통과한 직결 묶음이 먼저).
 - Requires gearbox(SST `a_requires_gearbox`, 줄 값 또는 Batch settings 값): Yes = 기어 조합만, No = 직결만, Any = 둘 다 평가한다.
+- 떨어진 조합(rejected)은 가까운 차례로 낸다: 떨어진 항목 수 → 토크 모자람 → 토크 여유. 맞는 것이 없는 줄에서 무엇이
+  가장 가까웠는지가 먼저 보인다.
 - 조합 값은 SST `Cb*` 이름으로 계산한다. 표에 저장하지 않는다(CLAUDE.md).
 """
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from typing import Any, Callable
 
@@ -80,8 +83,19 @@ class Matcher:
         candidates, screened = self.candidates(req)
         evaluated = [self.evaluate(c, req) for c in candidates]
         ok = [e for e in evaluated if e.status.selectable]
-        rejected = [e for e in evaluated if not e.status.selectable]
+        need = req.required_seating_torque_nm
+        rejected = sorted((e for e in evaluated if not e.status.selectable), key=lambda e: self._distance(e, need))
         return LineResult(req.line.line_id, Ranking(req).order(ok), rejected, issues, dict(screened))
+
+    @staticmethod
+    def _distance(e: Evaluation, need: float | None) -> tuple[int, float, float]:
+        """떨어진 조합이 얼마나 가까웠나 — (떨어진 항목 수, 토크 모자람 비율, 토크 여유 비율). 작을수록 가깝다."""
+        failed = sum(1 for c in e.checks if not c.status.selectable)
+        rated = e.performance.rated_torque
+        if not need or rated is None:
+            return failed, math.inf, 0.0
+        gap = (need - rated) / need
+        return failed, max(gap, 0.0), max(-gap, 0.0)
 
     def input_issues(self, req: Requirement) -> list[str]:
         out = []

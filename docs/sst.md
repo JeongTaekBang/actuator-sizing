@@ -120,7 +120,7 @@ SST(https://sst.rotork.com, 전동 표준 사이징 `electric-standard-sizing/{b
 - 작동시간 구간 = 요구 시간 × (1 − Time −%) … × (1 + Time +%) = 45–135초.
 - % of Seating = 정격 토크 ÷ 밸브 토크 × 100 (SF를 넣기 전 값으로 나눈다) = 1,500 ÷ 100 × 100 = 1500.
 - 핸드휠 회전수(part-turn) = 비 × 90/360 = 60 × 0.25 = 15.
-- Included % = 밸브 토크에 이미 들어 있는 safety factor (사용자 확인 2026-12-02). 계산은 ISG p.55를 따라 두 SF를 겹치지 않는다 → `docs/DESIGN.md` 확인할 것 24번.
+- Included % = 밸브 토크에 이미 들어 있는 safety factor (사용자 확인 2026-12-02). 계산은 SST 식 그대로다(사용자 결정 2026-12-05): 값 × (1 + Required 또는 Modulating %) ÷ (1 + Included %), 하한 없음 — 아래 "사용 안내서에서 확인한 것" 7번.
 
 ## 사용 안내서에서 확인한 것 (2026-12-05)
 SST 사용 안내서(External Standard View, 13쪽)와 3차 HAR에서 읽었다. 원문 파일은 저장소에 넣지 않는다(`docs/`에 두되 `.gitignore`).
@@ -140,6 +140,9 @@ SST 사용 안내서(External Standard View, 13쪽)와 3차 HAR에서 읽었다.
 
 이 도구가 따르는 것: [Match]를 돌리지 않은 줄(Not sized = SST의 Capture)은 데이터시트의 Output 칸을 비운다 — "No match"는
 돌렸는데 맞는 것이 없는 줄에만 적는다. 밸브 숫자 칸은 0 이상만 받는다.
+안전율은 7번 식 그대로 쓴다(시팅 · 모듈레이팅, 토크 · 추력). 9번의 Gearbox RPM은 기어의 최대 입력 RPM이 원본에 있을 때만 경고한다.
+Coupling type(6번)은 이 도구가 아는 이름만 thrust · non-thrust로 읽고, 비었거나 모르는 글자는 추력 요구로 정한다(모르는 글자는 Check) —
+SST처럼 "비우면 어떤 커플링이든" 내지는 않는다(베이스 하나를 정해 평가한다). "Thrust Base - Key"의 뜻은 확인필요다.
 Product options: 고른 조합을 바꾸면 그 줄에서 사람이 더한 것 · 뺀 것을 지운다(10쪽과 같다). 요구가 붙이는 옵션(PCU · EXP ·
 HV600)은 SST에 없는 이 도구의 것이고, 저장하지 않고 늘 지금의 요구로 다시 계산한다.
 

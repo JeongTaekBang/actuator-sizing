@@ -20,6 +20,16 @@ PHASES = ("3", "1")
 FREQUENCIES = ("50", "60")
 REQUIRES_GEARBOX = ("Any", "Yes", "No")
 COUPLING_TYPES = ("thrust", "non-thrust")
+# Coupling type 이름 → thrust · non-thrust. 이 도구의 두 이름과 SST 목록(docs/sst.md 사용 안내서 6쪽)에서 뜻이 분명한 것만 안다.
+# "Thrust Base - Key"는 thrust 베이스에 키 보어라 스템 치수를 어느 한도와 견줄지 확인하지 못했다 — 모르는 이름으로 둔다.
+COUPLING_KINDS = {"thrust": "thrust", "non-thrust": "non-thrust", "thrust base - threaded": "thrust",
+                  "bore and rectangular key": "non-thrust", "bore and square key": "non-thrust",
+                  "female square": "non-thrust", "flat head": "non-thrust", "male square": "non-thrust"}
+
+
+def coupling_kind(text: Any) -> str | None:
+    """Coupling type 글 → thrust · non-thrust. 빈 글 · 모르는 이름은 None (대소문자 · 빈칸은 가리지 않는다)."""
+    return COUPLING_KINDS.get(" ".join(str(text or "").lower().split()))
 
 # 줄마다 덮어쓸 수 있는 Batch settings 항목 — SST 줄 속성(a_required_turn_type · a_required_voltage · a_requires_gearbox …)
 LINE_INPUTS = ("turn_type", "duty", "phase", "voltage_v", "frequency_hz", "min_starts_per_hour", "enclosure_type", "option_cards",
@@ -235,17 +245,16 @@ class ValveLine:
 
 
 def with_safety_factor(value: float | None, required_pct: float, included_pct: float = 0.0) -> float | None:
-    """밸브 값 → 사이징에 쓰는 요구 값 (Inside Sales Guide p.54–55).
+    """밸브 값 → 사이징에 쓰는 요구 값 — SST 식 그대로다 (사용자 결정 2026-12-05, docs/sst.md 사용 안내서 7쪽).
 
-    - Required %: 지정된 SF만 더한다(p.54–55).
-    - Included %: 밸브 값에 이미 들어 있는 SF다(사용자 확인 2026-12-02). 두 SF를 겹치지 않는다(p.55: 밸브메이커 SF를 빼고
-      사용자 SF를 넣는다). 요구 = max(값, 값 ÷ (1 + Included %) × (1 + Required %)) — 밸브메이커가 준 값 아래로는 내리지 않는다.
+    요구 = 값 × (1 + Required 또는 Modulating %) ÷ (1 + Included %). 시팅 · 모듈레이팅, 토크 · 추력에 같은 식이다.
+    - Required % · Modulating %: 지정된 SF를 더한다(Inside Sales Guide p.54–55).
+    - Included %: 밸브 값에 이미 들어 있는 SF를 뺀다(ISG p.55: 밸브메이커 SF를 빼고 사용자 SF를 넣는다).
+      하한은 없다 — Included가 더 크면 요구가 밸브 값보다 작아진다.
     """
     if value is None:
         return None
-    if not included_pct:
-        return value * (1 + required_pct / 100)
-    return max(value, value / (1 + included_pct / 100) * (1 + required_pct / 100))
+    return value * (1 + required_pct / 100) / (1 + (included_pct or 0.0) / 100)
 
 
 @dataclass(frozen=True)
@@ -289,21 +298,32 @@ class Requirement:
         return v or 0.0
 
     @property
+    def modulating_thrust_safety_factor_pct(self) -> float:
+        v = self.line.sf_modulating_thrust_pct if self.line.sf_modulating_thrust_pct is not None else self.safety.modulating_pct
+        return v or 0.0
+
+    @property
     def included_safety_factor_pct(self) -> float:
         """밸브 토크 · 추력에 이미 들어 있는 SF. Batch settings 안전율 표에만 있다 — 줄별 칸은 두지 않는다(사용자 결정 2026-12-02)."""
         return self.safety.included_pct or 0.0
 
     @property
-    def coupling_type(self) -> str:
-        """thrust(rising stem) / non-thrust. 비면 추력 요구가 있으면 thrust로 본다."""
-        text = (self.line.coupling_type or self.settings.coupling_type or "").lower()
-        if "non" in text or "key" in text or "bore" in text:
-            return "non-thrust"
-        if "thrust" in text or "thread" in text:
-            return "thrust"
-        return "thrust" if self.line.seating_thrust_kn else "non-thrust"
+    def coupling_text(self) -> str:
+        """받은 Coupling type 글 (줄 값, 없으면 Batch settings 값)."""
+        return str(self.line.coupling_type or self.settings.coupling_type or "").strip()
 
-    # ── 요구 값 (SF를 넣은 값) — Inside Sales Guide p.54–55, with_safety_factor ──
+    @property
+    def coupling_unknown(self) -> bool:
+        """Coupling type 글이 있는데 아는 이름(COUPLING_KINDS)이 아니다 — 글자로 추측하지 않고 추력 요구로 정한다."""
+        return bool(self.coupling_text) and coupling_kind(self.coupling_text) is None
+
+    @property
+    def coupling_type(self) -> str:
+        """thrust(rising stem) / non-thrust. 아는 이름이면 그 뜻이고, 비었거나 모르는 이름이면 추력 요구가 있을 때 thrust다
+        (SST는 비우면 어떤 커플링이든 낸다 — docs/sst.md. 이 도구는 베이스 하나를 정해 평가한다)."""
+        return coupling_kind(self.coupling_text) or ("thrust" if self.line.seating_thrust_kn else "non-thrust")
+
+    # ── 요구 값 (SF를 넣은 값) — SST 식, with_safety_factor ──
     @property
     def required_seating_torque_nm(self) -> float | None:
         return with_safety_factor(self.line.seating_torque_nm, self.seating_safety_factor_pct, self.included_safety_factor_pct)
@@ -314,8 +334,12 @@ class Requirement:
 
     @property
     def required_modulating_torque_nm(self) -> float | None:
-        """Included %는 쓰지 않는다 — 모듈레이팅 토크에도 SF가 들어 있는지는 정하지 않았다(DESIGN 확인할 것 24번)."""
-        return with_safety_factor(self.line.modulating_torque_nm, self.modulating_safety_factor_pct)
+        return with_safety_factor(self.line.modulating_torque_nm, self.modulating_safety_factor_pct, self.included_safety_factor_pct)
+
+    @property
+    def required_modulating_thrust_kn(self) -> float | None:
+        return with_safety_factor(self.line.modulating_thrust_kn, self.modulating_thrust_safety_factor_pct,
+                                  self.included_safety_factor_pct)
 
     @property
     def stroke_time_window(self) -> tuple[float, float] | None:

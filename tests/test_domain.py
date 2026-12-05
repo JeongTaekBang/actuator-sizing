@@ -146,33 +146,119 @@ def sf_req(seating: float, included: float | None, modulating: float | None = No
 
 
 @pytest.mark.parametrize("seating, included, need", [
-    (25, 20, 125.0),    # 120 ÷ 1.2 × 1.25 — 밸브메이커 SF를 빼고 사용자 SF를 넣는다 (ISG p.55)
-    (10, 20, 120.0),    # 사용자 SF가 더 작으면 밸브메이커가 준 값 아래로 내리지 않는다
-    (25, None, 150.0),  # Included %가 없으면 전처럼 120 × 1.25
+    (25, 20, 125.0),    # 120 × 1.25 ÷ 1.2 — 밸브메이커 SF를 빼고 사용자 SF를 넣는다 (SST 식, ISG p.55)
+    (10, 20, 110.0),    # 하한은 없다 — Included가 더 크면 요구가 밸브 값(120)보다 작아진다 (사용자 결정 2026-12-05)
+    (25, None, 150.0),  # Included %가 없으면 120 × 1.25
     (25, 0, 150.0),
 ])
-def test_included_sf_is_not_stacked(seating, included, need) -> None:
+def test_included_sf_follows_the_sst_formula(seating, included, need) -> None:
+    """요구 = 값 × (1 + Required %) ÷ (1 + Included %) — SST 식 그대로(docs/sst.md 사용 안내서 7쪽). 토크 · 추력이 같다."""
     r = sf_req(seating, included, seating_torque_nm=120.0, seating_thrust_kn=60.0)
     assert r.required_seating_torque_nm == pytest.approx(need)
     assert r.required_seating_thrust_kn == pytest.approx(need / 2)                      # 추력도 같은 식
 
 
-def test_included_sf_is_not_used_for_modulating_torque() -> None:
-    r = sf_req(25, 20, modulating=25, modulating_torque_nm=50.0)
-    assert r.required_modulating_torque_nm == pytest.approx(62.5)                       # 50 × 1.25, Included 없음
+def test_included_sf_is_used_for_modulating_torque_and_thrust_too() -> None:
+    """모듈레이팅 요구 = 값 × (1 + Modulating %) ÷ (1 + Included %) — 토크 · 추력 (SST 식)."""
+    r = sf_req(25, 20, modulating=25, modulating_torque_nm=50.0, modulating_thrust_kn=30.0)
+    assert r.required_modulating_torque_nm == pytest.approx(50 * 1.25 / 1.2)
+    assert r.required_modulating_thrust_kn == pytest.approx(30 * 1.25 / 1.2)
+    line_sf = sf_req(25, None, modulating=25, modulating_thrust_kn=30.0, sf_modulating_thrust_pct=10.0)
+    assert line_sf.required_modulating_thrust_kn == pytest.approx(33.0)                 # 줄의 SF가 먼저다
 
 
-def test_included_sf_shows_in_trace_and_asks_about_thrust(catalog) -> None:
-    """Included %는 더 이상 확인필요가 아니다 — 식이 계산 근거에 보인다. 추력이 있는 줄만 밸브메이커 확인을 묻는다(ISG p.55)."""
+def test_included_sf_shows_in_trace(catalog) -> None:
+    """Included %의 식이 계산 근거에 보인다. 추력에도 같은 식을 쓰고, 그것을 따로 묻지 않는다(SST가 같은 식이다)."""
     res = Matcher(catalog).match(sf_req(25, 20, seating_torque_nm=120.0))
     m = by_label(res, "MA02 0.75kW 19rpm")
     assert m.status is Status.OK and not res.input_issues
     need = next(t for t in m.trace if t.label == "요구 토크")
-    assert need.expr == "max(120, 120 ÷ (1 + 20%) × (1 + 25%))" and need.result == "125.0 N·m"
+    assert need.expr == "120 × (1 + 25%) ÷ (1 + 20%)" and need.result == "125.0 N·m"
     assert m.values["RatedTorqueSafetyFactorResult"] == pytest.approx(325.0)          # % of Seating은 SST대로 밸브 값 기준 (390 ÷ 120)
     thrust = by_label(Matcher(catalog).match(sf_req(25, 20, seating_torque_nm=120.0, seating_thrust_kn=60.0)), "MA02 0.75kW 19rpm")
-    asks = [c for c in thrust.checks if c.name == "Low thrust" and c.status is Status.CHECK]
-    assert len(asks) == 1 and "밸브메이커" in asks[0].message
+    assert [c.status for c in thrust.checks if c.name == "Low thrust"] == [Status.OK]
+    assert next(t.expr for t in thrust.trace if t.label == "요구 추력") == "60 × (1 + 25%) ÷ (1 + 20%)"
+
+
+# ── 받은 값은 판정하거나 드러낸다 (2026-12-05) ──
+def modulating(**line) -> Requirement:
+    r = req(seating_torque_nm=100.0, **line)
+    return Requirement(r.line, r.settings.with_(duty="Modulating"))
+
+
+def test_modulating_thrust_is_judged_against_the_thrust_limit(catalog) -> None:
+    """모듈레이팅 추력: 추력 한도(MA02 베이스 125 kN)를 넘으면 ❌, 넘지 않아도 원본에 모듈레이팅 추력 정격이 없어 ⚠다.
+    Isolating 줄에서는 보지 않는다(SST에서 그 칸은 빗금이다)."""
+    def low_thrust(r):
+        return [(c.status, c.message) for c in by_label(Matcher(catalog).match(r), "MA02 0.75kW 19rpm").checks if c.name == "Low thrust"]
+    assert low_thrust(modulating(seating_thrust_kn=50.0, modulating_thrust_kn=60.0)) == [
+        (Status.OK, "베이스 125 ≥ 50.0 kN"), (Status.CHECK, "모듈레이팅 추력 60.0 ≤ 베이스 125 kN — 모듈레이팅 추력 정격 미확인")]
+    over = low_thrust(modulating(seating_thrust_kn=50.0, modulating_thrust_kn=130.0))
+    assert over[1] == (Status.FAIL, "모듈레이팅 추력 130.0 > 베이스 125 kN")
+    alone = low_thrust(modulating(modulating_thrust_kn=60.0))                             # 시팅 추력이 없다 → non-thrust로 봤다
+    assert len(alone) == 1 and alone[0][0] is Status.CHECK and "Valve required thrust가 없어 non-thrust 베이스로 봤다" in alone[0][1]
+    assert low_thrust(req(seating_thrust_kn=50.0, modulating_thrust_kn=130.0)) == [(Status.OK, "베이스 125 ≥ 60.0 kN")]
+
+
+def test_gearbox_rpm_is_a_warning_when_the_limit_is_known() -> None:
+    """Gearbox RPM (SST 경고): 액추에이터 속도가 기어의 최대 입력 RPM을 넘으면 ⚠ — 떨어뜨리지 않는다. 값이 비면 비교하지 않는다."""
+    def rpm_checks(limit):
+        gears = [{**g, "max_input_rpm": limit} for g in BEVEL["Gearboxes"]]
+        m = by_label(Matcher(Catalog({**BEVEL, "Gearboxes": gears})).match(multi()), "MA01 0.4kW 43rpm / SB-V1M")
+        return [(c.status, c.message) for c in m.checks if c.name == "Gearbox RPM"]
+    assert rpm_checks(None) == [] and rpm_checks(43.0) == []
+    assert rpm_checks(40.0) == [(Status.CHECK, "액추에이터 43 rpm > SB-V1M 최대 입력 40 rpm")]
+
+
+def test_turns_over_the_range_limit_is_a_warning() -> None:
+    """Limited turns (RQM Warning): 액추에이터 회전수가 계열의 최대 출력 회전수를 넘으면 ⚠ 확인필요. 값이 비면 비교하지 않는다."""
+    def turns_checks(limit, **line):
+        tables = {**SIZING, "ActuatorRanges": [actuator_range(max_turns=limit)]}
+        m = by_label(Matcher(Catalog(tables)).match(req(**line)), "MA02 0.75kW 19rpm")
+        return [(c.status, c.message) for c in m.checks if c.name == "Limited turns"]
+    assert turns_checks(None) == [] and turns_checks(30.0) == []                         # 요구 30 turns
+    assert turns_checks(20.0) == [(Status.CHECK, "액추에이터 회전수 30 > Noah MA 최대 20 turns (확인필요)")]
+
+
+def test_a_mast_thrust_that_cannot_be_compared_is_told(catalog) -> None:
+    """MAST 추력을 받았는데 밸브 추력이 없어 stall 추력을 낼 수 없으면 말없이 건너뛰지 않고 ⚠로 알린다."""
+    m = by_label(Matcher(catalog).match(req(mast_torque_nm=800.0, mast_thrust_kn=100.0)), "MA02 0.75kW 19rpm")
+    mast = [(c.status, c.message) for c in m.checks if c.name == "MAST"]
+    assert mast[0][0] is Status.OK and mast[1] == (
+        Status.CHECK, "MAST 추력 100 kN — Valve required thrust · torque가 없어 stall 추력과 비교하지 못했다")
+
+
+def test_a_max_rim_pull_that_cannot_be_compared_is_told(catalog) -> None:
+    """Max rim pull을 받았는데 원본에 핸드휠 림풀을 낼 값이 없다 — 받기만 하지 않고 ⚠ 확인필요로 알린다. 비우면 보지 않는다."""
+    def rim(limit):
+        r = Requirement(req().line, req().settings.with_(max_rim_pull_n=limit))
+        return [(c.status, c.message) for c in by_label(Matcher(catalog).match(r), "MA02 0.75kW 19rpm").checks if c.name == "Rim pull"]
+    assert rim(None) == []
+    assert rim(350.0) == [(Status.CHECK, "Max rim pull 350 N — MA02 핸드휠 림풀 값이 원본에 없어 비교하지 못했다 (확인필요)")]
+
+
+@pytest.mark.parametrize("text, thrust, kind, unknown", [
+    ("Thrust Base - Threaded", None, "thrust", False), ("thrust base -  THREADED", None, "thrust", False),
+    ("Bore and Rectangular Key", 50.0, "non-thrust", False), ("non-thrust", 50.0, "non-thrust", False),
+    (None, 50.0, "thrust", False), (None, None, "non-thrust", False),
+    ("Thrust Base - Key", None, "non-thrust", True),      # 뜻을 확인하지 못한 이름 — 글자("thrust")로 추측하지 않는다
+    ("Keyed nut", 50.0, "thrust", True),                  # 전에는 "key"가 들어 있어 non-thrust로 읽혔다
+])
+def test_coupling_type_is_a_known_name_or_decided_by_the_thrust_requirement(catalog, text, thrust, kind, unknown) -> None:
+    """Coupling type은 고르는 목록이다(SST). 아는 이름만 그 뜻대로 쓰고, 모르는 글자는 추력 요구로 정한 뒤 ⚠ 확인필요로 알린다."""
+    r = req(coupling_type=text, seating_thrust_kn=thrust)
+    assert (r.coupling_type, r.coupling_unknown) == (kind, unknown)
+    told = [c for m in Matcher(catalog).match(r).matches + Matcher(catalog).match(r).rejected for c in m.checks if c.name == "Coupling type"]
+    assert bool(told) == unknown and all(c.status is Status.CHECK and f"'{text}'은 아는 Coupling type이 아니다" in c.message for c in told)
+
+
+def test_rejected_combinations_come_nearest_first(catalog) -> None:
+    """맞는 것이 없는 줄: 떨어진 조합을 가까운 차례(떨어진 항목 수 → 토크 모자람)로 낸다 — 원본 차례가 아니다."""
+    res = Matcher(catalog).match(req(seating_torque_nm=400.0))                           # 요구 480 N·m — 가장 큰 MA02도 390
+    assert not res.matches
+    assert [m.label for m in res.rejected] == ["MA02 0.75kW 19rpm", "MA01 0.4kW 19rpm", "MA01 0.4kW 43rpm", "MA01 0.2kW 19rpm"]
+    timed = Matcher(catalog).match(req(seating_torque_nm=400.0, stroke_time_s=40.0))     # 허용 20–60 s: 43 rpm(41.9 s)만 시간 안
+    assert timed.rejected[0].label == "MA01 0.4kW 43rpm"                                 # 떨어진 항목이 하나뿐인 조합이 먼저
 
 
 def test_rank_price_and_ties(catalog) -> None:

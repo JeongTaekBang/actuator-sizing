@@ -74,8 +74,8 @@ def open_settings(session: SizingSession, applied: Callable[[], None]) -> None:
                     .tooltip("Any = direct first, gearbox combinations as alternatives · Yes = gearbox only · No = direct only")
 
         ui.label("Safety factors (%)").classes("panel-title q-mt-md")\
-            .tooltip("Included % = a safety factor already inside the valve values. The two are not stacked: "
-                     "required = max(valve value, valve value ÷ (1 + Included %) × (1 + Seating %)). Blank = 0.")
+            .tooltip("Included % = a safety factor already inside the valve values. "
+                     "Sizing value = valve value × (1 + Seating or Modulating %) ÷ (1 + Included %). Blank = 0.")
         with ui.grid(columns=5).classes("items-center gap-x-4 gap-y-0"):
             for head in ("Turn type", "Duty", "Seating %", "Modulating %", "Included %"):
                 ui.label(head).classes("text-weight-medium")

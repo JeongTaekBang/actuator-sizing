@@ -27,7 +27,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import column_index_from_string, get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from sizing.domain.requirement import DUTIES, INPUT_CHOICES, LINE_INPUTS, TURN_TYPES, Settings, Units, ValveLine, number_of
+from sizing.domain.requirement import DUTIES, INPUT_CHOICES, LINE_INPUTS, TURN_TYPES, Settings, Units, ValveLine, coupling_kind, number_of
 
 SHEET = "Table"
 SETTINGS_SHEET = "Settings"
@@ -380,6 +380,9 @@ def read_batch(source: Path | bytes) -> BatchFile:
             issues.append(f"{r}행: Line ID가 없어 {values['line_id']}로 붙였다")
         if values["seating_torque_nm"] is None:
             errors.append(f"{r}행 (Line {values['line_id']}): Valve required torque가 없다")
+        if values["coupling_type"] and coupling_kind(values["coupling_type"]) is None:
+            issues.append(f"{r}행 M열 Coupling type: '{values['coupling_type']}'은 아는 이름이 아니다 — 추력 요구로 thrust · "
+                          "non-thrust를 정하고 Check로 알린다 (아는 이름: thrust · non-thrust · Thrust Base - Threaded · Bore and … Key)")
         if values["quantity"] is None:  # 빈 칸 = 미확인 — 1로 바꾸지 않는다(사용자 결정 2026-12-05). 견적서는 수량을 채워야 낸다
             issues.append(f"{r}행 (Line {values['line_id']}): Quantity가 비어 있다 — 견적서는 수량을 채워야 낸다")
         lines.append(ValveLine(**values))

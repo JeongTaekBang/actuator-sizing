@@ -20,7 +20,7 @@
 | 2026-12-01 | 밸브 입력과 데이터시트는 SST Batch 양식이다. 화면은 NiceGUI다 |
 | 2026-12-02 | SST는 구조 · 이름 · 양식과 `docs/sst.md`에서 확인한 공식까지만 따른다. 더 역설계하지 않는다 |
 | 2026-12-02 | SST에 없는 판단 규칙은 업계 best practice(Inside Sales Guide)에서 근거를 찾는다. 근거가 없는 규칙의 판정은 Check(확인필요)다 |
-| 2026-12-02 | Included % = 밸브 토크 · 추력에 이미 들어 있는 SF다. 요구 = max(값, 값 ÷ (1 + Included %) × (1 + Required %)) (ISG p.55) |
+| 2026-12-02 | Included % = 밸브 토크 · 추력에 이미 들어 있는 SF다 (ISG p.55). 식은 2026-12-05에 SST 식으로 바꿨다 — 아래 |
 | 2026-12-02 | Requires gearbox Any = 직결이 통과하면 직결이 먼저, 기어 조합은 그 뒤 대안(ISG p.84). Yes = 기어 조합만, No = 직결만 |
 | 2026-12-02 | 사이징 엔진은 옵션을 모른다. 순위 가격 = 액추에이터(크기 × kW) + 기어(원가 × 배율). 옵션은 Product options에서 붙는다 |
 | 2026-12-02 | 원본은 엑셀이다. SQLite는 쓰지 않는다. Actuators 한 행 = 모델 = 크기 + 출력 플랜지 |
@@ -29,6 +29,9 @@
 | 2026-12-02 | 라벨 · 격자 머리 · 단추 · Warnings 이름은 SST/RQM 영어다. 판정 사유 · 계산 근거 문장만 한국어다 |
 | 2026-12-02 | 같은 순위 가격 안에서는 요구 작동시간에 가장 가까운 속도가 먼저다(ISG p.70: 이상 rpm = turns ÷ 요구 시간) |
 | 2026-12-02 | MS 값은 NOAH 최신 MS 토크표를 받은 뒤 넣는다. 기본 선택 계열은 MA다(MS가 싸서 기본에 넣으면 작은 밸브 선정이 바뀐다) |
+| 2026-12-05 | 요구 값은 SST 식 그대로다: 값 × (1 + Required 또는 Modulating %) ÷ (1 + Included %). 하한이 없고(Included가 더 크면 밸브 값보다 작아진다) 시팅 · 모듈레이팅, 토크 · 추력에 같다 (SST 사용 안내서 7쪽) |
+| 2026-12-05 | Quantity가 빈 줄 · [Match]를 돌리지 않은 줄이 있으면 견적서를 막고 줄 번호를 알린다. 데이터시트는 나가고, 돌리지 않은 줄의 Output 칸은 비운다(SST의 Capture) |
+| 2026-12-05 | 새 판정은 SST 사용 안내서 · ISG에 근거가 있는 것만 넣고, 비교할 값이 원본에 없으면 떨어뜨리지 않고 Check(확인필요)로 드러낸다 |
 | 2026-12-04 | 원본의 표 구조(계열 → 크기 → 모델 · 토크표, 기어 계열 → 기어)는 남기고 그 위에 얹힌 것을 걷어낸다 — 예외 표 `Overrides` · 빈 `Exclusions` · `OptionRules` · 나뉜 기어 시트 · `configuration.xlsx`. 파일 2 · 시트 13 |
 | 2026-12-04 | `source` · `note` 열을 원본 엑셀에서도 없앤다. 화면 · 사유 글 · 결과물에 출처 · 문서 이름 · 제조사 꼬리표를 싣지 않는다. 규칙의 근거는 코드 docstring에만 둔다 |
 | 2026-12-04 | 입력은 엑셀 양식과 화면 직접 입력 둘 다다. 줄마다 다른 조건은 `Table` 시트의 SST 열 뒤(BH–BW), 배치 공통은 `Settings` 시트에 적는다 |
@@ -107,8 +110,13 @@
 - **규칙** (`rules.py`): RQM Warning마다 규칙 객체 하나, `STEPS` 차례 = 판정 · 계산 근거 차례. 근거(코드 docstring에 쪽수를 적는다):
   | 규칙 | 근거 |
   |---|---|
-  | 요구 토크 · 추력 = 값 × (1 + SF), Included % | ISG p.54–55 |
-  | MAST는 stall과 비교 (stall = 모터 최대 토크 × 기어 MA × 계열 stall 배수, 비면 ISG 1.5–2배 띠로 보고 Check) | ISG p.56–57 |
+  | 요구 토크 · 추력 = 값 × (1 + Required 또는 Modulating %) ÷ (1 + Included %) | `docs/sst.md` (SST 사용 안내서 7쪽) · ISG p.54–55 |
+  | 모듈레이팅 추력: 추력 한도를 넘으면 Fail, 안 넘어도 Check(원본에 모듈레이팅 추력 정격이 없다) | `docs/sst.md` (Mod. thrust 칸) |
+  | Gearbox RPM: 액추에이터 rpm > 기어 최대 입력 RPM이면 Check — 떨어뜨리지 않는다. 값이 있을 때만 | `docs/sst.md` (SST 사용 안내서 9쪽) |
+  | Limited turns: 액추에이터 회전수 > 계열 `max_turns`이면 Check. 값이 있을 때만 | `docs/rqm.md` (RQM Warnings) |
+  | Rim pull: Max rim pull을 받았는데 원본에 림풀을 낼 값이 없다 → Check | `docs/rqm.md` (RQM Warnings · Handwheel 탭) |
+  | Coupling type: 아는 이름(`requirement.COUPLING_KINDS`)만 그 뜻대로, 모르는 글자는 추력 요구로 정하고 Check | `docs/sst.md` (고르는 목록) |
+  | MAST는 stall과 비교 (stall = 모터 최대 토크 × 기어 MA × 계열 stall 배수, 비면 ISG 1.5–2배 띠로 보고 Check). MAST 추력을 받고 밸브 추력 · 토크가 없으면 비교하지 못했다고 Check | ISG p.56–57 |
   | 기어 조합 최소 작동시간 5 s | ISG p.61 |
   | 작동시간 구간 = 요구 × (1 − Tol−) … × (1 + Tol+), % of Seating, Resultant thrust | `docs/sst.md` (SST 확인) |
   | Requires gearbox Any → 직결 먼저 | ISG p.84 |
@@ -121,6 +129,7 @@
   소수 한 자리를 늘리고(kgf·m +1) 작아지면 줄인다(kgf −2).
 - **평가 · 순위**: `Evaluation`은 바뀌지 않는다(판정 `Check(name, status, message)` · 계산 근거 `TraceLine(label, expr, result)` · `Performance` → SST `Cb*` 이름).
   `Ranking` = 순위 가격 오름차순, 같으면 동순위 "=n", Requires gearbox가 Any이고 multi-turn이면 통과한 직결 묶음이 먼저.
+  떨어진 조합(Rejected)은 가까운 차례다: 떨어진 항목 수 → 토크 모자람 → 토크 여유.
 - **판정**: OK · Check · Input missing(통과, 고를 수 있다) · Not evaluable · Fail(고를 수 없다). 라벨은 `Status.text` 한 곳이다.
 - **구성 · 가격** (`configuration.py` · `pricing.py`): 기본 옵션 = 그 줄의 Control type 카드 + `added_when`으로 붙는 옵션. Item name = 크기/kW/RPM/제어 표기/옵션/기어.
   `PriceBook.cost(Bom)` 한 곳이 원가 줄(액추에이터 → 옵션 → 기어)을 내고, 견적은 물건 값((액추에이터 + 기어) × 고객 배수)과
@@ -146,6 +155,8 @@
   - % 칸: 엑셀 % 서식(0.2로 저장한 20%)만 100배 한다. 서식에 글자로만 적힌 %(`0"%"`)는 그대로 읽는다.
   - 단위 칸: 토크 · 힘 · 길이 칸이 비면 오류다(값을 어떤 단위로 읽을지 모른다). 무게 · rim pull은 기본 단위로 보고 알린다.
   - 격자 칸 · Input 탭 · Batch settings 폼도 같은 검증을 지난다. 폼의 빈 Tol. %는 0이 되지 않고 그 칸을 알린다.
+  - Coupling type(M열)은 아는 이름만 그 뜻대로 읽는다(thrust · non-thrust · Thrust Base - Threaded · Bore and Rectangular/Square Key ·
+    Female Square · Flat Head · Male Square). 모르는 글자는 칸 자리와 함께 알리고, 추력 요구로 thrust · non-thrust를 정한 뒤 결과에 Check로 남긴다.
 - 알리기만 하는 것(`batch_issues`): 빈 Line ID를 붙였다 · 빈 Quantity(1로 바꾸지 않는다 — 견적서를 낼 때 막는다) ·
   A–V 머리 글이 양식과 다르다(값은 열 자리로 읽는다) · 머리의 단위가 단위 칸과 다르다 · 머리말이 배치와 다르다.
 - 시트 이름(`Table` · `Settings`)은 대소문자 · 빈칸을 가리지 않고 찾는다. 값이 든 줄만 읽는다(서식만 있는 빈 줄 수만 개는 훑지 않는다).
@@ -305,3 +316,6 @@
     지금은 견적서에서 손으로 더한다(금액 · 합계가 수식이라 따라 맞는다 — 1쪽 OPTION PRICE의 빈 줄에 적으면 OPTION PRICE TOTAL에 든다).
 16. (사용자) 견적서 양식에 손으로 적힌 것 — "PAGE : 1 OF 2" · "PAGE : 2 of 2"(상세가 두 쪽을 넘어도 그대로다), 줄 틀의 채움 색(액추에이터 토크 · 기어박스 칸 · SPD).
     바꾸려면 `templates/quotation.xlsx`에서 고친다.
+17. (NOAH 기술) 모듈레이팅 추력 정격(SST의 Mod. thrust)이 따로 있는가 — 지금은 추력 한도 하나와 견주고 Check다.
+18. (NOAH 기술) 핸드휠 림풀(또는 핸드휠 효율) · 계열의 최대 출력 회전수(`max_turns`) · 삼보 기어의 최대 입력 RPM — 값이 없어 Rim pull은 늘 Check이고, Limited turns · Gearbox RPM은 비교하지 않는다.
+19. (SST) Coupling type "Thrust Base - Key"의 뜻(스템 치수를 어느 한도와 견주는가) — 지금은 모르는 이름으로 보고 Check다.

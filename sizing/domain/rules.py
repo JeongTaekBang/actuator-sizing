@@ -28,11 +28,11 @@ ISG_STALL_BAND = (1.5, 2.0)  # ISG p.56–57: MAST와 비교하는 stall 배수 
 
 
 def _sf_expr(q: Quantity, value: Any, required_pct: float, included_pct: float) -> str:
-    """요구 값 식(계산 근거 줄). Included %가 있으면 두 SF를 겹치지 않는 식을 보인다(ISG p.55, with_safety_factor)."""
+    """요구 값 식(계산 근거 줄) — SST 식(requirement.with_safety_factor). Included %가 있으면 나누는 항을 보인다."""
     v = q.plain(value, 3)
     if not included_pct:
         return f"{v} × (1 + {shown(required_pct)}%)"
-    return f"max({v}, {v} ÷ (1 + {shown(included_pct)}%) × (1 + {shown(required_pct)}%))"
+    return f"{v} × (1 + {shown(required_pct)}%) ÷ (1 + {shown(included_pct)}%)"
 
 
 def _pct(part: float | None, whole: float | None) -> float | None:
@@ -182,8 +182,9 @@ class CombinationValues(Step):
 # ── 토크 ───────────────────────────────────────────────────────
 
 class SeatingTorque(Rule):
-    """요구 토크 ≤ 밸브 쪽 정격. 요구 토크는 지정된 SF만 더하고, 밸브 토크에 들어 있는 SF(Included %)와 겹치지 않는다
-    (ISG p.54–55, requirement.with_safety_factor). 베이스 한도로 깎지 않은 정격으로는 되면 ⚠(베이스 '최대토크' 뜻 확인필요)."""
+    """요구 토크 ≤ 밸브 쪽 정격. 요구 토크 = 밸브 토크 × (1 + Required %) ÷ (1 + Included %) — SST 식
+    (docs/sst.md 사용 안내서 7쪽 · ISG p.54–55, requirement.with_safety_factor). 베이스 한도로 깎지 않은 정격으로는 되면
+    ⚠(베이스 '최대토크' 뜻 확인필요)."""
 
     name = CheckName.LOW_TORQUE
 
@@ -233,10 +234,26 @@ class GearboxInput(Rule):
                       "토크 스위치를 최대 입력 이하로 설정")
 
 
+class GearboxRpm(Rule):
+    """Gearbox RPM (SST 경고 — docs/sst.md 사용 안내서 9쪽): 액추에이터 속도가 기어박스의 최대 입력 RPM을 넘으면 경고한다.
+    SST처럼 그 조합을 떨어뜨리지 않는다. 기어의 최대 입력 RPM(Gearboxes.max_input_rpm)이 비면 비교하지 않는다 —
+    빈 칸은 원본 점검의 빈 칸 목록에 있다."""
+
+    name = CheckName.GEARBOX_RPM
+    kinds = ("geared",)
+
+    def apply(self, ctx: Evaluating) -> None:
+        g, rpm = ctx.combo.gearbox, ctx.combo.speed.rpm
+        limit = num(g.max_input_rpm)
+        if limit is not None and rpm > limit:
+            ctx.check(self.name, Status.CHECK, f"액추에이터 {fmt(rpm)} rpm > {g.name} 최대 입력 {fmt(limit)} rpm")
+
+
 class ModulatingTorque(Rule):
     """모듈레이팅 정격 ≥ 모듈레이팅 요구. 모듈레이팅 정격 = 최대 토크 × 계열의 모듈레이팅 비율(계열 값, 예: MA 50 % —
     MA 카탈로그 2025 p.4 각주). 비율이 비면 기본값을 지어내지 않고 ⚠다.
-    모듈레이팅 요구는 줄 값(0도 실제 0), 비면 시팅 요구다. % of Modulating의 분모는 SF를 넣기 전 밸브 값이다."""
+    모듈레이팅 요구는 줄 값(0도 실제 0) × (1 + Modulating %) ÷ (1 + Included %)이고(SST 식), 비면 시팅 요구다.
+    % of Modulating의 분모는 SF를 넣기 전 밸브 값이다."""
 
     name = CheckName.LOW_TORQUE
 
@@ -294,10 +311,6 @@ class Thrust(Rule):
             ok = capacity >= need
             ctx.check(self.name, Status.OK if ok else Status.FAIL,
                       f"{where} {k.plain(capacity)} {'≥' if ok else '<'} {k.fixed(need, 1)} {k.name}")
-            if req.included_safety_factor_pct:
-                ctx.check(self.name, Status.CHECK,
-                          f"추력에도 Included {shown(req.included_safety_factor_pct)}%를 적용했다 — "
-                          "밸브메이커가 추력 값에도 SF를 넣었는지 확인한다")
         if req.line.seating_torque_nm:
             resultant = req.line.seating_thrust_kn * rated / req.line.seating_torque_nm
             ctx.perf["resultant_thrust"] = resultant
@@ -308,6 +321,38 @@ class Thrust(Rule):
                 ctx.check(CheckName.RESULTANT_THRUST, Status.CHECK,
                           f"토크 스위치를 정격까지 쓰면 추력 {k.fixed(resultant, 1)} {k.name} > {where} {k.plain(capacity)} {k.name} — "
                           "설정 토크를 낮춘다")
+
+
+class ModulatingThrust(Rule):
+    """모듈레이팅 추력 (SST 입력 Modulating thrust · 결과 "Mod. thrust : % modulating" — docs/sst.md).
+    요구 = 밸브 값 × (1 + Modulating %) ÷ (1 + Included %). 원본에는 모듈레이팅 추력 정격이 없다(추력 한도 하나뿐이다) —
+    요구가 추력 한도를 넘으면 ❌이고, 넘지 않아도 모듈레이팅 정격을 모르므로 ⚠ 확인필요다.
+    시팅 추력 없이 모듈레이팅 추력만 있어 non-thrust 베이스로 본 줄도 ⚠로 알린다."""
+
+    name = CheckName.LOW_THRUST
+
+    def applies(self, ctx: Evaluating) -> bool:
+        return ctx.combo.takes_thrust and ctx.req.modulating_duty and bool(ctx.req.line.modulating_thrust_kn)
+
+    def apply(self, ctx: Evaluating) -> None:
+        req, k = ctx.req, ctx.force
+        need = req.required_modulating_thrust_kn
+        if req.coupling_type != "thrust":
+            if not req.line.seating_thrust_kn:   # 시팅 추력이 있으면 Thrust 규칙이 이미 ❌로 막았다
+                ctx.check(self.name, Status.CHECK, f"Modulating thrust {k.plain(req.line.modulating_thrust_kn)} {k.name}가 있는데 "
+                          "Valve required thrust가 없어 non-thrust 베이스로 봤다 (확인필요)")
+            return
+        capacity = ctx.combo.thrust_capacity()
+        where, blank = ctx.combo.thrust_support()
+        ctx.explain("모듈레이팅 요구 추력", _sf_expr(k, req.line.modulating_thrust_kn, req.modulating_thrust_safety_factor_pct,
+                                             req.included_safety_factor_pct), f"{k.fixed(need, 1)} {k.name}")
+        if capacity is None:
+            ctx.check(self.name, Status.CHECK, f"모듈레이팅 추력 {k.fixed(need, 1)} {k.name} — {blank}")
+        elif capacity < need:
+            ctx.check(self.name, Status.FAIL, f"모듈레이팅 추력 {k.fixed(need, 1)} > {where} {k.plain(capacity)} {k.name}")
+        else:
+            ctx.check(self.name, Status.CHECK, f"모듈레이팅 추력 {k.fixed(need, 1)} ≤ {where} {k.plain(capacity)} {k.name} — "
+                      "모듈레이팅 추력 정격 미확인")
 
 
 class StrokeTime(Rule):
@@ -340,6 +385,50 @@ class StrokeTime(Rule):
         lo, hi = window
         inside = lo <= t <= hi
         ctx.check(self.name, Status.OK if inside else (Status.CHECK if relax else Status.FAIL), f"{t:.1f} s, 허용 {lo:.1f}–{hi:.1f} s")
+
+
+class LimitedTurns(Rule):
+    """Limited turns (RQM Warnings — docs/rqm.md, ISG p.102): 액추에이터가 도는 회전수(직결 = 밸브 turns, 기어 = 기어 입력
+    회전수)가 계열의 최대 출력 회전수(ActuatorRanges.max_turns)를 넘으면 ⚠. 넘을 때 어떻게 하는지(리미트 기어 등)는
+    원문서에서 확인하지 못했다 — 떨어뜨리지 않고 확인필요로 둔다. 값이 비면 비교하지 않는다(빈 칸 목록에 있다)."""
+
+    name = CheckName.LIMITED_TURNS
+
+    def apply(self, ctx: Evaluating) -> None:
+        model = ctx.combo.model
+        limit, turns = num(model.max_turns), ctx.combo.input_turns(ctx.req.line.number_of_turns)
+        if limit is not None and turns is not None and turns > limit:
+            ctx.check(self.name, Status.CHECK, f"액추에이터 회전수 {fmt(turns)} > {model.range_name} 최대 {fmt(limit)} turns (확인필요)")
+
+
+class CouplingType(Rule):
+    """Coupling type은 SST에서 고르는 목록이다(docs/sst.md 사용 안내서 6쪽). 아는 이름(requirement.COUPLING_KINDS)이 아니면
+    글자로 추측하지 않고 추력 요구로 thrust · non-thrust를 정한 뒤 ⚠ 확인필요로 알린다."""
+
+    name = CheckName.COUPLING_TYPE
+
+    def applies(self, ctx: Evaluating) -> bool:
+        return ctx.req.coupling_unknown
+
+    def apply(self, ctx: Evaluating) -> None:
+        req = ctx.req
+        why = "Valve required thrust가 있어" if req.coupling_type == "thrust" else "Valve required thrust가 없어"
+        ctx.check(self.name, Status.CHECK, f"'{req.coupling_text}'은 아는 Coupling type이 아니다 — {why} {req.coupling_type}로 봤다 (확인필요)")
+
+
+class RimPull(Rule):
+    """Rim pull (RQM Warnings — docs/rqm.md, ISG p.101: 림풀이 줄의 Max. Rim pull을 넘으면 경고한다). 원본에는 핸드휠 림풀을
+    낼 값(효율 · 림풀)이 없다 — Max rim pull을 받고도 비교하지 못했다는 것을 ⚠ 확인필요로 알린다."""
+
+    name = CheckName.RIM_PULL
+
+    def applies(self, ctx: Evaluating) -> bool:
+        return bool(ctx.req.settings.max_rim_pull_n)
+
+    def apply(self, ctx: Evaluating) -> None:
+        q = ctx.req.settings.units.quantity("rim_pull")
+        ctx.check(self.name, Status.CHECK, f"Max rim pull {q.plain(ctx.req.settings.max_rim_pull_n)} {q.name} — "
+                  f"{ctx.combo.speed.size} 핸드휠 림풀 값이 원본에 없어 비교하지 못했다 (확인필요)")
 
 
 class Pairing(Rule):
@@ -495,7 +584,8 @@ class Mast(Rule):
     아니면 ⚠ 확인필요. 배수를 알면 그 배수로 보고, 넘으면 ⚠(토크 스위치 설정 · 밸브메이커 확인).
 
     stall = 모터 최대 토크(× 기어 MA). 베이스 · 기어 출력 한도는 stall을 막지 못하므로 깎지 않는다.
-    MAST 추력은 stall 토크가 낼 추력(밸브 추력 × stall ÷ 밸브 토크)과 비교한다."""
+    MAST 추력은 stall 토크가 낼 추력(밸브 추력 × stall ÷ 밸브 토크)과 비교한다 — 밸브 추력 · 토크가 없어 비교하지 못하면
+    말없이 건너뛰지 않고 ⚠로 알린다."""
 
     name = CheckName.MAST
 
@@ -532,6 +622,10 @@ class Mast(Rule):
             else:
                 ctx.check(self.name, Status.CHECK,
                           f"stall {q.fixed(s_hi, 1)} {q.name} > MAST {q.plain(mast)} {q.name} — 토크 스위치 설정과 밸브메이커 확인")
+        if line.mast_thrust_kn is not None and not (line.seating_thrust_kn and line.seating_torque_nm):
+            k = ctx.force
+            ctx.check(self.name, Status.CHECK, f"MAST 추력 {k.plain(line.mast_thrust_kn)} {k.name} — Valve required thrust · torque가 "
+                      "없어 stall 추력과 비교하지 못했다")
 
 
 class RankPrice(Step):
@@ -543,8 +637,8 @@ class RankPrice(Step):
 
 STEPS: tuple[Step, ...] = (
     ActuatorTorque(), GearData(), CombinationValues(),
-    SeatingTorque(), GearboxInput(), ModulatingTorque(), Thrust(), StrokeTime(),
-    Pairing(), BaseDimension(), StemDimension(), OutputFlange(),
-    PowerSupply(), Enclosure(), Starts(), Mast(),
+    SeatingTorque(), GearboxInput(), GearboxRpm(), ModulatingTorque(), Thrust(), ModulatingThrust(), StrokeTime(), LimitedTurns(),
+    Pairing(), CouplingType(), BaseDimension(), StemDimension(), OutputFlange(),
+    PowerSupply(), Enclosure(), Starts(), Mast(), RimPull(),
     RankPrice(),
 )
