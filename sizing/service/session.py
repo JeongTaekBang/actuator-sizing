@@ -45,6 +45,8 @@ ENV_MASTER = "ACTUATOR_SIZING_MASTER"  # 원본 폴더를 바꾼다 — 시험�
 TEMPLATES_DIR = ROOT / "templates"
 ENV_TEMPLATES = "ACTUATOR_SIZING_TEMPLATES"  # 양식 폴더를 바꾼다 (견적서 양식 quotation.xlsx)
 DESCRIPTIVE = ("valve_tag", "quantity", "valve_type", "valve_size", "valve_class")  # 사이징에 들지 않는 밸브 칸 — 고쳐도 결과는 그대로
+HEADER_LABELS = {"quote_number": "Quote Number", "revision": "Revision #", "customer": "Customer", "description": "Description",
+                 "assignee": "Assignee", "created": "Created"}
 
 
 def default_master_dir() -> Path:
@@ -262,12 +264,14 @@ class SizingSession:
         돌려주는 것 = 오류(엑셀을 고쳐 다시 가져온다) + 알림. 오류가 있으면 [Match]를 막는다.
 
         파일에 적힌 값이 이긴다: 단위 칸 → Batch settings 단위(데이터시트도 그 단위로 쓴다), Settings 시트의 빈 칸이 아닌 값 →
-        Batch settings, 줄 설정 칸 → 그 줄이 덮어쓴 칸. 머리말은 배치에 이미 있는 값이 남는다. 설정 칸은 격자 칸 · 폼과 같은
-        검증(_stored_input)을 지나고, 틀린 칸은 "7행 BK열 Voltage: …"로 알린다 — 말없이 기본값이 되지 않는다.
+        Batch settings, 줄 설정 칸 → 그 줄이 덮어쓴 칸. 머리말은 배치에 이미 있는 값이 남고, 파일 값과 다르면 알린다
+        (고객이 다르면 고객 배수도 다르다). 설정 칸은 격자 칸 · 폼과 같은 검증(_stored_input)을 지나고, 틀린 칸은
+        "7행 BK열 Voltage: …"로 알린다 — 말없이 기본값이 되지 않는다.
+        값을 모두 바꾼 뒤에 한 번에 넣는다 — 읽다가 멈추면 배치는 그대로다(반쯤 바뀐 배치가 남지 않는다).
         줄이 바뀌었으므로 화면에서 덮어쓴 칸 · 고른 대안 · Product options를 지운다."""
         batch = read_batch(content)
         p = self.project
-        errors = list(batch.errors)
+        errors, notices = list(batch.errors), list(batch.issues)
         settings = p.settings.with_(units=batch.units)
         stored = {name: self._stored_cell(name, cell, errors) for name, cell in batch.settings.items()}
         settings = line_settings(settings, {k: v for k, v in stored.items() if v is not None}, SETTING_INPUTS)
@@ -276,21 +280,27 @@ class SizingSession:
             for key, cells in batch.safety.items():
                 safety[key] = replace(settings.safety_for(*key), **cells)
             settings = settings.with_(safety=safety)
-        p.settings = settings
-        p.inputs = {}
+        inputs: dict[str, dict[str, Any]] = {}
         for line_id, cells in batch.inputs.items():
             given = {name: self._stored_cell(name, cell, errors) for name, cell in cells.items()}
-            given = {k: v for k, v in given.items() if v is not None and not self._inherited(k, v)}
+            given = {k: v for k, v in given.items() if v is not None and not self._inherited(k, v, settings)}
             if given:
-                p.inputs[line_id] = given
-        p.lines, p.batch_issues, p.batch_errors, p.batch_file = batch.lines, batch.issues, errors, filename
-        header = {k: v for k, v in batch.header.items() if v}
-        p.header = {**header, **{k: v for k, v in p.header.items() if v}}
-        p.customer = p.customer or p.header.get("customer")
+                inputs[line_id] = given
+        kept = {k: v for k, v in p.header.items() if v}
+        header = {**{k: v for k, v in batch.header.items() if v}, **kept}
+        differs = [f"{HEADER_LABELS.get(k, k)} '{kept[k]}'(파일 '{v}')" for k, v in batch.header.items()
+                   if v and k in kept and str(kept[k]) != str(v)]
+        if differs:
+            notices.append("머리말이 파일과 다르다 — 배치 값을 그대로 두었다: " + ", ".join(differs)
+                           + ". 바꾸려면 Batch settings에서 고친다")
+        p.settings, p.inputs = settings, inputs
+        p.lines, p.batch_issues, p.batch_errors, p.batch_file = batch.lines, notices, errors, filename
+        p.header = header
+        p.customer = p.customer or header.get("customer")
         p.choices, p.options, p.handwheels = {}, {}, {}
         self._invalidate()
         self._changed()
-        return errors + batch.issues
+        return errors + notices
 
     def _stored_cell(self, name: str, cell: Any, errors: list[str]) -> Any:
         """엑셀 칸 하나 → 저장할 값. 틀리면 그 칸 자리와 이유를 errors에 넣고 None을 돌려준다."""
@@ -298,7 +308,9 @@ class SizingSession:
             return self._stored_input(name, cell.value)
         except InputError as err:
             errors.append(f"{cell.where}: {err.reason}")
-            return None
+        except (ValueError, TypeError):  # 검증이 예상하지 못한 꼴의 값 — 가져오기를 멈추지 않고 그 칸을 알린다
+            errors.append(f"{cell.where}: 읽을 수 없는 값이다 ({cell.value!r})")
+        return None
 
     def import_batch_path(self, path: str) -> list[str]:
         """이 PC의 경로로 가져오기 (따옴표는 떼고 읽는다)."""
@@ -404,9 +416,10 @@ class SizingSession:
         self._check_names(name, stored)
         return stored
 
-    def _inherited(self, name: str, stored: Any) -> bool:
-        """저장할 값이 Batch settings와 같다 — 덮어쓸 것이 없다."""
-        return getattr(line_settings(self.settings, {name: stored}), name) == getattr(self.settings, name)
+    def _inherited(self, name: str, stored: Any, settings: Settings | None = None) -> bool:
+        """저장할 값이 Batch settings(가져오는 중이면 새로 들어올 settings)와 같다 — 덮어쓸 것이 없다."""
+        settings = settings or self.settings
+        return getattr(line_settings(settings, {name: stored}), name) == getattr(settings, name)
 
     def _check_names(self, name: str, stored: Any) -> None:
         """계열 · 기어 계열 · 옵션 카드 · 출력 플랜지는 원본에 있는 이름만 — 없는 이름은 말없이 후보를 없앤다."""

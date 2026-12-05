@@ -9,7 +9,7 @@ from typing import Any
 
 from sizing.domain.catalog import Catalog
 from sizing.domain.configuration import OptionCatalog
-from sizing.domain.requirement import SafetyFactor, Settings, Units
+from sizing.domain.requirement import InputError, SafetyFactor, Settings, Units, number_of, setting_input
 
 TURNS = ("Part", "Multi", "Linear")
 DUTIES = ("Isolating", "Modulating")
@@ -49,18 +49,48 @@ def form_of(settings: Settings, header: dict[str, Any], customer: str | None) ->
     return form, sf
 
 
+def _required(name: str, label: str, value: Any) -> float:
+    """폼의 꼭 있어야 하는 숫자 칸 — 비우면 0이 되지 않고 InputError(화면이 그 칸 이름으로 알린다)."""
+    if value in (None, ""):
+        raise InputError(label, "비어 있다 — 숫자를 넣는다")
+    try:
+        return setting_input(name, value)
+    except InputError as err:
+        raise InputError(label, err.reason) from None
+
+
+def _optional(label: str, value: Any, name: str | None = None) -> float | None:
+    """폼의 비워도 되는 숫자 칸 — 빈 칸은 None(미확인 · 보지 않는다), 음수는 InputError."""
+    if value in (None, ""):
+        return None
+    try:
+        n = setting_input(name, value) if name else number_of(value)
+    except InputError as err:
+        raise InputError(label, err.reason) from None
+    except ValueError as err:
+        raise InputError(label, f"{err} ({value!r})") from None
+    if n < 0:
+        raise InputError(label, f"0 이상이어야 한다 ({value!r})")
+    return n
+
+
 def settings_of(base: Settings, form: dict[str, Any], sf: dict[tuple[str, str], dict]) -> tuple[Settings, dict[str, Any], str | None]:
-    """폼 → (Settings, 견적 머리말, 고객). 안전율 칸이 모두 빈 줄은 넣지 않는다(기본값)."""
+    """폼 → (Settings, 견적 머리말, 고객). 안전율 칸이 모두 빈 줄은 넣지 않는다(기본값).
+    숫자 칸은 격자 칸 · 엑셀과 같은 검증(setting_input)을 지난다 — 빈 Tol. % · 음수는 InputError(말없이 0이 되지 않는다)."""
     units = Units(form["u_length"], form["u_mass"], form["u_force"], form["u_rim"], form["u_torque"])
-    safety = {k: SafetyFactor(v["seating"], v["modulating"], v["included"]) for k, v in sf.items()
-              if any(x not in (None, "") for x in v.values())}
+    safety = {k: SafetyFactor(*(_optional(f"Safety factor {k[0]} · {k[1]} {name}", v[name])
+                                for name in ("seating", "modulating", "included")))
+              for k, v in sf.items() if any(x not in (None, "") for x in v.values())}
     settings = base.with_(
         turn_type=form["turn_type"], duty=form["duty"], phase=form["phase"], frequency_hz=form["frequency_hz"],
-        voltage_v=float(form["voltage_v"]) if form["voltage_v"] not in (None, "") else None,
-        min_starts_per_hour=form["min_starts_per_hour"], enclosure_type=form["enclosure_type"],
+        voltage_v=_optional("Voltage (V)", form["voltage_v"], "voltage_v"),
+        min_starts_per_hour=_optional("Starts / hour", form["min_starts_per_hour"], "min_starts_per_hour"),
+        enclosure_type=form["enclosure_type"],
         option_cards=tuple(form["option_cards"] or ()), coupling_type=None if form["coupling_type"] == AUTO else form["coupling_type"],
-        output_flange=form["output_flange"] or None, stroke_time_tolerance_min_pct=float(form["tol_min"] or 0),
-        stroke_time_tolerance_max_pct=float(form["tol_max"] or 0), max_rim_pull_n=form["max_rim_pull_n"],
+        output_flange=form["output_flange"] or None,
+        stroke_time_tolerance_min_pct=_required("stroke_time_tolerance_min_pct", "Tol. − %", form["tol_min"]),
+        stroke_time_tolerance_max_pct=_required("stroke_time_tolerance_max_pct", "Tol. + %", form["tol_max"]),
+        max_rim_pull_n=_optional("Max. rim pull (N)", form["max_rim_pull_n"]),
         actuator_ranges=tuple(form["actuator_ranges"] or ()), gearbox_ranges=tuple(form["gearbox_ranges"] or ()),
         requires_gearbox=form["requires_gearbox"],
         match_torque_only=bool(form["match_torque_only"]), allow_adaption=bool(form["allow_adaption"]),

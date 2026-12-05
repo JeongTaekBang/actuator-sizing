@@ -15,6 +15,7 @@ SST 엑셀도 그대로 읽힌다.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
@@ -25,7 +26,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import column_index_from_string, get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from sizing.domain.requirement import DUTIES, INPUT_CHOICES, LINE_INPUTS, TURN_TYPES, Settings, Units, ValveLine
+from sizing.domain.requirement import DUTIES, INPUT_CHOICES, LINE_INPUTS, TURN_TYPES, Settings, Units, ValveLine, number_of
 
 SHEET = "Table"
 SETTINGS_SHEET = "Settings"
@@ -112,6 +113,8 @@ GROUPS = (  # (행, 시작, 끝, 글)
     (5, "AX", "AZ", "Electrical Data"), (5, "BA", "BC", "Internal Data"),
 )
 UNIT_CELLS = {"length": "S2", "force": "U2", "torque": "W2", "mass": "S3", "rim_pull": "U3"}
+UNIT_LABELS = {"length": "Length", "force": "Force", "torque": "Torque", "mass": "Mass", "rim_pull": "RimPull"}
+INPUT_UNITS = ("torque", "force", "length")  # 밸브 값을 바꾸는 단위 — 칸이 비면 값을 어떤 단위로 읽을지 모른다
 
 
 TEXT_KEYS = ("line_id", "valve_tag", "valve_type", "valve_size", "valve_class", "coupling_type")
@@ -131,8 +134,8 @@ class InputCell:
 class BatchFile:
     """issues = 알리기만 한다(예: 빈 Line ID를 붙였다). errors = 엑셀을 고쳐 다시 가져와야 한다 — 그때까지 [Match]를 막는다.
 
-    errors: Line ID 중복, 숫자로 못 읽는 값, 병합된 칸, Valve required torque 빈 칸. 그대로 두면 값이 '요구 없음'으로
-    계산되거나 한 줄이 다른 줄을 덮어 견적이 말없이 틀린다(리뷰 반영 2026-12-02).
+    errors: Line ID 중복, 숫자로 못 읽는 값 · 범위 밖의 값(음수 …), 병합된 칸, Valve required torque 빈 칸, 빈 단위 칸
+    (토크 · 힘 · 길이). 그대로 두면 값이 '요구 없음'으로 계산되거나 한 줄이 다른 줄을 덮어 견적이 말없이 틀린다(리뷰 반영 2026-12-02).
     inputs · settings = 빈 칸이 아닌 줄 설정 · Settings 칸(빈 칸은 물려받는다 · 건드리지 않는다). safety = 안전율 표의 채운 칸.
     """
 
@@ -152,12 +155,13 @@ def unit_label(col: Col, units: Units) -> str:
     return f"{col.label} [{unit}]" if unit and col.label else col.label
 
 
-def _number(v: Any) -> float | None:
-    if v is None or (isinstance(v, str) and not v.strip()):
-        return None
-    if isinstance(v, (int, float)) and not isinstance(v, bool):
-        return float(v)
-    return float(str(v).strip().replace(",", ""))
+_number = number_of  # 숫자 한 칸 — 쉼표는 천 단위일 때만, NaN · 무한대는 숫자가 아니다 (requirement.number_of)
+_FORMAT_LITERAL = re.compile(r'"[^"]*"|\\.')  # 숫자 서식 속의 따옴표 글자 · \로 적은 글자
+
+
+def _percent_format(cell: Any) -> bool:
+    """엑셀 % 서식 칸인가 — 20%를 0.2로 저장한 칸. 서식에 글자로만 적힌 %(`0"%"`)는 값을 100배 하지 않으므로 아니다."""
+    return "%" in _FORMAT_LITERAL.sub("", str(cell.number_format or ""))
 
 
 def _percent(cell: Any) -> float | None:
@@ -166,22 +170,35 @@ def _percent(cell: Any) -> float | None:
     if isinstance(v, str) and v.strip().endswith("%"):
         return _number(v.strip()[:-1])
     n = _number(v)
-    if n is not None and "%" in str(cell.number_format or ""):
+    if n is not None and _percent_format(cell):
         return round(n * 100, 9)
+    return n
+
+
+def _checked(key: str, n: float | None) -> float | None:
+    """밸브 숫자 칸의 범위 — SST 숫자 칸은 0 이상이다(docs/sst.md: Required torque 0 – 1 000 000 Nm). Quantity는 1 이상의 정수.
+    범위 밖이면 ValueError(이유) — 음수 토크 · 음수 수량이 견적 금액까지 그대로 가지 않게."""
+    if n is None:
+        return None
+    if key == "quantity":
+        if n < 1 or not n.is_integer():
+            raise ValueError("1 이상의 정수여야 한다")
+    elif n < 0:
+        raise ValueError("0 이상이어야 한다")
     return n
 
 
 def valve_value(key: str, value: Any) -> Any:
     """격자 칸 하나 → ValveLine 값 (안쪽 단위 N·m · kN · mm). 글자 열은 글자, 나머지는 숫자다.
-    숫자 칸에 숫자가 아닌 글자는 ValueError — 값이 말없이 '요구 없음'이 되지 않게."""
+    숫자 칸에 숫자가 아닌 글자 · 범위 밖의 값(_checked)은 ValueError — 값이 말없이 '요구 없음'이 되지 않게."""
     if key not in INPUT_KEYS:
         raise ValueError(f"{key}: 밸브 입력 열이 아니다")
     if key in TEXT_KEYS:
         return _text(value)
     try:
-        return _number(value)
-    except ValueError:
-        raise ValueError(f"{key}: 숫자로 읽을 수 없다 ({value!r})") from None
+        return _checked(key, _number(value))
+    except ValueError as err:
+        raise ValueError(f"{key}: {err} ({value!r})") from None
 
 
 def _merged_inputs(ws: Any, line_cols: list[Col]) -> list[str]:
@@ -204,7 +221,7 @@ def _raw(cell: Any, percent: bool = False) -> Any:
         if percent and v.endswith("%"):
             v = v[:-1].strip()
         return v or None
-    if percent and isinstance(v, (int, float)) and not isinstance(v, bool) and "%" in str(cell.number_format or ""):
+    if percent and isinstance(v, (int, float)) and not isinstance(v, bool) and _percent_format(cell):
         return round(v * 100, 9)
     return v
 
@@ -215,7 +232,8 @@ def _line_columns(ws: Any, units: Units, errors: list[str]) -> list[Col]:
     for col in LINE_COLUMNS:
         head, want = _text(ws[f"{col.letter}{HEADER_ROW}"].value), unit_label(col, units)
         if head is None:
-            if any(_text(ws[f"{col.letter}{r}"].value) is not None for r in range(FIRST_ROW, ws.max_row + 1)):
+            at = column_index_from_string(col.letter)
+            if any(_text(v) is not None for (v,) in ws.iter_rows(min_row=FIRST_ROW, min_col=at, max_col=at, values_only=True)):
                 errors.append(f"{col.letter}열: 6행 머리가 없는데 값이 있다 — 줄 설정 열이면 머리를 '{want}'로 적는다")
         elif _same(head, want) or _same(head, col.label):
             found.append(col)
@@ -241,10 +259,10 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
             for i, name in enumerate(SAFETY_FIELDS):
                 cell = ws.cell(row=r, column=3 + i)
                 try:
-                    n = _percent(cell)
-                except ValueError:
+                    n = _checked(name, _percent(cell))
+                except ValueError as err:
                     errors.append(f"{SETTINGS_SHEET} {cell.coordinate} Safety factor {pair[0]} · {pair[1]}: "
-                                  f"숫자로 읽을 수 없다 ({cell.value!r})")
+                                  f"{err} ({cell.value!r})")
                     continue
                 if n is not None:
                     safety.setdefault(pair, {})[name] = n
@@ -269,67 +287,107 @@ def _text(v: Any) -> str | None:
     return s or None
 
 
-def read_batch(source: Path | bytes) -> BatchFile:
-    wb = load_workbook(BytesIO(source) if isinstance(source, (bytes, bytearray)) else source, data_only=True)
-    ws = wb[SHEET] if SHEET in wb.sheetnames else wb.worksheets[0]
-    issues: list[str] = []
-    if _text(ws["A6"].value) != "Line ID" or _text(ws["I6"].value) is None or "torque" not in _text(ws["I6"].value).lower():
-        raise ValueError("SST Batch 표가 아니다: 6행 A열 'Line ID', I열 'Valve required torque'가 있어야 한다")
-    units = Units(
-        length=_text(ws[UNIT_CELLS["length"]].value) or "mm", mass=_text(ws[UNIT_CELLS["mass"]].value) or "kg",
-        force=_text(ws[UNIT_CELLS["force"]].value) or "kN", rim_pull=_text(ws[UNIT_CELLS["rim_pull"]].value) or "N",
-        torque=_text(ws[UNIT_CELLS["torque"]].value) or "Nm",
-    )
-    header = {"quote_number": _text(ws["D2"].value), "revision": _text(ws["D3"].value), "customer": _text(ws["I2"].value),
-              "description": _text(ws["I3"].value), "assignee": _text(ws["N2"].value), "created": _text(ws["N3"].value)}
+def _sheet(wb: Any, name: str) -> Any | None:
+    """그 이름의 시트 — 대소문자 · 빈칸은 가리지 않는다(`settings` · `Settings `도 Settings 시트다. 이름 하나 때문에
+    배치 공통 조건이 말없이 빠지지 않게)."""
+    return next((wb[n] for n in wb.sheetnames if _same(n, name)), None)
+
+
+def _units(ws: Any, issues: list[str], errors: list[str]) -> Units:
+    """단위 칸 → Batch 단위. 밸브 값을 바꾸는 단위(토크 · 힘 · 길이) 칸이 비면 오류다 — kgf·m로 적은 값을 N·m로 읽으면
+    열 배 가까이 틀린다. 결과에만 쓰는 단위(무게 · rim pull)는 기본 단위로 보고 알린다. 모르는 단위는 ValueError."""
+    defaults, found = Units(), {}
+    for kind, ref in UNIT_CELLS.items():
+        text = _text(ws[ref].value)
+        if text is None:
+            text = getattr(defaults, kind)
+            if kind in INPUT_UNITS:
+                errors.append(f"{ref}: {UNIT_LABELS[kind]} 단위 칸이 비어 있다 — 값을 어떤 단위로 읽을지 모른다 "
+                              f"({' · '.join(UNIT_CHOICES[kind])} 중 하나를 적는다)")
+            else:
+                issues.append(f"{ref}: {UNIT_LABELS[kind]} 단위 칸이 비어 {text}로 보았다")
+        found[kind] = text
+    units = Units(**found)
     for kind in UNIT_CELLS:
         units.quantity(kind).of(1.0)  # 모르는 단위면 여기서 멈춘다 (ValueError — 단위 칸을 고친다)
+    return units
+
+
+def _input_heads(ws: Any, units: Units, issues: list[str]) -> None:
+    """6행 머리 글이 양식과 다른 밸브 입력 열(A–V)을 알린다 — 값은 열 자리로 읽으므로 열이 밀린 파일이면 다른 값이 들어온다.
+    머리의 단위가 단위 칸과 다른 것도 알린다(값은 단위 칸으로 읽는다)."""
+    for col in INPUT_COLUMNS:
+        if not col.label:
+            continue
+        head = _text(ws[f"{col.letter}{HEADER_ROW}"].value) or ""
+        name, bracket, unit = head.partition("[")
+        if not _same(name, col.label):
+            issues.append(f"{col.letter}{HEADER_ROW} 머리가 '{head}'다 — 양식은 '{col.label.strip()}'이다. "
+                          f"{col.letter}열 값은 {col.label.strip()}로 읽었다")
+        elif col.unit in UNIT_CELLS and bracket and not _same(unit.rstrip("] "), getattr(units, col.unit)):
+            issues.append(f"{col.letter}{HEADER_ROW} 머리는 '{head}'인데 단위 칸 {UNIT_CELLS[col.unit]}는 {getattr(units, col.unit)}다 — "
+                          f"값은 단위 칸({getattr(units, col.unit)})으로 읽었다")
+
+
+def _used_rows(ws: Any) -> list[int]:
+    """값이 든 칸이 하나라도 있는 줄(7행부터). 서식만 칠해 둔 빈 줄이 수만 개여도 그 줄들은 훑지 않는다
+    (openpyxl은 칸을 읽을 때마다 칸을 만든다 — 5만 줄이면 몇 초가 걸렸다)."""
+    return sorted({row for (row, _), cell in ws._cells.items() if row >= FIRST_ROW and cell.value is not None})
+
+
+def read_batch(source: Path | bytes) -> BatchFile:
+    wb = load_workbook(BytesIO(source) if isinstance(source, (bytes, bytearray)) else source, data_only=True)
+    ws = _sheet(wb, SHEET) or wb.worksheets[0]
+    issues: list[str] = []
     errors: list[str] = []
+    if _text(ws["A6"].value) != "Line ID" or _text(ws["I6"].value) is None or "torque" not in _text(ws["I6"].value).lower():
+        raise ValueError("SST Batch 표가 아니다: 6행 A열 'Line ID', I열 'Valve required torque'가 있어야 한다")
+    units = _units(ws, issues, errors)
+    header = {"quote_number": _text(ws["D2"].value), "revision": _text(ws["D3"].value), "customer": _text(ws["I2"].value),
+              "description": _text(ws["I3"].value), "assignee": _text(ws["N2"].value), "created": _text(ws["N3"].value)}
     line_cols = _line_columns(ws, units, errors)
     errors += [f"{rng}: 병합된 칸이다 — 첫 칸 말고는 빈 칸으로 읽힌다. 병합을 풀고 줄마다 값을 채운다"
                for rng in _merged_inputs(ws, line_cols)]
-    for col in INPUT_COLUMNS:  # 머리의 단위가 단위 칸과 다르면 알린다 — 값은 단위 칸으로 읽는다
-        head = _text(ws[f"{col.letter}{HEADER_ROW}"].value) or ""
-        if col.unit in UNIT_CELLS and "[" in head and not _same(head.split("[", 1)[1].rstrip("] "), getattr(units, col.unit)):
-            issues.append(f"{col.letter}{HEADER_ROW} 머리는 '{head}'인데 단위 칸 {UNIT_CELLS[col.unit]}는 {getattr(units, col.unit)}다 — "
-                          f"값은 단위 칸({getattr(units, col.unit)})으로 읽었다")
+    _input_heads(ws, units, issues)
     lines: list[ValveLine] = []
     inputs: dict[str, dict[str, InputCell]] = {}
-    for r in range(FIRST_ROW, ws.max_row + 1):
-        cells = {c.key: ws[f"{c.letter}{r}"] for c in INPUT_COLUMNS if c.key}
-        given = {c.key: InputCell(v, f"{r}행 {c.letter}열 {c.label}") for c in line_cols
-                 if (v := _raw(ws[f"{c.letter}{r}"], c.key in PERCENT_KEYS)) is not None}
-        if all(_text(cell.value) is None for cell in cells.values()):
+    valve_at = [(c, column_index_from_string(c.letter) - 1) for c in INPUT_COLUMNS if c.key]
+    line_at = [(c, column_index_from_string(c.letter) - 1) for c in line_cols]
+    width = max([LAST_INPUT_COL] + [at + 1 for _, at in line_at])
+    for r in _used_rows(ws):
+        row = next(ws.iter_rows(min_row=r, max_row=r, max_col=width))
+        given = {c.key: InputCell(v, f"{r}행 {c.letter}열 {c.label}") for c, at in line_at
+                 if (v := _raw(row[at], c.key in PERCENT_KEYS)) is not None}
+        if all(_text(row[at].value) is None for _, at in valve_at):
             if given:
                 errors.append(f"{r}행: 밸브 값이 없는데 줄 설정({', '.join(g.where.split(' ', 1)[1] for g in given.values())})이 있다")
             continue
         values: dict[str, Any] = {}
-        for c in INPUT_COLUMNS:
-            if not c.key:
-                continue
-            cell = cells[c.key]
+        for c, at in valve_at:
+            cell = row[at]
             if c.key in TEXT_KEYS:
                 values[c.key] = _text(cell.value)
                 continue
             try:
-                n = _percent(cell) if c.key.startswith("sf_") else _number(cell.value)
-            except ValueError:
-                errors.append(f"{r}행 {c.letter}열 {c.label}: 숫자로 읽을 수 없다 ({cell.value!r}) — 고쳐서 다시 올린다")
+                n = _checked(c.key, _percent(cell) if c.key.startswith("sf_") else _number(cell.value))
+            except ValueError as err:
+                errors.append(f"{r}행 {c.letter}열 {c.label.strip()}: {err} ({cell.value!r}) — 고쳐서 다시 올린다")
                 n = None
-            values[c.key] = units.read(c.unit, n) if c.unit in ("torque", "force", "length") else n
+            values[c.key] = units.read(c.unit, n) if c.unit in INPUT_UNITS else n
         if values["line_id"] is None:
             values["line_id"] = str(r - FIRST_ROW + 1)
             issues.append(f"{r}행: Line ID가 없어 {values['line_id']}로 붙였다")
         if values["seating_torque_nm"] is None:
             errors.append(f"{r}행 (Line {values['line_id']}): Valve required torque가 없다")
-        if values["quantity"] is None:
-            values["quantity"] = 1.0
+        if values["quantity"] is None:  # 빈 칸 = 미확인 — 1로 바꾸지 않는다(사용자 결정 2026-12-05). 견적서는 수량을 채워야 낸다
+            issues.append(f"{r}행 (Line {values['line_id']}): Quantity가 비어 있다 — 견적서는 수량을 채워야 낸다")
         lines.append(ValveLine(**values))
         if given:
             inputs[values["line_id"]] = given
     settings, safety = {}, {}
-    if SETTINGS_SHEET in wb.sheetnames:
-        settings, safety, more = _read_settings(wb[SETTINGS_SHEET], units)
+    settings_ws = _sheet(wb, SETTINGS_SHEET)
+    if settings_ws is not None:
+        settings, safety, more = _read_settings(settings_ws, units)
         errors += more
     wb.close()
     ids = [ln.line_id for ln in lines]
@@ -387,7 +445,7 @@ def new_table_sheet(units: Units, header: dict[str, Any] | None = None, line_set
 
 
 def _dropdown(ws: Any, cells: str, choices: tuple[str, ...]) -> None:
-    dv = DataValidation(type="list", formula1='"' + ",".join(choices) + '"', allow_blank=True)
+    dv = DataValidation(type="list", formula1='"' + ",".join(choices) + '"', allow_blank=True, showErrorMessage=True)
     dv.error, dv.errorTitle = "Pick one of: " + " · ".join(choices), "Not an allowed value"
     ws.add_data_validation(dv)
     dv.add(cells)

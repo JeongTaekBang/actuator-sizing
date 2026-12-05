@@ -22,6 +22,9 @@ HEADER = (("quote_number", "Batch reference number (Quote Number)"), ("revision"
 def open_settings(session: SizingSession, applied: Callable[[], None]) -> None:
     form, sf = session.settings_form()
     choices = session.settings_choices()
+    voltages = list(choices["voltages"] or [380.0])
+    if form["voltage_v"] not in (None, "") and form["voltage_v"] not in voltages:
+        voltages.append(form["voltage_v"])  # 저장된 전압이 고른 계열의 목록에 없어도 그대로 보인다 — [Apply]가 지우지 않게
 
     with ui.dialog().props("maximized=false") as dialog, ui.card().classes("w-[72rem] max-w-full"):
         ui.label("Batch settings — defaults for every line").classes("text-h6")
@@ -41,7 +44,7 @@ def open_settings(session: SizingSession, applied: Callable[[], None]) -> None:
                 with ui.row().classes("w-full no-wrap"):
                     ui.select(["3", "1"], label="Phase").bind_value(form, "phase").props("dense").classes("col")
                     ui.select(["50", "60"], label="Frequency (Hz)").bind_value(form, "frequency_hz").props("dense").classes("col")
-                    ui.select(choices["voltages"] or [380.0], label="Voltage (V)", new_value_mode="add-unique")\
+                    ui.select(voltages, label="Voltage (V)", new_value_mode="add-unique")\
                         .bind_value(form, "voltage_v").props("dense").classes("col")
                 ui.number("Starts / hour (비우면 보지 않는다)").bind_value(form, "min_starts_per_hour").props("dense").classes("w-full")
                 ui.select(["Watertight", "Explosionproof"], label="Enclosure type").bind_value(form, "enclosure_type")\
@@ -84,7 +87,11 @@ def open_settings(session: SizingSession, applied: Callable[[], None]) -> None:
                         ui.number().bind_value(sf[(t, d)], key).props("dense").classes("w-24")
 
         def apply() -> None:
-            session.apply_settings_form(form, sf)
+            try:
+                session.apply_settings_form(form, sf)
+            except ValueError as err:  # 틀린 칸(빈 Tol. % · 음수 …) — 대화창을 닫지 않고 그 칸을 알린다
+                ui.notify(str(err), type="negative")
+                return
             dialog.close()
             applied()
             ui.notify("Batch settings applied — press Match again", type="positive")

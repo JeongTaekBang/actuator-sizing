@@ -9,7 +9,7 @@ from openpyxl import load_workbook
 
 from sizing.batch import INPUT_COLUMNS, LINE_COLUMNS
 from sizing.domain.pricing import Bom
-from sizing.domain.requirement import LINE_INPUTS, Units
+from sizing.domain.requirement import LINE_INPUTS, InputError, Units
 from sizing.service import VIEWS, SizingSession, views
 from tests.conftest import GATE, batch_bytes
 
@@ -366,6 +366,27 @@ def test_settings_form_round_trip() -> None:
     assert form["actuator_ranges"] == ["MA"]                                          # 비워 둔 계열은 원본의 기본 선택(MA)으로 보인다
     choices = s.settings_choices()
     assert 380.0 in choices["voltages"] and "PCU" in choices["option_cards"] and "F14" in choices["flanges"]
+
+
+def test_the_settings_form_refuses_a_blank_tolerance_and_negative_numbers() -> None:
+    """Batch settings 폼의 숫자 칸도 같은 검증을 지난다 — 빈 Tol. %가 0 %가 되거나 음수 안전율이 요구를 음수로 만들지 않는다."""
+    s = SizingSession()
+    before = s.settings
+    for change, where in (({"tol_min": None}, "Tol. − %: 비어 있다"), ({"tol_max": ""}, "Tol. + %: 비어 있다"),
+                          ({"voltage_v": -380}, "Voltage (V): 0보다 커야 한다"), ({"min_starts_per_hour": -1}, "Starts / hour: 0 이상"),
+                          ({"max_rim_pull_n": -5}, "Max. rim pull (N): 0 이상")):
+        form, sf = s.settings_form()
+        with pytest.raises(InputError) as err:
+            s.apply_settings_form({**form, **change}, sf)
+        assert str(err.value).startswith(where)
+    form, sf = s.settings_form()
+    sf[("Multi", "Isolating")]["seating"] = -20
+    with pytest.raises(InputError, match="Safety factor Multi · Isolating seating: 0 이상"):
+        s.apply_settings_form(form, sf)
+    assert s.settings == before
+    form, sf = s.settings_form()
+    s.apply_settings_form({**form, "tol_max": -10, "voltage_v": None}, sf)             # 음수 Time +% · 빈 전압은 쓰는 값이다
+    assert (s.settings.stroke_time_tolerance_max_pct, s.settings.voltage_v) == (-10.0, None)
 
 
 def test_quote_is_cost_times_multiplier_times_quantity(ready: SizingSession) -> None:

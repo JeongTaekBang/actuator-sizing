@@ -277,6 +277,24 @@ async def test_batch_settings_dialog_applies_to_all_lines() -> None:
         assert s.settings.actuator_ranges == ("MA",)                                      # 폼이 원본의 기본 선택 계열을 보였다
 
 
+async def test_batch_settings_dialog_keeps_a_voltage_outside_the_list_and_refuses_a_blank_tolerance() -> None:
+    """저장된 전압이 고른 계열의 전압 목록에 없어도 [Apply]가 지우지 않는다. 빈 Tol. %는 대화창을 닫지 않고 알린다."""
+    s = prepared()
+    s.apply_settings(s.settings.with_(voltage_v=690.0))
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="batch-settings").click()
+        await user.should_see("Safety factors (%)")
+        user.find(marker="apply-settings").click()
+        assert user.notify.contains("Batch settings applied") and s.settings.voltage_v == 690.0
+        user.find(marker="batch-settings").click()
+        await user.should_see("Safety factors (%)")
+        tolerance = next(e for e in user.find(kind=ui.number).elements if e.props.get("label") == "Tol. − %")
+        tolerance.value = None
+        user.find(marker="apply-settings").click()
+        assert user.notify.contains("Tol. − %: 비어 있다") and s.settings.stroke_time_tolerance_min_pct == 50.0
+
+
 async def test_data_admin_shows_the_master_and_reloads_it() -> None:
     async with user_simulation(root) as user:
         await user.open("/admin")

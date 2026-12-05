@@ -8,6 +8,7 @@ import pytest
 from openpyxl import load_workbook
 
 from sizing.batch import FIRST_ROW, LINE_COLUMNS, SETTINGS_ROWS, SETTINGS_SHEET, new_table_sheet, read_batch, template_bytes
+from sizing.domain.requirement import InputError, number_of
 from sizing.service import LINE_INPUTS, SafetyFactor, SizingSession, Units
 from tests.conftest import GATE, batch_bytes
 
@@ -189,6 +190,131 @@ def test_import_sets_the_customer_from_the_file_when_the_batch_has_none(session)
     wb.save(buf)
     session.import_batch(buf.getvalue(), "customer.xlsx")
     assert session.project.customer == "Example customer"                  # 배치에 이미 있는 값이 남는다
+
+
+# ── 틀린 값은 말없이 다른 값이 되지 않는다 (검토 2026-12-05) ──
+def test_a_comma_is_only_a_thousands_separator() -> None:
+    """'1,5'를 15로, '1.234,5'를 1.2345로 읽지 않는다 — 천 단위 쉼표만 받는다. NaN · 무한대 · 참 거짓도 숫자가 아니다."""
+    assert (number_of("1,234.5"), number_of(" 12 "), number_of("1e3"), number_of(""), number_of(None)) == (1234.5, 12.0, 1000.0, None, None)
+    for bad in ("1,5", "1.234,5", "12,34", "nan", "inf", "1_000", "100 kN", True, float("nan")):
+        with pytest.raises(ValueError):
+            number_of(bad)
+    b = read_batch(workbook([{**GATE, "I": "1,5", "K": "1,250"}]))
+    assert any(e.startswith("7행 I열 Valve required torque: 숫자로 읽을 수 없다") for e in b.errors)
+    assert b.lines[0].seating_torque_nm is None and b.lines[0].seating_thrust_kn == 1250.0
+
+
+def test_negative_values_and_a_fractional_quantity_block_match(session) -> None:
+    """음수 토크 · 음수 안전율 · 수량 −2 · 1.5는 금액까지 그대로 가지 않는다 — 칸 자리와 함께 알리고 [Match]를 막는다."""
+    rows = [{**GATE, "I": -500}, {**GATE, "A": 2, "C": -2}, {**GATE, "A": 3, "C": 1.5}, {**GATE, "A": 4, "S": -150}]
+    out = session.import_batch(workbook(rows), "negative.xlsx")
+    assert any(e.startswith("7행 I열 Valve required torque: 0 이상이어야 한다 (-500)") for e in out)
+    assert any(e.startswith("8행 C열 Quantity: 1 이상의 정수여야 한다 (-2)") for e in out)
+    assert any(e.startswith("9행 C열 Quantity: 1 이상의 정수여야 한다 (1.5)") for e in out)
+    assert any(e.startswith("10행 S열 Torque: 0 이상이어야 한다 (-150)") for e in out)
+    assert not valves_done(session)
+    b = read_batch(batch_bytes([GATE], safety={("Multi", "Isolating"): (-20,)}))
+    assert any("Safety factor Multi · Isolating: 0 이상이어야 한다" in e for e in b.errors) and b.safety == {}
+
+
+def test_the_grid_refuses_negative_values_too(session) -> None:
+    """격자 칸 · 폼도 같은 검사를 지난다 — 틀린 값은 ValueError이고 줄은 그대로다."""
+    session.import_batch(workbook([GATE]), "gate.xlsx")
+    before = session.project.lines[0]
+    for field, value in (("seating_torque_nm", -5), ("seating_torque_nm", "nan"), ("quantity", "1.5"), ("quantity", 0),
+                         ("sf_torque_pct", -1), ("number_of_turns", "1,5")):
+        with pytest.raises(ValueError):
+            session.edit_cell("1", field, value)
+    for name, value in (("voltage_v", -380), ("voltage_v", 0), ("min_starts_per_hour", -1)):
+        with pytest.raises(InputError):
+            session.set_input("1", name, value)
+    assert session.project.lines[0] == before and session.line_inputs("1") == {}
+    session.set_input("1", "stroke_time_tolerance_max_pct", -10)           # 위 끝이 요구 시간의 90 % — 쓰는 값이다
+    assert session.line_inputs("1") == {"stroke_time_tolerance_max_pct": -10.0}
+
+
+def test_a_percent_sign_that_is_only_text_in_the_format_does_not_scale() -> None:
+    """서식 `0"%"`는 20을 '20%'로 보이기만 한다 — 2000 %로 읽지 않는다. 진짜 % 서식(0.2)만 100배 한다."""
+    fmt = {f"S{FIRST_ROW}": '0"%"', f"U{FIRST_ROW}": "0.0%", f"BQ{FIRST_ROW}": '0" %"', f"BR{FIRST_ROW}": "0%"}
+    b = read_batch(workbook([{**GATE, "S": 20, "U": 0.2, "BQ": 25, "BR": 0.4}], fmt=fmt))
+    assert (b.lines[0].sf_torque_pct, b.lines[0].sf_thrust_pct) == (20.0, 20.0)
+    assert (b.inputs["1"]["stroke_time_tolerance_min_pct"].value, b.inputs["1"]["stroke_time_tolerance_max_pct"].value) == (25, 40.0)
+
+
+def test_a_blank_unit_cell_is_not_read_as_the_default_unit(session) -> None:
+    """토크 · 힘 · 길이 단위 칸이 비면 값을 어떤 단위로 읽을지 모른다 — 오류. 무게 · rim pull은 기본 단위로 보고 알린다."""
+    wb = load_workbook(BytesIO(workbook([GATE])))
+    wb["Table"]["W2"], wb["Table"]["S3"] = None, None
+    buf = BytesIO()
+    wb.save(buf)
+    out = session.import_batch(buf.getvalue(), "units.xlsx")
+    assert any(e.startswith("W2: Torque 단위 칸이 비어 있다") for e in session.project.batch_errors) and not valves_done(session)
+    assert any(e.startswith("S3: Mass 단위 칸이 비어 kg로 보았다") for e in out) and len(session.project.batch_errors) == 1
+
+
+def test_the_settings_sheet_is_found_whatever_its_capitals_and_blanks(session) -> None:
+    wb = load_workbook(BytesIO(batch_bytes([GATE], settings={"Voltage [V]": 440})))
+    wb[SETTINGS_SHEET].title = "settings "
+    buf = BytesIO()
+    wb.save(buf)
+    assert session.import_batch(buf.getvalue(), "sheet-name.xlsx") == [] and session.settings.voltage_v == 440.0
+
+
+def test_a_number_in_a_list_cell_is_reported_and_does_not_stop_the_import(session) -> None:
+    """Control type 칸에 5가 오면 멈추지 않는다 — 그 칸 자리로 알리고, 나머지는 다 들어온다(반쯤 바뀐 배치가 남지 않는다)."""
+    out = session.import_batch(workbook([{**GATE, "BO": 5}, {**GATE, "A": 2, "BK": 440}]), "list.xlsx")
+    assert any(e.startswith("7행 BO열 Control type: 5은 원본에 없다") for e in out)
+    assert len(session.project.lines) == 2 and session.line_inputs("2") == {"voltage_v": 440.0} and not valves_done(session)
+
+
+def test_an_import_that_stops_leaves_the_batch_as_it_was(session, monkeypatch) -> None:
+    session.import_batch(workbook([GATE]), "first.xlsx")
+    before = (session.settings, list(session.project.lines), dict(session.project.inputs), session.project.batch_file)
+
+    def boom(name, value):
+        raise RuntimeError("unexpected")
+    monkeypatch.setattr(session, "_stored_input", boom)
+    with pytest.raises(RuntimeError):
+        session.import_batch(batch_bytes([{**GATE, "I": 900, "BK": 440}], settings={"Voltage [V]": 440}), "second.xlsx")
+    assert (session.settings, session.project.lines, session.project.inputs, session.project.batch_file) == before
+
+
+def test_a_blank_quantity_stays_blank_and_is_a_notice(session) -> None:
+    """빈 칸 = 미확인 — 1로 바꾸지 않는다. 막지는 않는다(견적서를 낼 때 막는다)."""
+    out = session.import_batch(workbook([{**GATE, "C": None}]), "quantity.xlsx")
+    assert session.project.lines[0].quantity is None and valves_done(session)
+    assert out == ["7행 (Line 1): Quantity가 비어 있다 — 견적서는 수량을 채워야 낸다"]
+
+
+def test_a_header_that_differs_from_the_batch_is_a_notice(session) -> None:
+    """다시 가져올 때 머리말은 배치 값이 남는다 — 파일과 다르면 알린다(고객이 다르면 고객 배수도 다르다)."""
+    def with_header(quote: str, customer: str) -> bytes:
+        wb = load_workbook(BytesIO(workbook([GATE])))
+        wb["Table"]["D2"], wb["Table"]["I2"] = quote, customer
+        buf = BytesIO()
+        wb.save(buf)
+        return buf.getvalue()
+    assert session.import_batch(with_header("Q-001", "Customer A"), "a.xlsx") == []
+    out = session.import_batch(with_header("Q-002", "Customer B"), "b.xlsx")
+    assert len(out) == 1 and "Quote Number 'Q-001'(파일 'Q-002')" in out[0] and "Customer 'Customer A'(파일 'Customer B')" in out[0]
+    assert session.project.header["quote_number"] == "Q-001" and session.project.customer == "Customer A"
+    assert session.project.batch_issues == out and valves_done(session)
+
+
+def test_an_input_header_that_differs_from_the_form_is_a_notice() -> None:
+    """A–V 머리 글이 양식과 다르면 알린다 — 값은 열 자리로 읽으므로 열이 밀린 파일이면 다른 값이 들어온다."""
+    wb = load_workbook(BytesIO(workbook([GATE])))
+    wb["Table"]["K6"] = "Modulating torque [Nm]"
+    buf = BytesIO()
+    wb.save(buf)
+    b = read_batch(buf.getvalue())
+    assert b.errors == [] and len(b.issues) == 1 and b.issues[0].startswith("K6 머리가 'Modulating torque [Nm]'다 — 양식은 'Valve required thrust'이다")
+    assert read_batch(workbook([GATE])).issues == []
+
+
+def test_dropdowns_in_the_form_refuse_other_values() -> None:
+    wb = load_workbook(BytesIO(template_bytes()))
+    assert all(dv.showErrorMessage for ws in wb.worksheets for dv in ws.data_validations.dataValidation)
 
 
 def _shape(wb) -> dict:

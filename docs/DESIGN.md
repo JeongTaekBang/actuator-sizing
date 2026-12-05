@@ -128,13 +128,23 @@
   - 시트 `Table`: SST Batch 양식 A–BC 그대로. 단위는 단위 칸(S2 · U2 · W2 · S3 · U3)이고, 파일의 단위가 Batch 단위가 된다.
     **BH–BW = Line settings** 16칸: Turn type · Duty · Phase · Voltage · Frequency · Starts / hour · Enclosure type · Control type · Flange ·
     Time − % · Time + % · Actuator ranges · Gearbox ranges · Requires gearbox · Match torque only · Adaption allowed. 빈 칸 = Settings 값을 물려받는다.
-    6행 머리 글이 맞을 때만 읽는다. 빈 양식에서는 출력 열 W–BF를 접어 줄 설정이 밸브 값 옆에 보인다.
+    6행 머리 글이 맞을 때만 읽는다. 빈 양식에서는 출력 열 X–BF를 접어 줄 설정이 밸브 값 옆에 보인다.
   - 시트 `Settings`: 배치 공통 — `Setting | Value | Allowed values | Default` 줄(줄 설정과 같은 항목 + Coupling type)과 안전율 표.
     Value가 빈 칸이면 건드리지 않는다(명령줄에서는 기본값, 앱에서는 지금의 Batch defaults).
-  - 드롭다운은 고정 목록에만 건다(원본에서 오는 계열 · 전압 · 옵션 목록은 걸지 않는다).
+  - 드롭다운은 고정 목록에만 건다(원본에서 오는 계열 · 전압 · 옵션 목록은 걸지 않는다). 목록에 없는 값은 엑셀이 받지 않는다.
 - Settings 시트 · 줄 설정 열이 없는 SST 엑셀도 그대로 읽힌다.
-- 우선순위: 파일에 적힌 값(Settings · 줄 설정 · 단위)이 이긴다. 머리말(Quote Number …)은 배치에 이미 있으면 배치 값이다.
+- 우선순위: 파일에 적힌 값(Settings · 줄 설정 · 단위)이 이긴다. 머리말(Quote Number …)은 배치에 이미 있으면 배치 값이고,
+  파일 값과 다르면 알린다(고객이 다르면 고객 배수도 다르다).
 - 틀린 값은 말없이 기본값이 되지 않는다 — "7행 BK열 Voltage: …"로 `batch_errors`에 들어가 [Match] · `run`을 막는다.
+  - 숫자: 쉼표는 천 단위(`1,234.5`)일 때만 받는다(`1,5` · `1.234,5`는 오류). NaN · 무한대는 숫자가 아니다(`requirement.number_of` 한 곳).
+  - 범위: 밸브 숫자 칸은 0 이상(SST 칸 범위, `docs/sst.md`), Quantity는 1 이상의 정수, 안전율은 0 이상, 전압은 0보다 크다.
+    Stroke time tolerance는 막지 않는다(Time +%가 음수면 위 끝이 요구 시간보다 짧다는 뜻이다).
+  - % 칸: 엑셀 % 서식(0.2로 저장한 20%)만 100배 한다. 서식에 글자로만 적힌 %(`0"%"`)는 그대로 읽는다.
+  - 단위 칸: 토크 · 힘 · 길이 칸이 비면 오류다(값을 어떤 단위로 읽을지 모른다). 무게 · rim pull은 기본 단위로 보고 알린다.
+  - 격자 칸 · Input 탭 · Batch settings 폼도 같은 검증을 지난다. 폼의 빈 Tol. %는 0이 되지 않고 그 칸을 알린다.
+- 알리기만 하는 것(`batch_issues`): 빈 Line ID를 붙였다 · 빈 Quantity(1로 바꾸지 않는다 — 견적서를 낼 때 막는다) ·
+  A–V 머리 글이 양식과 다르다(값은 열 자리로 읽는다) · 머리의 단위가 단위 칸과 다르다 · 머리말이 배치와 다르다.
+- 시트 이름(`Table` · `Settings`)은 대소문자 · 빈칸을 가리지 않고 찾는다. 값이 든 줄만 읽는다(서식만 있는 빈 줄 수만 개는 훑지 않는다).
 - `templates/example_batch.xlsx`: 지어낸 예시 세 줄(직결 · 웜 · 베벨, 태그 EXAMPLE-n) — 실주문 값이 아니다. `tools/make_templates.py`가 두 파일을 쓴다(시험이 견준다).
 
 ## 6. 서비스 (`sizing/service/`) — 화면과 명령줄이 부르는 한 곳
@@ -145,6 +155,7 @@
 - 줄: `add_line` · `duplicate_line` · `delete_lines` · `update_line`(밸브 값, 숫자 칸은 숫자만) · `set_input`(줄 입력, Batch settings와 같으면 덮어쓰지 않는다,
   원본에 없는 계열 · 옵션 이름은 받지 않는다) · `edit_cell`(격자 칸 · 폼 칸 → 둘 중 하나, Batch 단위 값을 안쪽 단위로 바꾼다) · `reset(line_ids)`.
 - `import_batch`: 줄 + Settings의 빈 칸이 아닌 값 + 줄 설정 + 단위를 들인다. 배치 고객이 비어 있으면 머리말의 Customer를 넣는다.
+  값을 모두 바꾼 뒤 한 번에 넣는다 — 읽다가 멈추면 배치는 그대로다.
 - `match(line_ids)`: 고른 줄을(없으면 모든 줄을) 사이징한다. 계산하는 사이 무엇이든 바뀌면 섞인 결과를 들여놓지 않는다(세대).
   줄을 고치면 그 줄의 결과만, Batch settings · 원본이 바뀌면 모든 줄의 결과를 지운다(Not sized).
   `match_blocked`: 원본을 못 읽었다 · 점검 오류 · 읽은 뒤 원본 파일이 바뀌었다 · Batch 파일 오류.

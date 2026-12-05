@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import math
+import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -40,6 +42,37 @@ class InputError(ValueError):
     def __init__(self, name: str, reason: str) -> None:
         super().__init__(f"{name}: {reason}")
         self.name, self.reason = name, reason
+
+
+NOT_A_NUMBER = "숫자로 읽을 수 없다"
+_PLAIN_NUMBER = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?")
+_THOUSANDS = re.compile(r"[+-]?\d{1,3}(,\d{3})+(\.\d*)?")
+# 설정 숫자 칸의 범위 — (아래 끝, 아래 끝을 넣는가, 틀렸을 때 글). Stroke time tolerance는 막지 않는다 — Time +%가 음수면
+# 허용 구간의 위 끝이 요구 시간보다 짧다는 뜻으로 쓴다(예: −10 = 요구 시간의 90 % 안).
+NUMBER_LIMITS = {"voltage_v": (0.0, False, "0보다 커야 한다"), "min_starts_per_hour": (0.0, True, "0 이상이어야 한다")}
+
+
+def number_of(value: Any) -> float | None:
+    """숫자 한 칸(엑셀 칸 · 격자 칸 · 폼) → float. 빈 칸 · 빈 글은 None이다. 읽을 수 없으면 ValueError(NOT_A_NUMBER).
+
+    쉼표는 천 단위 자리(`1,234.5`)일 때만 받는다 — `1,5`를 15로, `1.234,5`를 1.2345로 읽으면 값이 말없이 열 배 · 천 배 틀린다.
+    NaN · 무한대 · 참 거짓도 숫자가 아니다."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    if isinstance(value, bool):
+        raise ValueError(NOT_A_NUMBER)
+    if isinstance(value, (int, float)):
+        n = float(value)
+    else:
+        text = str(value).strip()
+        if _THOUSANDS.fullmatch(text):
+            text = text.replace(",", "")
+        if not _PLAIN_NUMBER.fullmatch(text):
+            raise ValueError(NOT_A_NUMBER)
+        n = float(text)
+    if not math.isfinite(n):
+        raise ValueError(NOT_A_NUMBER)
+    return n
 
 
 @dataclass(frozen=True)
@@ -129,30 +162,43 @@ def line_settings(settings: Settings, inputs: dict[str, Any] | None, names: tupl
     return settings.with_(**changes) if changes else settings
 
 
+def _plain_text(value: Any) -> str:
+    """칸 값 → 글. 엑셀이 60을 60.0으로 주어도 "60"이다."""
+    return str(int(value) if isinstance(value, float) and value.is_integer() else value).strip()
+
+
 def setting_input(name: str, value: Any) -> Any:
-    """설정 한 칸(격자 칸 · 폼 · 엑셀 칸) → 저장할 값(프로젝트 JSON에 그대로 든다). 고를 수 없는 값 · 숫자가 아닌 글자는
-    InputError(ValueError) — 값이 말없이 기본값이 되지 않게. 목록은 쉼표나 |로 나눈다("SBWG, SB-V")."""
+    """설정 한 칸(격자 칸 · 폼 · 엑셀 칸) → 저장할 값(프로젝트 JSON에 그대로 든다). 고를 수 없는 값 · 숫자가 아닌 글자 ·
+    범위 밖의 숫자(NUMBER_LIMITS)는 InputError(ValueError) — 값이 말없이 기본값이 되지 않게.
+    목록은 쉼표나 |로 나눈다("SBWG, SB-V"). 목록 칸에 값 하나(숫자 포함)가 오면 한 항목이다."""
     if name not in SETTING_INPUTS:
         raise InputError(name, "설정 항목이 아니다")
     if name in LIST_INPUTS:
-        items = value.replace("|", ",").split(",") if isinstance(value, str) else list(value)
-        items = [str(v).strip() for v in items if str(v).strip()]
+        if isinstance(value, str):
+            items = value.replace("|", ",").split(",")
+        else:
+            items = list(value) if isinstance(value, (list, tuple, set)) else [value]
+        items = [_plain_text(v) for v in items if _plain_text(v)]
         return [] if name in RANGE_INPUTS and [i.lower() for i in items] == ["all"] else items
     if name in NUMBER_INPUTS:
         try:
-            if isinstance(value, bool):
-                raise ValueError
-            return float(value.replace(",", "") if isinstance(value, str) else value)
-        except (TypeError, ValueError):
-            raise InputError(name, f"숫자로 읽을 수 없다 ({value!r})") from None
+            n = number_of(value)
+        except ValueError:
+            n = None
+        if n is None:
+            raise InputError(name, f"{NOT_A_NUMBER} ({value!r})")
+        low, inclusive, words = NUMBER_LIMITS.get(name, (-math.inf, True, ""))
+        if n < low or (n == low and not inclusive):
+            raise InputError(name, f"{words} ({value!r})")
+        return n
     if name in FLAG_INPUTS:
         if isinstance(value, bool):
             return value
-        text = str(int(value) if isinstance(value, float) and value.is_integer() else value).strip().lower()
+        text = _plain_text(value).lower()
         if text not in YES + NO:
             raise InputError(name, f"{value!r}은 고를 수 있는 값이 아니다 (Yes · No)")
         return text in YES
-    text = str(int(value) if isinstance(value, float) and value.is_integer() else value).strip()  # 60.0 → "60" (Hz · 상)
+    text = _plain_text(value)  # 60.0 → "60" (Hz · 상)
     if name in INPUT_CHOICES:
         found = next((c for c in INPUT_CHOICES[name] if c.lower() == text.lower()), None)
         if found is None:
