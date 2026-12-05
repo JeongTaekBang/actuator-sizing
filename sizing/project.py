@@ -22,7 +22,9 @@ from typing import Any
 from sizing.domain.requirement import SafetyFactor, Settings, Units, ValveLine
 
 FORMAT = "actuator-sizing project"
-VERSION = 3  # v2: 줄 입력(inputs) — v1의 줄 requires_gearbox는 열 때 inputs로 옮긴다. v3: 옵션은 줄마다 더한 것 · 뺀 것(options)
+# v2: 줄 입력(inputs) — v1의 줄 requires_gearbox는 열 때 inputs로 옮긴다. v3: 옵션은 줄마다 더한 것 · 뺀 것(options).
+# v4: 고객은 머리말(header["customer"]) 한 곳에만 적는다 — v3까지 따로 적던 customer는 열 때 머리말로 옮긴다
+VERSION = 4
 ENV_HOME = "ACTUATOR_SIZING_HOME"
 DELETED_DIR = "_deleted"  # 지운 배치 파일이 가는 곳 (프로젝트 폴더 안)
 
@@ -65,8 +67,7 @@ def settings_from_json(d: dict[str, Any]) -> Settings:
 @dataclass
 class Project:
     name: str = "New batch"
-    header: dict[str, Any] = field(default_factory=dict)
-    customer: str | None = None
+    header: dict[str, Any] = field(default_factory=dict)  # 견적 머리말 — quote_number · revision · customer · description · assignee …
     settings: Settings = field(default_factory=Settings)
     batch_file: str | None = None
     lines: list[ValveLine] = field(default_factory=list)
@@ -83,13 +84,22 @@ class Project:
     _saved: str | None = field(default=None, init=False, compare=False, repr=False)  # 마지막으로 쓴 내용 (updated 빼고)
 
     @property
+    def customer(self) -> str | None:
+        """고객 — 머리말의 Customer 한 곳에 둔다. 고객 배수(가격) · 화면 · 견적서가 모두 이 값을 쓴다."""
+        return self.header.get("customer") or None
+
+    @customer.setter
+    def customer(self, value: str | None) -> None:
+        self.header = {**self.header, "customer": value or None}
+
+    @property
     def slug(self) -> str:
         return re.sub(r"[^\w가-힣.-]+", "_", self.name).strip("_") or "project"
 
     def to_json(self) -> dict[str, Any]:
         return {
             "format": FORMAT, "version": VERSION, "name": self.name, "created": self.created,
-            "updated": datetime.now().isoformat(timespec="seconds"), "header": self.header, "customer": self.customer,
+            "updated": datetime.now().isoformat(timespec="seconds"), "header": self.header,
             "settings": settings_to_json(self.settings), "batch_file": self.batch_file, "lines": [asdict(ln) for ln in self.lines], "inputs": self.inputs,
             "batch_issues": self.batch_issues,
             "batch_errors": self.batch_errors, "choices": self.choices, "options": self.options, "handwheels": self.handwheels,
@@ -105,7 +115,10 @@ class Project:
         for x in d.get("lines", []):  # v1: 줄의 requires_gearbox → 줄 입력
             if x.get("requires_gearbox"):
                 inputs.setdefault(str(x["line_id"]), {}).setdefault("requires_gearbox", x["requires_gearbox"])
-        return cls(name=d["name"], header=d.get("header", {}), customer=d.get("customer"),
+        header = dict(d.get("header") or {})
+        if d.get("customer") and not header.get("customer"):  # v3까지: 고객을 머리말과 따로도 적었다
+            header["customer"] = d["customer"]
+        return cls(name=d["name"], header=header,
                    settings=settings_from_json(d["settings"]), batch_file=d.get("batch_file"), lines=[ValveLine(**_known(ValveLine, x)) for x in d.get("lines", [])],
                    inputs=inputs,
                    batch_issues=d.get("batch_issues", []), batch_errors=d.get("batch_errors", []),

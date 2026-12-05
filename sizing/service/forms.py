@@ -9,10 +9,9 @@ from typing import Any
 
 from sizing.domain.catalog import Catalog
 from sizing.domain.configuration import OptionCatalog
-from sizing.domain.requirement import InputError, SafetyFactor, Settings, Units, number_of, setting_input
+from sizing.domain.requirement import DUTIES, InputError, SafetyFactor, Settings, Units, number_of, setting_input
 
-TURNS = ("Part", "Multi", "Linear")
-DUTIES = ("Isolating", "Modulating")
+TURNS = ("Part", "Multi", "Linear")  # 안전율 표의 차례(RQM) — 값은 requirement.TURN_TYPES와 같다(시험이 본다)
 CARD_GROUPS = ("control", "signal", "fieldbus")  # Control type 카드로 고르는 옵션 묶음
 HEADER_KEYS = ("quote_number", "revision", "customer", "description", "assignee")
 AUTO = "자동"
@@ -30,12 +29,11 @@ def choices(catalog: Catalog | None, options: OptionCatalog | None, settings: Se
     }
 
 
-def form_of(settings: Settings, header: dict[str, Any], customer: str | None) -> tuple[dict[str, Any], dict[tuple[str, str], dict]]:
+def form_of(settings: Settings, header: dict[str, Any]) -> tuple[dict[str, Any], dict[tuple[str, str], dict]]:
     """Settings · 견적 머리말 → (폼, 안전율 표 {(turn, duty): {seating, modulating, included}})."""
     s, h = settings, header
     form = {
         **{k: h.get(k) or "" for k in HEADER_KEYS},
-        "customer": h.get("customer") or customer or "",
         "turn_type": s.turn_type, "duty": s.duty, "phase": s.phase, "frequency_hz": s.frequency_hz, "voltage_v": s.voltage_v,
         "min_starts_per_hour": s.min_starts_per_hour, "enclosure_type": s.enclosure_type, "option_cards": list(s.option_cards),
         "coupling_type": s.coupling_type or AUTO, "output_flange": s.output_flange or "",
@@ -74,8 +72,8 @@ def _optional(label: str, value: Any, name: str | None = None) -> float | None:
     return n
 
 
-def settings_of(base: Settings, form: dict[str, Any], sf: dict[tuple[str, str], dict]) -> tuple[Settings, dict[str, Any], str | None]:
-    """폼 → (Settings, 견적 머리말, 고객). 안전율 칸이 모두 빈 줄은 넣지 않는다(기본값).
+def settings_of(base: Settings, form: dict[str, Any], sf: dict[tuple[str, str], dict]) -> tuple[Settings, dict[str, Any]]:
+    """폼 → (Settings, 견적 머리말 — 고객도 여기 있다). 안전율 칸이 모두 빈 줄은 넣지 않는다(기본값).
     숫자 칸은 격자 칸 · 엑셀과 같은 검증(setting_input)을 지난다 — 빈 Tol. % · 음수는 InputError(말없이 0이 되지 않는다)."""
     units = Units(form["u_length"], form["u_mass"], form["u_force"], form["u_rim"], form["u_torque"])
     safety = {k: SafetyFactor(*(_optional(f"Safety factor {k[0]} · {k[1]} {name}", v[name])
@@ -96,5 +94,4 @@ def settings_of(base: Settings, form: dict[str, Any], sf: dict[tuple[str, str], 
         match_torque_only=bool(form["match_torque_only"]), allow_adaption=bool(form["allow_adaption"]),
         safety=safety, units=units,
     )
-    header = {k: form[k] or None for k in HEADER_KEYS}
-    return settings, header, form["customer"] or None
+    return settings, {k: form[k] or None for k in HEADER_KEYS}

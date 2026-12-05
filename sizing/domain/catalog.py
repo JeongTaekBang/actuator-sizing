@@ -494,14 +494,6 @@ class BevelGearbox(Gearbox):
 GEARBOX_TYPES: tuple[type[Gearbox], ...] = (WormGearbox, BevelGearbox)
 
 
-@dataclass(frozen=True)
-class FlangeLimit:
-    standard: str
-    flange: str
-    max_torque_nm: Any
-    max_thrust_kn: Any
-
-
 def _rows(tables: Tables, name: str) -> list[Row]:
     return list(tables.get(name, []))
 
@@ -524,9 +516,6 @@ class Catalog:
             cls = kinds.get(rng.gear_type) if rng else None
             if cls is not None:  # 계열 행이 없거나 종류가 빈 기어는 후보가 되지 않는다 (원본 점검이 알린다)
                 self.gearboxes[r["gearbox"]] = cls.from_row(r, rng)
-        self.flange_limits = {(r["standard"], r["flange"]): FlangeLimit(r["standard"], r["flange"], r.get("max_torque_nm"),
-                                                                        r.get("max_thrust_kn"))
-                              for r in _rows(sizing, "Flanges")}
 
     # ── 찾기 ──
     def default_ranges(self) -> tuple[str, ...]:
@@ -541,26 +530,13 @@ class Catalog:
     def models_of(self, size: str) -> list[ActuatorModel]:
         return [m for m in self.models if m.size == size]
 
-    def range_of(self, size: str) -> str | None:
-        s = self.sizes.get(size)
-        return s.range if s else None
-
     def speeds_for(self, size: str, phase: str, frequency_hz: str) -> list[Speed]:
         return [s for s in self.speeds if s.size == size and s.phase == phase and s.frequency_hz == frequency_hz]
-
-    def gearboxes_of(self, gear_type: str, series: Iterable[str] = ()) -> list[Gearbox]:
-        wanted = set(series)
-        return [g for g in self.gearboxes.values() if g.gear_type == gear_type and (not wanted or g.series in wanted)]
 
     def gearboxes_for(self, valve_turn_type: str, series: Iterable[str] = ()) -> list[Gearbox]:
         """이 밸브(Part · Multi)에 다는 기어 — 웜은 part-turn, 베벨은 multi-turn. series가 있으면 그 계열만."""
         wanted = set(series)
         return [g for g in self.gearboxes.values() if g.valve_turn_type == valve_turn_type and (not wanted or g.series in wanted)]
-
-    def handwheels_for(self, size: str) -> list[Handwheel]:
-        """크기의 핸들 (크기 값)."""
-        s = self.sizes.get(size)
-        return list(s.handwheels) if s else []
 
     def voltages(self, ranges: Iterable[str]) -> list[float]:
         """계열들이 받는 전압 (표준 · 옵션)."""
@@ -571,6 +547,6 @@ class Catalog:
 
 
 __all__ = ["Catalog", "ActuatorRange", "Range", "ActuatorSize", "ActuatorModel", "Base", "Handwheel", "SupplyRange", "Speed",
-           "GearboxRange", "Gearbox", "WormGearbox", "BevelGearbox", "GEARBOX_TYPES", "FlangeLimit", "Row", "Tables",
+           "GearboxRange", "Gearbox", "WormGearbox", "BevelGearbox", "GEARBOX_TYPES", "Row", "Tables",
            "RANGE_VALUES", "SIZE_VALUES", "fmt", "shown", "num", "listed", "items", "NA", "known",
            "MATE_OK", "MATE_NO", "MATE_UNKNOWN", "GEAR_MIN_STROKE_S"]

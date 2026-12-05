@@ -26,7 +26,6 @@ from sizing.domain.ranking import Ranking
 from sizing.domain.requirement import Requirement
 from sizing.domain.rules import STEPS, Evaluating, Step
 
-Match = Evaluation  # 옛 이름 (P10에서 정리한다)
 PriceFn = Callable[[Any], float | None]
 
 
@@ -127,4 +126,4 @@ class Matcher:
         return ctx.finish()
 
 
-__all__ = ["Matcher", "Match", "Evaluation", "LineResult", "Check", "CheckName", "TraceLine", "Performance", "PriceFn"]
+__all__ = ["Matcher", "Evaluation", "LineResult", "Check", "CheckName", "TraceLine", "Performance", "PriceFn"]

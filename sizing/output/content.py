@@ -14,7 +14,7 @@ from typing import Any
 
 from sizing.domain.catalog import fmt
 from sizing.domain.configuration import FinalModel
-from sizing.domain.matching import Match
+from sizing.domain.matching import Evaluation
 from sizing.domain.pricing import Quote
 from sizing.domain.requirement import Requirement, Units, ValveLine
 
@@ -33,7 +33,7 @@ class SheetLine:
 
     line: ValveLine
     req: Requirement
-    match: Match | None
+    match: Evaluation | None
     final: FinalModel | None
     quote: Quote | None = None
     sized: bool = True  # [Match]를 돌린 줄인가 — 돌리지 않은 줄(SST의 Capture 상태)은 출력이 없다. "No match"와 다르다
@@ -85,7 +85,7 @@ def output_values(item: SheetLine) -> dict[str, Any]:
     return out
 
 
-def range_name(m: Match) -> str:
+def range_name(m: Evaluation) -> str:
     """Range name 칸 — 액추에이터 계열 [/ 기어박스 계열]."""
     return (m.model.range_name or "") + (" / " + (m.gearbox.series or "") if m.gearbox else "")
 

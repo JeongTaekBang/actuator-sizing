@@ -80,7 +80,7 @@ def page(session: SizingSession) -> None:
         h = p.header
         with ui.row().classes("items-baseline w-full q-gutter-x-lg q-mt-xs"):
             ui.label(f"Batch {p.name}").classes("text-h6")
-            for label, value in (("Batch reference number", h.get("quote_number")), ("Customer", h.get("customer") or p.customer),
+            for label, value in (("Batch reference number", h.get("quote_number")), ("Customer", p.customer),
                                  ("Assignee", h.get("assignee"))):
                 ui.label(f"{label}: {value or '—'}").classes("text-body2 text-grey-8")
             if p.batch_file:

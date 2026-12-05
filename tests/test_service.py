@@ -10,10 +10,10 @@ from openpyxl import load_workbook
 
 from sizing.batch import INPUT_COLUMNS, LINE_COLUMNS
 from sizing.domain.pricing import Bom
-from sizing.domain.requirement import LINE_INPUTS, InputError, Units
+from sizing.domain.requirement import LINE_INPUTS, TURN_TYPES, InputError, Units
 from sizing.output.content import match_row
-from sizing.project import Project
-from sizing.service import VIEWS, SizingSession, views
+from sizing.project import VERSION, Project
+from sizing.service import TURNS, VIEWS, SizingSession, views
 from tests.conftest import GATE, batch_bytes
 
 
@@ -169,9 +169,9 @@ def test_option_lists_of_an_older_batch_file_are_used_as_they_are(ready: SizingS
     assert s.project.options == {"1": {"add": ["EXP", "PCU"], "remove": []}, "2": ["PCU"]}
     s.apply_options_to_all("2")                                                       # 옛 목록도 더한 것 · 뺀 것으로 옮긴다
     assert s.project.options == {"1": {"add": ["PCU"], "remove": []}, "2": {"add": ["PCU"], "remove": []}}
-    assert Project.from_json(s.project.to_json()).options == s.project.options        # 새 꼴은 v3로 저장 · 다시 열린다
-    with pytest.raises(ValueError, match="더 새 판"):                                  # 옛 도구(v2)는 새 꼴의 파일을 열지 않는다
-        assert s.project.to_json()["version"] == 3 and Project.from_json({**s.project.to_json(), "version": 4})
+    assert Project.from_json(s.project.to_json()).options == s.project.options        # 새 꼴은 지금 판으로 저장 · 다시 열린다
+    with pytest.raises(ValueError, match="더 새 판"):                                  # 옛 도구는 더 새 판의 파일을 열지 않는다
+        assert s.project.to_json()["version"] == VERSION and Project.from_json({**s.project.to_json(), "version": VERSION + 1})
 
 
 def test_line_inputs_inherit_batch_settings_and_survive_reopen(ready: SizingSession) -> None:
@@ -403,10 +403,24 @@ def test_unchanged_project_is_not_rewritten(app_home, monkeypatch) -> None:
     assert len(writes) == 1
 
 
+def test_clearing_the_customer_in_batch_settings_clears_it(ready: SizingSession) -> None:
+    """고객은 머리말 한 곳이다 — 폼에서 지우면 화면 · 가격(고객 배수) · 견적서가 모두 고객 없음으로 간다."""
+    ready.apply_settings(ready.settings, {"customer": "고객A"})
+    form, sf = ready.settings_form()
+    assert form["customer"] == "고객A" and ready.project.customer == "고객A"
+    form["customer"] = ""
+    ready.apply_settings_form(form, sf)
+    assert ready.project.customer is None and ready.settings_form()[0]["customer"] == ""
+
+
+def test_the_safety_factor_table_lists_every_turn_type() -> None:
+    assert set(TURNS) == set(TURN_TYPES) and len(TURNS) == len(TURN_TYPES)
+
+
 def test_settings_form_round_trip() -> None:
     """Batch settings 폼 ↔ Settings 바꾸기는 서비스가 한다 — 화면은 묶기만 한다. 폼을 그대로 적용하면 설정이 그대로다."""
     s = SizingSession()
-    s.apply_settings(s.settings.with_(voltage_v=440.0, option_cards=("PCU",), output_flange="F10"), {"quote_number": "Q-1"}, "고객A")
+    s.apply_settings(s.settings.with_(voltage_v=440.0, option_cards=("PCU",), output_flange="F10"), {"quote_number": "Q-1", "customer": "고객A"})
     form, sf = s.settings_form()
     assert (form["voltage_v"], form["option_cards"], form["quote_number"], form["customer"]) == (440.0, ["PCU"], "Q-1", "고객A")
     before = s.settings

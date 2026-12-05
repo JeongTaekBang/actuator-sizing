@@ -143,7 +143,6 @@ class Settings:
     enclosure_type: str = "Watertight"
     option_cards: tuple[str, ...] = ()
     coupling_type: str | None = None
-    flange_type: str = "Metric"
     output_flange: str | None = None
     stroke_time_tolerance_min_pct: float = 50.0
     stroke_time_tolerance_max_pct: float = 50.0

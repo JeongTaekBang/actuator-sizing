@@ -45,6 +45,18 @@ def test_unknown_fields_are_ignored_newer_version_is_refused() -> None:
         Project.from_json({**d, "version": 99})
 
 
+def test_the_customer_is_kept_in_the_header_only() -> None:
+    """고객은 머리말 한 곳에만 적는다. v3까지 따로 적던 `customer`는 열 때 머리말로 옮긴다 — 머리말에 이미 있으면 그 값이 남는다."""
+    old = {**Project(name="옛 배치").to_json(), "version": 3, "header": {"quote_number": "Q-1"}, "customer": "고객A"}
+    moved = Project.from_json(old)
+    assert moved.customer == "고객A" and moved.header == {"quote_number": "Q-1", "customer": "고객A"}
+    assert Project.from_json({**old, "header": {"customer": "고객B"}}).customer == "고객B"
+    written = moved.to_json()
+    assert "customer" not in written and written["header"]["customer"] == "고객A" and written["version"] == 4
+    moved.customer = None
+    assert moved.customer is None and moved.header["quote_number"] == "Q-1"
+
+
 def test_broken_recent_file_is_skipped_and_reported() -> None:
     """가장 최근 파일이 깨져 있어도 앱은 열린다 — 그다음 파일을 열고, 건너뛴 이유를 알린다."""
     good = Project(name="좋은 프로젝트")

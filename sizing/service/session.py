@@ -14,7 +14,6 @@ SST 배치(docs/sst.md)를 따른다. 배치(프로젝트) 하나 = Batch settin
 
 from __future__ import annotations
 
-import json
 import os
 from collections.abc import Iterable
 from dataclasses import replace
@@ -170,10 +169,6 @@ class SizingSession:
             self.project = Project()
             self._invalidate()
 
-    @staticmethod
-    def recent() -> list[dict[str, str]]:
-        return [{"path": str(p), "name": p.stem} for p in recent_projects()]
-
     def batches(self) -> list[dict[str, Any]]:
         """Home — 배치(프로젝트 파일) 목록 전부, 최근에 고친 것부터: 이름 · Quote Number · Customer · 줄 수 · 고친 때.
         읽을 수 없는 파일(깨짐 · 프로젝트 파일이 아님 · 더 새 판)도 까닭과 함께 보인다 — 목록에서 지울 수 있게. [Open]과 같은 읽기를
@@ -186,7 +181,7 @@ class SizingSession:
             try:
                 p = Project.load(path)
                 row.update(name=p.name or path.stem, quote_number=p.header.get("quote_number") or "",
-                           customer=p.header.get("customer") or p.customer or "", lines=len(p.lines))
+                           customer=p.customer or "", lines=len(p.lines))
             except (OSError, ValueError) as err:
                 row.update(problem=f"읽을 수 없음: {err}")
             out.append(row)
@@ -244,20 +239,17 @@ class SizingSession:
         s = self.settings
         if not s.actuator_ranges and self.catalog:
             s = s.with_(actuator_ranges=self.catalog.default_ranges())
-        return forms.form_of(s, dict(self.project.header), self.project.customer)
+        return forms.form_of(s, dict(self.project.header))
 
     def apply_settings_form(self, form: dict[str, Any], sf: dict[tuple[str, str], dict]) -> None:
-        settings, header, customer = forms.settings_of(self.settings, form, sf)
-        self.apply_settings(settings, header, customer)
+        self.apply_settings(*forms.settings_of(self.settings, form, sf))
 
-    def apply_settings(self, settings: Settings, header: dict[str, Any] | None = None, customer: str | None = None) -> None:
+    def apply_settings(self, settings: Settings, header: dict[str, Any] | None = None) -> None:
         """Batch settings를 바꾼다 — 모든 줄이 물려받으므로 모든 줄의 결과를 지운다. 머리말은 받은 칸만 바꾼다
-        (폼에 없는 칸 — Batch 파일의 Created — 은 남긴다)."""
+        (폼에 없는 칸 — Batch 파일의 Created — 은 남긴다). 고객은 머리말의 Customer 한 곳이다(고객 배수가 그 값을 쓴다)."""
         self.project.settings = settings
         if header is not None:
             self.project.header = {**self.project.header, **header}
-        if customer is not None:
-            self.project.customer = customer or None
         self._invalidate()
         self._changed()
 
@@ -303,7 +295,6 @@ class SizingSession:
         p.settings, p.inputs = settings, inputs
         p.lines, p.batch_issues, p.batch_errors, p.batch_file = batch.lines, notices, errors, filename
         p.header = header
-        p.customer = p.customer or header.get("customer")
         p.choices, p.options, p.handwheels = {}, {}, {}
         self._invalidate()
         self._changed()
@@ -806,7 +797,6 @@ class SizingSession:
         if blocked:
             raise ValueError(blocked)
         items = [self.sheet_line(ln.line_id) for ln in self.project.lines]
-        header = {**self.project.header, "customer": self.project.header.get("customer") or self.project.customer,
-                  "description": self.project.header.get("description") or self.project.name}
+        header = {**self.project.header, "description": self.project.header.get("description") or self.project.name}
         return quotation_bytes(items, self.project.settings.units, header, self._option_names(),
                                default_templates_dir() / FORM_NAME, today or date.today())

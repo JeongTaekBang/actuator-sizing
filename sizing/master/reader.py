@@ -40,9 +40,6 @@ class Table:
     rows: list[Row] = field(default_factory=list)
     row_numbers: list[int] = field(default_factory=list)
 
-    def key_of(self, row: Row) -> tuple[Any, ...]:
-        return tuple(row[k] for k in self.sheet.key)
-
 
 Stamp = tuple[int, int]  # 파일의 고친 시각(ns) · 크기
 

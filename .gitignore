@@ -43,3 +43,6 @@ templates/*_quotation.xlsx
 docs/*.har
 # Rotork documents are read here but not committed - what was confirmed goes into docs/sst.md
 docs/*.pdf
+
+# Claude Code settings of this PC (permissions) - not part of the tool
+.claude/settings.local.json
