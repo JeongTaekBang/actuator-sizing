@@ -212,6 +212,7 @@ def test_negative_values_and_a_fractional_quantity_block_match(session) -> None:
     assert any(e.startswith("8행 C열 Quantity: 1 이상의 정수여야 한다 (-2)") for e in out)
     assert any(e.startswith("9행 C열 Quantity: 1 이상의 정수여야 한다 (1.5)") for e in out)
     assert any(e.startswith("10행 S열 Torque: 0 이상이어야 한다 (-150)") for e in out)
+    assert len(out) == 4 and not any("가 없다" in e or "비어 있다" in e for e in out)        # 틀린 칸을 "없다"로 한 번 더 알리지 않는다
     assert not valves_done(session)
     b = read_batch(batch_bytes([GATE], safety={("Multi", "Isolating"): (-20,)}))
     assert any("Safety factor Multi · Isolating: 0 이상이어야 한다" in e for e in b.errors) and b.safety == {}

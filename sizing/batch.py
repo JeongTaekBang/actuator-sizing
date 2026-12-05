@@ -364,6 +364,7 @@ def read_batch(source: Path | bytes) -> BatchFile:
                 errors.append(f"{r}행: 밸브 값이 없는데 줄 설정({', '.join(g.where.split(' ', 1)[1] for g in given.values())})이 있다")
             continue
         values: dict[str, Any] = {}
+        refused: set[str] = set()  # 틀린 값이 적힌 칸 — 그 칸을 "없다 · 비어 있다"로 또 알리지 않는다
         for c, at in valve_at:
             cell = row[at]
             if c.key in TEXT_KEYS:
@@ -373,17 +374,18 @@ def read_batch(source: Path | bytes) -> BatchFile:
                 n = _checked(c.key, _percent(cell) if c.key.startswith("sf_") else _number(cell.value))
             except ValueError as err:
                 errors.append(f"{r}행 {c.letter}열 {c.label.strip()}: {err} ({cell.value!r}) — 고쳐서 다시 올린다")
+                refused.add(c.key)
                 n = None
             values[c.key] = units.read(c.unit, n) if c.unit in INPUT_UNITS else n
         if values["line_id"] is None:
             values["line_id"] = str(r - FIRST_ROW + 1)
             issues.append(f"{r}행: Line ID가 없어 {values['line_id']}로 붙였다")
-        if values["seating_torque_nm"] is None:
+        if values["seating_torque_nm"] is None and "seating_torque_nm" not in refused:
             errors.append(f"{r}행 (Line {values['line_id']}): Valve required torque가 없다")
         if values["coupling_type"] and coupling_kind(values["coupling_type"]) is None:
             issues.append(f"{r}행 M열 Coupling type: '{values['coupling_type']}'은 아는 이름이 아니다 — 추력 요구로 thrust · "
                           "non-thrust를 정하고 Check로 알린다 (아는 이름: thrust · non-thrust · Thrust Base - Threaded · Bore and … Key)")
-        if values["quantity"] is None:  # 빈 칸 = 미확인 — 1로 바꾸지 않는다(사용자 결정 2026-12-05). 견적서는 수량을 채워야 낸다
+        if values["quantity"] is None and "quantity" not in refused:  # 빈 칸 = 미확인 — 1로 바꾸지 않는다(사용자 결정 2026-12-05). 견적서는 수량을 채워야 낸다
             issues.append(f"{r}행 (Line {values['line_id']}): Quantity가 비어 있다 — 견적서는 수량을 채워야 낸다")
         lines.append(ValveLine(**values))
         if given:
