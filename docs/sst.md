@@ -140,6 +140,8 @@ SST 사용 안내서(External Standard View, 13쪽)와 3차 HAR에서 읽었다.
 
 이 도구가 따르는 것: [Match]를 돌리지 않은 줄(Not sized = SST의 Capture)은 데이터시트의 Output 칸을 비운다 — "No match"는
 돌렸는데 맞는 것이 없는 줄에만 적는다. 밸브 숫자 칸은 0 이상만 받는다.
+Product options: 고른 조합을 바꾸면 그 줄에서 사람이 더한 것 · 뺀 것을 지운다(10쪽과 같다). 요구가 붙이는 옵션(PCU · EXP ·
+HV600)은 SST에 없는 이 도구의 것이고, 저장하지 않고 늘 지금의 요구로 다시 계산한다.
 
 3차 HAR에서 더 읽은 것:
 - 숫자 칸: Valve required torque는 0.000 – 1 000 000.000 Nm(칸 도움말). Stroke time tolerance 기본값은 −50 · +50 %.

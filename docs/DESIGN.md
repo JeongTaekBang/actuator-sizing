@@ -162,11 +162,20 @@
 - 배치: `new_project` · `open_project` · `delete_batch`(배치 파일을 `_deleted`로 옮긴다. 열려 있는 배치를 지우면 빈 새 배치가 되고,
   그 파일은 무엇을 넣을 때 생긴다. 프로젝트 폴더의 배치 파일이 아니면 손대지 않는다).
 - `select(line, label)`: 그 줄의 Matched에 있는 대안만 고른다(1순위가 아니면 Alt.). 다시 Match해 고른 대안이 없어지면 1순위로 돌리고 알린다.
+- Product options: 줄에는 **사람이 더한 것 · 뺀 것만** 적어 둔다. `selected_options(line)` = (자동 옵션 − 뺀 것) ∪ 더한 것이고,
+  자동 옵션(Control type 카드 + `Options.added_when`)은 늘 지금의 요구 · 조합으로 다시 계산한다 — 옵션을 누른 뒤에 Duty · 전압 ·
+  Enclosure를 바꿔도 PCU · HV600 · EXP가 붙는다. `set_options(line, codes)`는 자동 옵션과 견줘 차이만 적고,
+  `apply_options_to_all(line)`은 그 줄의 더한 것 · 뺀 것을 Matching result가 있는 줄에 옮긴다(다른 줄의 자동 옵션은 그대로다).
+  자동 옵션을 뺀 구성은 Problems에 적힌다("PCU: 이 줄의 요구(Duty Modulating)가 붙이는 옵션인데 빠져 있다").
+  Item name에는 표기(`item_name_token`)가 있는 옵션을 모두 적는다.
+  대안을 바꾸면(`select`) 그 줄의 더한 것 · 뺀 것 · 핸들을 지운다(SST도 고른 제품을 바꾸면 Product options를 처음으로 돌린다).
 - 화면 내용(`views.py`): `grid_columns(view)`(보기 `Input` · `Result` · `All` — 열의 종류 valve · input · result가 정한다, 열 머리에 Batch 단위) ·
   `batch_rows()` · `status_counts()` · `defaults_summary()` · `input_form(line)`(묶음별 칸: 지금 값 · 물려받았는가 · Batch 기본값) ·
   `line_detail(line)`(Matched · Rejected · Product options · 성능 패널 넷 · Warnings · 계산 근거 · Item & price).
-- 프로젝트(배치) 파일 JSON v2(`%LOCALAPPDATA%\actuator-sizing\projects`): 바뀔 때마다 저장한다(내용이 같으면 쓰지 않는다, Windows가
+- 프로젝트(배치) 파일 JSON v3(`%LOCALAPPDATA%\actuator-sizing\projects`): 바뀔 때마다 저장한다(내용이 같으면 쓰지 않는다, Windows가
   잠깐 잡으면 바꿔치기를 다시 한다). 저장은 안쪽 단위다. v1 파일의 줄 Requires gearbox는 열 때 줄 입력으로 옮긴다.
+  v3의 `options`는 줄마다 `{"add": […], "remove": […]}`이다. v2 파일의 옵션(고른 옵션 전체 목록)은 그 목록 그대로 쓰고,
+  그 줄의 옵션을 다시 고르면 v3 꼴로 적힌다.
 - 데이터시트: `datasheet_notes()`([Match]를 돌리지 않은 줄 — Output 칸이 빈 채로 나간다) · `datasheet()`(파일).
 - 견적서: `quotation_blocked()`(양식 파일이 없다 · 사이징된 줄이 없다 · [Match]를 돌리지 않은 줄이 있다 · Quantity가 빈 줄이 있다 — 줄 번호를 알린다) · `quotation_notes()`(단가 없이 실리는 줄: No match · 물건 값 빠짐, 단가 없이 실리는 옵션) · `quotation()`(파일).
   양식 폴더는 `templates/`이고 환경 변수 `ACTUATOR_SIZING_TEMPLATES`로 바꾼다.
