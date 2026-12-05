@@ -1,7 +1,7 @@
 # 설계 지도 — actuator-sizing
 
 이 문서는 숲을 보는 지도다. 결정과 이유는 `docs/DESIGN.md`, 작업 규칙은 `CLAUDE.md`, SST에서 확인한 것은 `docs/sst.md`에 있다.
-코드나 원본이 바뀌어 이 지도와 다르면 이 지도도 고친다. (2026-12-04 정리 P0–P7 뒤)
+코드나 원본이 바뀌어 이 지도와 다르면 이 지도도 고친다. (2026-12-04 정리 P0–P7 뒤, 2026-12-05 BACK DATA 행을 넣은 뒤)
 
 **한 줄로:** NOAH 전동 액추에이터 MA · MS와 삼보 기어박스(베벨 SB-V(H), 웜 SBWG)를 Rotork SST처럼 사이징하는 도구다.
 배치(밸브 줄 여럿) → [Match] → 줄마다 조합 거르기 · 순위(Matching result) → Product options · 가격(Item name) → SST 양식 데이터시트.
@@ -141,22 +141,24 @@ flowchart LR
 
 실선 = 부모 행(없으면 오류), 점선 = 다른 표의 값(없으면 경고).
 
-| 파일 · 시트 (키) | 행 (2026-12-04) | 무엇 |
+| 파일 · 시트 (키) | 행 (2026-12-05) | 무엇 |
 |---|---|---|
 | sizing · ActuatorRanges (range) | 1 (MA) | 계열 사양 — 전원 · IP · 방폭 · 듀티 · 모듈레이팅 % · stall 배수 |
-| sizing · ActuatorSizes (size) | 3 (MA01–03) | 무게 · 핸들 |
-| sizing · Actuators (size, flange) | 3 | 모델 = 크기 + 출력 플랜지, Thrust · Key 베이스 |
-| sizing · ActuatorSpeeds (size, phase, kW, Hz, rpm) | 45 | 토크표 한 칸 → 최대 · 정격 토크 |
+| sizing · ActuatorSizes (size) | 6 (MA01–06) | 무게 · 핸들 |
+| sizing · Actuators (size, flange) | 3 (MA01–03) | 모델 = 크기 + 출력 플랜지, Thrust · Key 베이스. MA04–06 행은 아직 없다 |
+| sizing · ActuatorSpeeds (size, phase, kW, Hz, rpm) | 378 (MA01–06, 50/60 Hz) | 토크표 한 칸 → 최대 · 정격 토크 |
 | sizing · GearboxRanges (series) | 3 (SBWG · SB-V · SB-VH) | 기어 계열 — 제조사 · 종류 · IP · 방폭 |
-| sizing · Gearboxes (gearbox) | 8 (웜 3 · 베벨 5) | 기어 한 종 — 종류에 없는 칸은 N/A |
+| sizing · Gearboxes (gearbox) | 52 (웜 29 · 베벨 23) | 기어 한 종 — 종류에 없는 칸은 N/A |
 | sizing · Flanges (standard, flange) | 9 | ISO 5210 플랜지 |
 | sizing · Options (option) | 3 | Product options — 대상 · 붙는 조건(`added_when`) · Item name 표기 |
 | prices · Meta (item) | 4 | 가격표 이름 · 날짜 · 통화 · 기준 |
-| prices · ActuatorPrices · OptionPrices · GearboxPrices · Customers | 10 · 1 · 8 · 1 | 가격 BACK DATA 2024-02-15, 기본 배수 1.25 |
+| prices · ActuatorPrices · OptionPrices · GearboxPrices · Customers | 22 · 1 · 38 · 1 | 가격 BACK DATA 2024-02-15, 기본 배수 1.25 |
 
-- 내용은 시험이 검증하는 예제 줄에 필요한 행뿐이다. 나머지는 사람이 채우고 쓰면서 검증한다.
-- **점검** (`checks.py`, 읽을 때마다): 읽기 오류 · 부모 행이 없는 자식은 오류(Match를 막는다). 다른 표에 없는 값 · 가격 행이 없는 토크표/기어 · 값 규칙 ·
-  종류에 없는 기어 칸은 경고. 빈 칸은 시트 · 열별로 센다. 지금: 오류 0 · 경고 1(F20 플랜지) · 빈 칸 60.
+- 2026-12-05에 NOAH BACK DATA(2024-02-15)의 MA01–06 토크표 · 삼보 기어 52종 · 가격을 넣었다. 토크표는 카탈로그 토크표와 칸마다 같다.
+  BACK DATA에 없는 값(새 속도 행의 정격 토크, 새 기어의 플랜지 · 보어 · 스템 · 무게)은 빈 칸이다. 나머지는 사람이 채우고 쓰면서 검증한다.
+- **점검** (`checks.py`, 읽을 때마다): 읽기 오류 · 부모 행이 없는 자식은 오류(Match를 막는다). 다른 표에 없는 값 · 모델 행이 없는 크기 ·
+  가격 행이 없는 토크표/기어 · 값 규칙 · 종류에 없는 기어 칸은 경고. 빈 칸은 시트 · 열별로 센다.
+  지금: 오류 0 · 경고 3(F20 플랜지 · 모델 행이 없는 MA04–06 · 가격 행이 없는 기어 14종) · 빈 칸 684.
 - **빈 원본 틀**: `tools/make_master_templates.py`가 스키마로 만든다(새 원본 · 시험 고정본 · 일반성 시험). README 시트에 규칙 다섯 줄과 시트 · 키 목록이 있다.
 - **걷어낸 것** (2026-12-04): `Overrides` · `Exclusions` · `OptionRules` · `WormGearboxes`/`BevelGearboxes` 분리 · `configuration.xlsx` · 모든 `source` · `note` 열 ·
   불러온 기록(state.json · 스냅샷) · [Load] 단추. 옛 파일은 태그 `v2.7`에 있다.
@@ -189,16 +191,17 @@ actuatorSizing/
 │  └─ cli.py · __main__.py        ⑥ 명령줄 (run · template · check)
 ├─ app/                           ⑥ layout · home · batch(격자) · line_panel(탭 넷) · settings_dialog · admin · parts
 ├─ tools/                         make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시)
-└─ tests/                         시험 258개 (아래) · builders.py · fixtures/master(예제 원본)
+└─ tests/                         시험 261개 (아래) · builders.py · fixtures/master(예제 원본) · fixtures/master_backdata(BACK DATA를 넣은 고정본)
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 258개)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 261개)
 
 | 시험 | 지키는 것 |
 |---|---|
 | `test_examples.py` | 예제 E1–E3(직결 · 웜 · 베벨): 1순위 = NOAH 선정, 값이 식대로. E4 Product options. 세 줄을 한 배치에 줄 입력으로 |
+| `test_quote_lines.py` | 실견적 한 건(버터플라이 15줄 · MA + 웜)을 BACK DATA 고정본으로: 실제 선정이 Matched 안에 15 / 15, 엔진 1순위 = 실제 선정 3 / 15. 바뀐 시간 구간에서는 작은 세 줄의 실제 선정이 구간 밖 |
 | `test_cli.py` | 엑셀 한 파일 → `run` → 1순위 = NOAH 선정 · 데이터시트. 덮어쓰기 거절 · 입력/원본 오류는 종료 코드 1 · 맞는 것 없음은 결과 · `template` · `check` · 예시 파일 |
 | `test_generality.py` | 가상 계열 · 웜 · 베벨이 코드 수정 없이 끝까지 돈다. 계열 값은 모든 크기에 통한다. 사유 글에 박힌 이름 · 꼬리표가 없다 |
 | `test_domain.py` | 규칙마다 작은 예(빌더): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원 · 웜 · 베벨 · 직결 우선 · 줄 입력 · MAST(stall) · 베이스 한도 · Included % · 나무 · 옵션 조건 · 단위 |
@@ -219,7 +222,8 @@ actuatorSizing/
 | 영역 | 기능 | 상태 | 비고 · 다음 |
 |---|---|---|---|
 | 원본 | 평범한 표(파일 2 · 시트 13) · 읽을 때마다 점검 · 시트 · 열별 빈 칸 | ✅ | 사람이 행을 더하며 채운다 |
-| 원본 | 예제 밖 값(MA04–06 · MS · 다른 기어 · 옵션 · 가격) | ⏳ | 사람이 채운다 (DESIGN "열린 질문") |
+| 원본 | BACK DATA(MA01–06 토크표 · 기어 52종 · 가격) | ✅ | 2026-12-05. 카탈로그 토크표와 칸마다 대조 |
+| 원본 | MA04–06 모델 행(플랜지 · 베이스) · MS · 옵션 · 새 행의 빈 칸 | ⏳ | 사람이 채운다 (DESIGN "열린 질문" 9 · 11–14) |
 | 입력 | 입력 엑셀 한 파일(줄 설정 열 · Settings 시트) · SST 원래 양식 · 화면 직접 입력(격자 · Input 폼 · Duplicate) | ✅ | |
 | 입력 | 명령줄 `run` · `template` · `check`, `run_sizing.bat` | ✅ | |
 | 판단 | 직결 · 웜 · 베벨, 거르기 · 규칙 · 계산 근거 · 순위 · 직결 우선 | ✅ | |
@@ -232,9 +236,9 @@ actuatorSizing/
 | 출력 | 견적서 | ○ | 상업 조건을 확인한 뒤 |
 
 **다음 차례 — 실 데이터로 완전성**
-1. `master/`에 실제 행을 더한다(MA04–06 · 기어 · 가격) → `python -m sizing check`로 오류 · 경고 · 빈 칸을 본다.
+1. MA04–06 모델 행(`Actuators`: 출력 플랜지 · 베이스)을 넣는다 — 카탈로그 국문 · 영문의 플랜지가 달라 확인이 먼저다 → `python -m sizing check`.
 2. NOAH · 삼보 회신으로 빈 칸을 채운다(DESIGN "열린 질문") → 예제의 Check가 OK로 바뀌는지 `run`으로 본다.
-3. 과거 주문을 `tests/`의 예제로 더해 "엔진 1순위 = 실제 선정" 일치 수를 센다 — 이것이 완전성의 잣대다.
+3. 과거 주문을 `tests/`의 예제로 더해 "엔진 1순위 = 실제 선정" 일치 수를 센다 — 이것이 완전성의 잣대다. 첫 건: 15줄 가운데 3줄(`test_quote_lines.py`).
 4. MS 최신 토크표를 받으면 MS 계열 행을 넣는다.
 
 ---

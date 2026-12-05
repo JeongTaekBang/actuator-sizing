@@ -9,6 +9,7 @@
 !templates/*.xlsx
 !tests/fixtures/*.xlsx
 !tests/fixtures/master/*.xlsx
+!tests/fixtures/master_backdata/*.xlsx
 # ...but never a temp file left by an interrupted master write (.prices.tmp.xlsx holds prices)
 master/.*.tmp.xlsx
 

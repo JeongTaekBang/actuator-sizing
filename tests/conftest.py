@@ -9,6 +9,7 @@ from sizing.project import ENV_HOME
 from sizing.service import ENV_MASTER
 
 EXAMPLE_MASTER = Path(__file__).parent / "fixtures" / "master"  # 시험으로 검증한 예제 원본 (사람이 채우는 master/와 따로)
+BACKDATA_MASTER = Path(__file__).parent / "fixtures" / "master_backdata"  # MA01–06 토크표 · 삼보 기어 52종 · 가격을 넣은 고정본 (2026-12-05)
 
 
 @pytest.fixture
