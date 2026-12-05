@@ -12,6 +12,8 @@ SST(https://sst.rotork.com, 전동 표준 사이징 `electric-standard-sizing/{b
 | `SST_Electric_Batch_939_Datasheet.xlsx` | 2026-12-01 받음 | Batch Table 양식 58열(시트 `Table`) |
 | `sst.rotork.com.har` (1차) | 2026-12-01 | CSS만 담김. Data Admin 부품 이름이 나왔다 |
 | `sst.rotork.com.har` (2차) | 2026-12-01 | Blazor WebSocket 1,064개 메시지. 요구 속성·조합 값·계열 목록·IQ 결과 |
+| `sst.rotork.com_v1.har` (3차) | 2026-12-01 | Blazor WebSocket 2,254개 메시지. Multi-turn(IQ 직결) 결과 · 칸 도움말 · 상태 글 |
+| SST 사용 안내서 "Sizing Electric Actuators (External Standard View)" PDF 13쪽 | 2026-12-05 읽음 | 입력 패널 · 안전율 식 · 상태 값 · 경고 · Product options · 데이터시트 (아래 "사용 안내서에서 확인한 것") |
 
 ## 기술 구조
 - Blazor Server(`_blazor` SignalR, blazorpack) + Syncfusion Blazor(Fluent 테마). 화면 데이터는 JSON API가 아니라 WebSocket 렌더 묶음으로 온다.
@@ -74,7 +76,8 @@ SST(https://sst.rotork.com, 전동 표준 사이징 `electric-standard-sizing/{b
 - Inputs 기본값(Batch 939): Turn type Part · Duty Isolating · Phase 3 · 50 Hz · 380 V · Flange type Metric · Starts/hour 60 · Enclosure Watertight · Control module Any · Requires gearbox Any.
 - Turn type: Linear · Multi · Part (3차 HAR).
 - 커플링 형식(multi-turn): Thrust Base - Threaded (3차 HAR 상세 패널). Part-turn: Bore and Rectangular Key (Batch 939).
-- 나머지 드롭다운 목록(Coupling type 전체, Output flange, Control type, Enclosure type, Control module, Fireproofing, Gearbox ranges)은
+  Part-turn isolating의 목록 전체는 사용 안내서 6쪽에 있다(아래 "사용 안내서에서 확인한 것"). Multi-turn의 목록 전체는 못 잡았다(확인필요).
+- 나머지 드롭다운 목록(Output flange, Control type, Enclosure type, Control module, Fireproofing, Gearbox ranges)은
   아직 못 잡았다 — Syncfusion 드롭다운 목록이 렌더 묶음에 나오지 않았다. 필요하면 화면 캡처로 채운다(확인필요).
 
 ## 화면 구조 (HAR 2026-12-01)
@@ -119,6 +122,28 @@ SST(https://sst.rotork.com, 전동 표준 사이징 `electric-standard-sizing/{b
 - 핸드휠 회전수(part-turn) = 비 × 90/360 = 60 × 0.25 = 15.
 - Included % = 밸브 토크에 이미 들어 있는 safety factor (사용자 확인 2026-12-02). 계산은 ISG p.55를 따라 두 SF를 겹치지 않는다 → `docs/DESIGN.md` 확인할 것 24번.
 
+## 사용 안내서에서 확인한 것 (2026-12-05)
+SST 사용 안내서(External Standard View, 13쪽)와 3차 HAR에서 읽었다. 원문 파일은 저장소에 넣지 않는다(`docs/`에 두되 `.gitignore`).
+
+| 쪽 | SST 동작 |
+|---|---|
+| 3 | 단위(Length · Mass · Force · Rim pull · Torque)를 바꾸면 이미 만든 줄의 값이 그 단위로 환산된다. |
+| 4 | Inputs 패널 묶음: **Type**(Turn Type · Duty) · **Power Supply**(Phase · Frequency · Voltage) · **Torques/Thrusts**(Valve Required Torque · Valve Required Thrust · Modulating Torque · Modulating Thrust) · **Safety Factors**(Required % · Modulating % · Included %) · **Stroke**(Time · Time −% · Time +% · Turns · Length · Linear Speed) · **Options**(Actuator Range Names · Starts / Hour · Output Flange Designation · Enclosure Type · Coupling Dimension · Coupling Type · Control Type · Fireproofing Type · Requires Gearbox) · 단추 Reset · Match. 쓸 수 없는 칸은 빗금이고, 필수 칸이 비면 그 칸 아래에 빨간 글로 알린다. |
+| 5 | Turn type(Linear · Multi · Part)과 Duty(Isolating · Modulating)는 필수이고, 고를 수 있는 계열을 거른다. Actuator Range Names에는 흔한 계열이 기본으로 골라져 있고, 켜고 끈 것은 turn type · duty 조합마다 따로 남는다. |
+| 6 | Coupling type은 고르는 목록이다. **비우면 어떤 커플링이든 결과에 나온다.** Part-turn isolating의 목록: Bore and Rectangular Key · Bore and Square Key · Female Square · Flat Head · Male Square · Thrust Base - Key · Thrust Base - Threaded. |
+| 7 | 안전율 기본값은 0이다. Required %는 시팅 토크 · 추력에, Modulating %는 모듈레이팅 토크 · 추력에 든다(Isolating이면 Modulating % 칸은 빗금). Included %는 뺀다 — **사이징 값 = 입력 값 × (1 + Required 또는 Modulating %) ÷ (1 + Included %)**. 하한은 없다(Included가 더 크면 입력 값보다 작아진다). |
+| 8 | 줄 상태: **Capture**(Match를 부르기 전) · **Requested**(도는 중) · **Matched** · **No Match**(입력을 다시 보라고 한다) · **Error**. |
+| 9 | 결과는 가격 차례이고 가장 싼 것이 기본으로 골라진다. 경고는 노란 세모로 달리고 그 조합은 결과에 그대로 나온다. 예: "Gearbox RPM" — 액추에이터 속도가 기어박스의 최대 입력 RPM을 넘는다. |
+| 10 | Product options(Actuator Handwheel · Coupling · Power Supply)는 고른 제품(결과 줄)을 바꾸면 처음 값으로 돌아간다. |
+| 11 | Outputs 묶음: Combination · Coupling · Flange · Actuator · Gearbox. 해당 없는 값은 N/A로 보인다. |
+| 12 | 데이터시트 = 배치 정보 + 입력 + 지금 고른 결과의 출력. |
+
+3차 HAR에서 더 읽은 것:
+- 숫자 칸: Valve required torque는 0.000 – 1 000 000.000 Nm(칸 도움말). Stroke time tolerance 기본값은 −50 · +50 %.
+- 상태 글 Capture · Requested · Matched, 줄 상태 그림 `error.svg` · `matched.svg`.
+- 성능 패널의 칸: Torque : % seating · Mod. torque : % modulating · Thrust : % seating · Mod. thrust : % modulating — 해당 없으면 N/A.
+  모듈레이팅 추력도 결과 값이 있다(`ModulatingThrustSafetyFactorResult`).
+
 ## Batch Table 양식 (데이터시트, 시트 `Table`)
 - 1–3행: Quote Number, Revision #, Customer, Description, Assignee, Created / 단위 칸(R2 Length=S2 mm, T2 Force=U2 kN, V2 Torque=W2 Nm, R3 Mass=S3 kg, T3 RimPull=U3 N).
 - 4–5행 묶음 머리, 6행 열 이름, 7행부터 줄.
@@ -133,4 +158,4 @@ SST(https://sst.rotork.com, 전동 표준 사이징 `electric-standard-sizing/{b
   (BA 빈 열) · Internal: Actuator size name · (BC 빈 열)
 - 표는 **A–BC 55열**이다: 4행 Input A4:V4 · Output W4:BC4 병합, 5행 Internal Data BA5:BC5 병합 (6월 파일, Output이 채워진 것으로 확인 2026-12-02).
   시트 사용 범위는 BF까지(58열)인데, BD5에 병합되지 않은 "Internal Data" 글이 하나 더 있을 뿐 표 열이 아니다. 우리 데이터시트도 A–BC를 쓴다.
-- 12월 파일은 Output 열이 비어 있었다(내보내는 시점 문제인지 확인필요). 6월 파일은 X · AC · AP · AQ · AR · AU–AW가 빈 칸이고 나머지 Output이 찼다.
+- 12월 파일은 Output 열이 비어 있었다 — Match 전(Capture 상태)의 줄은 출력이 없다(사용 안내서 8 · 12쪽). 6월 파일은 X · AC · AP · AQ · AR · AU–AW가 빈 칸이고 나머지 Output이 찼다.

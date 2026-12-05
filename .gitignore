@@ -41,3 +41,5 @@ templates/*_quotation.xlsx
 
 # SST session captures (HAR) hold a logged-in session - never commit
 docs/*.har
+# Rotork documents are read here but not committed - what was confirmed goes into docs/sst.md
+docs/*.pdf
