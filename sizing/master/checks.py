@@ -3,6 +3,7 @@
 시트 하나 안의 점검(열 머리 · 형 · 허용값 · 키)은 reader.py가 한다. 여기서는 시트 · 원본 사이와 값 사이를 본다.
 - **관계**(Column.ref): 값이 가리키는 시트 열에 있어야 한다. 부모 행이 없는 자식 행은 **오류**([Match]를 막는다 — 오타 하나가
   조용히 "후보 없음"이 되지 않게), 기준표 · 가격처럼 나중에 채워질 수 있는 것은 **경고**. 수준은 스키마의 `Ref.must`가 정한다.
+- **모델 행**: 크기마다 모델 행(Actuators)이 있어야 한다 — 없으면 그 크기는 후보가 되지 않는다. 경고.
 - **가격 행**: 토크표의 (크기, kW)마다 · 기어마다 가격 행이 있어야 하고, 가격 행의 (크기, kW)는 토크표에 있어야 한다 — 경고.
 - **기어 종류**: 그 종류에 없는 값(웜의 추력 · 스템, 베벨의 Turns to close)은 `N/A`로 적는다 — 빈 칸이면 경고.
 - **값 규칙**: 정격 ≤ 최대 토크, kW가 크면 토크 · 가격도 크거나 같다, 기어 MA < 비, 최대 입력 × MA ≈ 최대 출력,
@@ -113,6 +114,17 @@ def _references(m: _Master) -> None:
 
 
 # ── 표 사이 ──────────────────────────────────────────────────────
+def _models(m: _Master) -> None:
+    """크기마다 모델 행(Actuators)이 있는가 — 없으면 그 크기의 토크표 · 가격은 있어도 후보가 되지 않는다."""
+    if not m.has("ActuatorSizes", "Actuators"):
+        return
+    modelled = {r["size"] for _, r in m.rows("Actuators")}
+    need = [r["size"] for _, r in m.rows("ActuatorSizes") if r["size"] not in modelled]
+    if need:
+        m.add(WARN, "Actuators", None, None, f"Actuators 행(모델 = 크기 + 출력 플랜지)이 없는 크기 {len(need)}개: "
+              + ", ".join(need) + " — 후보가 되지 않는다")
+
+
 def _price_rows(m: _Master) -> None:
     """토크표의 (크기, kW)마다 · 기어마다 가격 행이 있는가. 가격 행의 (크기, kW)가 토크표에 있는가."""
     if m.has("ActuatorPrices", "ActuatorSpeeds", "ActuatorSizes"):
@@ -215,6 +227,7 @@ def check(books: Mapping[str, LoadedWorkbook]) -> dict[str, list[Issue]]:
     """원본 이름(sizing · prices) → 더할 오류 · 경고. 읽기 오류가 있는 원본은 건너뛴다."""
     m = _Master(books)
     _references(m)
+    _models(m)
     _price_rows(m)
     _gear_types(m)
     _values(m)

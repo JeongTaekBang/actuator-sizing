@@ -82,6 +82,14 @@ def test_lookups_are_warnings() -> None:
     assert any("'MX'이 ActuatorRanges.range · ActuatorSizes.size에 없다" in i.message for i in out)
 
 
+def test_a_size_without_a_model_row_is_reported() -> None:
+    """크기 행 · 토크표는 있는데 모델 행(크기 + 출력 플랜지)이 없으면 그 크기는 조용히 후보에서 빠진다 — 알린다."""
+    sizes = SIZING["ActuatorSizes"] + [{"size": "MA04", "range": "MA"}, {"size": "MA05", "range": "MA"}]
+    out = issues(sizing={"ActuatorSizes": sizes})["sizing"]
+    assert [(i.level, i.sheet, i.row) for i in out] == [(WARN, "Actuators", None)]
+    assert "없는 크기 2개: MA04, MA05 — 후보가 되지 않는다" in out[0].message
+
+
 def test_price_references_are_warnings_not_errors() -> None:
     """가격이 값보다 먼저 들어올 수 있다 — 막지 않고 알린다. 가격 없는 기어 · 속도도 알린다."""
     out = issues(prices={"ActuatorPrices": PRICES["ActuatorPrices"][:1] + [{"size": "MS01", "motor_kw": 0.4, "price_krw": 1500000}],
