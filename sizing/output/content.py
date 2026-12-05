@@ -22,6 +22,7 @@ COUPLING_NAMES = {"thrust": "Thrust Base - Threaded", "non-thrust": "Non-Thrust 
 GEAR_COUPLING_NAMES = {"thrust": "Thrust Base - Threaded (gearbox output)", "non-thrust": "Bore and Key (gearbox output)"}
 UNIT_TAILS = {"torque": "_nm", "force": "_kn", "length": "_mm"}  # 견적서 이름에서는 떼는 꼬리 — 값을 Batch 단위로 싣는다
 NO_MATCH = "No match"
+NOT_SIZED = "Not sized"
 PRICE_MISSING = "Price not available"
 HEADER_FIELDS = ("quote_number", "revision", "customer", "description", "assignee")
 
@@ -35,6 +36,7 @@ class SheetLine:
     match: Match | None
     final: FinalModel | None
     quote: Quote | None = None
+    sized: bool = True  # [Match]를 돌린 줄인가 — 돌리지 않은 줄(SST의 Capture 상태)은 출력이 없다. "No match"와 다르다
 
 
 def to_unit(value: Any, kind: str, units: Units) -> Any:
@@ -50,8 +52,8 @@ def _float(v: Any) -> float | None:
 
 def output_values(item: SheetLine) -> dict[str, Any]:
     m, req = item.match, item.req
-    if m is None:
-        return {"SizingResultExternal": "No match"}
+    if m is None:  # 돌렸는데 맞는 것이 없다 → "No match". 돌리지 않았다 → 출력 칸이 빈다(SST Capture, docs/sst.md)
+        return {"SizingResultExternal": NO_MATCH} if item.sized else {}
     v = dict(m.values)
     base = m.base
     out: dict[str, Any] = {
@@ -97,14 +99,19 @@ def match_row(m: Match, units: Units) -> dict[str, Any]:
         f = _float(v.get(name))
         return None if f is None else units.rounded(kind, f, digits)
 
+    def plain(name: str, digits: int) -> float | None:
+        """단위가 없는 값을 반올림한다. 실제 0은 0이다 — 빈 칸(값 없음)과 섞지 않는다."""
+        f = _float(v.get(name))
+        return None if f is None else round(f, digits) if digits else round(f)
+
     return {
         "rank": m.rank, "warn": "⚠" if m.warnings else "", "status": m.status.text,
         "range": range_name(m), "matching_result": m.label, "torque": shown("torque", "CbRatedTorque", 1),
-        "pct_seating": round(v["RatedTorqueSafetyFactorResult"]) if v.get("RatedTorqueSafetyFactorResult") else None,
+        "pct_seating": plain("RatedTorqueSafetyFactorResult", 0),
         "thrust": shown("force", "CbRatedThrust", 3),
-        "resultant_thrust": shown("force", "ResultantThrustResult", 1) if v.get("ResultantThrustResult") else None,
-        "stroke_time": round(v["StrokeTimeResult"], 1) if v.get("StrokeTimeResult") else None,
-        "output_rpm": round(v["CbOutputRPM"], 2) if v.get("CbOutputRPM") else None,
+        "resultant_thrust": shown("force", "ResultantThrustResult", 1),
+        "stroke_time": plain("StrokeTimeResult", 1),
+        "output_rpm": plain("CbOutputRPM", 2),
         "actuator_rpm": v.get("ActuatorSpeedRPM"), "gearbox_ratio": v.get("GearboxRatio"),
         "total_weight": shown("mass", "CbWeight", 3), "rank_price": m.rank_price, "kw": fmt(m.speed.motor_kw),
     }
@@ -145,7 +152,7 @@ def quotation_options(items: list[SheetLine], names: Mapping[str, str | None]) -
             continue
         for code, price in item.quote.option_prices.items():
             row = rows.setdefault((code, price), {"code": code, "unit_price": price, "quantity": 0.0, "lines": [], "sizes": set()})
-            row["quantity"] += item.quote.quantity
+            row["quantity"] += item.quote.quantity or 0
             row["lines"].append(item.line.line_id)
             row["sizes"].add(item.match.speed.size)
     order = {code: at for at, code in enumerate(names)}
@@ -162,6 +169,12 @@ def quotation_options(items: list[SheetLine], names: Mapping[str, str | None]) -
     return out
 
 
+def _line_no(line_id: str) -> int | str:
+    """견적서의 줄 번호 — 숫자 그대로인 Line ID("12")만 숫자로 싣는다. "007" · "²"처럼 숫자로 바꾸면 달라지거나 못 바꾸는
+    글은 적힌 그대로다."""
+    return int(line_id) if line_id.isdecimal() and str(int(line_id)) == line_id else line_id
+
+
 def _quotation_line(item: SheetLine, units: Units, kinds: Mapping[str, str]) -> dict[str, Any]:
     line, req, m, quote = item.line, item.req, item.match, item.quote
     inputs = vars(line)
@@ -173,7 +186,7 @@ def _quotation_line(item: SheetLine, units: Units, kinds: Mapping[str, str]) -> 
     for key, value in inputs.items():
         tail = UNIT_TAILS.get(kinds.get(key, ""))
         row[key[:-len(tail)] if tail and key.endswith(tail) else key] = shown(value, kinds.get(key, ""))
-    row["line_id"] = int(line.line_id) if line.line_id.isdigit() else line.line_id
+    row["line_id"] = _line_no(line.line_id)
     out = output_values(item)
     row.update({key: shown(out.get(key), kind) for key, kind in kinds.items() if key not in inputs})
 
@@ -200,6 +213,7 @@ def _quotation_line(item: SheetLine, units: Units, kinds: Mapping[str, str]) -> 
         "base_price": quote.base_price if quote else None,
         "unit_price": quote.unit_price if quote else None,
         "amount": quote.amount if quote else None,
-        "remark": NO_MATCH if m is None else PRICE_MISSING if quote is None or quote.base_price is None else None,
+        "remark": (NOT_SIZED if not item.sized else NO_MATCH if m is None
+                   else PRICE_MISSING if quote is None or quote.base_price is None else None),
     })
     return row

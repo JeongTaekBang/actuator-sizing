@@ -215,6 +215,12 @@ def page(session: SizingSession) -> None:
         refresh_lines()
         ui.notify(f"Matched {len(ids) or len(session.project.lines)} line(s)", type="positive")
 
+    def datasheet() -> None:
+        """데이터시트를 내려받는다 — [Match]를 돌리지 않은 줄이 있으면 그 줄을 알린다(Output 칸이 빈 채로 나간다)."""
+        for note in session.datasheet_notes():
+            ui.notify(note, type="warning", multi_line=True)
+        ui.download.content(session.datasheet(), f"{session.project.slug}_datasheet.xlsx")
+
     def quotation() -> None:
         """견적서(1쪽 견적서 + 상세)를 내려받는다 — 만들 수 없으면 까닭을, 단가 없이 실리는 줄이 있으면 그 줄을 알린다."""
         blocked = session.quotation_blocked()
@@ -403,7 +409,7 @@ def page(session: SizingSession) -> None:
         match_button = ui.button("Match", icon="play_arrow", on_click=match).props(PRIMARY).mark("match")\
             .tooltip("Find a match for the given requirements")
         ui.button("Datasheet", icon="download",
-                  on_click=lambda: ui.download.content(session.datasheet(), f"{session.project.slug}_datasheet.xlsx"))\
+                  on_click=datasheet)\
             .props("outline no-caps").mark("datasheet")
         ui.button("Quotation", icon="request_quote", on_click=quotation).props("outline no-caps").mark("quotation")            .tooltip("1-page quotation + detail sheet, from templates/quotation.xlsx")
     notes()

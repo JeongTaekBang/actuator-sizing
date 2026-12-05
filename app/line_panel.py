@@ -256,7 +256,9 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
                 ui.label(f"Multiplier: × {it['multiplier']} ({it['multiplier_from']})").classes("text-body2")
             if it["proposal"] is not None:
                 ui.label(f"Price: {krw(it['proposal'])} KRW").classes("text-subtitle2")
-                if it.get("amount") is not None and it.get("quantity") not in (None, 1, 1.0):
+                if it.get("quantity") is None:
+                    ui.label("Quantity is blank — no amount. Fill it in before the quotation.").classes("text-warning text-caption")
+                elif it.get("amount") is not None and it["quantity"] not in (1, 1.0):
                     ui.label(f"Quantity {it['quantity']:g} × Price = {krw(it['amount'])} KRW").classes("text-body2")
 
     @ui.refreshable

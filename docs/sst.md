@@ -138,6 +138,9 @@ SST 사용 안내서(External Standard View, 13쪽)와 3차 HAR에서 읽었다.
 | 11 | Outputs 묶음: Combination · Coupling · Flange · Actuator · Gearbox. 해당 없는 값은 N/A로 보인다. |
 | 12 | 데이터시트 = 배치 정보 + 입력 + 지금 고른 결과의 출력. |
 
+이 도구가 따르는 것: [Match]를 돌리지 않은 줄(Not sized = SST의 Capture)은 데이터시트의 Output 칸을 비운다 — "No match"는
+돌렸는데 맞는 것이 없는 줄에만 적는다. 밸브 숫자 칸은 0 이상만 받는다.
+
 3차 HAR에서 더 읽은 것:
 - 숫자 칸: Valve required torque는 0.000 – 1 000 000.000 Nm(칸 도움말). Stroke time tolerance 기본값은 −50 · +50 %.
 - 상태 글 Capture · Requested · Matched, 줄 상태 그림 `error.svg` · `matched.svg`.

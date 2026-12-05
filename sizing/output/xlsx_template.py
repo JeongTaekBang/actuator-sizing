@@ -44,6 +44,8 @@ from openpyxl.worksheet.cell_range import CellRange, MultiCellRange
 from openpyxl.worksheet.dimensions import RowDimension
 from openpyxl.worksheet.worksheet import Worksheet
 from openpyxl.xml.functions import fromstring
+
+from sizing.batch import write_cell
 from PIL import Image as PILImage
 
 NAME = re.compile(r"\{\{\s*([\w.]+)\s*\}\}")
@@ -173,8 +175,9 @@ def _slots(ws: Worksheet, lists: Lists) -> dict[int, tuple[str, Mapping[str, Any
 
 
 def _put(cell: Any, values: Mapping[str, Any]) -> None:
+    """칸의 `{{이름}}`을 값으로 바꾼다. 글 값은 글로 쓴다 — "="로 시작해도 수식이 되지 않는다(batch.write_cell)."""
     whole = NAME.fullmatch(cell.value.strip())
-    cell.value = values.get(whole[1]) if whole else NAME.sub(lambda m: _words(values.get(m[1])), cell.value)
+    write_cell(cell, values.get(whole[1]) if whole else NAME.sub(lambda m: _words(values.get(m[1])), cell.value))
 
 
 def _words(value: Any) -> str:

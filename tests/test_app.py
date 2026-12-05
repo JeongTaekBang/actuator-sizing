@@ -169,6 +169,21 @@ async def test_the_quotation_button_downloads_the_quote_once_the_batch_is_sized(
         assert (wb["Detail"]["B15"].value, wb["Detail"]["T15"].value) == ("GV-101", "MA03")
 
 
+async def test_the_datasheet_and_quotation_buttons_tell_which_lines_were_not_matched() -> None:
+    """고친 줄(Not sized)이 섞여 있으면 데이터시트는 알리고 내려주고, 견적서는 그 줄을 알리며 막는다."""
+    s = prepared([GATE, {**GATE, "A": 2, "B": "GV-102"}])
+    s.match()
+    s.edit_cell("2", "seating_torque_nm", 450)
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="datasheet").click()
+        response = await user.download.next()
+        assert user.notify.contains("Match를 돌리지 않은 줄(Line 2)")
+        assert load_workbook(BytesIO(response.content))["Table"]["W8"].value is None
+        user.find(marker="quotation").click()
+        await user.should_see("Match를 돌리지 않은 줄이 있다 (Line 2)")
+
+
 async def test_grid_cell_overrides_batch_defaults_and_bad_values_are_refused() -> None:
     s = prepared()
     async with user_simulation(root) as user:

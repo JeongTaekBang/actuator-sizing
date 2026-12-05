@@ -49,6 +49,12 @@ HEADER_LABELS = {"quote_number": "Quote Number", "revision": "Revision #", "cust
                  "assignee": "Assignee", "created": "Created"}
 
 
+def _listed(line_ids: list[str], shown: int = 10) -> str:
+    """알림에 적는 줄 번호 — "Line 3, 5, 7". 많으면 앞의 몇 개와 개수."""
+    more = f" … ({len(line_ids)}줄)" if len(line_ids) > shown else ""
+    return "Line " + ", ".join(line_ids[:shown]) + more
+
+
 def default_master_dir() -> Path:
     """원본 폴더: 환경 변수 ACTUATOR_SIZING_MASTER가 있으면 그것, 없으면 저장소 master/."""
     return Path(os.environ.get(ENV_MASTER) or MASTER_DIR)
@@ -350,7 +356,7 @@ class SizingSession:
         return new_id
 
     def _next_id(self) -> str:
-        return str(max((int(ln.line_id) for ln in self.project.lines if ln.line_id.isdigit()), default=0) + 1)
+        return str(max((int(ln.line_id) for ln in self.project.lines if ln.line_id.isdecimal()), default=0) + 1)
 
     def duplicate_line(self, line_id: str) -> str:
         """[Duplicate] — 그 줄의 밸브 값과 덮어쓴 설정을 새 줄로 베끼고 새 Line ID를 돌려준다(비슷한 밸브를 이어 넣을 때).
@@ -701,7 +707,7 @@ class SizingSession:
 
     def _quote(self, f: FinalModel, quantity: float | None) -> Quote:
         if not self.prices:
-            return Quote(f.cost, None, "가격표 없음", quantity if quantity is not None else 1.0)
+            return Quote(f.cost, None, "가격표 없음", quantity)
         return self.prices.quote(f.cost, self.project.customer, quantity)
 
     def proposal(self, line_id: str) -> dict[str, Any]:
@@ -719,7 +725,17 @@ class SizingSession:
     def sheet_line(self, line_id: str) -> SheetLine:
         line, m = self._line(line_id), self.chosen(line_id)
         f = self.final(line_id) if m else None
-        return SheetLine(line, self.requirement(line_id), m, f, self._quote(f, line.quantity) if f else None)
+        return SheetLine(line, self.requirement(line_id), m, f, self._quote(f, line.quantity) if f else None,
+                         sized=line_id in self.results)
+
+    def _unsized(self) -> list[str]:
+        """[Match]를 돌리지 않은 줄 — Match 전이거나, 줄 · Batch settings · 원본이 바뀌어 결과를 지운 줄."""
+        return [ln.line_id for ln in self.project.lines if ln.line_id not in self.results]
+
+    def datasheet_notes(self) -> list[str]:
+        """데이터시트를 내면서 알릴 것 — [Match]를 돌리지 않은 줄은 Output 칸이 빈 채로 나간다(SST의 Capture 상태)."""
+        unsized = self._unsized()
+        return [f"Match를 돌리지 않은 줄({_listed(unsized)})은 Output 칸이 빈 채로 나간다 — [Match]를 먼저 한다"] if unsized else []
 
     def datasheet(self) -> bytes:
         items = [self.sheet_line(ln.line_id) for ln in self.project.lines]
@@ -727,12 +743,19 @@ class SizingSession:
 
     # ── 견적서 (1쪽 견적서 + 상세) ──
     def quotation_blocked(self) -> str | None:
-        """견적서를 만들 수 없는 까닭 (없으면 None) — 양식 파일이 없다 · 사이징된 줄이 없다."""
+        """견적서를 만들 수 없는 까닭 (없으면 None) — 양식 파일이 없다 · 사이징된 줄이 없다 · [Match]를 돌리지 않은 줄이 있다 ·
+        Quantity가 빈 줄이 있다(사용자 결정 2026-12-05). 안 돌린 줄을 "No match"로, 빈 수량을 0원으로 내보내지 않는다."""
         form = default_templates_dir() / FORM_NAME
         if not form.is_file():
             return f"견적서 양식이 없다: {form}"
         if not any(self.chosen(ln.line_id) for ln in self.project.lines):
             return "사이징된 줄이 없다 — [Match]를 먼저 한다"
+        unsized = self._unsized()
+        if unsized:
+            return f"Match를 돌리지 않은 줄이 있다 ({_listed(unsized)}) — [Match]를 먼저 한다"
+        blank = [ln.line_id for ln in self.project.lines if ln.quantity is None]
+        if blank:
+            return f"Quantity가 빈 줄이 있다 ({_listed(blank)}) — 수량을 채운다"
         return None
 
     def _option_names(self) -> dict[str, str | None]:
@@ -747,7 +770,7 @@ class SizingSession:
             ln, quote = item.line, item.quote
             who = f"Line {ln.line_id}" + (f" {ln.valve_tag}" if ln.valve_tag else "")
             if item.match is None:
-                notes.append(f"{who}: No match — 단가 없이 실린다")
+                notes.append(f"{who}: {views.NO_MATCH if item.sized else views.NOT_SIZED} — 단가 없이 실린다")
             elif quote is None or quote.base_price is None:
                 missing = ", ".join(p.item for p in quote.cost.lines if not p.option and p.price_krw is None) if quote else ""
                 why = missing or (quote.multiplier_from if quote and quote.multiplier is None else "")

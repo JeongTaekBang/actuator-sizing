@@ -101,6 +101,8 @@ def run(args: argparse.Namespace) -> int:
     if failed:
         print(failed)
         return 1
+    for note in session.datasheet_notes():
+        print(f"  알림  {note}")
     print(f"Datasheet → {out}")
     if quote and quotation:
         for note in session.quotation_notes():

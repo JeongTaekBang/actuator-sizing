@@ -167,7 +167,8 @@
   `line_detail(line)`(Matched · Rejected · Product options · 성능 패널 넷 · Warnings · 계산 근거 · Item & price).
 - 프로젝트(배치) 파일 JSON v2(`%LOCALAPPDATA%\actuator-sizing\projects`): 바뀔 때마다 저장한다(내용이 같으면 쓰지 않는다, Windows가
   잠깐 잡으면 바꿔치기를 다시 한다). 저장은 안쪽 단위다. v1 파일의 줄 Requires gearbox는 열 때 줄 입력으로 옮긴다.
-- 견적서: `quotation_blocked()`(양식 파일이 없다 · 사이징된 줄이 없다) · `quotation_notes()`(단가 없이 실리는 줄: No match · 물건 값 빠짐, 단가 없이 실리는 옵션) · `quotation()`(파일).
+- 데이터시트: `datasheet_notes()`([Match]를 돌리지 않은 줄 — Output 칸이 빈 채로 나간다) · `datasheet()`(파일).
+- 견적서: `quotation_blocked()`(양식 파일이 없다 · 사이징된 줄이 없다 · [Match]를 돌리지 않은 줄이 있다 · Quantity가 빈 줄이 있다 — 줄 번호를 알린다) · `quotation_notes()`(단가 없이 실리는 줄: No match · 물건 값 빠짐, 단가 없이 실리는 옵션) · `quotation()`(파일).
   양식 폴더는 `templates/`이고 환경 변수 `ACTUATOR_SIZING_TEMPLATES`로 바꾼다.
 - 명령줄(`sizing/cli.py`, service만 부른다): `run 입력.xlsx [-o 출력] [--quotation [파일]] [--master 폴더] [--force]` — 줄마다 Status · Matching result · Warnings를 찍고
   데이터시트를 쓴다(기본 `<입력>_datasheet.xlsx`, 있으면 `--force`가 있어야 덮는다). 입력 · 원본 오류는 종료 코드 1이고 아무것도 쓰지 않는다.
@@ -202,7 +203,10 @@
 ## 8. 출력 (`sizing/output/`)
 - 데이터시트 = SST Batch 표(시트 `Table`, A–BC 55열: Input A–V + Output W–BC) + 내부 시트 `Item & price`(Line ID · Status · Matching result ·
   Item name · Options · Cost · Missing prices · Multiplier · Price · Quantity · Amount · Problems, 맨 위에 고객에게 보내지 않는다고 적는다).
-  값은 Batch 단위로 쓴다. 양식은 바꾸지 않았다.
+  값은 Batch 단위로 쓴다. 양식은 바꾸지 않았다. [Match]를 돌리지 않은 줄은 Output 칸(W–BC)이 빈 채로 나가고
+  (SST의 Capture 상태 — `docs/sst.md`) 내부 시트의 Status는 Not sized다. "No match"는 돌렸는데 맞는 것이 없는 줄에만 적는다.
+- 글 값은 글로 쓴다(`batch.write_cell` 한 곳 — 데이터시트 · 견적서 · 머리말): "="로 시작하는 태그가 수식이 되지 않고,
+  엑셀이 받지 못하는 제어 문자는 뺀다. 견적서의 줄 번호는 숫자 그대로인 Line ID만 숫자로 싣는다("007"은 글 그대로).
 - 내용 객체(`content.py`)와 엑셀 렌더러(`datasheet.py` · `quotation.py` · `xlsx_template.py`)를 나눈다.
 - **견적서** = 양식 `templates/quotation.xlsx`에 값을 채운 파일(`<배치>_quotation.xlsx`). 시트 `Quotation`(1쪽 견적서, A4 세로) · `Detail`(상세, 가로).
   고객에게 보내는 파일이다 — 원가 · 고객 배수 · 내부 시트가 없다.
@@ -215,7 +219,9 @@
     작동시간 · 최종 토크는 기어박스가 있으면 기어박스 쪽 칸에, 없으면 액추에이터 쪽 칸에 들어간다. 금액 = 단가 × 수량 수식, 합계 = `SUM` 수식.
   - 값은 `Quote` 그대로다: 물건 값 `base_price` = (액추에이터 + 기어박스) 원가 × 고객 배수, 옵션 값 = 옵션 원가 × 고객 배수, 제안가(`unit_price`,
     화면 · 데이터시트) = 그 합 — 견적서 두 표(BASE PRICE · OPTION PRICE)의 합과 같다. 물건 값을 모르는 줄은 단가 빈 칸 + Remark "Price not available",
-    맞는 것이 없는 줄은 Remark "No match" — 줄 · 옵션을 빼지 않고, 화면 · 명령줄이 알린다. 사이징된 줄이 하나도 없으면 만들지 않는다.
+    맞는 것이 없는 줄은 Remark "No match" — 줄 · 옵션을 빼지 않고, 화면 · 명령줄이 알린다. 사이징된 줄이 하나도 없거나,
+    [Match]를 돌리지 않은 줄(Not sized) · Quantity가 빈 줄이 하나라도 있으면 만들지 않고 그 줄 번호를 알린다(사용자 결정 2026-12-05 —
+    안 돌린 줄이 "No match"로, 빈 수량이 0원으로 나가지 않게). 수량이 빈 줄은 화면의 금액도 빈 칸이다(1로 계산하지 않는다).
   - 엔진에 없는 칸(ATTN · TEL · DIR · CP · 압력 · 온도 · TPI · Output setting torque · Wiring/Drawing No. · LOCATION · SPD)은 빈 칸이다 — 손으로 채운다.
 - **양식 고치는 법** (`xlsx_template.py`의 규칙 — 견적을 모르는 일반 도구다):
   - 글자 · 테두리 · 색 · 로고 · 조건 문구 · 열 너비 · 숨긴 열 · 인쇄 설정은 엑셀에서 고쳐 저장하면 다음 견적서부터 그대로 나온다.

@@ -15,6 +15,7 @@ from zipfile import ZipFile
 import pytest
 from openpyxl import load_workbook
 
+from sizing.batch import FIRST_ROW
 from sizing.domain.requirement import Units
 from sizing.output.xlsx_template import TemplateError
 from sizing.service import ENV_TEMPLATES, TEMPLATES_DIR, SizingSession
@@ -186,6 +187,68 @@ def test_no_quotation_before_match_or_without_the_form(tmp_path: Path, monkeypat
     assert s.quotation_blocked() is None
     monkeypatch.setenv(ENV_TEMPLATES, str(tmp_path))
     assert s.quotation_blocked() == f"견적서 양식이 없다: {tmp_path / 'quotation.xlsx'}"
+
+
+def test_a_line_that_was_not_matched_blocks_the_quotation_and_is_blank_in_the_datasheet(sized: SizingSession) -> None:
+    """[Match]를 돌리지 않은 줄은 "No match"가 아니다(SST의 Capture 상태) — 데이터시트는 Output 칸이 비고 알리며, 견적서는 막는다."""
+    assert sized.datasheet_notes() == [] and sized.quotation_blocked() is None
+    sized.edit_cell("2", "seating_torque_nm", 600)                                        # 줄을 고치면 그 줄은 Not sized다
+    assert sized.quotation_blocked() == "Match를 돌리지 않은 줄이 있다 (Line 2) — [Match]를 먼저 한다"
+    with pytest.raises(ValueError, match="Match를 돌리지 않은 줄"):
+        sized.quotation(TODAY)
+    assert sized.datasheet_notes() == ["Match를 돌리지 않은 줄(Line 2)은 Output 칸이 빈 채로 나간다 — [Match]를 먼저 한다"]
+    wb = load_workbook(BytesIO(sized.datasheet()))
+    table, internal = wb["Table"], wb["Item & price"]
+    assert [table[f"W{FIRST_ROW + i}"].value for i in range(3)] == [sized.chosen("1").label, None, "No match"]
+    assert not [c.value for c in table[FIRST_ROW + 1][22:55] if c.value is not None]      # W–BC가 모두 빈 칸
+    assert [internal[f"C{4 + i}"].value for i in range(3)] == [sized.chosen("1").status.text, "Not sized", "No match"]
+    sized.match()
+    assert sized.quotation_blocked() is None and sized.datasheet_notes() == []
+
+
+def test_a_blank_quantity_blocks_the_quotation_and_gives_no_amount() -> None:
+    """빈 칸 = 미확인 — 수량 1로 금액을 내지 않는다. 화면 금액은 빈 칸이고 견적서는 그 줄을 알리며 막는다."""
+    s = session([GATE, MODULATING])
+    s.edit_cell("2", "quantity", "")                                                      # 수량은 사이징에 들지 않는다 — 결과는 그대로다
+    assert s.project.lines[1].quantity is None and s.chosen("2") is not None
+    assert s.quotation_blocked() == "Quantity가 빈 줄이 있다 (Line 2) — 수량을 채운다"
+    with pytest.raises(ValueError, match="Quantity가 빈 줄"):
+        s.quotation(TODAY)
+    item = s.proposal("2")
+    assert item["proposal"] is not None and (item["quantity"], item["amount"]) == (None, None)
+    assert load_workbook(BytesIO(s.datasheet()))["Item & price"]["L5"].value is None      # 데이터시트는 나온다 — 금액 칸이 빈다
+    s.edit_cell("2", "quantity", 3)
+    assert s.quotation_blocked() is None and s.proposal("2")["amount"] == item["proposal"] * 3
+    s.edit_cell("1", "quantity", "")                                                      # 격자에서 지워도 같다
+    assert s.quotation_blocked() == "Quantity가 빈 줄이 있다 (Line 1) — 수량을 채운다" and s.chosen("1") is not None
+
+
+def test_text_that_starts_with_an_equals_sign_stays_text_and_control_characters_are_dropped() -> None:
+    """"="로 시작하는 태그 · 머리말이 수식이 되면 엑셀이 파일을 못 연다 — 글로 쓴다. 엑셀이 못 받는 제어 문자는 뺀다."""
+    s = session([GATE])
+    s.edit_cell("1", "valve_tag", "=1+")
+    s.edit_cell("1", "valve_class", "15\x0b0#")
+    s.apply_settings(s.settings, {"description": "=cmd|x"})
+    s.match()
+    for content, sheet, tag, description in ((s.datasheet(), "Table", f"B{FIRST_ROW}", "I3"), (s.quotation(TODAY), "Detail", "B15", None)):
+        wb = load_workbook(BytesIO(content))
+        cell = wb[sheet][tag]
+        assert (cell.value, cell.data_type) == ("=1+", "s")
+        if description:
+            assert (wb[sheet][description].value, wb[sheet][description].data_type) == ("=cmd|x", "s")
+        assert "150#" in values(wb) and not [v for v in values(wb) if isinstance(v, str) and "\x0b" in v]
+    q = load_workbook(BytesIO(s.quotation(TODAY)))["Quotation"]
+    assert (q["F13"].value, q["F13"].data_type) == ("=cmd|x", "s")
+    with ZipFile(BytesIO(s.quotation(TODAY))) as z:                                       # 양식의 수식은 그대로 수식이다
+        assert "<f>" in z.read("xl/worksheets/sheet2.xml").decode("utf-8")
+
+
+def test_a_line_id_is_written_as_it_was_typed() -> None:
+    """Line ID "007"이 7이 되지 않고, 숫자처럼 보이는 글자("²")에서 멈추지 않는다."""
+    s = session([{**GATE, "A": "007"}, {**GATE, "A": "²", "B": "GV-102"}, {**GATE, "A": 12, "B": "GV-103"}])
+    d = book(s)["Detail"]
+    assert [d[f"A{15 + i}"].value for i in range(3)] == ["007", "²", 12]
+    assert s.add_line() == "13"
 
 
 def edited_form(folder: Path, **cells: str) -> None:

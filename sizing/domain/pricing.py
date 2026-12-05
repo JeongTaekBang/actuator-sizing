@@ -98,7 +98,7 @@ class PriceBook:
 
     def quote(self, cost: CostBreakdown, customer: str | None, quantity: float | None = 1.0) -> Quote:
         mult, who = self.multiplier(customer)
-        return Quote(cost, mult, who, quantity if quantity is not None else 1.0)
+        return Quote(cost, mult, who, quantity)
 
     def multiplier(self, customer: str | None) -> tuple[float | None, str]:
         key = (customer or "").strip()
@@ -110,12 +110,13 @@ class PriceBook:
 
 @dataclass(frozen=True)
 class Quote:
-    """견적 한 줄 — 물건 값 + 옵션 값들 = 제안가(원 단위), × 수량 = 금액. 하나라도 미확인이면 제안가도 미확인."""
+    """견적 한 줄 — 물건 값 + 옵션 값들 = 제안가(원 단위), × 수량 = 금액. 하나라도 미확인이면 제안가도 미확인.
+    수량이 빈 칸(None = 미확인)이면 금액도 미확인이다 — 1로 계산하지 않는다(사용자 결정 2026-12-05)."""
 
     cost: CostBreakdown
     multiplier: float | None
     multiplier_from: str
-    quantity: float = 1.0
+    quantity: float | None = 1.0
 
     def _sell(self, cost: float | None) -> int | None:
         return won(cost * self.multiplier) if cost is not None and self.multiplier is not None else None
@@ -138,4 +139,4 @@ class Quote:
 
     @property
     def amount(self) -> int | None:
-        return None if self.unit_price is None else won(self.unit_price * self.quantity)
+        return None if self.unit_price is None or self.quantity is None else won(self.unit_price * self.quantity)

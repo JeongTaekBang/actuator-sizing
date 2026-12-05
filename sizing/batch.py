@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import column_index_from_string, get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
@@ -405,6 +406,16 @@ WHITE = Font(bold=True, color="FFFFFF")
 NOTE = Font(italic=True, color="595959", size=9)
 
 
+def write_cell(cell: Any, value: Any) -> None:
+    """칸에 값을 쓴다 — 데이터시트 · 견적서 · 양식 머리말이 같이 쓴다. 글은 글로 쓴다: "="로 시작하는 태그 · 이름이 수식이 되면
+    엑셀이 파일을 못 연다. 엑셀이 받지 못하는 제어 문자는 뺀다(그 글자 하나 때문에 파일을 못 쓰지 않게)."""
+    if isinstance(value, str):
+        cell.value = ILLEGAL_CHARACTERS_RE.sub("", value)
+        cell.data_type = "s"
+    else:
+        cell.value = value
+
+
 def new_table_sheet(units: Units, header: dict[str, Any] | None = None, line_settings: bool = False) -> tuple[Workbook, Any]:
     """SST Batch 표 머리(1–6행)를 그린다. 빈 양식과 데이터시트가 같이 쓴다. line_settings = 줄 설정 열(BH–BW) 머리도 그린다
     (입력 양식만 — 데이터시트는 SST 양식 A–BC 그대로다)."""
@@ -419,7 +430,7 @@ def new_table_sheet(units: Units, header: dict[str, Any] | None = None, line_set
         ws[ref].font = Font(bold=True)
     for ref, key in (("D2", "quote_number"), ("D3", "revision"), ("I2", "customer"), ("I3", "description"),
                      ("N2", "assignee"), ("N3", "created")):
-        ws[ref] = header.get(key)
+        write_cell(ws[ref], header.get(key))
     for kind, ref in UNIT_CELLS.items():
         ws[ref] = getattr(units, kind)
     for rng in ("D2:F2", "D3:F3", "I2:K2", "I3:K3", "N2:P2", "N3:P3", "R1:W1"):

@@ -3,6 +3,7 @@
 
 from dataclasses import replace
 from io import BytesIO
+from types import SimpleNamespace
 
 import pytest
 from openpyxl import load_workbook
@@ -10,6 +11,7 @@ from openpyxl import load_workbook
 from sizing.batch import INPUT_COLUMNS, LINE_COLUMNS
 from sizing.domain.pricing import Bom
 from sizing.domain.requirement import LINE_INPUTS, InputError, Units
+from sizing.output.content import match_row
 from sizing.service import VIEWS, SizingSession, views
 from tests.conftest import GATE, batch_bytes
 
@@ -400,6 +402,16 @@ def test_quote_is_cost_times_multiplier_times_quantity(ready: SizingSession) -> 
 
 
 # ── Batch 격자 · 아래 패널 (화면이 그대로 그린다) ──
+def test_a_real_zero_in_a_result_row_is_not_shown_as_blank() -> None:
+    """0 = 실제 0, 빈 칸 = 값 없음 — 결과 줄에서 둘을 섞지 않는다."""
+    values = {"RatedTorqueSafetyFactorResult": 0, "ResultantThrustResult": 0.0, "StrokeTimeResult": 0, "CbOutputRPM": 0,
+              "CbRatedTorque": 0, "CbRatedThrust": None}
+    m = SimpleNamespace(values=values, rank="1", warnings=[], status=SimpleNamespace(text="OK"), label="X", rank_price=None,
+                        model=SimpleNamespace(range_name="MA"), gearbox=None, speed=SimpleNamespace(motor_kw=0.2))
+    row = match_row(m, Units())
+    assert [row[k] for k in ("pct_seating", "resultant_thrust", "stroke_time", "output_rpm", "torque", "thrust")] == [0, 0, 0, 0, 0, None]
+
+
 def test_grid_columns_follow_the_three_views(ready: SizingSession) -> None:
     """열 보기 셋: Input(밸브 값 + 줄 설정) · Result(결과) · All. 줄 열(Line ID · Status · Warnings · Alternatives)과
     Valve tag · Matching result는 모든 보기에서 왼쪽에 고정된다. 묶음 머리는 SST HeaderText 이름이다."""
