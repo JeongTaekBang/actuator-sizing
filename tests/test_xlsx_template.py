@@ -1,13 +1,23 @@
 """엑셀 양식 채우기(sizing/output/xlsx_template.py) — 시험 안에서 만든 작은 양식으로 규칙을 하나씩 본다."""
 
+from collections.abc import Callable
 from datetime import date
 from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from openpyxl.comments import Comment
 from openpyxl.drawing.image import Image
+from openpyxl.formatting.rule import CellIsRule, FormulaRule
+from openpyxl.packaging.custom import StringProperty
 from openpyxl.styles import Border, Font, Side
+from openpyxl.workbook.defined_name import DefinedName
+from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.worksheet.formula import ArrayFormula
+from openpyxl.worksheet.hyperlink import Hyperlink
+from openpyxl.worksheet.pagebreak import Break
+from openpyxl.worksheet.table import Table
 from PIL import Image as PILImage
 
 from sizing.output.xlsx_template import TemplateError, fill, open_form
@@ -20,9 +30,10 @@ LINES = [{"tag": "V-1", "qty": 2, "price": 100, "remark": None},
 OPTIONS = [{"no": 1, "name": "PCU", "qty": 4, "price": 250000}, {"no": 2, "name": "EXP", "qty": 2, "price": None}]
 
 
-def form(**cells: str) -> bytes:
+def form(more: Callable[[Workbook], None] | None = None, **cells: str) -> bytes:
     """Detail: 1행 머리말, 3행 줄 틀(E:F 병합, 높이 30), 4행 합계(E:F 병합, 높이 40), 6행 아래 줄.
-    Quotation: Detail을 가리키는 수식, 7–9행 옵션 자리(같은 이름이 세 행에), 10행 그 합계. 칸 = "A6"(Detail) · "Quotation!G7"."""
+    Quotation: Detail을 가리키는 수식, 7–9행 옵션 자리(같은 이름이 세 행에), 10행 그 합계. 칸 = "A6"(Detail) · "Quotation!G7".
+    more = 저장하기 전에 양식에 더 넣는 것(자동 필터 · 이름 정의 …)."""
     wb = Workbook()
     wb.properties.creator, wb.properties.lastModifiedBy = "Form Editor", "form.editor@example.com"
     d = wb.active
@@ -47,6 +58,8 @@ def form(**cells: str) -> bytes:
     for coord, value in cells.items():
         sheet, _, cell = coord.rpartition("!")
         wb[sheet or "Detail"][cell] = value
+    if more:
+        more(wb)
     buf = BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -206,6 +219,14 @@ def parts(xlsx: bytes, *prefixes: str) -> dict[str, bytes]:
         return {name: z.read(name) for name in z.namelist() if name.startswith(prefixes)}
 
 
+def zipped(files: dict[str, bytes]) -> bytes:
+    out = BytesIO()
+    with ZipFile(out, "w", ZIP_DEFLATED) as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return out.getvalue()
+
+
 def form_with_grouped_pictures() -> bytes:
     """Detail 시트에 그림 둘(PNG · JPEG)을 묶어 넣은 양식 — 엑셀에서 그림을 묶어 저장한 파일과 같은 꼴이다."""
     wb = load_workbook(BytesIO(form()))
@@ -217,11 +238,7 @@ def form_with_grouped_pictures() -> bytes:
     files["xl/media/photo.jpeg"] = picture("JPEG", "blue")
     files["[Content_Types].xml"] = files["[Content_Types].xml"].replace(
         b"</Types>", b'<Default Extension="jpeg" ContentType="image/jpeg"/></Types>')
-    out = BytesIO()
-    with ZipFile(out, "w", ZIP_DEFLATED) as z:
-        for name, data in files.items():
-            z.writestr(name, data)
-    return out.getvalue()
+    return zipped(files)
 
 
 def test_the_pictures_of_the_form_come_out_as_they_are() -> None:
@@ -234,3 +251,133 @@ def test_the_pictures_of_the_form_come_out_as_they_are() -> None:
     wb = load_workbook(BytesIO(out))                                                     # 값은 그대로 채워졌다
     assert [wb["Detail"][f"A{r}"].value for r in (3, 4, 5)] == ["V-1", "V-2", "V-3"]
     assert not parts(fill(form(), FIELDS, {"line": LINES, "option": OPTIONS}), "xl/drawings/", "xl/media/")   # 그림이 없는 양식
+
+
+# ── 줄 틀 둘레의 것들 — 줄이 늘면 같이 움직인다 ──
+
+def repeated(more: Callable[[Workbook], None], lines: list[dict] = LINES):
+    """more로 더 넣은 것이 있는 양식을 채운 결과."""
+    return open_form(fill(form(more), FIELDS, {"line": lines, "option": OPTIONS}))
+
+
+def test_the_filter_print_titles_panes_and_page_breaks_follow_the_lines() -> None:
+    def more(wb: Workbook) -> None:
+        d = wb["Detail"]
+        d.auto_filter.ref = "A2:F3"                                                      # 머리 행 + 줄 틀
+        d.print_title_rows = "1:2"
+        d.freeze_panes = "A3"
+        d.row_breaks.append(Break(id=4))                                                 # 합계 줄 뒤에서 쪽을 나눈다
+    d = repeated(more)["Detail"]
+    assert d.auto_filter.ref == "A2:F5"                                                  # 줄 틀을 품은 범위는 마지막 줄까지
+    assert (d.print_title_rows, d.freeze_panes) == ("$1:$2", "A3")                       # 줄 틀 위는 그대로
+    assert [b.id for b in d.row_breaks.brk] == [6]
+    many = repeated(more, [{"tag": f"V-{i}", "qty": 1, "price": 10, "remark": None} for i in range(60)])["Detail"]
+    assert many.auto_filter.ref == "A2:F62" and many.print_area.replace("$", "").endswith("A1:F65")
+    assert (many["A62"].value, many["A63"].value, many["B63"].value) == ("V-59", "Total", "=SUM(B3:B62)")
+    assert repeated(lambda wb: setattr(wb["Detail"], "freeze_panes", "B6"))["Detail"].freeze_panes == "B8"   # 줄 틀 아래를 고정했으면 내려간다
+
+
+def test_conditional_formats_and_validations_follow_the_lines() -> None:
+    def more(wb: Workbook) -> None:
+        d = wb["Detail"]
+        d.conditional_formatting.add("C3", CellIsRule(operator="greaterThan", formula=["$C$4"], font=Font(color="FF0000")))
+        d.conditional_formatting.add("A6:D6", FormulaRule(formula=["$D6>SUM($D$3:$D$3)"], font=Font(bold=True)))
+        d.conditional_formatting.add("G1:G1048576", CellIsRule(operator="lessThan", formula=["0"], font=Font(bold=True)))
+        pick, limit = DataValidation(type="list", formula1="$H$6:$H$7"), DataValidation(type="whole", operator="between", formula1="1", formula2="$B$4")
+        pick.add("E3")
+        limit.add("B6")
+        d.add_data_validation(pick)
+        d.add_data_validation(limit)
+    d = repeated(more)["Detail"]
+    assert {str(cf.sqref): [rule.formula for rule in cf.rules] for cf in d.conditional_formatting} == {
+        "C3:C5": [["$C$6"]], "A8:D8": [["$D8>SUM($D$3:$D$5)"]], "G1:G1048576": [["0"]]}  # 시트 끝까지 잡은 범위는 그대로
+    assert {str(dv.sqref): (dv.formula1, dv.formula2) for dv in d.data_validations.dataValidation} == {
+        "E3:E5": ("$H$8:$H$9", None), "B8": ("1", "$B$6")}
+
+
+def test_defined_names_follow_the_lines() -> None:
+    def more(wb: Workbook) -> None:
+        for name, cells in (("Total", "Detail!$D$4"), ("Lines", "'Detail'!$A$3:$F$3"), ("Title", "Detail!$A$1")):
+            wb.defined_names[name] = DefinedName(name, attr_text=cells)
+        wb["Quotation"].defined_names["Vat"] = DefinedName("Vat", attr_text="Detail!$D$6")   # 시트에 딸린 이름
+    wb = repeated(more)
+    assert {name: defined.attr_text for name, defined in wb.defined_names.items()} == {
+        "Total": "Detail!$D$6", "Lines": "'Detail'!$A$3:$F$5", "Title": "Detail!$A$1"}
+    assert wb["Quotation"].defined_names["Vat"].attr_text == "Detail!$D$8"
+
+
+def test_hyperlinks_follow_their_cells() -> None:
+    def more(wb: Workbook) -> None:
+        d, q = wb["Detail"], wb["Quotation"]
+        d["A3"].hyperlink = "https://example.com/valve"                                  # 줄 틀의 링크 — 줄마다 붙는다
+        d["A6"].hyperlink = "https://example.com/vat"                                    # 줄 틀 아래 칸의 링크
+        q["A5"].hyperlink = Hyperlink(ref="A5", location="Detail!A6")                    # 파일 안의 자리를 가리키는 링크
+    wb = repeated(more)
+    d = wb["Detail"]
+    assert [d[f"A{r}"].hyperlink.target for r in (3, 4, 5)] == ["https://example.com/valve"] * 3
+    assert d["A8"].hyperlink.target == "https://example.com/vat" and d["A6"].hyperlink is None
+    assert wb["Quotation"]["A5"].hyperlink.location == "Detail!A8"
+
+
+# ── 옮기지 못하는 것 · 채우지 않는 자리 — 조용히 틀린 파일을 내지 않는다 ──
+
+def test_an_array_formula_that_the_lines_would_move_is_refused() -> None:
+    def below(wb: Workbook) -> None:
+        wb["Detail"]["H6"] = ArrayFormula("H6", "=SUM(B1:B2*C1:C2)")                     # 줄 틀 아래 — 칸이 내려간다
+    with pytest.raises(TemplateError, match="Detail!H6: 배열 수식은 줄을 되풀이할 때 맞춰 옮기지 못한다"):
+        repeated(below)
+    with pytest.raises(TemplateError, match="Quotation!F1: 배열 수식"):                     # 다른 시트에서 줄을 가리킨다
+        repeated(lambda wb: wb["Quotation"].__setitem__("F1", ArrayFormula("F1", "=SUM(Detail!B3:B3*Detail!C3:C3)")))
+
+    def apart(wb: Workbook) -> None:
+        wb["Detail"]["H1"], wb["Quotation"]["F1"] = ArrayFormula("H1", "=SUM(B1:B2*2)"), ArrayFormula("F1", "=SUM(A1:A2*2)")
+    wb = repeated(apart)                                                                 # 줄이 닿지 않는 배열 수식은 그대로 나간다
+    assert (wb["Detail"]["H1"].value.text, wb["Quotation"]["F1"].value.text) == ("=SUM(B1:B2*2)", "=SUM(A1:A2*2)")
+    assert repeated(below, LINES[:1])["Detail"]["H6"].value.text == "=SUM(B1:B2*C1:C2)"  # 줄이 하나면 옮길 것이 없다
+
+
+def test_a_whole_column_print_area_is_refused() -> None:
+    """openpyxl은 열 전체 인쇄 영역을 읽다가 버린다 — 결과 파일에서 인쇄 영역이 말없이 사라지지 않게 멈춘다."""
+    files = parts(form(), "")
+    assert b"$A$1:$F$6" in files["xl/workbook.xml"]
+    files["xl/workbook.xml"] = files["xl/workbook.xml"].replace(b"$A$1:$F$6", b"$A:$F")
+    with pytest.raises(TemplateError, match=r"인쇄 영역을 읽을 수 없다 .*'Detail'!\$A:\$F"):
+        fill(zipped(files), FIELDS, {"line": LINES, "option": OPTIONS})
+
+
+@pytest.mark.parametrize(("put", "where"), [
+    (lambda d: d.__setitem__("H1", '="Rev. "&"{{revision}}"'), "Detail!H1 수식"),
+    (lambda d: setattr(d["A1"], "comment", Comment("{{customer}}", "form")), "Detail!A1 메모"),
+    (lambda d: setattr(d.oddFooter.center, "text", "{{customer}}"), "Detail 머리글/바닥글"),
+])
+def test_a_name_outside_a_value_cell_is_refused(put: Callable, where: str) -> None:
+    """수식 · 메모 · 머리글/바닥글 안의 이름은 채우지 않는다 — 결과에 중괄호째 남지 않게 멈춘다."""
+    with pytest.raises(TemplateError, match=f"값 칸에만 적는다 .*: {where}"):
+        repeated(lambda wb: put(wb["Detail"]))
+
+
+def test_a_picture_below_the_line_row_is_refused_when_the_row_repeats() -> None:
+    def more(wb: Workbook) -> None:
+        wb["Detail"].add_image(Image(BytesIO(picture("PNG", "red"))), "H6")
+    with pytest.raises(TemplateError, match=r"Detail: 줄 틀\(3행\) 아래에 그림이 있다\(6행\)"):
+        repeated(more)
+    assert repeated(more, LINES[:1])["Detail"]["A4"].value == "Total"                    # 줄이 하나면 그림 자리가 맞다
+
+
+def test_a_table_at_or_below_the_line_row_is_refused() -> None:
+    def more(wb: Workbook) -> None:
+        d = wb["Detail"]
+        d["H5"], d["H6"] = "Code", "A"
+        d.add_table(Table(displayName="Codes", ref="H5:H6"))
+    with pytest.raises(TemplateError, match=r"Detail: 엑셀 표는 줄을 되풀이할 때 옮기지 못한다 .*Codes\(H5:H6\)"):
+        repeated(more)
+
+
+def test_the_output_drops_custom_properties_and_recalculates_on_open() -> None:
+    def more(wb: Workbook) -> None:
+        wb.custom_doc_props.append(StringProperty(name="Owner", value="form.editor@example.com"))
+    made = form(more)
+    assert b"form.editor@example.com" in parts(made, "docProps/custom")["docProps/custom.xml"]
+    out = fill(made, FIELDS, {"line": LINES, "option": OPTIONS})
+    assert not parts(out, "docProps/custom")                                             # 사용자 정의 속성 부분이 없다
+    assert load_workbook(BytesIO(out)).calculation.fullCalcOnLoad is True
