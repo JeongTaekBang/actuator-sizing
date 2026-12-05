@@ -574,6 +574,23 @@ def test_what_adds_an_option_is_data() -> None:
     assert configurator(no_rules).defaults(cards) == {"SCP"}                           # Control type 카드는 그대로 켠다
 
 
+def test_item_name_carries_every_option_token_and_a_dropped_default_option_is_a_problem() -> None:
+    """Item name 표기(Options.item_name_token)가 있는 옵션이 둘이면 둘 다 이름에 들어간다 — 하나만 남지 않는다.
+    줄의 요구가 붙이는 옵션(Control type 카드 · added_when)을 뺀 구성은 Problems에 적힌다."""
+    conf = {"Options": [*CONFIGURATION["Options"][:2],
+                        {"option": "SCP", "group": "control", "available_for": ("MA",), "item_name_token": "SEMI-INTEGRAL", "added_when": NA}]}
+    r = Requirement(req().line, req().settings.with_(duty="Modulating", enclosure_type="Explosionproof", option_cards=("SCP",)))
+    m = by_label(Matcher(Catalog(SIZING)).match(r), "MA02 0.75kW 19rpm")
+    cfg = configurator(conf)
+    full = cfg.final(m, r, cfg.defaults(r, m))
+    assert full.name == "MA02/0.75kW/19RPM/MODULATING/SEMI-INTEGRAL/EXP" and full.problems == []
+    bare = cfg.final(m, r, set())
+    assert bare.name == "MA02/0.75kW/19RPM/ON-OFF"
+    assert bare.problems == ["EXP: 이 줄의 요구(Enclosure type Explosionproof)가 붙이는 옵션인데 빠져 있다",
+                             "PCU: 이 줄의 요구(Duty Modulating)가 붙이는 옵션인데 빠져 있다",
+                             "SCP: 이 줄의 요구(Control type)가 붙이는 옵션인데 빠져 있다"]
+
+
 def test_price_assembly_is_one_place() -> None:
     """원가 줄은 PriceBook.cost(Bom) 한 곳에서 조립한다: 액추에이터 → 옵션 → 기어. 하나라도 미확인이면 합계도 미확인."""
     from sizing.domain.pricing import Bom

@@ -20,7 +20,7 @@ from typing import Any
 from sizing.domain.requirement import SafetyFactor, Settings, Units, ValveLine
 
 FORMAT = "actuator-sizing project"
-VERSION = 2  # v2: 줄 입력(inputs) — v1의 줄 requires_gearbox는 열 때 inputs로 옮긴다
+VERSION = 3  # v2: 줄 입력(inputs) — v1의 줄 requires_gearbox는 열 때 inputs로 옮긴다. v3: 옵션은 줄마다 더한 것 · 뺀 것(options)
 ENV_HOME = "ACTUATOR_SIZING_HOME"
 DELETED_DIR = "_deleted"  # 지운 배치 파일이 가는 곳 (프로젝트 폴더 안)
 
@@ -72,7 +72,9 @@ class Project:
     batch_issues: list[str] = field(default_factory=list)
     batch_errors: list[str] = field(default_factory=list)  # 엑셀을 고쳐 다시 가져와야 하는 것 — 있으면 [Match]를 막는다
     choices: dict[str, str] = field(default_factory=dict)
-    options: dict[str, list[str]] = field(default_factory=dict)
+    # 줄 → Product options에서 사람이 더한 것 · 뺀 것 {"add": […], "remove": […]} — 자동 옵션은 저장하지 않고 늘 다시 계산한다.
+    # v2 파일의 값은 고른 옵션 전체 목록이다(그 목록 그대로 쓴다 — 옵션을 다시 고르면 새 꼴이 된다)
+    options: dict[str, Any] = field(default_factory=dict)
     handwheels: dict[str, str] = field(default_factory=dict)
     created: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
     path: Path | None = field(default=None, compare=False, repr=False)  # 연 파일 · 처음 저장한 파일 (JSON에는 넣지 않는다)
@@ -105,7 +107,7 @@ class Project:
                    settings=settings_from_json(d["settings"]), batch_file=d.get("batch_file"), lines=[ValveLine(**_known(ValveLine, x)) for x in d.get("lines", [])],
                    inputs=inputs,
                    batch_issues=d.get("batch_issues", []), batch_errors=d.get("batch_errors", []),
-                   choices=d.get("choices", {}), options=d.get("options", {}),
+                   choices=d.get("choices", {}), options={k: _options(v) for k, v in d.get("options", {}).items()},
                    handwheels=d.get("handwheels", {}), created=d.get("created", ""))
 
     def save(self, folder: Path | None = None) -> Path:
@@ -131,6 +133,13 @@ class Project:
         project = cls.from_json(json.loads(Path(path).read_text(encoding="utf-8")))
         project.path = Path(path)
         return project
+
+
+def _options(stored: Any) -> Any:
+    """줄의 Product options — v3는 더한 것 · 뺀 것, v2는 고른 옵션 전체 목록(그대로 둔다)."""
+    if isinstance(stored, dict):
+        return {"add": sorted(stored.get("add") or []), "remove": sorted(stored.get("remove") or [])}
+    return list(stored or [])
 
 
 def _replace(tmp: Path, path: Path, tries: int = 6) -> None:

@@ -212,9 +212,9 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
         changed()
 
     def options_to_all() -> None:
-        session.apply_options_to_all(session.selected_options(state["line"]))
+        session.apply_options_to_all(state["line"])
         rows_changed()
-        ui.notify("Options applied to all matched lines")
+        ui.notify("The options added or removed on this line were applied to all matched lines")
 
     def product_options(o: dict[str, Any]) -> None:
         with ui.card().props("flat bordered").classes("w-80 q-pa-sm"):

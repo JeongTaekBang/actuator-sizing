@@ -12,6 +12,7 @@ from sizing.batch import INPUT_COLUMNS, LINE_COLUMNS
 from sizing.domain.pricing import Bom
 from sizing.domain.requirement import LINE_INPUTS, InputError, Units
 from sizing.output.content import match_row
+from sizing.project import Project
 from sizing.service import VIEWS, SizingSession, views
 from tests.conftest import GATE, batch_bytes
 
@@ -125,6 +126,52 @@ def test_select_an_alternative(ready: SizingSession) -> None:
     assert ready.selected_options("1") == set()                                       # Isolating · 380 V → 기본 옵션 없음
     with pytest.raises(ValueError, match="Matched 결과에 없다"):
         ready.select("1", "MA99 9kW 1rpm")
+
+
+def test_automatic_options_follow_the_line_after_a_person_changed_the_options(ready: SizingSession) -> None:
+    """줄에는 사람이 더한 것 · 뺀 것만 적어 둔다 — 자동 옵션(요구가 붙이는 것)은 늘 지금의 요구로 다시 계산한다.
+    옵션을 한 번 누른 뒤에 Duty를 Modulating으로 바꿔도 PCU가 붙고, 자동 옵션을 빼면 Problems에 적힌다."""
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    ready.match()
+    ready.set_options("1", {"EXP"})                                                   # 사람이 EXP를 더했다
+    assert ready.project.options["1"] == {"add": ["EXP"], "remove": []}
+    ready.set_input("1", "duty", "Modulating")
+    ready.match()
+    assert ready.selected_options("1") == {"EXP", "PCU"}                              # 나중에 바꾼 Duty의 PCU가 붙는다
+    assert not any("빠져 있다" in p for p in ready.final("1").problems)
+    ready.set_options("1", {"EXP"})                                                   # 자동으로 붙은 PCU를 뺐다
+    assert ready.project.options["1"] == {"add": ["EXP"], "remove": ["PCU"]}
+    assert "PCU: 이 줄의 요구(Duty Modulating)가 붙이는 옵션인데 빠져 있다" in ready.final("1").problems
+    ready.set_options("1", {"PCU"})                                                   # 자동 옵션과 같아지면 적어 둘 것이 없다
+    assert "1" not in ready.project.options and ready.selected_options("1") == {"PCU"}
+
+
+def test_apply_to_all_carries_what_was_added_or_removed_not_the_whole_list(ready: SizingSession) -> None:
+    """[Apply to all]은 그 줄에서 사람이 더한 것 · 뺀 것을 옮긴다 — 다른 줄의 요구가 붙인 옵션(PCU)을 지우지 않는다."""
+    ready.import_batch(batch_bytes([GATE, {**GATE, "A": 2, "B": "GV-102"}, {**GATE, "A": 3, "B": "GV-103"}]), "three.xlsx")
+    ready.set_input("2", "duty", "Modulating")
+    ready.match(["1", "2"])                                                           # 줄 3은 Match하지 않았다
+    assert ready.selected_options("1") == set() and ready.selected_options("2") == {"PCU"}
+    ready.set_options("1", {"EXP"})
+    ready.apply_options_to_all("1")
+    assert ready.selected_options("1") == {"EXP"} and ready.selected_options("2") == {"EXP", "PCU"}
+    assert "3" not in ready.project.options                                           # Matching result가 없는 줄은 그대로
+
+
+def test_option_lists_of_an_older_batch_file_are_used_as_they_are(ready: SizingSession) -> None:
+    """v2 배치 파일의 옵션은 고른 옵션 전체 목록이다 — 그 목록 그대로 열리고, 옵션을 다시 고르면 더한 것 · 뺀 것으로 적힌다."""
+    ready.import_batch(batch_bytes([GATE, {**GATE, "A": 2, "B": "GV-102"}]), "two.xlsx")
+    old = {**ready.project.to_json(), "version": 2, "options": {"1": ["EXP"], "2": ["PCU"]}}
+    s = SizingSession(project=Project.from_json(old), persist=False)
+    s.match()
+    assert s.selected_options("1") == {"EXP"} and s.final("1").options == ("EXP",)
+    s.set_options("1", {"EXP", "PCU"})
+    assert s.project.options == {"1": {"add": ["EXP", "PCU"], "remove": []}, "2": ["PCU"]}
+    s.apply_options_to_all("2")                                                       # 옛 목록도 더한 것 · 뺀 것으로 옮긴다
+    assert s.project.options == {"1": {"add": ["PCU"], "remove": []}, "2": {"add": ["PCU"], "remove": []}}
+    assert Project.from_json(s.project.to_json()).options == s.project.options        # 새 꼴은 v3로 저장 · 다시 열린다
+    with pytest.raises(ValueError, match="더 새 판"):                                  # 옛 도구(v2)는 새 꼴의 파일을 열지 않는다
+        assert s.project.to_json()["version"] == 3 and Project.from_json({**s.project.to_json(), "version": 4})
 
 
 def test_line_inputs_inherit_batch_settings_and_survive_reopen(ready: SizingSession) -> None:

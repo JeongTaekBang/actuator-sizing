@@ -663,20 +663,38 @@ class SizingSession:
         m = self.chosen(line_id)
         return self.configurator().choices(m, self.requirement(line_id)) if m else []
 
-    def selected_options(self, line_id: str) -> set[str]:
-        """고른 옵션 — 고른 적이 없으면 기본(그 줄의 옵션 카드 + 요구가 붙이는 옵션 Options.added_when)."""
-        if line_id in self.project.options:
-            return set(self.project.options[line_id])
+    def _auto_options(self, line_id: str) -> set[str]:
+        """자동 옵션 — 그 줄의 Control type 카드 + 요구가 붙이는 옵션(Options.added_when). 줄 · 조합이 바뀌면 같이 바뀐다."""
         return self.configurator().defaults(self.requirement(line_id), self.chosen(line_id))
 
+    def selected_options(self, line_id: str) -> set[str]:
+        """고른 옵션 = (자동 옵션 − 사람이 뺀 것) ∪ 사람이 더한 것. 자동 옵션은 늘 지금의 요구로 다시 계산한다 — 옵션을 한 번
+        누른 뒤에 Duty를 Modulating으로 바꿔도 PCU가 붙는다. v2 파일의 목록(고른 옵션 전체)은 그 목록 그대로다."""
+        stored = self.project.options.get(line_id)
+        if isinstance(stored, list):
+            return set(stored)
+        auto = self._auto_options(line_id)
+        return (auto - set(stored["remove"])) | set(stored["add"]) if stored else auto
+
     def set_options(self, line_id: str, codes: set[str]) -> None:
-        self.project.options[line_id] = sorted(codes)
+        """그 줄의 옵션을 codes로 한다 — 자동 옵션과 견줘 더한 것 · 뺀 것만 적어 둔다(같으면 적지 않는다)."""
+        self._store_options(line_id, set(codes) - self._auto_options(line_id), self._auto_options(line_id) - set(codes))
         self._changed()
 
-    def apply_options_to_all(self, codes: set[str]) -> None:
+    def _store_options(self, line_id: str, add: set[str], remove: set[str]) -> None:
+        if add or remove:
+            self.project.options[line_id] = {"add": sorted(add), "remove": sorted(remove)}
+        else:
+            self.project.options.pop(line_id, None)
+
+    def apply_options_to_all(self, line_id: str) -> None:
+        """[Apply to all] — 그 줄에서 사람이 더한 것 · 뺀 것을 Matching result가 있는 다른 줄에도 옮긴다. 줄마다의 자동 옵션
+        (그 줄의 요구가 붙이는 PCU · EXP · HV600)은 그대로다 — 한 줄의 옵션 목록으로 다른 줄의 것을 덮지 않는다."""
+        auto, chosen = self._auto_options(line_id), self.selected_options(line_id)
+        add, remove = chosen - auto, auto - chosen
         for ln in self.project.lines:
             if self.chosen(ln.line_id):
-                self.project.options[ln.line_id] = sorted(codes)
+                self._store_options(ln.line_id, add, remove)
         self._changed()
 
     def handwheel_choices(self, line_id: str) -> list[str]:

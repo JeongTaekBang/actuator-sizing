@@ -4,7 +4,8 @@
 사이징 엔진은 옵션을 모른다 — 순위 가격도 액추에이터 + 기어로만 매긴다.
 - `OptionCatalog`: 옵션 — 쓸 수 있는 계열 · 크기(available_for · not_for)와 그 옵션이 기본으로 붙는 요구(added_when).
 - `Configurator`: 기본 옵션 = 줄의 Control type + 요구가 붙이는 옵션(Options.added_when: 예 Modulating → PCU · Explosionproof →
-  EXP · 옵션 전압 → HV600). 고를 수 있는 옵션 · Item name · 원가 줄을 낸다.
+  EXP · 옵션 전압 → HV600). 고를 수 있는 옵션 · Item name · 원가 줄을 낸다. 기본 옵션이 빠져 있으면 Problems에 적는다
+  (SST는 고른 제품을 바꾸면 Product options를 처음으로 돌린다 — docs/sst.md. 여기서는 기본 옵션을 늘 다시 계산한다).
 - Item name 꼴은 NOAH 관례 `크기/kW/RPM/제어/옵션…/기어` (볼트 `3_Resources/제품/기어박스.md`) — 정식 주문 코드 체계는 없다(확인필요).
   제어 자리는 고른 옵션의 Item name 표기(Options.item_name_token, 예: PCU → MODULATING)이고, 없으면 계열의 기본 제어 표기
   (ActuatorRanges.default_control, 예: ON-OFF)다. 표기가 없는 옵션은 코드로 붙는다. 코드는 옵션 이름을 모른다.
@@ -55,6 +56,9 @@ TRIGGERS: dict[str, Callable[[Requirement, Evaluation | None], bool]] = {
     "enclosure=Explosionproof": lambda req, e: req.settings.enclosure_type == "Explosionproof",
     "supply=option": _option_voltage,
 }
+# 그 요구를 화면 글(Problems)에 적는 말
+TRIGGER_WORDS = {"duty=Modulating": "Duty Modulating", "enclosure=Explosionproof": "Enclosure type Explosionproof",
+                 "supply=option": "옵션 전압"}
 
 
 def _rows(tables: Tables, name: str) -> list[dict[str, Any]]:
@@ -147,11 +151,15 @@ class Configurator:
                 problems.append(f"{', '.join(modulating)}: 모듈레이팅 정격(최대 토크의 {fmt(pct)}%)으로 선정한다 — "
                                 f"{t.fixed(mod_rated, 0)} < {t.fixed(mod_need, 0)} {t.name}. "
                                 "줄의 Duty를 Modulating으로 바꿔 다시 Match한다")
+        for code in sorted(self.defaults(req, evaluation) - set(options)):
+            added_when = self.catalog.options[code].added_when
+            why = "Control type" if code in req.settings.option_cards else TRIGGER_WORDS.get(added_when, added_when)
+            problems.append(f"{code}: 이 줄의 요구({why})가 붙이는 옵션인데 빠져 있다")
         tokens = [self.catalog.options[c].item_name_token for c in sorted(options)
                   if c in self.catalog.options and self.catalog.options[c].item_name_token]
-        mode = tokens[0] if tokens else model.default_control
+        modes = tokens or ([model.default_control] if model.default_control else [])  # 표기가 여럿이면 모두 적는다 — 하나만 남기지 않는다
         extra = [c for c in sorted(options) if not (c in self.catalog.options and self.catalog.options[c].item_name_token)]
         gearbox = evaluation.gearbox.name if evaluation.gearbox else None
-        parts = [size, f"{fmt(kw)}kW", f"{fmt(speed.rpm)}RPM", *([mode] if mode else []), *extra, *([gearbox] if gearbox else [])]
+        parts = [size, f"{fmt(kw)}kW", f"{fmt(speed.rpm)}RPM", *modes, *extra, *([gearbox] if gearbox else [])]
         cost = self.prices.cost(Bom(size, kw, gearbox, tuple(sorted(options)), model.range))
         return FinalModel(evaluation, tuple(sorted(options)), handwheel, "/".join(parts), cost, problems)
