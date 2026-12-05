@@ -5,7 +5,9 @@
   - 옵션: 옵션 × 크기 · 계열 · `*`(모두) — 가장 구체적인 행이 이긴다
   - 기어박스: 원가 × 배율 (예: NOAH 견적 BACK DATA "기어박스 20% UP" = 1.2)
 - 순위 가격 = 사이징 물건(액추에이터 + 기어)만이다. 옵션은 Product options에서 붙는다(사용자 결정 2026-12-02).
-- 견적(`Quote`): 제안가 = 원가 합계 × 고객 배수, 원 단위로 반올림(.5는 올림). 금액 = 제안가 × 수량.
+- 견적(`Quote`): 물건 값 = (액추에이터 + 기어) 원가 × 고객 배수, 옵션 값 = 옵션마다 원가 × 고객 배수 — 각각 원 단위로
+  반올림(.5는 올림). 제안가 = 물건 값 + 옵션 값들. 금액 = 제안가 × 수량. 견적서는 물건 값과 옵션 값을 따로 적는다
+  (1쪽의 BASE PRICE · OPTION PRICE) — 나눠 적은 값의 합이 제안가와 같도록 값마다 반올림한다.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ class PriceLine:
     item: str
     price_krw: float | None
     note: str | None = None  # 가격이 어떻게 나왔나 · 왜 없나 (예: "원가 101,160 × 1.2", "가격 행이 없다")
+    option: bool = False     # 옵션 줄 — 견적서에서 물건 값(액추에이터 + 기어)과 따로 적는다
 
 
 @dataclass
@@ -77,7 +80,7 @@ class PriceBook:
     def option(self, option: str, size: str, range_: str | None = None) -> PriceLine:
         """크기 행 → 계열 행 → `*` 행 — 가장 구체적인 것이 이긴다."""
         row = self._opt.get((option, size)) or (self._opt.get((option, range_)) if range_ else None) or self._opt.get((option, "*"))
-        return PriceLine(option, self._price(row), None if row else "가격 행이 없다")
+        return PriceLine(option, self._price(row), None if row else "가격 행이 없다", option=True)
 
     def gearbox(self, gearbox: str) -> PriceLine:
         row = self._gear.get(gearbox)
@@ -107,17 +110,31 @@ class PriceBook:
 
 @dataclass(frozen=True)
 class Quote:
-    """견적 한 줄 — 원가 × 고객 배수 = 제안가(원 단위), × 수량 = 금액. 하나라도 미확인이면 미확인."""
+    """견적 한 줄 — 물건 값 + 옵션 값들 = 제안가(원 단위), × 수량 = 금액. 하나라도 미확인이면 제안가도 미확인."""
 
     cost: CostBreakdown
     multiplier: float | None
     multiplier_from: str
     quantity: float = 1.0
 
+    def _sell(self, cost: float | None) -> int | None:
+        return won(cost * self.multiplier) if cost is not None and self.multiplier is not None else None
+
+    @property
+    def base_price(self) -> int | None:
+        """물건 값 — (액추에이터 + 기어) 원가 × 고객 배수. 옵션은 들지 않는다."""
+        base = [line.price_krw for line in self.cost.lines if not line.option]
+        return self._sell(sum(base)) if base and all(price is not None for price in base) else None
+
+    @property
+    def option_prices(self) -> dict[str, int | None]:
+        """옵션 → 옵션 값(원가 × 고객 배수). 가격을 모르는 옵션은 None."""
+        return {line.item: self._sell(line.price_krw) for line in self.cost.lines if line.option}
+
     @property
     def unit_price(self) -> int | None:
-        total = self.cost.total
-        return won(total * self.multiplier) if total is not None and self.multiplier is not None else None
+        parts = [self.base_price, *self.option_prices.values()]
+        return None if any(part is None for part in parts) else sum(parts)
 
     @property
     def amount(self) -> int | None:

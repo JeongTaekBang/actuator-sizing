@@ -1,9 +1,12 @@
 """견적서 — 양식(templates/quotation.xlsx)에 사이징 결과와 제안가를 채운 파일. 시험 원본(tests/fixtures/master)으로 돈다.
 
-줄 셋: 직결(게이트) · 웜 기어(버터플라이) · 맞는 것이 없는 줄. 양식은 저장소의 실제 양식을 쓴다 — 양식을 고쳐
-`{{이름}}`이 틀리면 여기서 드러난다. 채우는 규칙 자체는 tests/test_xlsx_template.py가 작은 양식으로 본다.
+줄 셋: 직결(게이트) · 웜 기어(버터플라이) · 맞는 것이 없는 줄. 옵션은 모듈레이팅 줄(PCU)과 500 V(HV600, 가격 없음)로 본다.
+양식은 저장소의 실제 양식을 쓴다 — 양식을 고쳐 `{{이름}}`이 틀리면 여기서 드러난다. 채우는 규칙 자체는
+tests/test_xlsx_template.py가 작은 양식으로 본다.
 """
 
+import shutil
+from collections.abc import Callable
 from datetime import date
 from io import BytesIO
 from pathlib import Path
@@ -14,23 +17,38 @@ from openpyxl import load_workbook
 from sizing.domain.requirement import Units
 from sizing.output.xlsx_template import TemplateError
 from sizing.service import ENV_TEMPLATES, TEMPLATES_DIR, SizingSession
-from tests.conftest import GATE, batch_bytes
+from tests.conftest import EXAMPLE_MASTER, GATE, batch_bytes
 from tests.test_examples import TIME_10_120
 
 WORM = {"A": 2, "B": "BV-201", "C": 1, "D": "Butterfly", "E": "DN300", "F": "150#", "I": 540, "Q": 120, "S": 0,
         "BH": "Part", "BK": 440, "BT": "SBWG", "BQ": TIME_10_120, "BR": 0}
 TOO_BIG = {**GATE, "A": 3, "B": "GV-103", "I": 50000}
+MODULATING = {**GATE, "A": 2, "B": "CV-102", "C": 3, "I": 200, "BI": "Modulating"}       # Modulating → PCU 옵션 (원가 200,000)
+OPTION_CELLS = ("A", "C", "R", "T")                                                      # 1쪽 옵션 줄: No. · Description · Q'ty · Price
 TODAY = date(2026, 12, 5)
+
+
+def session(lines: list[dict], master: Path | None = None) -> SizingSession:
+    s = SizingSession(master_dir=master)
+    s.apply_settings(s.settings.with_(voltage_v=380.0, frequency_hz="60"),
+                     {"quote_number": "Q-1", "customer": "고객A", "description": "Pump station", "assignee": "담당자"})
+    assert s.import_batch(batch_bytes(lines), "lines.xlsx") == []
+    assert s.match()
+    return s
 
 
 @pytest.fixture
 def sized() -> SizingSession:
-    s = SizingSession()
-    s.apply_settings(s.settings.with_(voltage_v=380.0, frequency_hz="60"),
-                     {"quote_number": "Q-1", "customer": "고객A", "description": "Pump station", "assignee": "담당자"})
-    assert s.import_batch(batch_bytes([GATE, WORM, TOO_BIG]), "three.xlsx") == []
-    assert s.match()
-    return s
+    return session([GATE, WORM, TOO_BIG])
+
+
+def edited_prices(folder: Path, edit: Callable) -> Path:
+    """시험 원본을 folder에 복사하고 prices.xlsx를 edit(workbook)으로 고친 원본 폴더."""
+    master = Path(shutil.copytree(EXAMPLE_MASTER, folder / "master"))
+    prices = load_workbook(master / "prices.xlsx")
+    edit(prices)
+    prices.save(master / "prices.xlsx")
+    return master
 
 
 def book(s: SizingSession):
@@ -61,12 +79,12 @@ def test_each_line_carries_the_chosen_combination_and_the_proposal_price(sized: 
     assert [d[f"{c}15"].value for c in ("A", "B", "C", "O", "S", "T", "U", "V", "W", "X", "Y")] == \
         [1, "GV-101", "Gate", 500, "Isolating", "MA03", 2.2, 43, 30, 41.86, 616]
     assert [d[f"{c}15"].value for c in ("AB", "AC", "AD", "AE", "AJ")] == [None] * 5       # 기어박스 칸은 빈 칸
-    assert (d["AK15"].value, d["AL15"].value, d["AM15"].value) == (2, direct.unit_price, "=AL15*AK15")
-    assert direct.unit_price == round(3147000 * 1.25)                                     # 제안가 = 원가 × 고객 배수
+    assert (d["AK15"].value, d["AL15"].value, d["AM15"].value) == (2, direct.base_price, "=AL15*AK15")
+    assert direct.base_price == direct.unit_price == round(3147000 * 1.25)                # 물건 값 = 원가 × 고객 배수 (옵션이 없으면 제안가와 같다)
     # 웜 기어: 작동시간 · 최종 토크는 기어박스 쪽 칸. Turns to close 9 ÷ 19 rpm × 60 = 28.421 s
     assert [d[f"{c}16"].value for c in ("T", "X", "AB", "AC", "AD", "AE", "AG")] == ["MA01", None, "Worm", "SBWG-0M", 36, 28.421, 9]
     assert d["AJ16"].value == pytest.approx(sized.chosen("2").values["CbRatedTorque"], abs=0.001)
-    assert (d["AL16"].value, d["AM16"].value) == (worm.unit_price, "=AL16*AK16")
+    assert (d["AL16"].value, d["AM16"].value) == (worm.base_price, "=AL16*AK16")          # 물건 값 = 액추에이터 + 기어박스
     assert d["AR15"].value is None and d["AR16"].value is None
 
 
@@ -76,6 +94,33 @@ def test_totals_stay_formulas_so_a_hand_edit_carries_through(sized: SizingSessio
     assert (d["AF19"].value, d["AK19"].value, d["AM19"].value) == ("Base", "=SUM(AK15:AK17)", "=SUM(AM15:AM17)")
     assert (q["R18"].value, q["Y18"].value, q["T35"].value) == ("=Detail!AK19", "=Detail!AM19", "=SUM(Y15:AD33)")
     assert d.print_area.replace("$", "").endswith("A1:AR19")
+    assert [q[f"Y{r}"].value for r in (37, 49)] == ["=R37*T37", "=R49*T49"] and q["T50"].value == "=SUM(Y37:AD49)"
+    assert [q[f"{c}{r}"].value for r in range(37, 50) for c in OPTION_CELLS] == [None] * 52   # 옵션이 없으면 옵션 줄은 빈 칸
+
+
+def test_options_are_listed_on_the_one_page_quote_apart_from_the_base_price() -> None:
+    """상세의 Base Unit Price는 물건 값(액추에이터 + 기어)이고, 옵션은 1쪽의 OPTION PRICE 줄에 옵션마다 한 줄이다."""
+    s = session([GATE, MODULATING, {**MODULATING, "A": 3, "B": "CV-103", "C": 1, "I": 100}])
+    wb = book(s)
+    q, d = wb["Quotation"], wb["Detail"]
+    quotes = [s.quote(i) for i in "123"]
+    assert [s.final(i).name for i in "23"] == ["MA02/2.2kW/43RPM/MODULATING", "MA02/1.5kW/43RPM/MODULATING"]
+    assert [d[f"AL{r}"].value for r in (15, 16, 17)] == [3933750, round(2397000 * 1.25), round(2282000 * 1.25)]
+    assert quotes[1].unit_price == round(2397000 * 1.25) + 250000                         # 제안가 = 물건 값 + 옵션 값
+    assert [q[f"{c}37"].value for c in (*OPTION_CELLS, "Y")] == [1, "PCU — 비례제어 (PCU)", 4, 250000, "=R37*T37"]   # 수량 3 + 1
+    assert [q[f"{c}{r}"].value for r in range(38, 50) for c in OPTION_CELLS] == [None] * 48  # 남는 옵션 줄은 빈 칸
+    assert (q.max_row, q["T50"].value) == (61, "=SUM(Y37:AD49)")                           # 행을 끼워 넣지 않는다 — 1쪽은 1쪽
+    assert sum(x.base_price * x.quantity for x in quotes) + 250000 * 4 == sum(x.amount for x in quotes)   # 두 표의 합 = 금액의 합
+    assert s.quotation_notes() == []
+
+
+def test_an_option_priced_by_size_gets_a_row_per_price(tmp_path: Path) -> None:
+    master = edited_prices(tmp_path, lambda wb: wb["OptionPrices"].append(["PCU", "MA03", 120000]))
+    s = session([MODULATING, {**MODULATING, "A": 3, "B": "CV-103", "C": 1, "I": 300}], master)
+    q = book(s)["Quotation"]
+    assert [s.chosen(i).speed.size for i in "23"] == ["MA02", "MA03"]
+    assert [[q[f"{c}{r}"].value for c in OPTION_CELLS] for r in (37, 38, 39)] == \
+        [[1, "PCU — 비례제어 (PCU) · MA02", 3, 250000], [2, "PCU — 비례제어 (PCU) · MA03", 1, 150000], [None] * 4]
 
 
 def test_a_line_without_a_match_or_a_price_is_listed_and_reported(sized: SizingSession) -> None:
@@ -84,9 +129,27 @@ def test_a_line_without_a_match_or_a_price_is_listed_and_reported(sized: SizingS
     assert sized.quotation_notes() == ["Line 3 GV-103: No match — 단가 없이 실린다"]
     sized.apply_settings(sized.settings.with_(voltage_v=500.0))                           # 500 V → HV600 옵션, 가격 행이 없다
     sized.match()
-    d = book(sized)["Detail"]
-    assert (d["T15"].value, d["AL15"].value, d["AR15"].value) == ("MA03", None, "Price not available")
-    assert "Line 1 GV-101: 가격이 없다 (HV600) — 단가 빈 칸으로 실린다" in sized.quotation_notes()
+    wb = book(sized)
+    q, d = wb["Quotation"], wb["Detail"]
+    assert (d["T15"].value, d["AL15"].value, d["AR15"].value) == ("MA03", 3933750, None)  # 옵션 값을 몰라도 물건 값은 실린다
+    assert [q[f"{c}37"].value for c in OPTION_CELLS] == [1, "HV600 — 고전압 500–600 VAC · Price not available", 2, None]
+    assert sized.quote("1").unit_price is None                                            # 제안가(화면 · 데이터시트)는 미확인 그대로다
+    assert sized.quotation_notes() == ["Line 3 GV-103: No match — 단가 없이 실린다",
+                                       "Option HV600: 가격이 없다 — OPTION PRICE에 단가 빈 칸으로 실린다 (Line 1)"]
+
+
+def test_a_line_without_the_base_price_says_so(tmp_path: Path) -> None:
+    """물건 값(액추에이터 · 기어)을 모르는 줄은 단가가 빈 칸이고 Remark에 적힌다. 아는 옵션 값은 그대로 실린다."""
+    def blank(prices) -> None:
+        for row in prices["ActuatorPrices"].iter_rows(min_row=3):
+            row[2].value = None
+
+    s = session([MODULATING], edited_prices(tmp_path, blank))
+    wb = book(s)
+    q, d = wb["Quotation"], wb["Detail"]
+    assert (d["T15"].value, d["AL15"].value, d["AR15"].value) == (s.chosen("2").speed.size, None, "Price not available")
+    assert [q[f"{c}37"].value for c in OPTION_CELLS] == [1, "PCU — 비례제어 (PCU)", 3, 250000]
+    assert s.quotation_notes() == [f"Line 2 CV-102: 가격이 없다 ({s.final('2').cost.lines[0].item}) — 단가 빈 칸으로 실린다"]
 
 
 def test_cost_and_multiplier_are_not_in_the_file(sized: SizingSession) -> None:

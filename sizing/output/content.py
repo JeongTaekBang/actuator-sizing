@@ -6,6 +6,7 @@ SST Batch 표 Output 열(W–BC)의 값을 SST 이름(docs/sst.md)으로 만든�
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
@@ -124,9 +125,41 @@ def quotation_lines(items: list[SheetLine], units: Units, kinds: Mapping[str, st
     kinds = 입력 · 출력 열 키 → 값의 종류(torque · force · length · mass …). 이름은 그 키 그대로이고, 밸브 값은 단위 꼬리를 뗀다
     (seating_torque_nm → seating_torque). 그 밖은 견적서에만 있는 이름이다 — 작동시간 · 최종 토크는 기어박스가 있으면
     기어박스 쪽 이름(gearbox_stroke_time · gearbox_output_torque)에, 없으면 액추에이터 쪽(actuator_stroke_time)에 싣는다.
-    단가 · 금액은 Quote 그대로(원가 × 고객 배수)다. 원가 · 배수는 싣지 않는다.
+    값은 Quote 그대로다: base_price = 물건 값(액추에이터 + 기어, 양식의 Base Unit Price), unit_price · amount = 옵션까지 합친 제안가 · 금액.
+    옵션 값은 `quotation_options`가 따로 싣는다 — 한 양식에 unit_price와 옵션 줄을 같이 쓰면 옵션이 두 번 든다.
+    options = 그 줄의 옵션 코드("PCU, EXP"). 원가 · 배수는 싣지 않는다.
     """
     return [_quotation_line(item, units, kinds) for item in items]
+
+
+def quotation_options(items: list[SheetLine], names: Mapping[str, str | None]) -> list[dict[str, Any]]:
+    """1쪽 견적서의 옵션 줄(`{{option.이름}}`) — 옵션마다 한 줄이고, 수량은 그 옵션이 붙은 줄들의 수량 합이다.
+
+    names = 옵션 코드 → 이름(원본 Options). 그 차례로 싣는다. 옵션 값은 Quote 그대로(원가 × 고객 배수)다.
+    같은 옵션의 값이 크기에 따라 다르면 값마다 줄을 나누고 설명에 크기를 적는다. 가격을 모르는 옵션도 싣는다 —
+    단가는 빈 칸이고 설명 끝에 Price not available이 붙는다. lines = 그 옵션이 붙은 줄 번호("1, 3").
+    """
+    rows: dict[tuple[str, int | None], dict[str, Any]] = {}
+    for item in items:
+        if item.match is None or item.quote is None:
+            continue
+        for code, price in item.quote.option_prices.items():
+            row = rows.setdefault((code, price), {"code": code, "unit_price": price, "quantity": 0.0, "lines": [], "sizes": set()})
+            row["quantity"] += item.quote.quantity
+            row["lines"].append(item.line.line_id)
+            row["sizes"].add(item.match.speed.size)
+    order = {code: at for at, code in enumerate(names)}
+    listed = sorted(rows.values(), key=lambda row: order.get(row["code"], len(order)))  # 같은 옵션 안에서는 먼저 나온 값부터
+    prices = Counter(row["code"] for row in listed)
+    out = []
+    for no, row in enumerate(listed, 1):
+        code, name = row["code"], names.get(row["code"])
+        remark = PRICE_MISSING if row["unit_price"] is None else None
+        words = [f"{code} — {name}" if name else code, ", ".join(sorted(row["sizes"])) if prices[code] > 1 else None, remark]
+        out.append({"no": no, "code": code, "name": name or code, "description": " · ".join(w for w in words if w),
+                    "lines": ", ".join(row["lines"]), "quantity": round(row["quantity"], 3), "unit_price": row["unit_price"],
+                    "remark": remark})
+    return out
 
 
 def _quotation_line(item: SheetLine, units: Units, kinds: Mapping[str, str]) -> dict[str, Any]:
@@ -163,8 +196,10 @@ def _quotation_line(item: SheetLine, units: Units, kinds: Mapping[str, str]) -> 
         "gearbox_max_output": shown(gear.output_limit, "torque") if gear else None,
         "gearbox_stroke_time": row["StrokeTimeResult"] if gear else None,
         "gearbox_output_torque": row["CbRatedTorque"] if gear else None,
+        "options": ", ".join(item.final.options) or None if item.final else None,
+        "base_price": quote.base_price if quote else None,
         "unit_price": quote.unit_price if quote else None,
         "amount": quote.amount if quote else None,
-        "remark": NO_MATCH if m is None else PRICE_MISSING if quote is None or quote.unit_price is None else None,
+        "remark": NO_MATCH if m is None else PRICE_MISSING if quote is None or quote.base_price is None else None,
     })
     return row

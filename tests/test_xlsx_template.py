@@ -14,11 +14,14 @@ FIELDS = {"customer": "ACME", "date": date(2026, 12, 5), "models": "MA01, MA02",
 LINES = [{"tag": "V-1", "qty": 2, "price": 100, "remark": None},
          {"tag": "V-2", "qty": 1, "price": 250.5, "remark": "No match"},
          {"tag": "V-3", "qty": 4, "price": None, "remark": "Price not available"}]
+OPTIONS = [{"no": 1, "name": "PCU", "qty": 4, "price": 250000}, {"no": 2, "name": "EXP", "qty": 2, "price": None}]
 
 
 def form(**cells: str) -> bytes:
-    """Detail: 1행 머리말, 3행 줄 틀(E:F 병합, 높이 30), 4행 합계(E:F 병합, 높이 40), 6행 아래 줄. Quotation: Detail을 가리키는 수식."""
+    """Detail: 1행 머리말, 3행 줄 틀(E:F 병합, 높이 30), 4행 합계(E:F 병합, 높이 40), 6행 아래 줄.
+    Quotation: Detail을 가리키는 수식, 7–9행 옵션 자리(같은 이름이 세 행에), 10행 그 합계. 칸 = "A6"(Detail) · "Quotation!G7"."""
     wb = Workbook()
+    wb.properties.creator, wb.properties.lastModifiedBy = "Form Editor", "form.editor@example.com"
     d = wb.active
     d.title = "Detail"
     d["A1"], d["C1"] = "Customer : {{customer}} / Rev. {{revision}} / {{count}} lines", "{{date}}"
@@ -35,8 +38,12 @@ def form(**cells: str) -> bytes:
     d.print_area = "A1:F6"
     q = wb.create_sheet("Quotation")
     q["A1"], q["A2"], q["A3"], q["A4"], q["A5"] = "=Detail!D4", "=SUM(Detail!B3:B3)", "Model : {{models}}", "='Detail'!$D$4", "=A1*2"
+    for r in (7, 8, 9):
+        q[f"A{r}"], q[f"B{r}"], q[f"C{r}"], q[f"D{r}"] = "{{option.no}}", "{{option.name}} x {{option.qty}}", "{{option.price}}", f"=A{r}*C{r}"
+    q["A10"] = "=SUM(D7:D9)"
     for coord, value in cells.items():
-        d[coord] = value
+        sheet, _, cell = coord.rpartition("!")
+        wb[sheet or "Detail"][cell] = value
     buf = BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -48,8 +55,8 @@ def line(cell, side: str) -> str | None:
     return found.style if found else None
 
 
-def filled(lines: list[dict] = LINES, **cells: str):
-    return open_form(fill(form(**cells), FIELDS, lines))
+def filled(lines: list[dict] = LINES, options: list[dict] = OPTIONS, **cells: str):
+    return open_form(fill(form(**cells), FIELDS, {"line": lines, "option": options}))
 
 
 def test_a_cell_that_is_one_name_gets_the_value_and_a_name_in_text_gets_the_words() -> None:
@@ -104,9 +111,45 @@ def test_an_unknown_name_is_reported_with_its_cell() -> None:
     assert "Detail!B1: {{custmer}} (비슷한 이름: customer)" in text and "Detail!G3: {{line.prise}} (비슷한 이름: line.price)" in text
 
 
-def test_line_names_on_two_rows_are_refused() -> None:
-    with pytest.raises(TemplateError, match=r"한 행에만 적는다 — 3행 말고도 A6에 있다"):
+def test_names_on_several_rows_are_slots_filled_in_order() -> None:
+    """목록 이름이 여러 행에 똑같이 적혀 있으면 그 행들이 자리다 — 행을 끼워 넣지 않는다(쪽 모양이 그대로다)."""
+    q = filled()["Quotation"]
+    assert [[q[f"{c}{r}"].value for c in "ABC"] for r in (7, 8, 9)] == \
+        [[1, "PCU x 4", 250000], [2, "EXP x 2", None], [None, None, None]]               # 남는 자리는 글 칸까지 빈 칸
+    assert [q[f"D{r}"].value for r in (7, 8, 9, 10)] == ["=A7*C7", "=A8*C8", "=A9*C9", None]
+    assert (q["A10"].value, q.max_row) == ("=SUM(D7:D9)", 10)
+    none = filled(options=[])["Quotation"]
+    assert [none[f"{c}{r}"].value for r in (7, 8, 9) for c in "ABC"] == [None] * 9
+
+
+def test_more_items_than_slot_rows_is_an_error() -> None:
+    with pytest.raises(TemplateError, match=r"Quotation: \{\{option.…\}\} 항목이 4개인데 자리는 3행이다\(7–9행\) — 양식에 행을 더한다"):
+        filled(options=[{**OPTIONS[0], "no": n} for n in (1, 2, 3, 4)])
+
+
+def test_list_rows_that_differ_are_refused() -> None:
+    """엉뚱한 곳에 남은 이름 하나가 조용히 자리가 되지 않는다. 한 행은 한 목록의 것이다."""
+    with pytest.raises(TemplateError, match=r"Detail: \{\{line.…\}\}은 한 행에만 적거나.* — 3행과 다른 행: A6"):
         filled(A6="{{line.tag}}")
+    with pytest.raises(TemplateError, match=r"Quotation: \{\{option.…\}\}.* — 7행과 다른 행: A9, B9, C9"):
+        filled(**{"Quotation!C9": "{{option.qty}}"})
+    with pytest.raises(TemplateError, match=r"Quotation: 7행에 두 목록\(.+\)의 이름이 있다"):
+        filled(**{"Quotation!G7": "{{line.tag}}"})
+
+
+def test_a_list_with_no_items_is_not_checked_but_other_names_are() -> None:
+    wb = filled(options=[], **{"Quotation!B8": "{{option.nmae}} x {{option.qty}}", "Quotation!B7": "{{option.nmae}} x {{option.qty}}",
+                               "Quotation!B9": "{{option.nmae}} x {{option.qty}}"})
+    assert wb["Quotation"]["B7"].value is None                                           # 항목이 없으면 이름을 견줄 것이 없다
+    with pytest.raises(TemplateError, match=r"Quotation!G1: \{\{opton.name\}\} \(비슷한 이름: option.name\)"):
+        filled(**{"Quotation!G1": "{{opton.name}}"})
+
+
+def test_the_output_does_not_carry_the_form_author() -> None:
+    """양식은 사람이 엑셀에서 저장한다 — 그 사람의 이름이 결과 파일의 문서 속성으로 따라가지 않는다."""
+    assert load_workbook(BytesIO(form())).properties.lastModifiedBy == "form.editor@example.com"
+    props = filled().properties
+    assert (props.creator, props.lastModifiedBy) == ("openpyxl", None)
 
 
 def test_a_vertical_merge_across_the_line_row_is_refused() -> None:
@@ -115,7 +158,7 @@ def test_a_vertical_merge_across_the_line_row_is_refused() -> None:
     buf = BytesIO()
     wb.save(buf)
     with pytest.raises(TemplateError, match="세로 병합은 되풀이할 수 없다 — H2:H3"):
-        fill(buf.getvalue(), FIELDS, LINES)
+        fill(buf.getvalue(), FIELDS, {"line": LINES, "option": OPTIONS})
 
 
 def test_merged_cells_keep_the_format_excel_saved() -> None:

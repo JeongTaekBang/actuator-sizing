@@ -3,13 +3,17 @@
 양식을 쓰는 규칙
 - 값이 들어갈 칸에 `{{이름}}`을 적는다. 칸 전체가 `{{이름}}` 하나면 값을 그대로 넣는다(숫자는 숫자, 없는 값은 빈 칸).
   글 안에 섞여 있으면("Model : {{models}}") 글자로 바꿔 넣는다.
-- `{{line.이름}}`은 줄 값이다. 한 시트에서 한 행(줄 틀)에만 쓴다. 그 행을 줄 수만큼 아래로 되풀이한다 —
-  칸 서식 · 가로 병합 · 행 높이 · 수식을 같이 옮긴다(수식은 엑셀에서 아래로 끌어 채운 것과 같다).
+- `{{목록.이름}}`은 목록의 항목 값이다(견적서: `{{line.…}}` 밸브 줄 · `{{option.…}}` 옵션 줄). 한 시트에서 적는 법은 둘이다.
+  - 한 행(줄 틀)에만 적으면 그 행을 항목 수만큼 아래로 되풀이한다 — 칸 서식 · 가로 병합 · 행 높이 · 수식을 같이 옮긴다
+    (수식은 엑셀에서 아래로 끌어 채운 것과 같다).
+  - 여러 행에 똑같이 적으면(행을 복사한 것) 그 행들이 자리다 — 위에서부터 항목을 하나씩 넣고 남는 행은 비운다.
+    행을 끼워 넣지 않으므로 쪽 모양이 그대로다. 항목이 자리보다 많으면 TemplateError다(조용히 빼지 않는다).
 - 수식은 평범한 엑셀 수식으로 적는다. 줄을 되풀이하면 다른 칸의 수식을 두 가지로 맞춘다:
   줄 틀보다 아래 행을 가리키면 늘어난 만큼 내리고, 줄 틀에서 끝나는 범위(`SUM(K5:K5)`)는 마지막 줄까지 늘린다.
 - 줄 틀 아래의 병합 · 행 높이 · 인쇄 영역 · 쪽 나눔도 같이 내려간다.
   조건부 서식 · 데이터 유효성 범위와 그림 자리는 옮기지 않는다 — 줄 틀 아래에 두지 않는다.
-- 모르는 이름, 두 행 이상에 적힌 `{{line.…}}`, 줄 틀에 걸친 세로 병합은 TemplateError다(칸 주소와 함께).
+- 모르는 이름, 칸이 서로 다른 자리 행, 줄 틀에 걸친 세로 병합은 TemplateError다(칸 주소와 함께).
+- 양식의 문서 속성(작성자 · 마지막 수정자 …)은 결과 파일에 싣지 않는다 — 양식을 엑셀에서 저장한 사람의 이름이 따라가지 않게.
 """
 
 from __future__ import annotations
@@ -28,13 +32,14 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.cell.cell import MergedCell
 from openpyxl.formula.tokenizer import Token, Tokenizer
 from openpyxl.formula.translate import Translator
+from openpyxl.packaging.core import DocumentProperties
 from openpyxl.worksheet._reader import WorksheetReader
 from openpyxl.worksheet.cell_range import CellRange, MultiCellRange
 from openpyxl.worksheet.dimensions import RowDimension
 from openpyxl.worksheet.worksheet import Worksheet
 
 NAME = re.compile(r"\{\{\s*([\w.]+)\s*\}\}")
-LINE = "line."
+Lists = Mapping[str, Sequence[Mapping[str, Any]]]  # 목록 이름(line · option …) → 항목들. 항목마다 같은 이름을 갖는다
 _REF = re.compile(r"^(?:(?P<sheet>.+)!)?(?P<c1>\$?[A-Za-z]{1,3}\$?)(?P<r1>\d+)(?::(?P<c2>\$?[A-Za-z]{1,3}\$?)(?P<r2>\d+))?$")
 
 
@@ -80,28 +85,31 @@ def open_form(source: bytes | Path) -> Workbook:
         return load_workbook(BytesIO(source) if isinstance(source, bytes) else source)
 
 
-def fill(template: bytes | Path, fields: Mapping[str, Any], lines: Sequence[Mapping[str, Any]]) -> bytes:
-    """양식의 `{{이름}}`에 fields를, 줄 틀의 `{{line.이름}}`에 lines를 한 줄씩 넣은 파일."""
+def fill(template: bytes | Path, fields: Mapping[str, Any], lists: Lists) -> bytes:
+    """양식의 `{{이름}}`에 fields를, `{{목록.이름}}`이 적힌 행에 lists의 항목을 하나씩 넣은 파일."""
     wb = open_form(template)
-    line_rows = {ws.title: _line_row(ws) for ws in wb.worksheets}
-    known = set(fields) | {LINE + key for line in lines[:1] for key in line}
+    known = set(fields) | {f"{name}.{key}" for name, items in lists.items() for key in (items[0] if items else ())}
     unknown = [f"{ws.title}!{cell.coordinate}: {{{{{name}}}}}{_close(name, known)}"
                for ws in wb.worksheets for cell in _named(ws) for name in NAME.findall(cell.value)
-               if name not in known and (lines or not name.startswith(LINE))]
+               if name not in known and (_list_of(name, lists) is None or lists[_list_of(name, lists)])]  # 빈 목록의 이름은 볼 수 없다
     if unknown:
         raise TemplateError("양식에 모르는 이름이 있다 — " + " · ".join(unknown))
     for ws in wb.worksheets:
-        row = line_rows[ws.title]
-        if row is not None and len(lines) > 1:
-            _repeat(wb, ws, row, len(lines) - 1)
+        rows = _list_rows(ws, lists)
+        for name in sorted(rows, key=lambda n: -rows[n][0]):  # 아래 목록부터 — 위쪽 행 번호가 그대로 남는다
+            if len(rows[name]) == 1 and len(lists[name]) > 1:
+                _repeat(wb, ws, rows[name][0], len(lists[name]) - 1)
     for ws in wb.worksheets:
-        first = line_rows[ws.title]
+        slots = _slots(ws, lists)
+        values = {row: {**fields, **{f"{name}.{key}": value for key, value in item.items()}}
+                  for row, (name, item) in slots.items() if item is not None}
         for cell in _named(ws):
-            values: Mapping[str, Any] = fields
-            if first is not None and first <= cell.row < first + max(len(lines), 1):
-                line = lines[cell.row - first] if lines else {}
-                values = {**fields, **{LINE + key: value for key, value in line.items()}}
-            _put(cell, values)
+            name, item = slots.get(cell.row, (None, None))
+            if name and item is None and name in {_list_of(n, lists) for n in NAME.findall(cell.value)}:
+                cell.value = None  # 남는 자리
+            else:
+                _put(cell, values.get(cell.row, fields))
+    wb.properties = DocumentProperties()
     buf = BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -117,14 +125,44 @@ def _close(name: str, known: set[str]) -> str:
     return f" (비슷한 이름: {near[0]})" if near else ""
 
 
-def _line_row(ws: Worksheet) -> int | None:
-    """줄 틀 — `{{line.…}}`이 적힌 행. 없으면 None, 두 행 이상이면 오류."""
-    cells = [c for c in _named(ws) if any(n.startswith(LINE) for n in NAME.findall(c.value))]
-    rows = sorted({c.row for c in cells})
-    if len(rows) > 1:
-        where = ", ".join(sorted(c.coordinate for c in cells if c.row != rows[0]))
-        raise TemplateError(f"{ws.title}: 줄 값({{{{line.…}}}})은 한 행에만 적는다 — {rows[0]}행 말고도 {where}에 있다")
-    return rows[0] if rows else None
+def _list_of(name: str, lists: Lists) -> str | None:
+    """이름이 속한 목록 (`line.valve_tag` → line). 목록의 이름이 아니면 None."""
+    head, dot, _ = name.partition(".")
+    return head if dot and head in lists else None
+
+
+def _list_rows(ws: Worksheet, lists: Lists) -> dict[str, list[int]]:
+    """목록 → 그 이름이 적힌 행들. 한 행이면 줄 틀(되풀이한다), 여러 행이면 자리 — 자리 행은 같은 칸에 같은 글이어야 한다.
+    한 행은 한 목록의 것이다."""
+    found: dict[str, dict[int, dict[str, str]]] = {}
+    for cell in _named(ws):
+        for name in {_list_of(n, lists) for n in NAME.findall(cell.value)} - {None}:
+            found.setdefault(name, {}).setdefault(cell.row, {})[cell.column_letter] = cell.value
+    taken: dict[int, str] = {}
+    for name, rows in found.items():
+        shared = sorted(row for row in rows if row in taken)
+        if shared:
+            raise TemplateError(f"{ws.title}: {shared[0]}행에 두 목록({taken[shared[0]]} · {name})의 이름이 있다 — 목록마다 다른 행에 적는다")
+        taken.update(dict.fromkeys(rows, name))
+        first = min(rows)
+        odd = [f"{col}{row}" for row in sorted(rows) if rows[row] != rows[first] for col in rows[row]]
+        if odd:
+            raise TemplateError(f"{ws.title}: {{{{{name}.…}}}}은 한 행에만 적거나(그 행이 되풀이된다) 여러 행에 똑같이 적는다"
+                                f"(그 행들이 자리다) — {first}행과 다른 행: {', '.join(odd)}")
+    return {name: sorted(rows) for name, rows in found.items()}
+
+
+def _slots(ws: Worksheet, lists: Lists) -> dict[int, tuple[str, Mapping[str, Any] | None]]:
+    """행 → (목록, 그 행에 들어갈 항목). 항목이 모자라 남는 자리는 None이다."""
+    slots: dict[int, tuple[str, Mapping[str, Any] | None]] = {}
+    for name, rows in _list_rows(ws, lists).items():
+        items = lists[name]
+        if len(items) > len(rows):
+            raise TemplateError(f"{ws.title}: {{{{{name}.…}}}} 항목이 {len(items)}개인데 자리는 {len(rows)}행이다"
+                                f"({rows[0]}–{rows[-1]}행) — 양식에 행을 더한다")
+        for i, row in enumerate(rows):
+            slots[row] = (name, items[i] if i < len(items) else None)
+    return slots
 
 
 def _put(cell: Any, values: Mapping[str, Any]) -> None:

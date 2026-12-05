@@ -584,3 +584,8 @@ def test_price_assembly_is_one_place() -> None:
     assert book.cost(Bom("MA01", 0.4, None, ("EXP",))).total is None                   # EXP 가격 행이 없다
     q = book.quote(cost, None, 2)
     assert (q.multiplier, q.unit_price, q.amount) == (1.25, won(cost.total * 1.25), won(cost.total * 1.25) * 2)
+    # 견적서는 물건 값(액추에이터 + 기어)과 옵션 값을 따로 적는다 — 제안가는 그 합이다
+    assert (q.base_price, q.option_prices) == (won((1883000 + 1200000) * 1.25), {"PCU": 250000})
+    assert q.unit_price == q.base_price + 250000
+    partly = book.quote(book.cost(Bom("MA01", 0.4, None, ("EXP", "PCU"))), None)       # 옵션 하나의 값을 몰라도 나머지는 안다
+    assert (partly.base_price, partly.option_prices, partly.unit_price) == (won(1883000 * 1.25), {"EXP": None, "PCU": 250000}, None)

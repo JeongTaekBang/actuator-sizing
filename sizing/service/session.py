@@ -32,7 +32,7 @@ from sizing.domain.requirement import (DUTIES, ENCLOSURES, FREQUENCIES, LINE_INP
                                        SETTING_INPUTS, TURN_TYPES, InputError, Requirement, Settings, ValveLine,
                                        line_settings, setting_input)
 from sizing.master.reader import LoadedWorkbook
-from sizing.output.content import SheetLine, output_values
+from sizing.output.content import SheetLine, output_values, quotation_options
 from sizing.output.datasheet import datasheet_bytes
 from sizing.output.quotation import FORM_NAME, quotation_bytes
 from sizing.project import Project, delete_project, home, recent_projects
@@ -722,26 +722,36 @@ class SizingSession:
             return "사이징된 줄이 없다 — [Match]를 먼저 한다"
         return None
 
+    def _option_names(self) -> dict[str, str | None]:
+        """옵션 코드 → 이름 (원본 Options의 차례)."""
+        return {o.code: o.name for o in self.configurator().catalog.options.values()}
+
     def quotation_notes(self) -> list[str]:
-        """견적서를 내면서 알릴 것 — 단가 없이 실리는 줄(맞는 것이 없다 · 가격이 빠졌다). 줄을 빼지는 않는다."""
+        """견적서를 내면서 알릴 것 — 단가 없이 실리는 줄(맞는 것이 없다 · 물건 값이 빠졌다)과 옵션(옵션 값이 빠졌다). 빼지는 않는다."""
         notes = []
-        for ln in self.project.lines:
-            item = self.sheet_line(ln.line_id)
+        items = [self.sheet_line(ln.line_id) for ln in self.project.lines]
+        for item in items:
+            ln, quote = item.line, item.quote
             who = f"Line {ln.line_id}" + (f" {ln.valve_tag}" if ln.valve_tag else "")
             if item.match is None:
                 notes.append(f"{who}: No match — 단가 없이 실린다")
-            elif item.quote is None or item.quote.unit_price is None:
-                missing = ", ".join(item.final.cost.missing) if item.final else ""
-                notes.append(f"{who}: 가격이 없다{f' ({missing})' if missing else ''} — 단가 빈 칸으로 실린다")
+            elif quote is None or quote.base_price is None:
+                missing = ", ".join(p.item for p in quote.cost.lines if not p.option and p.price_krw is None) if quote else ""
+                why = missing or (quote.multiplier_from if quote and quote.multiplier is None else "")
+                notes.append(f"{who}: 가격이 없다{f' ({why})' if why else ''} — 단가 빈 칸으로 실린다")
+        for row in quotation_options(items, self._option_names()):
+            if row["unit_price"] is None:
+                notes.append(f"Option {row['code']}: 가격이 없다 — OPTION PRICE에 단가 빈 칸으로 실린다 (Line {row['lines']})")
         return notes
 
     def quotation(self, today: date | None = None) -> bytes:
-        """견적서 파일 — 양식(templates/quotation.xlsx)에 줄마다 고른 조합과 제안가(원가 × 고객 배수)를 채운다.
-        만들 수 없으면(quotation_blocked) · 양식에 모르는 이름이 있으면(TemplateError) ValueError다."""
+        """견적서 파일 — 양식(templates/quotation.xlsx)에 줄마다 고른 조합과 물건 값을, 1쪽의 OPTION PRICE 줄에 옵션 값을 채운다
+        (값 = 원가 × 고객 배수). 만들 수 없으면(quotation_blocked) · 양식이 틀렸으면(TemplateError) ValueError다."""
         blocked = self.quotation_blocked()
         if blocked:
             raise ValueError(blocked)
         items = [self.sheet_line(ln.line_id) for ln in self.project.lines]
         header = {**self.project.header, "customer": self.project.header.get("customer") or self.project.customer,
                   "description": self.project.header.get("description") or self.project.name}
-        return quotation_bytes(items, self.project.settings.units, header, default_templates_dir() / FORM_NAME, today or date.today())
+        return quotation_bytes(items, self.project.settings.units, header, self._option_names(),
+                               default_templates_dir() / FORM_NAME, today or date.today())
