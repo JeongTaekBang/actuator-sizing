@@ -413,12 +413,8 @@ class Gearbox(ABC):
         return num(self.input_shaft_mm)
 
     @abstractmethod
-    def turn_basis(self) -> tuple[str, float | None]:
-        """입력 회전수를 정하는 값 (이름, 값) — 비면 평가할 수 없다."""
-
-    @abstractmethod
     def input_turns(self, valve_turns: float | None) -> float | None:
-        """기어 입력(= 액추에이터) 회전수 (ISG p.80–81). 값이 비면 None."""
+        """기어 입력(= 액추에이터) 회전수 (ISG p.80–81) — 웜 · 베벨 모두 비에서 나온다. 값이 비면 None."""
 
     @abstractmethod
     def input_turns_expr(self, valve_turns: float | None) -> str:
@@ -438,26 +434,19 @@ class Gearbox(ABC):
 
 @dataclass(frozen=True)
 class WormGearbox(Gearbox):
-    """웜기어(SBWG, part-turn): 입력 회전 = Turns to close × 회전각/90, 조합은 최소 5초 (ISG p.61 · 80–81)."""
-
-    turns_to_close: Any = None
+    """웜기어(SBWG, part-turn): 입력 회전(Turns to close) = 비 × 회전각 ÷ 360 — 90°면 비 ÷ 4 (ISG p.80 · 86).
+    표에 따로 적지 않고 계산한다. 조합은 최소 5초 (ISG p.61)."""
 
     gear_type: ClassVar[str] = "worm"
     valve_turn_type: ClassVar[str] = "Part"
     min_stroke_s: ClassVar[float | None] = GEAR_MIN_STROKE_S
 
-    @cached_property
-    def ttc(self) -> float | None:
-        return num(self.turns_to_close)
-
-    def turn_basis(self) -> tuple[str, float | None]:
-        return "Turns to close", self.ttc
-
     def input_turns(self, valve_turns: float | None) -> float | None:
-        return None if self.ttc is None else self.ttc * PART_TURN_ANGLE / 90
+        ratio = self.ratio_value
+        return None if ratio is None else ratio * PART_TURN_ANGLE / 360
 
     def input_turns_expr(self, valve_turns: float | None) -> str:
-        return f"Turns to close {fmt(self.ttc)}"
+        return f"비 {fmt(self.ratio_value)} ÷ {fmt(360 / PART_TURN_ANGLE)}"
 
     def stem_limit(self, coupling_type: str) -> tuple[Any, str, str]:
         return self.bore_max_mm, "보어 최대", "non-thrust"
@@ -478,9 +467,6 @@ class BevelGearbox(Gearbox):
     @cached_property
     def thrust_limit(self) -> float | None:
         return num(self.max_thrust_kn)
-
-    def turn_basis(self) -> tuple[str, float | None]:
-        return "비", self.ratio_value
 
     def input_turns(self, valve_turns: float | None) -> float | None:
         ratio = self.ratio_value

@@ -90,7 +90,7 @@ def test_each_line_carries_the_chosen_combination_and_the_proposal_price(sized: 
     assert [d[f"{c}15"].value for c in ("AB", "AC", "AD", "AE", "AJ")] == [None] * 5       # 기어박스 칸은 빈 칸
     assert (d["AK15"].value, d["AL15"].value, d["AM15"].value) == (2, direct.base_price, "=AL15*AK15")
     assert direct.base_price == direct.unit_price == round(3147000 * 1.25)                # 물건 값 = 원가 × 고객 배수 (옵션이 없으면 제안가와 같다)
-    # 웜 기어: 작동시간 · 최종 토크는 기어박스 쪽 칸. Turns to close 9 ÷ 19 rpm × 60 = 28.421 s
+    # 웜 기어: 작동시간 · 최종 토크는 기어박스 쪽 칸. Turns to close(비 36 ÷ 4 = 9) ÷ 19 rpm × 60 = 28.421 s
     assert [d[f"{c}16"].value for c in ("T", "X", "AB", "AC", "AD", "AE", "AG")] == ["MA01", None, "Worm", "SBWG-0M", 36, 28.421, 9]
     assert d["AJ16"].value == pytest.approx(sized.chosen("2").values["CbRatedTorque"], abs=0.001)
     assert (d["AL16"].value, d["AM16"].value) == (worm.base_price, "=AL16*AK16")          # 물건 값 = 액추에이터 + 기어박스

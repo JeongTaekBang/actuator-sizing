@@ -293,10 +293,9 @@ WORM = {
     "GearboxRanges": [gearbox_range("SBWG", "worm")],
     "Gearboxes": [  # SBWG-01-1SM 입력 F10 · 축 25 → MA01(F10, 보어 20–30)에 맞고 MA02(F14)에는 안 맞는다. SBWG-0M 입력은 미확인
         gearbox("SBWG-01-1SM", "SBWG", ratio=88, mech_advantage=27.8, max_input_torque_nm=71.8, max_output_torque_nm=2000,
-                turns_to_close=22, output_flanges=("F14", "F16"), bore_max_mm=60, weight_kg=40, input_flange="F10",
-                input_shaft_mm=25),
+                output_flanges=("F14", "F16"), bore_max_mm=60, weight_kg=40, input_flange="F10", input_shaft_mm=25),
         gearbox("SBWG-0M", "SBWG", ratio=36, mech_advantage=13.4, max_input_torque_nm=58.1, max_output_torque_nm=780,
-                turns_to_close=9, output_flanges=("F10",), bore_max_mm=None),
+                output_flanges=("F10",), bore_max_mm=None),
     ],
 }
 
@@ -312,7 +311,7 @@ def test_worm_combination_values() -> None:
     m = by_label(res, "MA01 0.4kW 19rpm / SBWG-01-1SM")
     # 액추에이터 min(150, Non-Thrust 138) → 기어 입력 한도 71.8 → × MA 27.8 = 1996 (≤ 최대 출력 2000)
     assert m.values["CbRatedTorque"] == pytest.approx(71.8 * 27.8)
-    assert m.values["StrokeTimeResult"] == pytest.approx(22 / 19 * 60)                 # Turns to close ÷ rpm × 60
+    assert m.values["StrokeTimeResult"] == pytest.approx(22 / 19 * 60)                 # 비 88 ÷ 4 = 22 turns ÷ rpm × 60
     assert m.values["GearboxRatio"] == 88 and m.performance.weight is None             # MA 무게 미확인이면 합계도 미확인
     gear_checks = [c for c in m.checks if c.name == "Gearbox"]
     assert [c.status for c in gear_checks] == [Status.CHECK]                           # 138 > 71.8 → 토크 스위치 설정
@@ -360,12 +359,30 @@ def test_gearbox_kinds_own_their_rules() -> None:
     bevel = Catalog(BEVEL).gearboxes["SB-V1M"]
     assert isinstance(worm, WormGearbox) and isinstance(bevel, BevelGearbox)
     assert (worm.valve_turn_type, bevel.valve_turn_type) == ("Part", "Multi")
-    assert worm.input_turns(10.0) == 22 and bevel.input_turns(10.0) == pytest.approx(35)    # TTC · turns × 비
+    assert worm.input_turns(10.0) == 22 and bevel.input_turns(10.0) == pytest.approx(35)    # 비 ÷ 4 · turns × 비
     assert (worm.takes_thrust, worm.thrust_capacity(), bevel.thrust_capacity()) == (False, None, 141)
     assert worm.stem_limit("thrust") == (60, "보어 최대", "non-thrust")
     assert bevel.stem_limit("thrust") == (55, "나사 스템 최대(TW)", "thrust") and bevel.stem_limit("non-thrust")[2] == "non-thrust"
     assert (worm.min_stroke_s, bevel.min_stroke_s) == (5.0, None)
     assert (worm.output_rpm(19.0), bevel.output_rpm(35.0)) == (None, 10.0)
+
+
+def test_worm_input_turns_come_from_the_ratio() -> None:
+    """웜의 입력 회전(Turns to close)은 표에 적지 않고 비 ÷ 4로 계산한다 (ISG p.80 · 86) — 131.7 ÷ 4 = 32.925.
+    비가 빈 웜은 평가하지 못한다(베벨과 같다)."""
+    def with_ratio(ratio) -> Catalog:
+        return Catalog({**WORM, "Gearboxes": [{**WORM["Gearboxes"][0], "ratio": ratio}]})
+
+    cat = with_ratio(131.7)
+    assert cat.gearboxes["SBWG-01-1SM"].input_turns(None) == pytest.approx(32.925)
+    res = Matcher(cat).match(part(stroke_time_s=100.0))                                 # 50–150 s
+    m = next(x for x in res.matches if x.label == "MA01 0.4kW 19rpm / SBWG-01-1SM")
+    assert m.values["StrokeTimeResult"] == pytest.approx(131.7 / 4 / 19 * 60)           # 104.0 s
+    assert [(t.expr, t.result) for t in m.trace if t.label == "작동시간"] == [("비 131.7 ÷ 4 ÷ 19 rpm × 60", "104.0 s")]
+    blank = Matcher(with_ratio(None)).match(part(stroke_time_s=100.0))
+    assert not blank.matches and blank.rejected
+    assert all([(c.name, c.status, c.message) for c in x.checks] ==
+               [("Low torque", Status.NOT_EVALUABLE, "SBWG-01-1SM 비가 비었다")] for x in blank.rejected)
 
 
 def test_model_supply_and_option_availability() -> None:
@@ -728,8 +745,7 @@ def test_a_requirement_exactly_met_is_met() -> None:
                                [speed("MA01", 0.4, 20, 300)]),
                       "GearboxRanges": [gearbox_range("SBWG", "worm")],
                       "Gearboxes": [gearbox("G1", "SBWG", ratio=40, mech_advantage=1.0, max_input_torque_nm=400,
-                                            max_output_torque_nm=187, turns_to_close=10, input_flange="F10", input_shaft_mm=25,
-                                            bore_max_mm=60)]})
+                                            max_output_torque_nm=187, input_flange="F10", input_shaft_mm=25, bore_max_mm=60)]})
     res = Matcher(geared).match(Requirement(ValveLine(line_id="P", seating_torque_nm=170.0, stroke_time_s=30.0),
                                             Settings(turn_type="Part", safety=sf, voltage_v=380.0)))
     assert not res.screened.get("토크 부족") and [m.label for m in res.matches] == ["MA01 0.4kW 20rpm / G1"]

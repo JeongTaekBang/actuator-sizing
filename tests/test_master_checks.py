@@ -34,7 +34,7 @@ SIZING = {
         {"size": "MA01", "phase": "3", "motor_kw": 0.4, "frequency_hz": "60", "rpm": 19.0, "max_torque_nm": 150.0, "rated_torque_nm": 92.0}],
     "GearboxRanges": [{"series": "SBWG", "maker": "삼보", "gear_type": "worm"}],
     "Gearboxes": [{"gearbox": "SBWG-0M", "series": "SBWG", "ratio": 36.0, "mech_advantage": 13.4, "max_input_torque_nm": 58.2,
-                   "max_output_torque_nm": 780.0, "turns_to_close": 9.0, "max_thrust_kn": NA, "stem_max_mm": NA,
+                   "max_output_torque_nm": 780.0, "max_thrust_kn": NA, "stem_max_mm": NA,
                    "output_flanges": ("F10",)}],
     "Flanges": [{"standard": "ISO5210", "flange": "F10"}],
     "Options": [{"option": "PCU", "available_for": ("MA",), "added_when": "duty=Modulating"},
@@ -157,9 +157,9 @@ def test_price_row_must_match_a_speed_row() -> None:
 
 def test_value_rules_are_warnings() -> None:
     bad_speed = {**SIZING["ActuatorSpeeds"][1], "max_torque_nm": 70.0, "rated_torque_nm": 80.0}       # 0.4 kW < 0.2 kW, 정격 > 최대
-    bad_worm = {**SIZING["Gearboxes"][0], "turns_to_close": 12.0, "max_input_torque_nm": 70.0}         # 36 ÷ 4 = 9, 70 × 13.4 ≠ 780
+    bad_worm = {**SIZING["Gearboxes"][0], "max_input_torque_nm": 70.0}                                 # 70 × 13.4 ≠ 780
     bevel = {"gearbox": "SB-V1M", "series": "SB-V", "ratio": 3.5, "mech_advantage": 3.6, "max_input_torque_nm": 272.2,
-             "max_output_torque_nm": 980.0, "turns_to_close": NA, "bore_max_mm": 45.0, "stem_max_mm": 40.0}
+             "max_output_torque_nm": 980.0, "bore_max_mm": 45.0, "stem_max_mm": 40.0}
     out = issues(sizing={"ActuatorSpeeds": [SIZING["ActuatorSpeeds"][0], bad_speed], "Gearboxes": [bad_worm, bevel],
                          "GearboxRanges": SIZING["GearboxRanges"] + [{"series": "SB-V", "gear_type": "bevel"}]},
                  prices={"ActuatorPrices": [PRICES["ActuatorPrices"][0], {**PRICES["ActuatorPrices"][1], "price_krw": 1500000}],
@@ -169,14 +169,13 @@ def test_value_rules_are_warnings() -> None:
     assert all(i.level == WARN for i in found)
     assert sorted((i.sheet, i.column) for i in found) == sorted([
         ("ActuatorSpeeds", "rated_torque_nm"), ("ActuatorSpeeds", "max_torque_nm"),
-        ("Gearboxes", "turns_to_close"), ("Gearboxes", "max_input_torque_nm"),
-        ("Gearboxes", "mech_advantage"), ("Gearboxes", "stem_max_mm"),
+        ("Gearboxes", "max_input_torque_nm"), ("Gearboxes", "mech_advantage"), ("Gearboxes", "stem_max_mm"),
         ("ActuatorPrices", "price_krw"), ("GearboxPrices", "markup")])
 
 
 def test_a_value_the_gear_type_does_not_have_is_written_na() -> None:
-    """기어 종류는 계열이 정한다. 그 종류에 없는 값(웜의 추력 · 스템, 베벨의 Turns to close)을 빈 칸으로 두면 알린다.
-    종류가 빈 계열도 알린다 — 그 계열의 기어는 후보가 되지 않는다."""
+    """기어 종류는 계열이 정한다. 그 종류에 없는 값(웜의 추력 · 스템)을 빈 칸으로 두면 알린다. 베벨에만 없는 열은 없다 —
+    웜의 입력 회전(Turns to close)은 열이 아니라 비 ÷ 4로 계산한다. 종류가 빈 계열도 알린다 — 그 계열의 기어는 후보가 되지 않는다."""
     worm = {**SIZING["Gearboxes"][0], "max_thrust_kn": None}
     bevel = {"gearbox": "SB-V1M", "series": "SB-V", "max_thrust_kn": 141.0, "stem_max_mm": 55.0}
     out = issues(sizing={"Gearboxes": [worm, bevel, {"gearbox": "NEW-1", "series": "NEW"}],
@@ -184,7 +183,7 @@ def test_a_value_the_gear_type_does_not_have_is_written_na() -> None:
                  prices={"GearboxPrices": [{"gearbox": g, "cost_krw": 1, "markup": 1.2} for g in ("SBWG-0M", "SB-V1M", "NEW-1")]})
     assert [(i.level, i.sheet, i.row, i.column) for i in out["sizing"]] == [
         (WARN, "GearboxRanges", FIRST_DATA_ROW + 2, "gear_type"),
-        (WARN, "Gearboxes", FIRST_DATA_ROW, "max_thrust_kn"), (WARN, "Gearboxes", FIRST_DATA_ROW + 1, "turns_to_close")]
+        (WARN, "Gearboxes", FIRST_DATA_ROW, "max_thrust_kn")]
     assert "N/A로 적는다" in out["sizing"][1].message
 
 

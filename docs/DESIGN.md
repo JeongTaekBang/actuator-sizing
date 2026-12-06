@@ -43,6 +43,7 @@
 | 2026-12-05 | 양식의 그림(로고 · 묶은 인증 마크 · 도형)은 양식 파일의 그림 부분을 그대로 견적서에 옮긴다 — 엑셀에서 넣고 묶은 그대로 나온다. 양식 파일을 코드(openpyxl)로 다시 저장하지 않는다(묶은 그림이 사라진다) — 칸을 고칠 일이 있으면 엑셀에서 고친다 |
 | 2026-12-05 | 고객은 견적 머리말의 Customer 한 곳에만 둔다(배치 파일 v4). 고객 배수 · 화면 · 견적서가 그 값을 쓴다 — Batch settings에서 지우면 고객 없음(기본 배수)이 된다. 전에는 두 곳에 적어 폼에서 지워도 남았다 |
 | 2026-12-06 | 판단 규칙은 Inside Sales Guide · SST 사용 안내서대로 둔다. NOAH 관행이 그와 다른 곳(속도 · 한 단계 큰 모터 · 기어의 크기와 형 · 직결과 기어 · 요구 시간 구간의 아래쪽 · 추력 한도)은 규칙에 넣지 않는다 — 엔진은 규칙대로 Matched를 내고, 사용자가 NOAH 관행을 보아 Alternatives에서 직접 고른다(Alt.). 그 관행을 NOAH · 삼보에 묻지 않는다(10절의 5 · 6 · 20 · 21 · 22) |
+| 2026-12-07 | 웜기어의 입력 회전은 기어비 ÷ 4로 계산한다(ISG p.80 · 86) — `Gearboxes`의 `turns_to_close` 열을 없앤다. 원본의 웜 29행 모두 그 열이 기어비 ÷ 4와 같았다(기어비 131.7인 두 기어만 32.9 ↔ 32.925). 값은 한 번 두고 계산은 코드로 한다. 견적서 상세의 "Turns to close" 칸은 그대로이고 계산한 값이 찍힌다 |
 
 ## 3. 데이터 — 평범한 표 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
 **규칙**
@@ -69,13 +70,14 @@
 | | Actuators (size, flange) → 크기 | 모델 (MA01 F10) | Thrust 베이스(최대 추력 · 스템 최대/최소 · 최대 토크) · Key 베이스(보어 최대/최소 · 최대 토크) |
 | | ActuatorSpeeds (size, phase, kW, Hz, rpm) → 크기 | 토크표 한 칸 | 최대 · 정격 토크 |
 | | GearboxRanges (series) | 기어 계열 (SBWG · SB-V · SB-VH) | 제조사 · 종류(worm/bevel) · 입력(M · O · V) · IP · Ex d |
-| | Gearboxes (gearbox) → 기어 계열 | 기어 한 종 | 비 · MA · 최대 입력/출력 · Turns to close · 최대 추력 · 최대 입력 rpm · 입력 플랜지 · 축 · 출력 플랜지 · 보어 · 스템 · 무게 |
+| | Gearboxes (gearbox) → 기어 계열 | 기어 한 종 | 비 · MA · 최대 입력/출력 · 최대 추력 · 최대 입력 rpm · 입력 플랜지 · 축 · 출력 플랜지 · 보어 · 스템 · 무게 |
 | | Flanges (standard, flange) | ISO 5210 플랜지 | 한도 값(지금은 이름 목록으로만 쓴다) |
 | | Options (option) | 옵션 | 묶음 · 쓸 수 있는 계열 · 크기 / 안 되는 크기 · 자동으로 붙는 조건(`added_when`) · Item name 표기 · 모듈레이팅 정격 점검 · 조건 글 |
 | `prices.xlsx` | Meta (item) | 가격표 이름 · 날짜 · 통화 · 기준 | |
 | | ActuatorPrices (size, kW) · OptionPrices (option, applies_to) · GearboxPrices (gearbox) · Customers (customer) | 가격 (내부) | 크기 × kW · 옵션(`*` · 계열 · 크기 중 가장 구체적인 것) · 기어 원가 × 배율 · 고객 배수 |
 
-- 기어의 종류(웜 · 베벨)는 시트가 아니라 계열의 `gear_type`이 정한다. 그 종류에 없는 칸은 `N/A`다(웜: 최대 추력 · 스템, 베벨: Turns to close) — 빈 칸이면 경고.
+- 기어의 종류(웜 · 베벨)는 시트가 아니라 계열의 `gear_type`이 정한다. 그 종류에 없는 칸은 `N/A`다(웜: 최대 추력 · 스템) — 빈 칸이면 경고.
+  웜의 입력 회전(Turns to close)은 열이 아니라 계산이다: 비 × 회전각 ÷ 360(90°면 비 ÷ 4).
 - 옵션이 자동으로 붙는 조건은 `Options.added_when` 한 열이다: `duty=Modulating` · `enclosure=Explosionproof` · `supply=option`(옵션 전압). 붙지 않는 옵션은 `N/A`.
 - 조합(액추에이터 × 기어)과 옵션 가능 여부는 계산한다. 기어 짝은 입력 플랜지 = 모델 출력 플랜지, 입력축이 key 보어 안이면 맞다.
 - 설명만 하는 열(`Column.info`: 제조사 · 설명 · 조건 글 …)은 빈 칸으로 세지 않는다.
@@ -349,7 +351,7 @@
   - 처음 양식은 쓰던 견적 엑셀의 두 시트에서 틀만 떠 왔다(고객 · 태그 · 가격 · 담당자 값, 내부 가격 열, 문서 속성은 가져오지 않았다).
 
 ## 9. 검증
-- `python -m pytest` — 모두 통과해야 한다(2026-12-06: 410개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
+- `python -m pytest` — 모두 통과해야 한다(2026-12-07: 411개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
 - 실견적 대조(`tests/test_quote_lines.py`, 고정본 `tests/fixtures/master_backdata`): 실견적 한 건의 버터플라이 15줄(MA + 웜)을 그 견적의 조건으로 돌린다.
   실제 선정이 엔진의 Matched 안에 있다 15 / 15, 엔진 1순위 = 실제 선정 3 / 15 — 나머지는 엔진이 더 싼 조합(같은 기어에 한두 단계 작은 모터)을 먼저 고른다.
   잣대는 앞의 수다 — 실제 선정이 Matched 안에 있어 사용자가 고를 수 있는가(사용자 결정 2026-12-06: NOAH 관행은 Alternatives에서 고른다).

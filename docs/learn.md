@@ -48,8 +48,8 @@ source:
 | [G2](#g2-기어비와-mechanical-advantage는-왜-따로-있나) | 기어비와 MA | 회전은 기어비만큼, 토크는 MA만큼 는다 |
 | [G3](#g3-max-input--max-output-torque는-무엇을-막나) | Max input · Max output | 기어가 견디는 한도. 입력 × MA ≈ 출력 |
 | [G4](#g4-final-operating-time은-어떻게-나오나) | Final operating time | Turns to close ÷ rpm × 60 |
-| [G5](#g5-turns-to-close는-왜-기어-표에-있나) | Turns to close는 왜 기어 표에 있나 | 기어의 성질이지만 지금은 기어비 ÷ 4와 겹친다 |
-| [T1](#t1-우리-기어-표에-이-값들이-있나) | 우리 기어 표에 이 값들이 있나 | 다섯 값 모두 `Gearboxes` 시트에 있다 |
+| [G5](#g5-turns-to-close는-왜-기어-표에-있나) | Turns to close는 왜 기어 표에 있나 | 기어비 ÷ 4와 겹쳐서 2026-12-07에 열을 없앴다. 엔진이 계산한다 |
+| [T1](#t1-우리-기어-표에-이-값들이-있나) | 우리 기어 표에 이 값들이 있나 | 네 값은 `Gearboxes` 시트에 있고, Turns to close는 엔진이 계산한다 |
 | [T2](#t2-엔진은-이-줄에-무엇을-내나) | 엔진은 이 줄에 무엇을 내나 | 같은 조합이 Matched 안, 1순위는 한 단계 작은 모터 |
 
 ## 따라가 본 줄 — DN600 버터플라이 + MA01 + SBWG-35-1SM
@@ -252,17 +252,20 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 ### G4. Final operating time은 어떻게 나오나
 > **짧은 답** — Turns to close ÷ rpm × 60. 32.9 ÷ 19 × 60 = 103.9초다.
 
-- 엔진의 식도 같다: Turns to close × 회전각 ÷ 90 ÷ rpm × 60, 웜 조합은 최소 5초.
+- 엔진의 식도 같다. 다만 Turns to close를 표에서 읽지 않고 기어비 × 회전각 ÷ 360(90°면 기어비 ÷ 4)으로 계산한다. 웜 조합은 최소 5초다.
+- 그래서 이 줄은 끝자리가 다르다: 시트는 32.9바퀴로 103.9초, 엔진은 131.7 ÷ 4 = 32.925바퀴로 104.0초다.
 - 근거: ISG p.80 · [sizing/domain/catalog.py](../sizing/domain/catalog.py)의 `WormGearbox`
 
 ### G5. Turns to close는 왜 기어 표에 있나
-> **짧은 답** — 기어박스의 성질이고 엔진이 웜 조합의 작동시간을 이 값으로 계산하기 때문이다. 다만 지금은 기어비 ÷ 4와 겹치는 값이다.
+> **짧은 답** — 기어박스의 성질이라 기어 표에 있었다. 그런데 기어비 ÷ 4와 겹치는 값이라 2026-12-07에 열을 없앴고, 지금은 엔진이 계산한다.
 
-- 밸브는 "90°"만 말한다. 그 90°에 입력축이 몇 바퀴 도는지는 기어가 정한다. 그래서 기어 쪽 표에 있다.
-- 베벨 기어는 이 칸이 `N/A`다. 베벨의 입력 회전은 밸브 회전수 × 기어비라서 밸브마다 다르다.
-- 세어 보니 원본의 웜 29행 모두 Turns to close = 기어비 ÷ 4다(0.05 안). ISG도 이 값을 표에서 찾지 않고 기어비 ÷ 4로 계산한다.
-- 그러니 "값은 한 번 둔다 · 계산은 코드로 한다"는 우리 규칙으로 보면 없어도 되는 열이다 → [열어 둔 결정](#열어-둔-결정).
-- 근거: [sizing/master/schema.py](../sizing/master/schema.py) · 원본 `Gearboxes` · ISG p.80 · p.86
+- 밸브는 "90°"만 말한다. 그 90°에 입력축이 몇 바퀴 도는지는 기어가 정한다. 그래서 기어 쪽 값이다.
+- 베벨 기어에는 이 값이 없다. 베벨의 입력 회전은 밸브 회전수 × 기어비라서 밸브마다 다르다.
+- 세어 보니 원본의 웜 29행 모두 Turns to close = 기어비 ÷ 4였다(27행은 완전히 같고, 기어비 131.7인 2행만 32.9 ↔ 32.925). ISG도 이 값을 표에서 찾지 않고 기어비 ÷ 4로 계산한다.
+- "값은 한 번 둔다 · 계산은 코드로 한다"는 우리 규칙에 맞춰 `turns_to_close` 열을 뺐다. 사람이 채울 칸이 하나 줄었고, 두 값이 어긋나는지 보던 점검도 없어졌다.
+- 바꾸기 전후를 견줬다: 그 두 기어를 쓰는 조합의 작동시간만 0.076 % 늘고(103.9 → 104.0초), 순위 · 차례 · 판정은 그대로였다.
+- 견적서 상세의 "Turns to close" 칸은 그대로 있고 계산한 값이 찍힌다.
+- 근거: [DESIGN.md](DESIGN.md)(2026-12-07 결정) · [sizing/domain/catalog.py](../sizing/domain/catalog.py)의 `WormGearbox` · ISG p.80 · p.86
 
 볼트에서 더 읽기: [[기어박스]]
 
@@ -271,7 +274,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 ## T. 우리 도구
 
 ### T1. 우리 기어 표에 이 값들이 있나
-> **짧은 답** — 다섯 값 모두 `master/sizing.xlsx`의 `Gearboxes` 시트에 있다.
+> **짧은 답** — 네 값은 `master/sizing.xlsx`의 `Gearboxes` 시트에 있다. Turns to close는 열이 없고 엔진이 기어비 ÷ 4로 계산한다.
 
 | 시트의 칸 | 원본 열 | SBWG-35-1SM |
 |---|---|---|
@@ -279,20 +282,21 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | Mechanical advantage | `mech_advantage` | 40.6 |
 | Max input torque | `max_input_torque_nm` | 150.4 |
 | Max output torque | `max_output_torque_nm` | 6,100 |
-| Turns to close | `turns_to_close` | 32.9 |
+| Turns to close | (열 없음 — `ratio` ÷ 4) | 32.925 |
 
 - Type(WORM)은 기어 행이 아니라 계열(`GearboxRanges.gear_type`)이 정한다.
 - Final operating time · Final output torque는 조합의 값이라 표에 두지 않고 엔진이 계산한다.
+- Turns to close 열은 2026-12-07까지 있었다 → [G5](#g5-turns-to-close는-왜-기어-표에-있나).
 - 근거: [sizing/master/schema.py](../sizing/master/schema.py)
 
 ### T2. 엔진은 이 줄에 무엇을 내나
-> **짧은 답** — 견적의 조합이 Matched 안에 있고 작동시간도 같다. 1순위는 같은 기어에 한 단계 작은 모터(0.4 kW)다.
+> **짧은 답** — 견적의 조합이 Matched 안에 있고 작동시간도 0.1초 차이로 같다. 1순위는 같은 기어에 한 단계 작은 모터(0.4 kW)다.
 
 | | 시트 | 엔진 |
 |---|---|---|
 | 조합 | MA01 0.75 kW 19 rpm / SBWG-35-1SM | 같은 조합이 Matched 안 (동순위 =4) |
 | 1순위 | — | MA01 0.4kW 19rpm / SBWG-35-1SM (더 싸다) |
-| 작동시간 | 103.9 s | 103.9 s |
+| 작동시간 | 103.9 s (32.9바퀴) | 104.0 s (131.7 ÷ 4 = 32.925바퀴) |
 | 토크 | Final output 4,750 N·m — **설정한 값** | Rated torque 5,603 N·m — **낼 수 있는 최대**, % of Seating 116.5 |
 | 액추에이터 토크 | 180 N·m | 138 N·m (Key 베이스 한도) |
 | 판정 | — | Check — 입력 플랜지 · 축이 맞는지 미확인(Adaption) |
@@ -314,7 +318,9 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | Key 베이스 최대 토크 138의 뜻 | DESIGN 열린 질문 1 | A3 |
 
 ## 열어 둔 결정
-- `turns_to_close` 열을 없애고 엔진이 기어비 ÷ 4로 계산하게 할지 — [G5](#g5-turns-to-close는-왜-기어-표에-있나). 2026-12-07 사용자: 문서를 먼저 만들고 그다음에 본다.
+- 지금 열어 둔 것은 없다.
+- (닫음 2026-12-07) `turns_to_close` 열을 없애고 엔진이 기어비 ÷ 4로 계산한다 — [G5](#g5-turns-to-close는-왜-기어-표에-있나).
 
 ## 바뀐 기록
 - 2026-12-07 — 처음 씀. 물음 19개(V 5 · A 3 · S 4 · G 5 · T 2).
+- 2026-12-07 — `turns_to_close` 열을 없앤 대로 G4 · G5 · T1 · T2를 고쳤다.

@@ -174,7 +174,7 @@ class ActuatorTorque(Rule):
 
 
 class GearData(Rule):
-    """기어 성능 값 — MA · 최대 출력 · 회전수를 정하는 값(웜 Turns to close · 베벨 비)이 비면 평가할 수 없다.
+    """기어 성능 값 — MA · 최대 출력 · 비(입력 회전수를 정한다)가 비면 평가할 수 없다.
     밸브 쪽 정격 = min(min(액추에이터 토크, 기어 최대 입력) × MA, 기어 최대 출력) (ISG p.80–81)."""
 
     name = CheckName.LOW_TORQUE
@@ -182,7 +182,7 @@ class GearData(Rule):
 
     def apply(self, ctx: Evaluating) -> None:
         g = ctx.combo.gearbox
-        missing = [n for n, x in (("기계적 이득(MA)", g.ma), ("최대 출력", g.output_limit), g.turn_basis()) if x is None]
+        missing = [n for n, x in (("기계적 이득(MA)", g.ma), ("최대 출력", g.output_limit), ("비", g.ratio_value)) if x is None]
         if missing:
             ctx.check(self.name, Status.NOT_EVALUABLE, f"{g.name} {', '.join(missing)}가 비었다")
             ctx.stopped = True

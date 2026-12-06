@@ -97,7 +97,7 @@ def test_e2_worm_part_turn() -> None:
     assert (best.label, best.rank, best.rank_price) == ("MA01 0.2kW 19rpm / SBWG-0M", "=1", 1822000 + 101160 * 1.2)
     v = best.values
     assert v["CbRatedTorque"] == pytest.approx(58.1 * 13.4)        # min(모터 75, 기어 최대 입력 58.1) × MA 13.4 = 778.5 N·m
-    assert v["StrokeTimeResult"] == pytest.approx(9 / 19 * 60)     # Turns to close ÷ rpm × 60 = 28.4 s
+    assert v["StrokeTimeResult"] == pytest.approx(9 / 19 * 60)     # 비 36 ÷ 4 = 9 turns ÷ rpm × 60 = 28.4 s
     tied = [m.label for m in s.results["1"].matches if m.rank == "=1"]
     assert tied == ["MA01 0.2kW 19rpm / SBWG-0M", "MA01 0.2kW 24.5rpm / SBWG-0M", "MA01 0.2kW 34rpm / SBWG-0M",
                     "MA01 0.2kW 43rpm / SBWG-0M"]                   # 같은 순위 가격 안에서는 요구 시간(120 s)에 가까운 것이 먼저 (ISG p.70)

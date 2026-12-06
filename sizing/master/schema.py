@@ -227,7 +227,6 @@ GEARBOXES = Sheet(
         num("mech_advantage", "기계적 이득 (MA)"),
         num("max_input_torque_nm", "최대 입력 토크", "N·m"),
         num("max_output_torque_nm", "최대 출력 토크", "N·m"),
-        num("turns_to_close", "닫힘까지 입력 회전 (90°) — 웜. 베벨은 N/A", "turns"),
         num("max_thrust_kn", "최대 추력 — 베벨. 웜은 N/A", "kN"),
         num("max_input_rpm", "최대 입력 회전수", "rpm"),
         text("input_flange", "입력 플랜지 (ISO 5210)", FLANGE),

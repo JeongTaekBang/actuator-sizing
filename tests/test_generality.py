@@ -41,11 +41,11 @@ def tables() -> dict:
             "GearboxRanges": [{"series": "XW", "maker": "Gearco", "gear_type": "worm", "ip": "IP67", "exp": "Y"},
                               {"series": "XB", "maker": "Gearco", "gear_type": "bevel", "ip": "IP67", "exp": "N"}],
             "Gearboxes": [{"gearbox": "XW-1", "series": "XW", "ratio": 40, "mech_advantage": 12, "max_input_torque_nm": 100,
-                           "max_output_torque_nm": 1200, "turns_to_close": 10, "max_thrust_kn": NA, "max_input_rpm": 200,
+                           "max_output_torque_nm": 1200, "max_thrust_kn": NA, "max_input_rpm": 200,
                            "input_flange": "F10", "input_shaft_mm": 20, "output_flanges": ("F12",), "bore_max_mm": 40,
                            "stem_max_mm": NA, "weight_kg": 15},
                           {"gearbox": "XB-1", "series": "XB", "ratio": 3, "mech_advantage": 2.8, "max_input_torque_nm": 300,
-                           "max_output_torque_nm": 840, "turns_to_close": NA, "max_thrust_kn": 150, "max_input_rpm": 200,
+                           "max_output_torque_nm": 840, "max_thrust_kn": 150, "max_input_rpm": 200,
                            "input_flange": "F10", "input_shaft_mm": 20, "output_flanges": ("F16",), "bore_max_mm": 45,
                            "stem_max_mm": 50, "weight_kg": 25}],
             "Flanges": [{"standard": "ISO5210", "flange": f, "max_torque_nm": t, "max_thrust_kn": k}
@@ -131,7 +131,7 @@ def test_new_bevel_series_with_mating_known(tmp_path: Path) -> None:
 
 
 def test_new_worm_series_for_part_turn(tmp_path: Path) -> None:
-    """1,000 N·m, 20 s ±50 %: XA10 30 rpm × XW-1 = min(250, 입력 100) × MA 12 = 1,200 N·m, Turns to close 10 ÷ 30 × 60 = 20 s.
+    """1,000 N·m, 20 s ±50 %: XA10 30 rpm × XW-1 = min(250, 입력 100) × MA 12 = 1,200 N·m, 비 40 ÷ 4 = 10 turns ÷ 30 × 60 = 20 s.
     액추에이터(250) > 기어 최대 입력(100)이라 토크 스위치 설정 ⚠ — 이것은 빈 칸이 아니라 계산이 낸 경고다."""
     s = session(tmp_path, {"turn_type": "Part"}, {"I": 1000, "Q": 20, "S": 0})
     best = s.chosen("1")
