@@ -1,12 +1,13 @@
 """세션 조각 1 — 상태 · 원본 · 저장 (맨 아래 조각. 조각의 차례는 session.py 머리 글에 있다).
 
-세션의 상태는 여기 `__init__` 한 곳에서만 만든다: 원본 폴더 · 프로젝트 · 원본(MasterData) · 결과 · 세대 · 알림.
+세션의 상태는 여기 `__init__` 한 곳에서만 만든다: 원본 폴더 · 프로젝트 · 원본(MasterData) · 결과 · 세대 · 알림 · Match 잠금.
 위 조각들이 지키는 두 약속도 여기 있다 — 결과를 무효로 하는 변경은 `_invalidate`, 프로젝트를 바꾼 변경은 `_changed`를 부른다.
 """
 
 from __future__ import annotations
 
 import os
+import threading
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -49,6 +50,7 @@ class SessionState:
         self.results: dict[str, LineResult] = {}
         self._generation = 0  # 결과를 무효로 하는 변경마다 오른다 — 도는 중인 계산이 옛 입력의 결과를 들여놓지 않게(match)
         self.notices: list[str] = []  # 화면이 한 번 알린다 (예: 열지 못한 프로젝트 파일, 새 결과에 없는 고른 대안)
+        self._matching = threading.Lock()  # [Match]는 한 번에 하나만 돈다 — 화면은 스레드에서 돌리고, 떠났다 돌아와도 안다(matching)
 
     # 원본에서 나온 객체 (화면 · 시험이 읽는다)
     @property

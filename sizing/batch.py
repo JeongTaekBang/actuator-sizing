@@ -28,6 +28,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import column_index_from_string, get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
+from sizing.domain.units import CHOICES as UNIT_CHOICES
 from sizing.domain.requirement import DUTIES, INPUT_CHOICES, LINE_INPUTS, TURN_TYPES, Settings, Units, ValveLine, coupling_kind, number_of
 
 SHEET = "Table"
@@ -105,8 +106,6 @@ SETTINGS_HEAD = ("Setting", "Value", "Allowed values", "Default")
 SAFETY_TITLE = "Safety factors [%]"
 SAFETY_HEAD = ("Turn type", "Duty", "Seating", "Modulating", "Included")
 SAFETY_FIELDS = ("seating_pct", "modulating_pct", "included_pct")  # C · D · E열 = SafetyFactor 필드
-UNIT_CHOICES = {"length": ("mm", "in"), "force": ("kN", "kgf", "lbf"), "torque": ("Nm", "kgf.m", "lbf.ft"), "mass": ("kg", "lb"),
-                "rim_pull": ("N", "kgf", "lbf")}
 
 GROUPS = (  # (행, 시작, 끝, 글)
     (4, "A", "V", "Input"), (4, "W", "BC", "Output"),

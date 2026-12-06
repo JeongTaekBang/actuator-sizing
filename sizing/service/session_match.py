@@ -41,24 +41,35 @@ class SessionMatch(SessionImport):
             return None
         return self.prices.cost(Bom(m.speed.size, m.speed.motor_kw, m.gearbox.name if m.gearbox else None)).total
 
+    @property
+    def matching(self) -> bool:
+        """[Match]가 돌고 있다 — 화면을 떠났다 돌아와도 안다(끝나기를 기다렸다가 결과를 그린다)."""
+        return self._matching.locked()
+
     def match(self, line_ids: Iterable[str] | None = None) -> bool:
         """[Match] — 고른 줄을(없으면 모든 줄을) 사이징한다. 화면은 스레드에서 부른다.
 
         시작할 때의 원본 · 설정 · 줄로 계산하고, 그사이 무엇이든 바뀌었으면(세대가 다르면) 섞인 결과를 들여놓지 않고 False를
-        돌려준다. 막는 것(match_blocked)이 있으면 RuntimeError. 다시 계산한 줄의 고른 대안이 새 결과에 없으면 1순위로 돌리고 알린다.
+        돌려준다. 막는 것(match_blocked)이 있거나 이미 돌고 있으면(한 번에 하나만 돈다) RuntimeError.
+        다시 계산한 줄의 고른 대안 · 핸들이 새 결과에 없으면 1순위 · 표준 핸들로 돌리고 알린다.
         """
         blocked = self.match_blocked()
         if blocked:
             raise RuntimeError(blocked)
-        generation = self._generation
-        requirements = {i: self.requirement(i) for i in self._ids(line_ids)}
-        matcher = Matcher(self.catalog, self._price_of)
-        results = {i: matcher.match(req) for i, req in requirements.items()}
-        if generation != self._generation:
-            return False
-        self.results.update(results)
-        self._reconcile(list(results))
-        return True
+        if not self._matching.acquire(blocking=False):
+            raise RuntimeError("Match가 이미 돌고 있다 — 끝난 뒤 다시 누른다")
+        try:
+            generation = self._generation
+            requirements = {i: self.requirement(i) for i in self._ids(line_ids)}
+            matcher = Matcher(self.catalog, self._price_of)
+            results = {i: matcher.match(req) for i, req in requirements.items()}
+            if generation != self._generation:
+                return False
+            self.results.update(results)
+            self._reconcile(list(results))
+            return True
+        finally:
+            self._matching.release()
 
     def _reconcile(self, line_ids: list[str]) -> None:
         """다시 계산한 줄에 저장해 둔 고르기를 새 결과에 맞춘다 — 말없이 다른 조합 · 없는 핸들이 되지 않게 알린다.

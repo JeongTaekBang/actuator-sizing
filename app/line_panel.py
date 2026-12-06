@@ -2,7 +2,9 @@
 Options & price(Product options · Item & price). 격자에서 줄을 누르면 그 줄로 바뀐다.
 
 Input 폼은 격자와 같은 칸이다: 서비스가 준 묶음 · 칸(session.input_form)을 그리고, 고치면 격자와 같이 session.edit_cell을 부른다
-(검증이 한 곳). 줄 설정 칸은 Batch defaults를 물려받은 값이 흐리게, 덮어쓴 값이 굵게 보이고, 비우면 다시 물려받는다.
+(검증이 한 곳). 숫자 칸도 글자 칸이다 — 친 글자를 그대로 넘겨 서비스가 읽는다. 브라우저의 숫자 칸(type=number)은 읽지 못한 글자
+("2e" · "1,5")를 빈 칸으로 넘겨, 저장된 값이 알림 없이 지워졌다.
+줄 설정 칸은 Batch defaults를 물려받은 값이 흐리게, 덮어쓴 값이 굵게 보이고, 비우면(여러 개 고르기는 모두 지우면) 다시 물려받는다.
 폼을 고칠 때는 폼을 다시 그리지 않는다(다음 칸으로 옮긴 포커스 · 치고 있는 글자를 잃지 않게) — 고친 칸과 값이 달라진 칸만 맞추고,
 머리 줄 · 나머지 탭 · 격자를 다시 그린다. 화면은 서비스가 준 것을 그리기만 한다.
 """
@@ -32,27 +34,23 @@ def _look(f: dict[str, Any]) -> str:
 
 
 def _shown(f: dict[str, Any]) -> Any:
-    """위젯에 넣는 값 — 체크 칸은 참 · 거짓, 글자 칸은 빈 글자."""
+    """위젯에 넣는 값 — 체크 칸은 참 · 거짓, 글자 칸은 빈 글자, 숫자 칸은 그 숫자의 글자(250.0 → "250")."""
+    value = f["value"]
     if f["editor"] == "flag":
-        return bool(f["value"])
-    return f["value"] or "" if f["editor"] == "text" else f["value"]
+        return bool(value)
+    if f["editor"] == "number":
+        return "" if value is None else str(int(value)) if float(value).is_integer() else str(value)
+    return value or "" if f["editor"] == "text" else value
 
 
 def _same(a: Any, b: Any) -> bool:
     return (None if a == "" else a) == (None if b == "" else b)
 
 
-def _typed(editor: str, text: Any) -> Any:
-    """칸에 친 글자 → 넣을 값. 빈 칸은 None, 숫자 칸은 숫자(읽을 수 없으면 글자 그대로 넘겨 서비스의 검증이 알린다)."""
-    text = str(text or "").strip()
-    if not text:
-        return None
-    if editor == "number":
-        try:
-            return float(text.replace(",", ""))
-        except ValueError:
-            return text
-    return text
+def _typed(text: Any) -> str | None:
+    """칸에 친 글자 → 넣을 값. 빈 칸은 None. 숫자 칸의 글자도 그대로 넘긴다 — 숫자로 읽기 · 알리기는 서비스가 한다
+    (격자 칸 · 엑셀과 같은 검증: "1,5"를 15로 읽지 않는다)."""
+    return str(text or "").strip() or None
 
 
 def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[[], None]) -> Callable[[], None]:
@@ -90,7 +88,7 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
 
     # ── Input ──
     def commit(name: str, value: Any) -> None:
-        if parts["syncing"] or _same(value, known[name]["value"]):
+        if parts["syncing"] or _same(value, known[name]["shown"]):
             return
         try:
             session.edit_cell(state["line"], name, value)
@@ -110,7 +108,7 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
                         w.set_value(_shown(f))
                     if _look(f) != before["look"]:
                         w.classes(remove=LOOKS, add=_look(f))
-                    known[name] = {"value": f["value"], "look": _look(f)}
+                    known[name] = {"value": f["value"], "shown": _shown(f), "look": _look(f)}
         finally:
             parts["syncing"] = False
 
@@ -121,13 +119,15 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
                           on_change=lambda e: commit(name, e.value))
         elif f["editor"] == "list":
             w = ui.select(f["choices"], value=_shown(f), label=f["label"], multiple=True, clearable=True,
-                          on_change=lambda e: commit(name, e.value)).props("use-chips")
+                          on_change=lambda e: commit(name, e.value or None)).props("use-chips")  # 모두 지우면 다시 물려받는다
         elif f["editor"] == "flag":
             w = ui.checkbox(f["label"], value=_shown(f), on_change=lambda e: commit(name, e.value))
         else:  # 글자 · 숫자 — 치는 동안이 아니라 칸을 떠날 때(또는 Enter) 넣는다
-            w = (ui.number if f["editor"] == "number" else ui.input)(f["label"], value=_shown(f))
+            w = ui.input(f["label"], value=_shown(f))
+            if f["editor"] == "number":
+                w.props("inputmode=decimal")
             for event in ("blur", "keydown.enter"):
-                w.on(event, lambda e: commit(name, _typed(f["editor"], e.args)), js_handler=TYPED)
+                w.on(event, lambda e: commit(name, _typed(e.args)), js_handler=TYPED)
         if f["editor"] != "flag":
             w.props("dense outlined stack-label")
         return w.classes(f"w-44 {_look(f)}").mark(f"field {name}")
@@ -140,7 +140,7 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
                     with ui.grid(columns=2).classes("gap-x-3 gap-y-2 items-center"):
                         for f in group["fields"]:
                             widgets[f["field"]] = field(f)
-                            known[f["field"]] = {"value": f["value"], "look": _look(f)}
+                            known[f["field"]] = {"value": f["value"], "shown": _shown(f), "look": _look(f)}
 
     # ── Result ──
     def not_ready(d: dict[str, Any]) -> bool:

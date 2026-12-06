@@ -27,6 +27,8 @@ MASS_UNITS = {"kg": 1.0, "lb": LB_KG}
 # 종류(Units 필드 이름) → (단위 → 안쪽 단위 몇인가), 오류에 적는 이름
 KINDS = {"torque": (TORQUE_UNITS, "토크"), "force": (FORCE_UNITS, "힘"), "length": (LENGTH_UNITS, "길이"),
          "mass": (MASS_UNITS, "무게"), "rim_pull": (RIM_PULL_UNITS, "림풀")}
+CHOICES = {"length": ("mm", "in"), "mass": ("kg", "lb"), "force": ("kN", "kgf", "lbf"), "rim_pull": ("N", "kgf", "lbf"),
+           "torque": ("Nm", "kgf.m", "lbf.ft")}  # 고를 거리(입력 양식 · Batch settings) — 읽을 때는 위 표의 다른 이름도 받는다
 NAMES = {"nm": "N·m", "n.m": "N·m", "kgf.m": "kgf·m", "kgm": "kgf·m", "lbf.ft": "lbf·ft", "ft.lb": "lbf·ft"}  # 화면 · 사유 글에 적는 이름
 
 

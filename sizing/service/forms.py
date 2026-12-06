@@ -10,6 +10,7 @@ from typing import Any
 from sizing.domain.catalog import Catalog
 from sizing.domain.configuration import OptionCatalog
 from sizing.domain.requirement import DUTIES, InputError, SafetyFactor, Settings, Units, number_of, setting_input
+from sizing.domain.units import CHOICES
 
 TURNS = ("Part", "Multi", "Linear")  # 안전율 표의 차례(RQM) — 값은 requirement.TURN_TYPES와 같다(시험이 본다)
 CARD_GROUPS = ("control", "signal", "fieldbus")  # Control type 카드로 고르는 옵션 묶음
@@ -18,8 +19,9 @@ AUTO = "자동"
 
 
 def choices(catalog: Catalog | None, options: OptionCatalog | None, settings: Settings) -> dict[str, Any]:
-    """고를 거리: 전압(고른 계열이 받는 것) · 옵션 카드 · 출력 플랜지 · 계열 · 기어 계열."""
+    """고를 거리: 전압(고른 계열이 받는 것) · 옵션 카드 · 출력 플랜지 · 계열 · 기어 계열 · 단위(입력 양식과 같은 목록)."""
     return {
+        "units": {kind: list(names) for kind, names in CHOICES.items()},
         "voltages": catalog.voltages(settings.actuator_ranges or catalog.default_ranges()) if catalog else [],
         "option_cards": {o.code: f"{o.code} — {o.name}" for o in options.options.values() if o.group in CARD_GROUPS}
         if options else {},
@@ -37,7 +39,7 @@ def form_of(settings: Settings, header: dict[str, Any]) -> tuple[dict[str, Any],
         "turn_type": s.turn_type, "duty": s.duty, "phase": s.phase, "frequency_hz": s.frequency_hz, "voltage_v": s.voltage_v,
         "min_starts_per_hour": s.min_starts_per_hour, "enclosure_type": s.enclosure_type, "option_cards": list(s.option_cards),
         "coupling_type": s.coupling_type or AUTO, "output_flange": s.output_flange or "",
-        "tol_min": s.stroke_time_tolerance_min_pct, "tol_max": s.stroke_time_tolerance_max_pct, "max_rim_pull_n": s.max_rim_pull_n,
+        "tol_min": s.stroke_time_tolerance_min_pct, "tol_max": s.stroke_time_tolerance_max_pct, "max_rim_pull": _rim_shown(s),
         "actuator_ranges": list(s.actuator_ranges), "gearbox_ranges": list(s.gearbox_ranges), "requires_gearbox": s.requires_gearbox,
         "match_torque_only": s.match_torque_only, "allow_adaption": s.allow_adaption,
         "u_length": s.units.length, "u_mass": s.units.mass, "u_force": s.units.force, "u_rim": s.units.rim_pull, "u_torque": s.units.torque,
@@ -45,6 +47,18 @@ def form_of(settings: Settings, header: dict[str, Any]) -> tuple[dict[str, Any],
     sf = {(t, d): {"seating": s.safety_for(t, d).seating_pct, "modulating": s.safety_for(t, d).modulating_pct,
                    "included": s.safety_for(t, d).included_pct} for t in TURNS for d in DUTIES}
     return form, sf
+
+
+def _rim_shown(s: Settings) -> float | None:
+    """Max. rim pull 칸에 보이는 값 — Batch 림풀 단위(N · kgf · lbf)로 바꿔 반올림한 값. 저장은 N이다."""
+    return s.units.rounded("rim_pull", s.max_rim_pull_n, 3)
+
+
+def _rim_pull(base: Settings, value: Any, units: Units) -> float | None:
+    """Max. rim pull 칸(Batch 림풀 단위) → N. 칸의 숫자를 고치지 않았으면 저장된 값 그대로다 — 보인 값은 반올림한 것이라
+    다시 읽으면 값이 조금 달라진다. 단위만 바꿨으면 같은 힘을 새 단위로 보인다(밸브 값 칸과 같다)."""
+    typed = _optional(f"Max. rim pull ({units.label('rim_pull')})", value)
+    return base.max_rim_pull_n if typed == _rim_shown(base) else units.read("rim_pull", typed)
 
 
 def _required(name: str, label: str, value: Any) -> float:
@@ -88,7 +102,7 @@ def settings_of(base: Settings, form: dict[str, Any], sf: dict[tuple[str, str], 
         output_flange=form["output_flange"] or None,
         stroke_time_tolerance_min_pct=_required("stroke_time_tolerance_min_pct", "Tol. − %", form["tol_min"]),
         stroke_time_tolerance_max_pct=_required("stroke_time_tolerance_max_pct", "Tol. + %", form["tol_max"]),
-        max_rim_pull_n=_optional("Max. rim pull (N)", form["max_rim_pull_n"]),
+        max_rim_pull_n=_rim_pull(base, form["max_rim_pull"], units),
         actuator_ranges=tuple(form["actuator_ranges"] or ()), gearbox_ranges=tuple(form["gearbox_ranges"] or ()),
         requires_gearbox=form["requires_gearbox"],
         match_torque_only=bool(form["match_torque_only"]), allow_adaption=bool(form["allow_adaption"]),

@@ -8,25 +8,30 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
 from nicegui import ui
 
 from app.parts import reopened
 from sizing.service import DUTIES, TURNS, SizingSession
 
-UNITS = (("u_length", "Length", ["mm", "in"]), ("u_mass", "Mass", ["kg", "lb"]), ("u_force", "Force", ["kN", "kgf", "lbf"]),
-         ("u_rim", "Rim pull", ["N", "kgf", "lbf"]), ("u_torque", "Torque", ["Nm", "kgf.m", "lbf.ft"]))
+UNITS = (("u_length", "Length", "length"), ("u_mass", "Mass", "mass"), ("u_force", "Force", "force"),
+         ("u_rim", "Rim pull", "rim_pull"), ("u_torque", "Torque", "torque"))  # (폼 칸, 이름, 단위 종류) — 고를 거리는 서비스가 준다
 HEADER = (("quote_number", "Batch reference number (Quote Number)"), ("revision", "Revision #"),
           ("customer", "Customer (고객 배수에 쓴다)"), ("description", "Description"), ("assignee", "Assignee"))
+
+
+def _with(options: list[Any], stored: Any) -> list[Any]:
+    """고를 거리 + 저장된 값. 저장된 값이 목록에 없으면(엑셀에서 온 단위 이름 kgm, 고른 계열의 목록에 없는 전압, 원본에서
+    사라진 플랜지) 고르는 칸이 그 값을 비워 버리고 [Apply]가 빈 값을 저장한다 — 목록에 더해 그대로 보인다."""
+    return list(options) if stored in (None, "") or stored in options else [*options, stored]
 
 
 def open_settings(popup: ui.dialog, session: SizingSession, applied: Callable[[], None]) -> None:
     """popup = 페이지의 대화창(하나) — 열 때마다 지금 설정으로 새로 채운다."""
     form, sf = session.settings_form()
     choices = session.settings_choices()
-    voltages = list(choices["voltages"] or [380.0])
-    if form["voltage_v"] not in (None, "") and form["voltage_v"] not in voltages:
-        voltages.append(form["voltage_v"])  # 저장된 전압이 고른 계열의 목록에 없어도 그대로 보인다 — [Apply]가 지우지 않게
+    before = session.settings
 
     with reopened(popup) as dialog, ui.card().classes("w-[72rem] max-w-full"):
         ui.label("Batch settings — defaults for every line").classes("text-h6")
@@ -36,8 +41,9 @@ def open_settings(popup: ui.dialog, session: SizingSession, applied: Callable[[]
                 for key, label in HEADER:
                     ui.input(label).bind_value(form, key).props("dense").classes("w-full")
                 ui.label("Units").classes("panel-title q-mt-md")
-                for key, label, opts in UNITS:
-                    ui.select(opts, label=label).bind_value(form, key).props("dense").classes("w-full")
+                for key, label, kind in UNITS:
+                    ui.select(_with(choices["units"][kind], form[key]), label=label).bind_value(form, key)\
+                        .props("dense").classes("w-full")
             with ui.column().classes("w-80"):
                 ui.label("Default values (RQM General)").classes("panel-title")
                 ui.select(list(TURNS), label="Turn type").bind_value(form, "turn_type").props("dense").classes("w-full")\
@@ -46,7 +52,7 @@ def open_settings(popup: ui.dialog, session: SizingSession, applied: Callable[[]
                 with ui.row().classes("w-full no-wrap"):
                     ui.select(["3", "1"], label="Phase").bind_value(form, "phase").props("dense").classes("col")
                     ui.select(["50", "60"], label="Frequency (Hz)").bind_value(form, "frequency_hz").props("dense").classes("col")
-                    ui.select(voltages, label="Voltage (V)", new_value_mode="add-unique")\
+                    ui.select(_with(choices["voltages"] or [380.0], form["voltage_v"]), label="Voltage (V)", new_value_mode="add-unique")\
                         .bind_value(form, "voltage_v").props("dense").classes("col")
                 ui.number("Starts / hour (비우면 보지 않는다)").bind_value(form, "min_starts_per_hour").props("dense").classes("w-full")
                 ui.select(["Watertight", "Explosionproof"], label="Enclosure type").bind_value(form, "enclosure_type")\
@@ -55,8 +61,10 @@ def open_settings(popup: ui.dialog, session: SizingSession, applied: Callable[[]
                     .props("dense use-chips").classes("w-full")
                 ui.select(["자동", "thrust", "non-thrust"], label="Coupling type (자동 = 추력이 있으면 thrust)")\
                     .bind_value(form, "coupling_type").props("dense").classes("w-full")
-                ui.select(choices["flanges"], label="Flange (비우면 All)").bind_value(form, "output_flange").props("dense").classes("w-full")
-                ui.number("Max. rim pull (N)").bind_value(form, "max_rim_pull_n").props("dense").classes("w-full")
+                ui.select(_with(choices["flanges"], form["output_flange"]), label="Flange (비우면 All)")\
+                    .bind_value(form, "output_flange").props("dense").classes("w-full")
+                ui.number().bind_value(form, "max_rim_pull").props("dense").classes("w-full")\
+                    .bind_label_from(form, "u_rim", lambda unit: f"Max. rim pull ({unit})")  # Batch 림풀 단위로 받고 보인다
             with ui.column().classes("w-80"):
                 ui.label("Stroke time tolerance · Sizing parameters").classes("panel-title")
                 with ui.row().classes("w-full no-wrap"):
@@ -96,7 +104,8 @@ def open_settings(popup: ui.dialog, session: SizingSession, applied: Callable[[]
                 return
             dialog.close()
             applied()
-            ui.notify("Batch settings applied — press Match again", type="positive")
+            cleared = session.settings != before  # 설정이 그대로면(머리말만 고쳤으면) 결과도 그대로다
+            ui.notify("Batch settings applied" + (" — press Match again" if cleared else ""), type="positive")
 
         with ui.row().classes("w-full justify-end q-mt-md"):
             ui.button("Cancel", on_click=dialog.close).props("flat no-caps")

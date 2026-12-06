@@ -74,11 +74,11 @@ flowchart LR
 |---|---|---|---|
 | 앱바 | "Sizing & Selection", Data ✓ · ⚠ · ✗ 칩 → Data Admin | `layout.py` | `data_state` |
 | Home | 배치 목록 · New batch · Open · Delete(확인 뒤 파일을 `_deleted`로 옮긴다) | `home.py` | `batches` · `new_project` · `open_project` · `delete_batch` |
-| 도구 줄 | 왼쪽 [Import Excel] [+ Line] [Duplicate] [Delete] [Reset] · 오른쪽 [Match] [Datasheet] [Quotation]. 막힌 이유는 한 줄 띠 | `batch.py` | `import_batch(_path)` · `add_line` · `duplicate_line` · `delete_lines` · `reset` · `match`(스레드) · `match_blocked` · `datasheet` · `quotation_blocked` · `quotation` · `quotation_notes` |
-| Batch defaults | 한 줄 요약 + [Edit] → Batch settings(RQM General 기본값 · 안전율 표 · 단위 · 머리말) | `batch.py` · `settings_dialog.py` | `defaults_summary` · `settings_form` · `apply_settings_form` |
+| 도구 줄 | 왼쪽 [Import Excel] [+ Line] [Duplicate] [Delete] [Reset] · 오른쪽 [Match] [Datasheet] [Quotation]. 막힌 이유는 한 줄 띠(앱바 Data 칩과 같이 바뀐다). 세션 알림은 열자마자 보인다 | `batch.py` | `import_batch(_path)` · `add_line` · `duplicate_line` · `delete_lines` · `reset` · `match`(스레드, 한 번에 하나) · `matching` · `match_blocked` · `datasheet` · `quotation_blocked` · `quotation` · `quotation_notes` |
+| Batch defaults | 한 줄 요약 + [Edit] → Batch settings(RQM General 기본값 · 안전율 표 · 단위 · 머리말) | `batch.py` · `settings_dialog.py` | `defaults_summary` · `settings_choices` · `settings_form` · `apply_settings_form` |
 | 상태 칩 · 열 보기 | Lines · OK · Check · No match · Not sized, 보기 Input · Result · All, [Columns] | `batch.py` | `status_counts` · `grid_columns` |
 | 줄 격자 | 칸에서 바로 고친다(밸브 값 · 줄 입력, Batch 단위). 덮어쓴 칸 굵게 | `batch.py` | `batch_rows` · `edit_cell` |
-| 고른 줄 — Input | 묶음별 입력 폼. 물려받은 값은 흐리게, 지우면 다시 물려받는다 | `line_panel.py` | `input_form` · `edit_cell` |
+| 고른 줄 — Input | 묶음별 입력 폼. 물려받은 값은 흐리게, 지우면 다시 물려받는다. 숫자 칸도 글자 칸(친 글자를 서비스가 읽는다) | `line_panel.py` | `input_form` · `edit_cell` |
 | 고른 줄 — Result | 성능 패널 넷 · Warnings · 접힌 Calculation | `line_panel.py` | `line_detail` |
 | 고른 줄 — Alternatives | Matched(누르면 Alt.) · Rejected와 이유 | `line_panel.py` | `line_detail` · `select` |
 | 고른 줄 — Options & price | Product options · Item & price (internal) | `line_panel.py` | `set_options` · `set_handwheel` · `apply_options_to_all` |

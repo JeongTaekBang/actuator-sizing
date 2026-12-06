@@ -11,12 +11,13 @@ Batch defaults 한 줄 요약 + [Edit] → 상태 개수 칩 · 열 보기(Input
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from nicegui import events, run, ui
 
 from app import line_panel, settings_dialog
-from app.parts import chip, crumbs, reopened
+from app.parts import chip, crumbs, notify_all, reopened, tell_notices
 from sizing.service import VIEWS, SizingSession
 
 EDITORS = {"number": "agNumberCellEditor", "choice": "agSelectCellEditor", "text": "agTextCellEditor", "list": "agTextCellEditor"}
@@ -56,7 +57,8 @@ def grid_height(lines: int) -> int:
     return min(420, 96 + 32 * max(lines, 3))
 
 
-def page(session: SizingSession) -> None:
+def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
+    """data_changed = 앱바의 Data 칩을 다시 그리는 함수 — "Match is blocked" 띠와 같은 것(원본 상태)을 보이므로 같이 그린다."""
     ids = [ln.line_id for ln in session.project.lines]
     state: dict[str, Any] = {"view": VIEWS[0], "line": ids[0] if ids else None, "tab": line_panel.TABS[0], "selected": set(),
                              "hidden": set(), "rows": [], "height": 0, "grid": None, "panel": None, "matching": False}
@@ -120,6 +122,11 @@ def page(session: SizingSession) -> None:
                 chip(f"{c['status']} {c['count']}", c["tone"])
 
     # ── 다시 그리기 (NiceGUI의 refresh는 바로 그리지 않고 이벤트 루프의 다음 차례에 그린다) ──
+    def refresh_notes() -> None:
+        """Match가 막힌 까닭 띠와 앱바의 Data 칩 — 둘 다 원본 상태를 보이므로 늘 같이 그린다."""
+        notes.refresh()
+        data_changed()
+
     def refresh_rows() -> bool:
         """줄 값만 바꿔 넣는다(setGridOption) — 스크롤 · 고른 줄이 그대로다. 높이는 줄 수가 바뀔 때만 바꾼다:
         요소를 고치면(style · update) NiceGUI가 격자를 새로 만들어 스크롤 · 고른 줄 · 편집 중인 칸을 잃는다.
@@ -127,7 +134,7 @@ def page(session: SizingSession) -> None:
         rows = current_rows()
         if state["grid"] is None or not rows:
             state["grid"] = state["panel"] = None  # 곧 다시 그린다 — 그 사이에 옛 격자 · 탭을 건드리지 않게
-            notes.refresh()
+            refresh_notes()
             work.refresh()
             return True
         state["rows"] = rows
@@ -141,7 +148,7 @@ def page(session: SizingSession) -> None:
         else:
             grid.run_grid_method("setGridOption", "rowData", rows)
         chips.refresh()
-        notes.refresh()
+        refresh_notes()
         return False
 
     def refresh_lines() -> None:
@@ -153,7 +160,7 @@ def page(session: SizingSession) -> None:
         """배치가 통째로 바뀌었다(가져오기 · Batch defaults — 단위가 바뀌면 열 머리도 바뀐다)."""
         header.refresh()
         defaults.refresh()
-        notes.refresh()
+        refresh_notes()
         work.refresh()
 
     def rebuild_grid() -> None:
@@ -196,35 +203,51 @@ def page(session: SizingSession) -> None:
         return checked_lines() or [i for i in line_ids() if i == state["line"]]
 
     # ── 버튼 ──
+    def match_running(running: bool) -> None:
+        state["matching"] = running
+        match_button.props(add="loading") if running else match_button.props(remove="loading")
+
     async def match() -> None:
         if state["matching"]:  # 도는 중에 또 눌렀다(두 번 누르기) — 한 번만 돈다
             return
-        state["matching"] = True
         ids = checked_lines()
-        match_button.props(add="loading")
+        match_running(True)
+        failed: Exception | None = None
         try:
             committed = await run.io_bound(session.match, ids or None)
         except (RuntimeError, KeyError) as err:
-            ui.notify(str(err), type="negative", multi_line=True)
-            return
+            failed = err
         finally:
             state["matching"] = False
-            match_button.props(remove="loading")
+            if not match_button.is_deleted:
+                match_button.props(remove="loading")
+        if match_button.is_deleted:  # 도는 사이에 이 화면을 떠났다 — 결과 · 알림은 세션에 있고, 그릴 곳이 없으니 조용히 끝낸다
+            return
+        if failed:
+            ui.notify(str(failed), type="negative", multi_line=True)
+            refresh_notes()  # 막힌 까닭(원본 파일이 바뀌었다 …)이 그사이에 생겼을 수 있다
+            return
         if not committed:
             ui.notify("Match 하는 동안 입력 · 설정 · 원본이 바뀌어 결과를 버렸다 — [Match]를 다시 누른다", type="warning")
             return
-        for notice in session.notices:
-            ui.notify(notice, type="warning", multi_line=True)
-        session.notices = []
+        tell_notices(session)
         if state["tab"] == line_panel.INPUT:  # 결과가 나왔으니 결과를 보인다
             state["tab"] = line_panel.RESULT
         refresh_lines()
         ui.notify(f"Matched {len(ids) or len(session.project.lines)} line(s)", type="positive")
 
+    def watch_match() -> None:
+        """이 화면을 열었는데 Match가 아직 돈다(돌려 놓고 떠났다 돌아왔다) — 끝나면 결과를 그린다. 그동안 [Match]는 눌리지 않는다."""
+        if session.matching:
+            return
+        watcher.cancel()
+        match_running(False)
+        tell_notices(session)
+        refresh_lines()
+
     def datasheet() -> None:
         """데이터시트를 내려받는다 — [Match]를 돌리지 않은 줄이 있으면 그 줄을 알린다(Output 칸이 빈 채로 나간다)."""
-        for note in session.datasheet_notes():
-            ui.notify(note, type="warning", multi_line=True)
+        notify_all(session.datasheet_notes())
         ui.download.content(session.datasheet(), f"{session.project.slug}_datasheet.xlsx")
 
     def quotation() -> None:
@@ -238,8 +261,7 @@ def page(session: SizingSession) -> None:
         except ValueError as err:  # 양식(templates/quotation.xlsx)에 모르는 이름이 있다
             ui.notify(str(err), type="negative", multi_line=True)
             return
-        for note in session.quotation_notes():
-            ui.notify(note, type="warning", multi_line=True)
+        notify_all(session.quotation_notes())  # 가격 없는 줄이 많아도 알림은 하나다
         ui.download.content(content, f"{session.project.slug}_quotation.xlsx")
 
     def confirm(title: str, text: str, action) -> None:
@@ -420,3 +442,7 @@ def page(session: SizingSession) -> None:
     notes()
     defaults()
     work()
+    tell_notices(session)  # 배치를 열면서 생긴 알림(고른 대안 · 핸들을 돌렸다, 다시 계산하지 못했다)을 열자마자 보인다
+    if session.matching:
+        match_running(True)
+        watcher = ui.timer(0.3, watch_match)

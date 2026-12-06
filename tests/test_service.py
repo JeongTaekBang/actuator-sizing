@@ -505,13 +505,56 @@ def test_settings_form_round_trip() -> None:
     assert 380.0 in choices["voltages"] and "PCU" in choices["option_cards"] and "F14" in choices["flanges"]
 
 
+def test_the_settings_form_shows_and_takes_the_rim_pull_in_the_batch_unit() -> None:
+    """Max. rim pull 칸은 Batch 림풀 단위를 따른다(저장은 N). 숫자를 고치지 않았으면 저장된 값이 그대로다 — 반올림해 보인 값을
+    다시 읽어 값이 흔들리지 않고, 단위만 바꾸면 같은 힘을 새 단위로 보인다."""
+    s = SizingSession()
+    s.apply_settings(s.settings.with_(units=Units(rim_pull="kgf"), max_rim_pull_n=400.0))
+    form, sf = s.settings_form()
+    assert form["max_rim_pull"] == 40.8163 and "max_rim_pull_n" not in form            # 400 N = 40.8163 kgf
+    s.apply_settings_form(form, sf)
+    assert s.settings.max_rim_pull_n == 400.0
+    s.apply_settings_form({**form, "max_rim_pull": 50}, sf)
+    assert s.settings.max_rim_pull_n == pytest.approx(490.0)                           # 50 kgf
+    form, sf = s.settings_form()
+    s.apply_settings_form({**form, "u_rim": "N"}, sf)                                  # 단위만 바꿨다 — 같은 힘이다
+    assert s.settings.max_rim_pull_n == pytest.approx(490.0) and s.settings_form()[0]["max_rim_pull"] == 490.0
+    s.apply_settings_form({**s.settings_form()[0], "max_rim_pull": None}, sf)
+    assert s.settings.max_rim_pull_n is None
+    with pytest.raises(InputError, match=r"Max. rim pull \(kgf\): 0 이상"):
+        s.apply_settings_form({**s.settings_form()[0], "u_rim": "kgf", "max_rim_pull": -5}, sf)
+    assert s.settings_choices()["units"] == {"length": ["mm", "in"], "mass": ["kg", "lb"], "force": ["kN", "kgf", "lbf"],
+                                             "rim_pull": ["N", "kgf", "lbf"], "torque": ["Nm", "kgf.m", "lbf.ft"]}
+
+
+def test_only_one_match_runs_at_a_time(ready: SizingSession, monkeypatch) -> None:
+    """[Match]는 한 번에 하나만 돈다 — 도는 중에 또 부르면 RuntimeError이고, 도는 중인지는 `matching`으로 안다."""
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    seen = []
+
+    def price(m):
+        if not seen:
+            seen.append(ready.matching)
+            with pytest.raises(RuntimeError, match="Match가 이미 돌고 있다"):
+                ready.match()
+        return None
+
+    monkeypatch.setattr(ready, "_price_of", price)
+    assert ready.matching is False and ready.match() is True
+    assert seen == [True] and ready.matching is False and ready.line_status("1") != "Not sized"
+    monkeypatch.setattr(ready, "requirement", lambda line_id: 1 / 0)                  # 계산이 깨져도 잠금은 풀린다
+    with pytest.raises(ZeroDivisionError):
+        ready.match()
+    assert ready.matching is False
+
+
 def test_the_settings_form_refuses_a_blank_tolerance_and_negative_numbers() -> None:
     """Batch settings 폼의 숫자 칸도 같은 검증을 지난다 — 빈 Tol. %가 0 %가 되거나 음수 안전율이 요구를 음수로 만들지 않는다."""
     s = SizingSession()
     before = s.settings
     for change, where in (({"tol_min": None}, "Tol. − %: 비어 있다"), ({"tol_max": ""}, "Tol. + %: 비어 있다"),
                           ({"voltage_v": -380}, "Voltage (V): 0보다 커야 한다"), ({"min_starts_per_hour": -1}, "Starts / hour: 0 이상"),
-                          ({"max_rim_pull_n": -5}, "Max. rim pull (N): 0 이상")):
+                          ({"max_rim_pull": -5}, "Max. rim pull (N): 0 이상")):
         form, sf = s.settings_form()
         with pytest.raises(InputError) as err:
             s.apply_settings_form({**form, **change}, sf)

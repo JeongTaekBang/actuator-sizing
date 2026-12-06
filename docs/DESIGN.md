@@ -204,13 +204,16 @@
   (가격은 "Price list: 이름 · 날짜 · 통화"). 못 여는 파일(엑셀 저장 중 · 동기화 중)은 오류 한 줄이다. `blank_cells()` = 시트 · 열별 빈 칸.
 - 줄: `add_line` · `duplicate_line` · `delete_lines` · `update_line`(밸브 값, 숫자 칸은 숫자만) · `set_input`(줄 입력, Batch settings와 같으면 덮어쓰지 않는다,
   원본에 없는 계열 · 옵션 이름은 받지 않는다) · `edit_cell`(격자 칸 · 폼 칸 → 둘 중 하나, Batch 단위 값을 안쪽 단위로 바꾼다) · `reset(line_ids)`.
-- Batch settings: `apply_settings` — 설정이 바뀌면 모든 줄의 결과를 지운다. 설정이 그대로면(머리말만 바뀌었거나 아무것도 바뀌지 않았으면)
+- Batch settings: `settings_choices`(고를 거리 — 전압 · 옵션 카드 · 출력 플랜지 · 계열 · 기어 계열 · 단위. 단위 목록은 `units.CHOICES` 한 곳이고
+  입력 양식의 고르기 목록도 그것을 쓴다) · `settings_form` · `apply_settings_form`. Max. rim pull 칸은 Batch 림풀 단위로 보이고 받는다(저장은 N) —
+  숫자를 고치지 않았으면 저장된 값 그대로다. `apply_settings` — 설정이 바뀌면 모든 줄의 결과를 지운다. 설정이 그대로면(머리말만 바뀌었거나 아무것도 바뀌지 않았으면)
   결과는 그대로다. 단위(`Units`)는 모르는 · 빈 단위로는 만들어지지 않는다(ValueError) — 폼 · 입력 엑셀 · 배치 파일 어디서 오든 같은 곳에서 막힌다.
 - `import_batch`: 줄 + Settings의 빈 칸이 아닌 값 + 줄 설정 + 단위를 들인다. 배치 고객이 비어 있으면 머리말의 Customer를 넣는다.
   값을 모두 바꾼 뒤 한 번에 넣는다 — 읽다가 멈추면 배치는 그대로다.
 - 줄에 딸린 저장(덮어쓴 칸 · 고른 대안 · Product options · 핸들 — `project.PER_LINE`)은 `Project.forget(line_ids, keep)` 한 곳에서 비운다
   (줄 지우기 · Reset · 가져오기 · 대안 바꾸기). 줄에 딸린 저장을 더하면 `PER_LINE`에 이름을 더한다.
 - `match(line_ids)`: 고른 줄을(없으면 모든 줄을) 사이징한다. 계산하는 사이 무엇이든 바뀌면 섞인 결과를 들여놓지 않는다(세대).
+  한 번에 하나만 돈다 — 도는 중에 또 부르면 RuntimeError이고, 도는 중인지는 `matching`으로 안다(화면이 떠났다 돌아와도 안다).
   줄을 고치면 그 줄의 결과만, Batch settings · 원본이 바뀌면 모든 줄의 결과를 지운다(Not sized).
   `match_blocked`: 원본을 못 읽었다 · 점검 오류 · 읽은 뒤 원본 파일이 바뀌었다 · Batch 파일 오류.
 - 배치: `new_project`(파일을 먼저 쓰고 바꾼다 — 못 쓰면 지금 배치가 그대로다) · `open_project` · `delete_batch`(배치 파일을 `_deleted`로 옮긴다. 열려 있는 배치를 지우면 빈 새 배치가 되고,
@@ -254,6 +257,9 @@
 - `layout.py`: 앱바 가운데 "Sizing & Selection", 오른쪽 Data 칩(✓ · ⚠ 파일이 바뀜 · ✗ 오류 → Data Admin), 경로 "Home / Batch".
   버튼 · 칸 처리기가 잡지 못한 오류는 여기 한 곳(`report`, `ui.on_exception`)에서 화면에 알린다("처리하지 못했다 (TypeError): …") —
   눌렀는데 아무 일도 없는 것처럼 보이지 않는다. 자세한 것은 콘솔 기록에 남는다.
+- 알림(`parts.py`): 여러 줄은 하나로 묶어 띄운다(`notify_all` — 앞의 다섯 줄 + 남은 개수. 데이터시트 · 견적서의 알림, 세션 알림).
+  세션이 쌓아 둔 알림(`session.notices` — 열지 못한 배치 파일, 새 결과에 없는 고른 대안 · 핸들, 다시 계산하지 못했다)은
+  `tell_notices`가 한 번 보이고 비운다: 앱을 열 때, Batch 화면을 열 때, Match가 끝났을 때.
 - 대화창은 페이지마다 하나다(`parts.reopened`) — 열 때마다 내용을 새로 채운다. 열 때마다 새로 만들면 닫힌 대화창과 그 칸의 값 묶기가 쌓인다.
 - `home.py`: 배치 목록 전부(Batch · Batch reference number · Customer · Lines · Last modified) · New batch · Open · Delete. 읽을 수 없는 파일은 까닭을 보이고 [Open]이 없다.
   Delete는 한 번 확인하고 지운다 — 파일은 없애지 않고 프로젝트 폴더의 `_deleted`로 옮긴다(탐색기에서 되돌릴 수 있다). 열 수 없는 파일도 지울 수 있다.
@@ -261,7 +267,8 @@
   1. 머리(Batch 이름 · reference · Customer · Assignee · 가져온 파일).
   2. 도구 줄 하나: 왼쪽 = 입력([Import Excel] [+ Line] [Duplicate] [Delete] [Reset]), 오른쪽 = 결과([Match] 주 단추 · [Datasheet] · [Quotation]).
      막혀 있으면 이유를 한 줄 띠로 보인다. Delete · Duplicate는 체크한 줄에, 없으면 보고 있는 줄에 한다. Match · Reset은 체크한 줄에, 없으면 모든 줄에 한다.
-     [Match]는 도는 중에 또 눌러도 한 번만 돈다.
+     [Match]는 도는 중에 또 눌러도 한 번만 돈다. 도는 중에 다른 화면으로 가면 조용히 끝나고(결과는 세션에 남는다), 아직 도는 중에
+     돌아오면 단추가 도는 모양으로 기다렸다가 끝나면 결과를 그린다. 막힌 까닭 띠와 앱바의 Data 칩은 늘 같이 다시 그린다(같은 원본 상태다).
   3. Batch defaults 한 줄 요약(조건 · 단위) + [Edit] → Batch settings 창.
   4. 상태 칩(Lines · OK · Check · No match · Not sized) + 열 보기 셋(Input · Result · All) + [Columns].
   5. 줄 격자: 칸에서 바로 고친다. 덮어쓴 칸은 굵게, 결과 열은 회색. Matching result와 Valve tag는 어느 보기에서나 왼쪽에 고정이다.
@@ -269,12 +276,16 @@
   - 빈 배치: 카드 둘 — "Import Excel"(올리기 + 양식 받기) · "Enter lines here"([+ Line] → 첫 줄의 Input 탭).
 - `line_panel.py` 탭 넷:
   - **Input** — 그 줄의 입력 폼. 묶음: Valve · Torque & thrust · Stroke · Duty & power supply · Selection · Safety factors. 물려받는 칸은 Batch defaults 값을 흐리게,
-    값을 넣으면 굵게, 지우면 다시 물려받는다. 격자와 같은 `edit_cell`을 부른다(검증이 한 곳).
+    값을 넣으면 굵게, 지우면(여러 개 고르기는 모두 지우면) 다시 물려받는다. 격자와 같은 `edit_cell`을 부른다(검증이 한 곳).
+    숫자 칸도 글자 칸이다(`inputmode=decimal`) — 친 글자를 그대로 서비스에 넘긴다. 브라우저의 숫자 칸(type=number)은 읽지 못한 글자("2e")를
+    빈 칸으로 넘겨 저장된 값이 알림 없이 지워진다. 읽을 수 없는 글자("1,5")는 알리고 값은 그대로다.
   - **Result** — 성능 패널 넷(Output · Coupling · Actuator · Gearbox) + Warnings(Warning · Status · Reason) + 접힌 Calculation(What · Expression · Result).
     Match를 누르면 이 탭으로 온다.
   - **Alternatives (n)** — Matched 격자(누르면 그 대안이 Matching result, Alt. 표시) + Rejected와 이유.
   - **Options & price** — Product options(Actuator handwheel · Coupling · Power supply · 옵션, 조건 글) + Item & price (internal).
-- `settings_dialog.py`: Batch settings(RQM General + 안전율 표 + 단위 + 머리말). `admin.py`: Data Admin(원본 둘의 시트 · 행 수 · 오류 · 경고 ·
+- `settings_dialog.py`: Batch settings(RQM General + 안전율 표 + 단위 + 머리말). 고를 거리는 서비스가 준다. 저장된 값이 목록에 없어도
+  (엑셀에서 온 단위 이름 `kgm`, 고른 계열의 목록에 없는 전압, 원본에서 사라진 플랜지) 그대로 보이고 [Apply]가 지우지 않는다.
+  [Apply]의 알림은 설정이 바뀌었을 때만 "press Match again"을 붙인다. `admin.py`: Data Admin(원본 둘의 시트 · 행 수 · 오류 · 경고 ·
   빈 칸 목록, [Reload]).
 - 화면은 `sizing.service`만 부르고 계산 · 바꾸기를 하지 않는다. 화면 글에 "Source" · 문서 이름 · 쪽수가 없다(구조 시험이 막는다).
 - 숫자는 Batch 단위로 보이고 받는다. Batch defaults의 단위를 바꾸면 값은 그대로이고 표시만 바뀐다.

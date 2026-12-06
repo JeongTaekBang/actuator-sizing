@@ -11,6 +11,7 @@ from __future__ import annotations
 from nicegui import ui
 
 from app import admin, batch, home
+from app.parts import tell_notices
 from sizing.service import SizingSession
 
 TITLE = "Sizing & Selection"
@@ -24,6 +25,7 @@ CSS = """
 .panel-title { font-size: .95rem; font-weight: 600; color: #263238; }
 .band { background-color: #fff; border: 1px solid #e0e0e0; border-radius: 4px; }
 .band-blocked { border-color: #ef9a9a; background-color: #ffebee; }
+.notes-toast { white-space: pre-line; }
 .inherited-field .q-field__native, .inherited-field .q-field__input, .inherited-field .q-chip,
 .inherited-field .q-checkbox__label { color: #9e9e9e; }
 .inherited-field .q-field__focusable-action { display: none; }
@@ -58,12 +60,10 @@ def root() -> None:
         ui.space()
         data_chip()
 
-    for notice in session.notices:  # 예: 시작할 때 열지 못해 건너뛴 프로젝트 파일
-        ui.notify(notice, type="warning", multi_line=True)
-    session.notices = []
+    tell_notices(session)  # 예: 시작할 때 열지 못해 건너뛴 프로젝트 파일
 
     ui.sub_pages({
         "/": lambda: home.page(session),
-        "/batch": lambda: batch.page(session),
+        "/batch": lambda: batch.page(session, data_chip.refresh),
         "/admin": lambda: admin.page(session, data_chip.refresh),
     }).classes("w-full")

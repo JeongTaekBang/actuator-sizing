@@ -188,6 +188,69 @@ async def test_match_pressed_twice_runs_once(monkeypatch: pytest.MonkeyPatch) ->
         assert len(calls) == 2
 
 
+async def test_leaving_the_batch_page_while_match_runs_is_quiet_and_coming_back_waits_for_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Match가 도는 중에 다른 화면으로 가도 오류 알림이 뜨지 않는다 — 결과는 세션에 남는다. 도는 중에 돌아오면 [Match]는 눌리지 않고
+    (한 번만 돈다), 끝나면 결과가 그려진다."""
+    from sizing.service import session_match
+    s = prepared()
+    real, calls = session_match.Matcher.match, []
+
+    def slow(self, req):
+        calls.append(req.line.line_id)
+        time.sleep(0.6)
+        return real(self, req)
+
+    monkeypatch.setattr(session_match.Matcher, "match", slow)
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="match").click()
+        await asyncio.sleep(0.1)
+        assert s.matching
+        user.navigate.to("/")                                                             # 도는 중에 Home으로
+        await user.should_see("Batches")
+        user.navigate.to("/batch")                                                        # 아직 도는 중에 돌아왔다
+        await user.should_see("Batch defaults")
+        assert s.matching and "loading" in user.find(marker="match").elements.pop().props
+        user.find(marker="match").click()                                                 # 눌러도 또 돌지 않는다
+        await user.should_see("Output performance", retries=100)                          # 끝나면 결과를 그린다
+        assert calls == ["1"] and not s.matching
+        assert "loading" not in user.find(marker="match").elements.pop().props
+        assert not any("처리하지 못했다" in m or "이미 돌고" in m for m in user.notify.messages), user.notify.messages
+        user.find(marker="match").click()                                                 # 끝난 뒤에는 다시 돈다
+        for _ in range(100):
+            if len(calls) == 2 and not s.matching:
+                break
+            await asyncio.sleep(0.05)
+        assert len(calls) == 2
+
+
+async def test_notices_made_while_opening_a_batch_are_shown_when_the_batch_page_opens() -> None:
+    """배치를 열면서 생긴 알림(고른 대안 · 핸들을 돌렸다, 다시 계산하지 못했다)은 Batch 화면을 열자마자 한 번 보인다 —
+    다음 [Match]까지 묻혀 있지 않는다. 여러 줄이어도 알림은 하나다."""
+    s = prepared()
+    async with user_simulation(root) as user:
+        await user.open("/")
+        s.notices += ["Line 1: 고른 대안 A가 새 결과에 없어 1순위로 돌렸다", "Line 2: 고른 핸들 top은 MA03에 없어 표준 핸들로 돌렸다"]
+        user.navigate.to("/batch")
+        await user.should_see("Batch defaults")
+        assert user.notify.messages == ["Line 1: 고른 대안 A가 새 결과에 없어 1순위로 돌렸다\nLine 2: 고른 핸들 top은 MA03에 없어 표준 핸들로 돌렸다"]
+        assert s.notices == []
+
+
+async def test_a_blocked_match_redraws_the_band_and_the_data_chip_together(monkeypatch: pytest.MonkeyPatch) -> None:
+    """화면을 연 뒤에 원본 파일이 바뀌었다 — [Match]를 누르면 까닭을 알리고, "Match is blocked" 띠와 앱바의 Data 칩이 같이 바뀐다."""
+    s = prepared()
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        await user.should_see("Data ✓")
+        await user.should_not_see("Match is blocked")
+        monkeypatch.setattr(s.master, "changed_files", lambda: ["sizing.xlsx"])
+        user.find(marker="match").click()
+        await user.should_see("Match is blocked — 원본 파일이 바뀌었다 (sizing.xlsx)", retries=100)
+        await user.should_see("Data ⚠")
+        assert user.notify.contains("원본 파일이 바뀌었다 (sizing.xlsx)")
+
+
 async def test_an_error_no_handler_expected_is_shown_on_the_screen(monkeypatch: pytest.MonkeyPatch) -> None:
     """처리기가 잡지 않는 오류도 화면에 알린다 — 눌렀는데 아무 일도 없는 것처럼 보이지 않는다. 비동기 처리기([Match])도 같다."""
     s = prepared()
@@ -239,6 +302,20 @@ async def test_the_quotation_button_downloads_the_quote_once_the_batch_is_sized(
         assert (wb["Detail"]["B15"].value, wb["Detail"]["T15"].value) == ("GV-101", "MA03")
 
 
+async def test_the_quotation_button_tells_every_line_without_a_price_in_one_notice() -> None:
+    """단가 없이 실리는 줄이 여럿이어도 [Quotation]의 알림은 하나다(앞의 다섯 줄 + 남은 개수) — 줄마다 하나씩 화면을 덮지 않는다."""
+    s = prepared([{**GATE, "A": i, "B": f"GV-{i}", "I": 50000 if i > 1 else 500} for i in range(1, 9)])   # 2–8번 줄은 No match
+    s.match()
+    assert len(s.quotation_notes()) == 7
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="quotation").click()
+        await user.download.next()
+        assert len(user.notify.messages) == 1
+        said = user.notify.messages[0].split("\n")
+        assert said[0] == "Line 2 GV-2: No match — 단가 없이 실린다" and said[-1] == "… and 2 more" and len(said) == 6
+
+
 async def test_the_datasheet_and_quotation_buttons_tell_which_lines_were_not_matched() -> None:
     """고친 줄(Not sized)이 섞여 있으면 데이터시트는 알리고 내려주고, 견적서는 그 줄을 알리며 막는다."""
     s = prepared([GATE, {**GATE, "A": 2, "B": "GV-102"}])
@@ -281,7 +358,7 @@ async def test_the_input_tab_edits_the_line_and_shows_inherited_cells() -> None:
         await user.open("/batch")
         user.find(marker="field seating_torque_nm").trigger("blur", "450")                # 칸을 떠날 때 그 칸의 글자를 넣는다
         assert s.project.lines[0].seating_torque_nm == 450.0
-        assert user.find(marker="field seating_torque_nm").elements.pop().value == 450.0
+        assert user.find(marker="field seating_torque_nm").elements.pop().value == "450"
         user.find(marker="field valve_tag").trigger("keydown.enter", "GV-101A")           # Enter도 넣는다
         assert s.project.lines[0].valve_tag == "GV-101A"
         user.find(marker="field number_of_turns").trigger("blur", "many")                 # 읽을 수 없는 값은 받지 않고 알린다
@@ -298,6 +375,31 @@ async def test_the_input_tab_edits_the_line_and_shows_inherited_cells() -> None:
         ranges = user.find(marker="field gearbox_ranges").elements.pop()
         ranges.value = ["SBWG"]
         assert s.line_inputs("1") == {"gearbox_ranges": ["SBWG"]}
+        ranges.value = []                                                                 # 모두 지우면 빈 목록으로 덮어쓰지 않고 다시 물려받는다
+        assert s.line_inputs("1") == {} and "inherited-field" in ranges.classes
+
+
+async def test_a_number_field_hands_over_what_was_typed_and_never_clears_a_value_silently() -> None:
+    """Input 탭의 숫자 칸은 글자 칸이다 — 친 글자가 그대로 서비스의 검증에 간다. 브라우저의 숫자 칸(type=number)은 읽지 못한 글자를
+    빈 칸으로 넘겨 저장된 값을 알림 없이 지웠고, "1,5"는 15가 되었다. 읽을 수 없는 글자는 알리고 값은 그대로다."""
+    s = prepared()
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        torque = user.find(marker="field seating_torque_nm").elements.pop()
+        await user.should_not_see(kind=ui.number)                                         # 화면에 숫자 칸(type=number)이 없다
+        assert isinstance(torque, ui.input)
+        assert torque.value == "500" and torque.props["inputmode"] == "decimal"
+        for typed in ("2e", "1,5", "5 0 0"):
+            user.find(marker="field seating_torque_nm").trigger("blur", typed)
+            assert user.notify.contains(f"seating_torque_nm: 숫자로 읽을 수 없다 ({typed!r})")
+            assert s.project.lines[0].seating_torque_nm == 500.0 and torque.value == "500"   # 값도 칸도 그대로다
+        user.find(marker="field seating_torque_nm").trigger("blur", "1,250.5")            # 천 단위 쉼표는 읽는다
+        assert s.project.lines[0].seating_torque_nm == 1250.5 and torque.value == "1250.5"
+        before = len(user.notify.messages)
+        user.find(marker="field seating_torque_nm").trigger("blur", "1250.5")             # 고치지 않고 떠났다 — 아무 일도 없다
+        assert len(user.notify.messages) == before
+        user.find(marker="field seating_torque_nm").trigger("blur", "")                   # 비우면 지운다(스스로 비운 것이다)
+        assert s.project.lines[0].seating_torque_nm is None and torque.value == ""
 
 
 async def test_a_kgfm_batch_shows_and_takes_kgfm_on_the_screen() -> None:
@@ -309,7 +411,7 @@ async def test_a_kgfm_batch_shows_and_takes_kgfm_on_the_screen() -> None:
             await user.should_see(text)
         grid = user.find(marker="batch-grid").elements.pop()
         assert "Torque (kgf·m)" in headers(grid.options["columnDefs"])
-        assert user.find(marker="field seating_torque_nm").elements.pop().value == 51.0204
+        assert user.find(marker="field seating_torque_nm").elements.pop().value == "51.0204"
         user.find(marker="field seating_torque_nm").trigger("blur", "10")
         assert s.project.lines[0].seating_torque_nm == pytest.approx(98.0)                # 10 kgf·m = 98 N·m
 
@@ -358,8 +460,32 @@ async def test_batch_settings_dialog_applies_to_all_lines() -> None:
         for text in ("Default values (RQM General)", "Safety factors (%)", "Available actuators · gearboxes", "Units"):
             await user.should_see(text)
         user.find(marker="apply-settings").click()
-        assert user.notify.contains("Batch settings applied")
+        assert user.notify.contains("Batch settings applied — press Match again")
         assert s.settings.actuator_ranges == ("MA",)                                      # 폼이 원본의 기본 선택 계열을 보였다
+        s.match()
+        user.find(marker="batch-settings").click()
+        await user.should_see("Safety factors (%)")
+        user.find(marker="apply-settings").click()                                        # 고친 것이 없다 — 결과가 그대로다
+        assert user.notify.messages[-1] == "Batch settings applied" and s.line_status("1") == "⚠ Check"
+
+
+async def test_batch_settings_dialog_keeps_a_stored_unit_or_flange_that_is_not_in_the_list() -> None:
+    """저장된 단위 이름(엑셀에서 온 kgm) · 플랜지가 고를 거리에 없어도 그대로 보이고 [Apply]가 지우지 않는다 — 고르는 칸이 목록에
+    없는 값을 비워 빈 단위가 저장되면 그 배치는 값을 고칠 수도, 다시 계산할 수도 없었다. 림풀 칸은 Batch 림풀 단위로 보인다."""
+    s = prepared()
+    s.apply_settings(s.settings.with_(units=Units(torque="kgm", rim_pull="kgf"), output_flange="F99", max_rim_pull_n=400.0))
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="batch-settings").click()
+        await user.should_see("Safety factors (%)")
+        selects = {e.props.get("label"): e for e in user.find(kind=ui.select).elements}
+        assert selects["Torque"].value == "kgm" and selects["Torque"].options == ["Nm", "kgf.m", "lbf.ft", "kgm"]
+        assert selects["Flange (비우면 All)"].value == "F99" and selects["Length"].options == ["mm", "in"]
+        rim = [e for e in user.find(kind=ui.number).elements if (e.props.get("label") or "").startswith("Max. rim pull")]
+        assert [(e.props["label"], e.value) for e in rim] == [("Max. rim pull (kgf)", 40.8163)]
+        user.find(marker="apply-settings").click()
+        assert user.notify.contains("Batch settings applied")
+        assert (s.settings.units.torque, s.settings.output_flange, s.settings.max_rim_pull_n) == ("kgm", "F99", 400.0)
 
 
 async def test_batch_settings_dialog_keeps_a_voltage_outside_the_list_and_refuses_a_blank_tolerance() -> None:
