@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import ast
+import inspect
 import re
 import sys
+import textwrap
 from io import BytesIO
 from pathlib import Path
 
@@ -93,6 +95,34 @@ def test_sizing_and_app_never_read_order_fixtures() -> None:
     offenders = [p.relative_to(ROOT).as_posix() for p in _py_files("sizing", "app")
                  if re.search(r"fixtures|form2_ma|sjv_worm|sabiya_ma|tests\.acceptance", p.read_text(encoding="utf-8"))]
     assert offenders == []
+
+
+def test_session_slices_call_only_downwards() -> None:
+    """SizingSession은 조각을 아래에서 위로 쌓은 것이다(sizing/service/session.py 머리 글): 조각 하나 = 파일 하나 = 맡은 일 하나.
+    조각은 제 이름과 아래 조각의 이름만 쓴다 — 아래 조각이 위 조각을 부르면 다시 한 덩어리다.
+    상태는 맨 아래 조각의 `__init__` 한 곳에서만 만들고, 같은 이름을 두 조각이 정의하지 않는다."""
+    from sizing.service import SizingSession
+    chain = [c for c in reversed(SizingSession.__mro__) if c is not object]
+    assert [c.__bases__ for c in chain] == [(object,), *((below,) for below in chain[:-1])], "조각은 한 줄로 쌓는다(섞어 붙이지 않는다)"
+    assert len({c.__module__ for c in chain}) == len(chain) and all(c.__module__.startswith("sizing.service.session") for c in chain)
+
+    def uses(node: ast.AST, store_only: bool = False) -> set[str]:
+        return {n.attr for n in ast.walk(node) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)
+                and n.value.id in ("self", "cls") and (isinstance(n.ctx, ast.Store) or not store_only)}
+
+    known: set[str] = set()
+    for cls in chain:
+        body = ast.parse(textwrap.dedent(inspect.getsource(cls))).body[0].body
+        defined = ({n.name for n in body if isinstance(n, ast.FunctionDef)}
+                   | {t.id for n in body if isinstance(n, ast.Assign) for t in n.targets}
+                   | {n.target.id for n in body if isinstance(n, ast.AnnAssign)})
+        assert not defined & known, f"{cls.__name__}: 아래 조각에 이미 있는 이름이다 — {sorted(defined & known)}"
+        if cls is chain[0]:
+            defined |= uses(next(n for n in body if isinstance(n, ast.FunctionDef) and n.name == "__init__"), store_only=True)
+        known |= defined
+        loose = sorted(set().union(*(uses(n) for n in body)) - known)
+        assert not loose, (f"{cls.__name__}: 제 조각 · 아래 조각에 없는 이름을 쓴다 — {loose}. 위 조각의 동작이면 부르는 쪽을 위 조각으로 "
+                           f"올리고, 새 상태면 {chain[0].__name__}.__init__에 더한다")
 
 
 def test_output_content_has_no_renderer() -> None:

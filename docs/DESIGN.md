@@ -175,6 +175,23 @@
 ## 6. 서비스 (`sizing/service/`) — 화면과 명령줄이 부르는 한 곳
 - `SizingSession` = 배치 하나. 원본(`MasterData`) · 엔진 · 구성 · 가격 · 폼(`forms.py`) · 격자 내용(`views.py`)에 일을 넘긴다.
   `SizingSession(persist=False)`는 프로젝트 JSON을 쓰지 않는다(명령줄).
+- 창구는 하나지만 동작은 일의 종류대로 **조각 파일**에 나눠 담았다. 조각은 아래에서 위로 쌓인다(각 클래스가 바로 아래 클래스 위에 얹힌다):
+
+  | 파일 · 클래스 | 맡는 일 |
+  |---|---|
+  | `session_state.py` · `SessionState` | 상태(`__init__` 한 곳) · 원본 읽기 · 저장 · 두 약속: 결과를 버린다(`_invalidate`) · 프로젝트가 바뀌었다(`_changed`) |
+  | `session_inputs.py` · `SessionInputs` | Batch settings · 줄 읽기 · 줄 고치기 · 줄 입력의 검증(`_stored_input`) |
+  | `session_import.py` · `SessionImport` | 입력 엑셀 가져오기 |
+  | `session_match.py` · `SessionMatch` | [Match] · 대안 고르기 · 줄 상태 |
+  | `session_product.py` · `SessionProduct` | Product options · 최종 모델 · 가격 |
+  | `session_documents.py` · `SessionDocuments` | 데이터시트 · 견적서 |
+  | `session_screen.py` · `SessionScreen` | 화면이 그리는 내용(Batch 격자 · 아래 패널) |
+  | `session.py` · `SizingSession` | 창구 — 세션 열기(`shared` · `resume`) · 배치 파일 |
+
+  위 조각은 아래 조각을 부르고, **아래 조각은 위 조각을 부르지 않는다**. 상태는 `SessionState.__init__`에서만 만들고, 같은 이름을 두 조각이
+  정의하지 않는다(구조 시험 `test_session_slices_call_only_downwards`가 셋을 막는다). 새 동작은 그 일을 맡은 조각에 더한다.
+  조각 안에서는 늘 `self.이름(...)`으로 부른다 — 시험이 세션 하나의 동작(`match` · `_price_of` …)을 바꿔 끼운다.
+  부르는 쪽(화면 · 명령줄 · 시험)은 `SizingSession` 하나만 안다.
 - `MasterData`(`master.py`): 원본 둘을 읽고 점검한다. `ready` = 다 읽었고 오류 0. `status()` = 파일마다 경로 · 시트(이름 · 행 수) · 오류 · 경고 · 한 줄 소개
   (가격은 "Price list: 이름 · 날짜 · 통화"). 못 여는 파일(엑셀 저장 중 · 동기화 중)은 오류 한 줄이다. `blank_cells()` = 시트 · 열별 빈 칸.
 - 줄: `add_line` · `duplicate_line` · `delete_lines` · `update_line`(밸브 값, 숫자 칸은 숫자만) · `set_input`(줄 입력, Batch settings와 같으면 덮어쓰지 않는다,
@@ -300,7 +317,7 @@
   - 처음 양식은 쓰던 견적 엑셀의 두 시트에서 틀만 떠 왔다(고객 · 태그 · 가격 · 담당자 값, 내부 가격 열, 문서 속성은 가져오지 않았다).
 
 ## 9. 검증
-- `python -m pytest` — 모두 통과해야 한다(2026-12-06: 373개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
+- `python -m pytest` — 모두 통과해야 한다(2026-12-06: 381개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
 - 실견적 대조(`tests/test_quote_lines.py`, 고정본 `tests/fixtures/master_backdata`): 실견적 한 건의 버터플라이 15줄(MA + 웜)을 그 견적의 조건으로 돌린다.
   실제 선정이 엔진의 Matched 안에 있다 15 / 15, 엔진 1순위 = 실제 선정 3 / 15 — 나머지는 엔진이 더 싼 조합(같은 기어에 한두 단계 작은 모터)을 먼저 고른다.
   잣대는 앞의 수다 — 실제 선정이 Matched 안에 있어 사용자가 고를 수 있는가(사용자 결정 2026-12-06: NOAH 관행은 Alternatives에서 고른다).

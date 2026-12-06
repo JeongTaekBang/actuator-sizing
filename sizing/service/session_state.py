@@ -1,0 +1,115 @@
+"""세션 조각 1 — 상태 · 원본 · 저장 (맨 아래 조각. 조각의 차례는 session.py 머리 글에 있다).
+
+세션의 상태는 여기 `__init__` 한 곳에서만 만든다: 원본 폴더 · 프로젝트 · 원본(MasterData) · 결과 · 세대 · 알림.
+위 조각들이 지키는 두 약속도 여기 있다 — 결과를 무효로 하는 변경은 `_invalidate`, 프로젝트를 바꾼 변경은 `_changed`를 부른다.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterable
+from pathlib import Path
+from typing import Any
+
+from sizing.domain.catalog import Catalog
+from sizing.domain.configuration import OptionCatalog
+from sizing.domain.evaluation import LineResult
+from sizing.domain.pricing import PriceBook
+from sizing.domain.requirement import Settings
+from sizing.master.reader import LoadedWorkbook
+from sizing.project import Project
+from sizing.service.master import MasterData
+
+ROOT = Path(__file__).resolve().parents[2]
+MASTER_DIR = ROOT / "master"
+ENV_MASTER = "ACTUATOR_SIZING_MASTER"  # 원본 폴더를 바꾼다 — 시험은 검증한 예제 원본을 쓴다(tests/conftest.py)
+TEMPLATES_DIR = ROOT / "templates"
+ENV_TEMPLATES = "ACTUATOR_SIZING_TEMPLATES"  # 양식 폴더를 바꾼다 (견적서 양식 quotation.xlsx)
+
+
+def default_master_dir() -> Path:
+    """원본 폴더: 환경 변수 ACTUATOR_SIZING_MASTER가 있으면 그것, 없으면 저장소 master/."""
+    return Path(os.environ.get(ENV_MASTER) or MASTER_DIR)
+
+
+def default_templates_dir() -> Path:
+    """양식 폴더: 환경 변수 ACTUATOR_SIZING_TEMPLATES가 있으면 그것, 없으면 저장소 templates/."""
+    return Path(os.environ.get(ENV_TEMPLATES) or TEMPLATES_DIR)
+
+
+class SessionState:
+    """세션의 상태와 원본. 위 조각은 여기서 만든 상태만 쓴다 — 새 상태는 이 `__init__`에 더한다."""
+
+    def __init__(self, master_dir: Path | None = None, project: Project | None = None, persist: bool = True) -> None:
+        """persist=False — 프로젝트 파일을 쓰지 않는다(명령줄: 엑셀 한 파일 → 데이터시트)."""
+        self.master_dir = Path(master_dir) if master_dir else default_master_dir()
+        self.project = project or Project()
+        self.persist = persist
+        self.master = MasterData(self.master_dir)
+        self.results: dict[str, LineResult] = {}
+        self._generation = 0  # 결과를 무효로 하는 변경마다 오른다 — 도는 중인 계산이 옛 입력의 결과를 들여놓지 않게(match)
+        self.notices: list[str] = []  # 화면이 한 번 알린다 (예: 열지 못한 프로젝트 파일, 새 결과에 없는 고른 대안)
+
+    # 원본에서 나온 객체 (화면 · 시험이 읽는다)
+    @property
+    def loaded(self) -> dict[str, LoadedWorkbook]:
+        return self.master.loaded
+
+    @property
+    def catalog(self) -> Catalog | None:
+        return self.master.catalog
+
+    @property
+    def options(self) -> OptionCatalog | None:
+        return self.master.options
+
+    @property
+    def prices(self) -> PriceBook | None:
+        return self.master.prices
+
+    @property
+    def settings(self) -> Settings:
+        return self.project.settings
+
+    # ── 두 약속: 결과를 버린다 · 프로젝트가 바뀌었다 ──
+    def _invalidate(self, line_ids: Iterable[str] | None = None) -> None:
+        """결과를 버리고(line_ids가 없으면 모든 줄) 세대를 올린다. 도는 중인 계산(match)은 끝나도 옛 입력으로 낸 결과를
+        들여놓지 않는다."""
+        self._generation += 1
+        if line_ids is None:
+            self.results = {}
+        else:
+            for i in line_ids:
+                self.results.pop(i, None)
+
+    def _changed(self) -> None:
+        """프로젝트가 바뀌었다 — 저장한다(자동 저장)."""
+        if self.persist:
+            self.project.save()
+
+    def save(self) -> Path:
+        return self.project.save()
+
+    # ── 원본 (Data Admin) ──
+    def reload_master(self) -> None:
+        """[다시 읽기] — 원본이 바뀌었을 수 있으니 모든 줄의 결과를 버린다."""
+        self.master.read()
+        self._invalidate()
+
+    def master_status(self) -> list[dict[str, Any]]:
+        return self.master.status()
+
+    def blank_cells(self) -> list[dict[str, Any]]:
+        return self.master.blank_cells()
+
+    @property
+    def data_ready(self) -> bool:
+        """원본을 모두 읽었고 오류가 없다."""
+        return self.master.ready
+
+    @property
+    def data_state(self) -> str:
+        """앱바 Data 칩 — ✓ 읽었고 오류 없음 · ⚠ 읽은 뒤 원본 파일이 바뀌었다 · ✗ 오류."""
+        if not self.data_ready:
+            return "✗"
+        return "⚠" if self.master.changed_files() else "✓"

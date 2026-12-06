@@ -62,7 +62,7 @@ master/          원본 엑셀: sizing.xlsx(액추에이터 · 기어박스 · �
 sizing/batch.py  입력 엑셀 읽기 · 양식 만들기        sizing/project.py  배치 JSON
 sizing/domain/   판단 (순수 코드)
 sizing/master/   원본 정의(schema) · 읽기(reader) · 점검(checks)
-sizing/service/  SizingSession — 화면과 명령줄이 부르는 한 곳
+sizing/service/  SizingSession — 화면과 명령줄이 부르는 한 곳 (동작은 일의 종류대로 session_*.py에 나뉘어 있다)
 sizing/output/   데이터시트 · 견적서(양식 채우기)
 sizing/cli.py    명령줄 (python -m sizing run · template · check)
 app/             화면 (NiceGUI) — main.py가 진입점
