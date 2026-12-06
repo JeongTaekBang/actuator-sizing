@@ -11,7 +11,7 @@ from openpyxl import load_workbook
 from sizing.batch import INPUT_COLUMNS, LINE_COLUMNS
 from sizing.domain.pricing import Bom
 from sizing.domain.requirement import LINE_INPUTS, TURN_TYPES, InputError, Units
-from sizing.output.content import match_row
+from sizing.output.content import match_row, output_values
 from sizing.project import VERSION, Project
 from sizing.service import TURNS, VIEWS, SizingSession, views
 from tests.conftest import GATE, batch_bytes
@@ -265,6 +265,80 @@ def test_saved_alternative_missing_after_match_goes_back_to_first(ready: SizingS
     assert ready.chosen("1").label == "MA03 3.7kW 46rpm" and not ready.is_alternative("1")
     assert "1" not in ready.project.choices and "1" not in ready.project.options
     assert ready.notices == ["Line 1: 고른 대안 MA03 3.7kW 43rpm이 새 결과에 없어 1순위로 돌렸다"]
+
+
+def test_a_stored_handwheel_does_not_ride_on_to_a_model_that_lacks_it(ready: SizingSession) -> None:
+    """핸들은 고른 모델의 것이다 — 다시 Match해서 1순위 모델이 바뀌면 새 모델에 없는 핸들은 지우고 알린다. 말없이 그 모델에 없는
+    핸들이 데이터시트에 찍히지 않는다. 배치 파일에 남아 있던 값도 최종 모델이 싣지 않고 Problems에 적는다."""
+    ready.import_batch(batch_bytes([{**GATE, "I": 300}]), "gate.xlsx")
+    ready.match()
+    assert ready.chosen("1").model.size == "MA02"                                       # 사이드(표준) · 탑 핸들이 있다
+    ready.set_handwheel("1", "top")
+    assert ready.final("1").handwheel == "top" and ready.product_options("1")["handwheel"] == "top"
+    ready.match()                                                                     # 같은 모델로 다시 나오면 그대로다
+    assert ready.project.handwheels == {"1": "top"} and ready.notices == []
+    ready.update_line("1", "seating_torque_nm", 500)                                  # → MA03: 사이드 핸들뿐이다
+    ready.match()
+    assert ready.chosen("1").model.size == "MA03" and ready.project.handwheels == {}
+    assert ready.notices == ["Line 1: 고른 핸들 top은 MA03에 없어 표준 핸들로 돌렸다"]
+    assert ready.final("1").handwheel is None and ready.product_options("1")["handwheel"] == "side"
+    assert "HandwheelType" not in output_values(ready.sheet_line("1"))                # 데이터시트 AG열은 빈 칸이다
+    ready.project.handwheels["1"] = "top"                                             # 옛 배치 파일에 남아 있던 값
+    final = ready.final("1")
+    assert final.handwheel is None and final.problems[-1] == "Handwheel top: MA03에 없는 핸들이다 — 싣지 않았다"
+    assert ready.product_options("1")["handwheel"] == "side"
+
+
+def test_a_control_type_card_that_left_the_master_is_a_problem_not_a_silent_drop(ready: SizingSession) -> None:
+    """배치에 저장된 Control type 카드가 원본 Options에서 사라지면 옵션은 붙지 않는다 — 말없이 빠지지 않고 Problems에 적힌다."""
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    ready.project.settings = ready.settings.with_(option_cards=("PCU", "GONE"))       # 저장한 뒤에 원본에서 GONE이 사라졌다
+    ready.match()
+    final = ready.final("1")
+    assert final.options == ("PCU",)
+    assert "GONE: Control type으로 고른 옵션인데 원본 Options에 없다 — 붙이지 못했다" in final.problems
+
+
+def test_applying_settings_that_did_not_change_keeps_the_results(ready: SizingSession) -> None:
+    """Batch settings [Apply] — 설정이 그대로면(머리말만 바뀌었으면) 결과를 지우지 않는다. 설정이 바뀌면 모든 줄을 지운다."""
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    ready.match()
+    ready.apply_settings(ready.settings, {"customer": "고객A", "quote_number": "Q-7"})
+    assert ready.line_status("1") == "⚠ Check" and ready.project.customer == "고객A"
+    form, sf = ready.settings_form()
+    ready.apply_settings_form(form, sf)                                               # 폼이 보인 기본 선택 계열이 배치에 적힌다
+    assert ready.settings.actuator_ranges == ("MA",) and ready.line_status("1") == "Not sized"
+    ready.match()
+    ready.apply_settings_form(*ready.settings_form())                                 # 아무것도 고치지 않고 [Apply]
+    assert ready.line_status("1") == "⚠ Check"
+    ready.apply_settings(ready.settings.with_(voltage_v=415.0))
+    assert ready.line_status("1") == "Not sized"
+
+
+def test_a_batch_that_cannot_be_recomputed_still_opens(ready: SizingSession, monkeypatch) -> None:
+    """저장된 배치를 다시 계산하다 깨져도 앱은 뜬다 — 줄은 Not sized로 남고 까닭을 알린다(화면은 처음 뜰 때 이 길을 지난다)."""
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+
+    def broken(self, line_ids=None):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(SizingSession, "match", broken)
+    again = SizingSession.resume()
+    assert [ln.line_id for ln in again.project.lines] == ["1"] and again.line_status("1") == "Not sized"
+    assert again.notices == ["저장된 결과를 다시 계산하지 못했다 (RuntimeError: boom) — 줄은 Not sized로 남는다"]
+
+
+def test_a_new_batch_that_cannot_be_saved_leaves_the_open_batch(ready: SizingSession, monkeypatch) -> None:
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    before = ready.project
+
+    def refused(self, folder=None):
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(Project, "save", refused)
+    with pytest.raises(PermissionError):
+        ready.new_project("다음 배치")
+    assert ready.project is before and [ln.line_id for ln in ready.project.lines] == ["1"]
 
 
 def test_match_is_blocked_while_the_master_changed_on_disk_or_the_batch_file_has_errors(tmp_path) -> None:

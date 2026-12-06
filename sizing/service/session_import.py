@@ -58,10 +58,10 @@ class SessionImport(SessionInputs):
         if differs:
             notices.append("머리말이 파일과 다르다 — 배치 값을 그대로 두었다: " + ", ".join(differs)
                            + ". 바꾸려면 Batch settings에서 고친다")
+        p.forget()
         p.settings, p.inputs = settings, inputs
         p.lines, p.batch_issues, p.batch_errors, p.batch_file = batch.lines, notices, errors, filename
         p.header = header
-        p.choices, p.options, p.handwheels = {}, {}, {}
         self._invalidate()
         self._changed()
         return errors + notices

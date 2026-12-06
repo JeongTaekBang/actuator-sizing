@@ -102,6 +102,13 @@ class SessionState:
     def blank_cells(self) -> list[dict[str, Any]]:
         return self.master.blank_cells()
 
+    def ranges_without_values(self) -> list[tuple[str, str]]:
+        """원본에 크기 · 속도 행이 하나도 없는 액추에이터 계열과 그 설명 (사람이 아직 채우지 않은 계열)."""
+        if not self.catalog:
+            return []
+        return [(r.range, r.description or "") for r in self.catalog.ranges.values()
+                if not any(sp.size == m.size for m in self.catalog.models_in([r.range]) for sp in self.catalog.speeds)]
+
     @property
     def data_ready(self) -> bool:
         """원본을 모두 읽었고 오류가 없다."""

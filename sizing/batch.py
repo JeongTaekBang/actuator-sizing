@@ -348,10 +348,7 @@ def _units(ws: Any, issues: list[str], errors: list[str]) -> Units:
             else:
                 issues.append(f"{ref}: {UNIT_LABELS[kind]} 단위 칸이 비어 {text}로 보았다")
         found[kind] = text
-    units = Units(**found)
-    for kind in UNIT_CELLS:
-        units.quantity(kind).of(1.0)  # 모르는 단위면 여기서 멈춘다 (ValueError — 단위 칸을 고친다)
-    return units
+    return Units(**found)  # 모르는 단위면 여기서 멈춘다 (ValueError — 단위 칸을 고친다)
 
 
 def _input_heads(ws: Any, units: Units, issues: list[str]) -> None:

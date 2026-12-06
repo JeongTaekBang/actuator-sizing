@@ -61,16 +61,23 @@ class SessionMatch(SessionImport):
         return True
 
     def _reconcile(self, line_ids: list[str]) -> None:
-        """다시 계산한 줄의 고른 대안이 새 Matched에 없으면 1순위로 돌리고 알린다 — 말없이 다른 조합이 되지 않게."""
-        dropped = []
+        """다시 계산한 줄에 저장해 둔 고르기를 새 결과에 맞춘다 — 말없이 다른 조합 · 없는 핸들이 되지 않게 알린다.
+        고른 대안이 새 Matched에 없으면 1순위로 돌린다(그 대안의 Product options · 핸들도 지운다). 핸들은 고른 모델의 것이다:
+        1순위 모델이 바뀌어 새 모델에 그 핸들이 없으면 지운다(표준 핸들이 된다)."""
+        changed = False
         for i in line_ids:
             label = self.project.choices.get(i)
             if label and not any(m.label == label for m in self.results[i].matches):
-                for kept in (self.project.choices, self.project.options, self.project.handwheels):
-                    kept.pop(i, None)
-                dropped.append(i)
+                self.project.forget([i], keep=("inputs",))
+                changed = True
                 self.notices.append(f"Line {i}: 고른 대안 {label}이 새 결과에 없어 1순위로 돌렸다")
-        if dropped:
+            handwheel, m = self.project.handwheels.get(i), self.chosen(i)
+            if handwheel and not (m and any(h.hw_type == handwheel for h in m.model.handwheels)):
+                del self.project.handwheels[i]
+                changed = True
+                where = f"{m.model.size}에 없어" if m else "맞는 조합이 없어"
+                self.notices.append(f"Line {i}: 고른 핸들 {handwheel}은 {where} 표준 핸들로 돌렸다")
+        if changed:
             self._changed()
 
     # ── 고른 조합 · 줄 상태 ──
@@ -91,9 +98,8 @@ class SessionMatch(SessionImport):
         current = self.chosen(line_id)
         if current is not None and current.label == label:
             return
+        self.project.forget([line_id], keep=("inputs",))
         self.project.choices[line_id] = label
-        self.project.options.pop(line_id, None)
-        self.project.handwheels.pop(line_id, None)
         self._changed()
 
     def is_alternative(self, line_id: str) -> bool:

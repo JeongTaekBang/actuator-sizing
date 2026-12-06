@@ -14,6 +14,7 @@ import os
 import re
 import tempfile
 import time
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
@@ -27,6 +28,8 @@ FORMAT = "actuator-sizing project"
 VERSION = 4
 ENV_HOME = "ACTUATOR_SIZING_HOME"
 DELETED_DIR = "_deleted"  # 지운 배치 파일이 가는 곳 (프로젝트 폴더 안)
+DEFAULT_NAME = "New batch"  # 이름을 주지 않은 배치 — 이름이 아니라 자리 표시다(견적서 머리말에 싣지 않는다)
+PER_LINE = ("inputs", "choices", "options", "handwheels")  # Line ID로 묶인 저장 — 줄에 딸린 것을 더하면 여기에 더한다
 
 
 def home() -> Path:
@@ -66,7 +69,7 @@ def settings_from_json(d: dict[str, Any]) -> Settings:
 
 @dataclass
 class Project:
-    name: str = "New batch"
+    name: str = DEFAULT_NAME
     header: dict[str, Any] = field(default_factory=dict)  # 견적 머리말 — quote_number · revision · customer · description · assignee …
     settings: Settings = field(default_factory=Settings)
     batch_file: str | None = None
@@ -91,6 +94,17 @@ class Project:
     @customer.setter
     def customer(self, value: str | None) -> None:
         self.header = {**self.header, "customer": value or None}
+
+    def forget(self, line_ids: Iterable[str] | None = None, keep: tuple[str, ...] = ()) -> None:
+        """줄에 딸린 저장(PER_LINE — 덮어쓴 칸 · 고른 대안 · Product options · 핸들)을 비운다. line_ids가 없으면 모든 줄.
+        keep = 남길 저장: 고른 대안이 바뀌면 덮어쓴 칸은 남고(keep=("inputs",)), 대안을 새로 고르면 그 대안도 남는다."""
+        ids = None if line_ids is None else list(line_ids)
+        for name in PER_LINE:
+            if name in keep:
+                continue
+            store = getattr(self, name)
+            for i in (list(store) if ids is None else ids):
+                store.pop(i, None)
 
     @property
     def slug(self) -> str:

@@ -127,6 +127,8 @@ class Configurator:
                 for o in self.catalog.options.values()]
 
     def final(self, evaluation: Evaluation, req: Requirement, options: set[str], handwheel: str | None = None) -> FinalModel:
+        """고른 조합 + 옵션 + 핸들 → 최종 모델. 그대로 실을 수 없는 것은 Problems에 적는다 — 말없이 빼거나 싣지 않는다:
+        쓸 수 없는 옵션, 빠진 기본 옵션, 원본에 없는 Control type 카드, 그 모델에 없는 핸들."""
         model, speed = evaluation.model, evaluation.speed
         size, kw = speed.size, speed.motor_kw
         problems: list[str] = []
@@ -155,6 +157,11 @@ class Configurator:
             added_when = self.catalog.options[code].added_when
             why = "Control type" if code in req.settings.option_cards else TRIGGER_WORDS.get(added_when, added_when)
             problems.append(f"{code}: 이 줄의 요구({why})가 붙이는 옵션인데 빠져 있다")
+        for code in sorted(set(req.settings.option_cards) - set(self.catalog.options)):
+            problems.append(f"{code}: Control type으로 고른 옵션인데 원본 Options에 없다 — 붙이지 못했다")
+        if handwheel and handwheel not in {h.hw_type for h in model.handwheels}:
+            problems.append(f"Handwheel {handwheel}: {size}에 없는 핸들이다 — 싣지 않았다")
+            handwheel = None
         tokens = [self.catalog.options[c].item_name_token for c in sorted(options)
                   if c in self.catalog.options and self.catalog.options[c].item_name_token]
         modes = tokens or ([model.default_control] if model.default_control else [])  # 표기가 여럿이면 모두 적는다 — 하나만 남기지 않는다

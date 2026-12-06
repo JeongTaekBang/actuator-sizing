@@ -38,20 +38,15 @@ class SessionInputs(SessionState):
         self.apply_settings(*forms.settings_of(self.settings, form, sf))
 
     def apply_settings(self, settings: Settings, header: dict[str, Any] | None = None) -> None:
-        """Batch settings를 바꾼다 — 모든 줄이 물려받으므로 모든 줄의 결과를 지운다. 머리말은 받은 칸만 바꾼다
-        (폼에 없는 칸 — Batch 파일의 Created — 은 남긴다). 고객은 머리말의 Customer 한 곳이다(고객 배수가 그 값을 쓴다)."""
-        self.project.settings = settings
+        """Batch settings를 바꾼다 — 모든 줄이 물려받으므로 모든 줄의 결과를 지운다. 설정이 그대로면(머리말만 바뀌었거나
+        아무것도 바뀌지 않았으면) 결과는 그대로다. 머리말은 받은 칸만 바꾼다(폼에 없는 칸 — Batch 파일의 Created — 은 남긴다).
+        고객은 머리말의 Customer 한 곳이다(고객 배수가 그 값을 쓴다 — 결과가 아니라 가격만 달라진다)."""
+        if settings != self.project.settings:
+            self.project.settings = settings
+            self._invalidate()
         if header is not None:
             self.project.header = {**self.project.header, **header}
-        self._invalidate()
         self._changed()
-
-    def ranges_without_values(self) -> list[tuple[str, str]]:
-        """원본에 크기 · 속도 행이 하나도 없는 액추에이터 계열과 그 설명 (사람이 아직 채우지 않은 계열)."""
-        if not self.catalog:
-            return []
-        return [(r.range, r.description or "") for r in self.catalog.ranges.values()
-                if not any(sp.size == m.size for m in self.catalog.models_in([r.range]) for sp in self.catalog.speeds)]
 
     # ── 줄 읽기 ──
     def _line(self, line_id: str) -> ValveLine:
@@ -109,7 +104,7 @@ class SessionInputs(SessionState):
         if not ids:
             return
         self.project.lines = [ln for ln in self.project.lines if ln.line_id not in ids]
-        self._forget(ids)
+        self.project.forget(ids)
         self._invalidate(ids)
         self._changed()
 
@@ -162,16 +157,9 @@ class SessionInputs(SessionState):
         """[Reset] — 고른 줄의(없으면 모든 줄의) 입력을 Batch settings 기본값으로 돌리고 결과를 지운다(SST "Reset all values
         to defaults and clear outputs"). 덮어쓴 칸 · 고른 대안 · Product options · 핸들을 지운다. 밸브 값은 그대로다."""
         ids = self._ids(line_ids)
-        self._forget(ids)
+        self.project.forget(ids)
         self._invalidate(ids)
         self._changed()
-
-    def _forget(self, line_ids: Iterable[str]) -> None:
-        """줄의 덮어쓴 칸 · 고른 대안 · Product options · 핸들을 지운다."""
-        p = self.project
-        for i in line_ids:
-            for kept in (p.inputs, p.choices, p.options, p.handwheels):
-                kept.pop(i, None)
 
     # ── 줄 입력의 검증 (격자 칸 · 폼 · 입력 엑셀이 같이 지난다) ──
     def _stored_input(self, name: str, value: Any) -> Any:

@@ -204,20 +204,28 @@
   (가격은 "Price list: 이름 · 날짜 · 통화"). 못 여는 파일(엑셀 저장 중 · 동기화 중)은 오류 한 줄이다. `blank_cells()` = 시트 · 열별 빈 칸.
 - 줄: `add_line` · `duplicate_line` · `delete_lines` · `update_line`(밸브 값, 숫자 칸은 숫자만) · `set_input`(줄 입력, Batch settings와 같으면 덮어쓰지 않는다,
   원본에 없는 계열 · 옵션 이름은 받지 않는다) · `edit_cell`(격자 칸 · 폼 칸 → 둘 중 하나, Batch 단위 값을 안쪽 단위로 바꾼다) · `reset(line_ids)`.
+- Batch settings: `apply_settings` — 설정이 바뀌면 모든 줄의 결과를 지운다. 설정이 그대로면(머리말만 바뀌었거나 아무것도 바뀌지 않았으면)
+  결과는 그대로다. 단위(`Units`)는 모르는 · 빈 단위로는 만들어지지 않는다(ValueError) — 폼 · 입력 엑셀 · 배치 파일 어디서 오든 같은 곳에서 막힌다.
 - `import_batch`: 줄 + Settings의 빈 칸이 아닌 값 + 줄 설정 + 단위를 들인다. 배치 고객이 비어 있으면 머리말의 Customer를 넣는다.
   값을 모두 바꾼 뒤 한 번에 넣는다 — 읽다가 멈추면 배치는 그대로다.
+- 줄에 딸린 저장(덮어쓴 칸 · 고른 대안 · Product options · 핸들 — `project.PER_LINE`)은 `Project.forget(line_ids, keep)` 한 곳에서 비운다
+  (줄 지우기 · Reset · 가져오기 · 대안 바꾸기). 줄에 딸린 저장을 더하면 `PER_LINE`에 이름을 더한다.
 - `match(line_ids)`: 고른 줄을(없으면 모든 줄을) 사이징한다. 계산하는 사이 무엇이든 바뀌면 섞인 결과를 들여놓지 않는다(세대).
   줄을 고치면 그 줄의 결과만, Batch settings · 원본이 바뀌면 모든 줄의 결과를 지운다(Not sized).
   `match_blocked`: 원본을 못 읽었다 · 점검 오류 · 읽은 뒤 원본 파일이 바뀌었다 · Batch 파일 오류.
-- 배치: `new_project` · `open_project` · `delete_batch`(배치 파일을 `_deleted`로 옮긴다. 열려 있는 배치를 지우면 빈 새 배치가 되고,
+- 배치: `new_project`(파일을 먼저 쓰고 바꾼다 — 못 쓰면 지금 배치가 그대로다) · `open_project` · `delete_batch`(배치 파일을 `_deleted`로 옮긴다. 열려 있는 배치를 지우면 빈 새 배치가 되고,
   그 파일은 무엇을 넣을 때 생긴다. 프로젝트 폴더의 배치 파일이 아니면 손대지 않는다) · `batches()`(Home 목록 — 배치 파일 전부, 최근에 고친 것부터.
   [Open]과 같은 읽기(`Project.load`)를 거치므로 읽을 수 없는 파일은 "읽을 수 없음: 까닭"으로 남고, 까닭이 없는 줄은 열린다).
+  배치를 열면 결과를 다시 계산한다(`_recompute`). 다시 계산이 깨져도 배치는 열린다 — 줄은 Not sized로 남고 까닭을 알린다.
 - `select(line, label)`: 그 줄의 Matched에 있는 대안만 고른다(1순위가 아니면 Alt.). 다시 Match해 고른 대안이 없어지면 1순위로 돌리고 알린다.
+  핸들은 고른 모델의 것이다 — 다시 Match해 고른 모델이 바뀌고 새 모델에 그 핸들이 없으면 지우고 알린다("Line 1: 고른 핸들 top은 MA03에 없어
+  표준 핸들로 돌렸다"). 최종 모델(`Configurator.final`)도 그 모델에 없는 핸들은 싣지 않고 Problems에 적는다.
 - Product options: 줄에는 **사람이 더한 것 · 뺀 것만** 적어 둔다. `selected_options(line)` = (자동 옵션 − 뺀 것) ∪ 더한 것이고,
   자동 옵션(Control type 카드 + `Options.added_when`)은 늘 지금의 요구 · 조합으로 다시 계산한다 — 옵션을 누른 뒤에 Duty · 전압 ·
   Enclosure를 바꿔도 PCU · HV600 · EXP가 붙는다. `set_options(line, codes)`는 자동 옵션과 견줘 차이만 적고,
   `apply_options_to_all(line)`은 그 줄의 더한 것 · 뺀 것을 Matching result가 있는 줄에 옮긴다(다른 줄의 자동 옵션은 그대로다).
   자동 옵션을 뺀 구성은 Problems에 적힌다("PCU: 이 줄의 요구(Duty Modulating)가 붙이는 옵션인데 빠져 있다").
+  배치에 저장된 Control type 카드가 원본 Options에서 사라졌으면 그것도 Problems에 적힌다(말없이 빠지지 않는다).
   Item name에는 표기(`item_name_token`)가 있는 옵션을 모두 적는다.
   대안을 바꾸면(`select`) 그 줄의 더한 것 · 뺀 것 · 핸들을 지운다(SST도 고른 제품을 바꾸면 Product options를 처음으로 돌린다).
 - 화면 내용(`views.py`): `grid_columns(view)`(보기 `Input` · `Result` · `All` — 열의 종류 valve · input · result가 정한다, 열 머리에 Batch 단위) ·
@@ -230,12 +238,13 @@
   그 줄의 옵션을 다시 고르면 v3 꼴로 적힌다. v4: 고객은 머리말(`header["customer"]`) 한 곳에만 적는다 — v3까지 따로 적던 `customer`는
   열 때 머리말로 옮긴다(머리말에 이미 있으면 그 값이 남는다). 고객 배수 · 화면 · 견적서가 모두 그 값을 쓴다.
 - 데이터시트: `datasheet_notes()`([Match]를 돌리지 않은 줄 — Output 칸이 빈 채로 나간다) · `datasheet()`(파일).
-- 견적서: `quotation_blocked()`(양식 파일이 없다 · 사이징된 줄이 없다 · [Match]를 돌리지 않은 줄이 있다 · Quantity가 빈 줄이 있다 — 줄 번호를 알린다) · `quotation_notes()`(단가 없이 실리는 줄: No match · 물건 값 빠짐, 단가 없이 실리는 옵션) · `quotation()`(파일).
+- 견적서: `quotation_blocked()`(양식 파일이 없다 · 사이징된 줄이 없다 · 모든 줄이 No match다 · [Match]를 돌리지 않은 줄이 있다 · Quantity가 빈 줄이 있다 — 줄 번호를 알린다) · `quotation_notes()`(단가 없이 실리는 줄: No match · 물건 값 빠짐, 단가 없이 실리는 옵션) · `quotation()`(파일).
+  SUBJECT는 머리말의 Description, 없으면 배치 이름이다 — 이름을 주지 않은 배치의 자리 표시("New batch")는 싣지 않는다.
   양식 폴더는 `templates/`이고 환경 변수 `ACTUATOR_SIZING_TEMPLATES`로 바꾼다.
 - 명령줄(`sizing/cli.py`, service만 부른다): `run 입력.xlsx [-o 출력] [--quotation [파일]] [--master 폴더] [--force]` — 줄마다 Status · Matching result · Warnings를 찍고
   데이터시트를 쓴다(기본 `<입력>_datasheet.xlsx`, 있으면 `--force`가 있어야 덮는다). 입력 · 원본 오류는 종료 코드 1이고 아무것도 쓰지 않는다.
   맞는 것이 없는 줄은 오류가 아니라 결과다. `--quotation`을 붙이면 견적서도 쓴다(기본 `<입력>_quotation.xlsx`) — 견적서를 만들 수 없으면
-  (사이징된 줄이 없다 · 양식이 틀렸다) 데이터시트도 쓰지 않는다. 두 파일의 내용을 다 만들고, 이미 있는 파일을 쓸 수 있는지(엑셀에서 열려 있지 않은지)
+  (사이징된 줄이 없다 · 맞는 조합이 있는 줄이 없다 · 양식이 틀렸다) 데이터시트도 쓰지 않는다. 두 파일의 내용을 다 만들고, 이미 있는 파일을 쓸 수 있는지(엑셀에서 열려 있지 않은지)
   본 뒤에 쓴다 — 하나만 바뀐 채로 끝나지 않는다. `run --quotation 입력.xlsx`처럼 입력을 뒤에 적어도 된다(그 파일이 입력, 견적서는 기본 이름).
   `template [-o 경로]` · `check [--master 폴더]`.
   `run_sizing.bat`: 끌어다 놓은 파일마다 `run`을 돌린다(여러 파일도 된다). 파일은 전체 경로로 넘기므로 다른 폴더에서 불러도 된다.

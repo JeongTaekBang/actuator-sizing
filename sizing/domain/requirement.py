@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from sizing.domain.units import Quantity, from_unit, to_unit, unit_name
+from sizing.domain.units import KINDS, Quantity, factor, from_unit, to_unit, unit_name
 
 TURN_TYPES = ("Multi", "Part", "Linear")
 DUTIES = ("Isolating", "Modulating")
@@ -104,6 +104,12 @@ class Units:
     force: str = "kN"
     rim_pull: str = "N"
     torque: str = "Nm"
+
+    def __post_init__(self) -> None:
+        """모르는 단위 · 빈 단위로는 만들어지지 않는다(ValueError) — 그런 단위가 배치에 저장되면 그 배치는 값을 바꿀 수도,
+        다시 계산할 수도 없다. 폼 · 입력 엑셀 · 배치 파일 어디서 오든 여기서 막힌다."""
+        for kind in KINDS:
+            factor(kind, getattr(self, kind))
 
     def show(self, kind: str, value: Any) -> Any:
         """안쪽 단위 값 → Batch 단위 값. 숫자가 아닌 값(빈 칸 · N/A · 글자)은 그대로."""

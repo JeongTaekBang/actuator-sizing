@@ -90,7 +90,7 @@ class SessionScreen(SessionDocuments):
             return {}
         chosen = self.selected_options(line_id)
         hws = m.model.handwheels
-        current = self.project.handwheels.get(line_id) or next((h.hw_type for h in hws if h.standard), None)
+        current = (item.final.handwheel if item.final else None) or next((h.hw_type for h in hws if h.standard), None)
         return {
             "handwheels": {h.hw_type: h.hw_type.title() + (" (standard)" if h.standard else "") for h in hws},
             "handwheel": current, "coupling": output_values(item).get("CouplingType"),

@@ -10,6 +10,7 @@ from datetime import date
 from sizing.output.content import quotation_options
 from sizing.output.datasheet import datasheet_bytes
 from sizing.output.quotation import FORM_NAME, quotation_bytes
+from sizing.project import DEFAULT_NAME
 from sizing.service import views
 from sizing.service.session_product import SessionProduct
 from sizing.service.session_state import default_templates_dir
@@ -40,14 +41,17 @@ class SessionDocuments(SessionProduct):
 
     # ── 견적서 (1쪽 견적서 + 상세) ──
     def quotation_blocked(self) -> str | None:
-        """견적서를 만들 수 없는 까닭 (없으면 None) — 양식 파일이 없다 · 사이징된 줄이 없다 · [Match]를 돌리지 않은 줄이 있다 ·
-        Quantity가 빈 줄이 있다(사용자 결정 2026-12-05). 안 돌린 줄을 "No match"로, 빈 수량을 0원으로 내보내지 않는다."""
+        """견적서를 만들 수 없는 까닭 (없으면 None) — 양식 파일이 없다 · 사이징된 줄이 없다 · 모든 줄이 No match다 ·
+        [Match]를 돌리지 않은 줄이 있다 · Quantity가 빈 줄이 있다(사용자 결정 2026-12-05). 안 돌린 줄을 "No match"로,
+        빈 수량을 0원으로 내보내지 않는다."""
         form = default_templates_dir() / FORM_NAME
         if not form.is_file():
             return f"견적서 양식이 없다: {form}"
-        if not any(self.chosen(ln.line_id) for ln in self.project.lines):
-            return "사이징된 줄이 없다 — [Match]를 먼저 한다"
         unsized = self._unsized()
+        if not any(self.chosen(ln.line_id) for ln in self.project.lines):
+            if unsized or not self.project.lines:
+                return "사이징된 줄이 없다 — [Match]를 먼저 한다"
+            return f"맞는 조합이 있는 줄이 없다 (모든 줄이 {views.NO_MATCH}) — 견적서에 실을 것이 없다"
         if unsized:
             return f"Match를 돌리지 않은 줄이 있다 ({_listed(unsized)}) — [Match]를 먼저 한다"
         blank = [ln.line_id for ln in self.project.lines if ln.quantity is None]
@@ -84,6 +88,7 @@ class SessionDocuments(SessionProduct):
         if blocked:
             raise ValueError(blocked)
         items = [self.sheet_line(ln.line_id) for ln in self.project.lines]
-        header = {**self.project.header, "description": self.project.header.get("description") or self.project.name}
+        name = None if self.project.name == DEFAULT_NAME else self.project.name  # 이름을 주지 않은 배치의 자리 표시는 싣지 않는다
+        header = {**self.project.header, "description": self.project.header.get("description") or name}
         return quotation_bytes(items, self.project.settings.units, header, self._option_names(),
                                default_templates_dir() / FORM_NAME, today or date.today())

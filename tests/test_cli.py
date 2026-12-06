@@ -76,7 +76,7 @@ def test_run_with_quotation_writes_nothing_when_a_file_exists_or_no_line_is_size
     path = tmp_path / "big.xlsx"
     path.write_bytes(batch_bytes([{**GATE, "I": 50000}]))                                 # 맞는 것이 없는 줄뿐이다
     assert main(["run", str(path), "--quotation"]) == 1
-    assert "견적서를 만들 수 없다 — 사이징된 줄이 없다" in capsys.readouterr().out
+    assert "견적서를 만들 수 없다 — 맞는 조합이 있는 줄이 없다 (모든 줄이 No match)" in capsys.readouterr().out   # Match는 돌았다
     assert not path.with_name("big_datasheet.xlsx").exists() and not path.with_name("big_quotation.xlsx").exists()
 
 

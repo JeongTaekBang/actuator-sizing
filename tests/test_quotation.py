@@ -189,6 +189,26 @@ def test_no_quotation_before_match_or_without_the_form(tmp_path: Path, monkeypat
     assert s.quotation_blocked() == f"견적서 양식이 없다: {tmp_path / 'quotation.xlsx'}"
 
 
+def test_no_quotation_when_every_line_is_no_match_and_no_placeholder_name_in_the_subject() -> None:
+    """Match는 돌았는데 맞는 조합이 하나도 없으면 "[Match]를 먼저 한다"가 아니라 그 까닭을 말한다.
+    이름을 주지 않은 배치의 자리 표시(New batch)는 견적서 SUBJECT에 싣지 않는다 — 이름을 준 배치는 그 이름이 실린다."""
+    s = SizingSession()
+    s.import_batch(batch_bytes([{**GATE, "I": 50000}]), "big.xlsx")
+    s.match()
+    assert s.line_status("1") == "No match"
+    assert s.quotation_blocked() == "맞는 조합이 있는 줄이 없다 (모든 줄이 No match) — 견적서에 실을 것이 없다"
+
+    def subject(session: SizingSession) -> list:
+        return [v for v in values(load_workbook(BytesIO(session.quotation(TODAY)))) if v in ("New batch", "펌프장 밸브")]
+
+    s = SizingSession()
+    s.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    s.match()
+    assert s.project.name == "New batch" and subject(s) == []
+    s.project.name = "펌프장 밸브"
+    assert subject(s) != []
+
+
 def test_a_line_that_was_not_matched_blocks_the_quotation_and_is_blank_in_the_datasheet(sized: SizingSession) -> None:
     """[Match]를 돌리지 않은 줄은 "No match"가 아니다(SST의 Capture 상태) — 데이터시트는 Output 칸이 비고 알리며, 견적서는 막는다."""
     assert sized.datasheet_notes() == [] and sized.quotation_blocked() is None

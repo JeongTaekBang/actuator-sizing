@@ -32,7 +32,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sizing.project import Project, delete_project, home, modified, recent_projects
+from sizing.project import DEFAULT_NAME, Project, delete_project, home, modified, recent_projects
 from sizing.service.session_screen import SessionScreen
 
 
@@ -70,15 +70,24 @@ class SizingSession(SessionScreen):
         return session
 
     def _recompute(self) -> None:
-        """열 때 결과를 다시 계산한다 — [Match]를 막는 것(match_blocked)이 없을 때만."""
-        if self.project.lines and self.match_blocked() is None:
+        """열 때 결과를 다시 계산한다 — [Match]를 막는 것(match_blocked)이 없을 때만. 다시 계산이 깨져도 배치는 열린다:
+        줄은 Not sized로 남고 까닭을 알린다(배치 파일 하나가 앱을 막지 않는다 — 화면은 처음 뜰 때 이 길을 지난다)."""
+        if not self.project.lines or self.match_blocked() is not None:
+            return
+        try:
             self.match()
+        except Exception as err:  # noqa: BLE001 — 무엇이 깨졌든 배치는 열고 까닭을 알린다
+            self._invalidate()
+            self.notices.append(f"저장된 결과를 다시 계산하지 못했다 ({type(err).__name__}: {err}) — 줄은 Not sized로 남는다")
 
     # ── 배치 파일 (Home) ──
     def new_project(self, name: str) -> None:
-        self.project = Project(name=name.strip() or "New batch")
+        """새 배치 — 파일을 먼저 쓴 뒤에 바꾼다. 못 쓰면 여기서 멈추고 지금 배치는 그대로다."""
+        project = Project(name=name.strip() or DEFAULT_NAME)
+        if self.persist:
+            project.save()
+        self.project = project
         self._invalidate()
-        self._changed()
 
     def open_project(self, path: str) -> None:
         project = Project.load(Path(path))  # 못 열면 여기서 멈춘다 — 지금 프로젝트는 그대로다
