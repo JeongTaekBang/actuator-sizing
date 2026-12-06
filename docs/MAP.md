@@ -117,6 +117,9 @@ flowchart TB
 - **Warnings (RQM · SST 이름):** Low torque · Low thrust · Resultant thrust · Stroke time · Limited turns · Coupling type · Coupling dimension · Adaption · Gearbox · Gearbox RPM · Power supply · Enclosure · Starts · MAST · Rim pull.
   요구 값 = 밸브 값 × (1 + Required 또는 Modulating %) ÷ (1 + Included %) (SST 식). 비교할 값이 원본에 없으면 떨어뜨리지 않고 Check다.
 - **판정:** ✅ OK · ⚠ Check(빈 칸 · 확인필요 규칙) · ❓ Input missing · ⬜ Not evaluable · ❌ Fail (`Status.text` 한 곳).
+- **NOAH 관행은 고르기로:** 규칙은 Inside Sales Guide · SST대로 둔다(사용자 결정 2026-12-06). 1순위는 규칙이 낸 답이고, NOAH가 다르게 고르는 줄
+  (속도 · 한 단계 큰 모터 · 기어의 크기와 형)은 사용자가 Alternatives의 Matched에서 고른다(Alt.). 떨어진 조합(Rejected)은 고를 수 없다 —
+  그 줄의 입력(작동시간 허용 % · 안전율)을 고쳐 다시 Match한다. 고르기는 화면에만 있고, 명령줄은 늘 1순위를 낸다.
 - **사유 글:** 무엇이 비었는지 · 무엇이 모자란지만 말한다. 출처 · 문서 이름 · 제조사 꼬리표가 없고, 숫자는 그 줄의 Batch 단위다.
 - **제품 사실은 데이터다:** 모듈레이팅 % · stall 배수 · max starts/h · 기어 방폭 · 외부 이름 · 기본 계열 · 제어 표기 · 모듈레이팅 정격 점검 · 옵션이 붙는 조건. 비면 Check.
 - **Product options · 가격** (`configuration.py` · `pricing.py`) — 엔진은 옵션을 모른다
@@ -237,6 +240,7 @@ actuatorSizing/
 | 판단 | 기어 짝(입력 플랜지 · 축) · Thrust 베이스 최대 토크 · MA starts · stall | ⏳ | 빈 칸이라 Check — 채우면 풀린다 |
 | 판단 | 핸들 회전수 · 림풀 · stall torque 칸 | ⏳ | 핸들 지름 등 값이 없다 |
 | 판단 | Linear | ✗ | 범위 밖 |
+| 판단 | NOAH 관행(속도 · 한 단계 큰 모터 · 기어 고르기 · 직결과 기어 · 요구 시간의 아래쪽) | ✗ | 규칙에 넣지 않는다 — 사용자가 Alternatives에서 고른다 (2026-12-06) |
 | 화면 | 줄 격자 + 탭 넷 · Batch defaults · 상태 칩 · Batch 단위 · Data Admin | ✅ | |
 | 가격 | 원가 · 고객 배수 · 제안가 · 금액 | ◐ | 원가/판매가 기준 · 빈 옵션 가격은 NOAH 영업 |
 | 출력 | SST Table A–BC + Item & price | ✅ | |
@@ -245,8 +249,8 @@ actuatorSizing/
 
 **다음 차례 — 실 데이터로 완전성**
 1. MA04–06 모델 행(`Actuators`: 출력 플랜지 · 베이스)을 넣는다 — 카탈로그 국문 · 영문의 플랜지가 달라 확인이 먼저다 → `python -m sizing check`.
-2. NOAH · 삼보 회신으로 빈 칸을 채운다(DESIGN "열린 질문") → 예제의 Check가 OK로 바뀌는지 `run`으로 본다.
-3. 실견적을 `tests/`의 예제로 더해 "엔진 1순위 = 실제 선정" 일치 수를 센다 — 이것이 완전성의 잣대다. 지금: 9건 · 서로 다른 줄 186 가운데 맨 위 일치 84 · 가격이 같은 동순위 36(`test_quote_count.py`, `python -m pytest -m quotes`). 갈리는 까닭은 DESIGN 9절이다 — 속도 고르기 · 설정 90 % · 기어 고르기 · 요구 구간의 아래쪽 · 추력 한도 · MA04–06 모델 행. 규칙 · 고정본을 고친 뒤에 다시 센다.
+2. NOAH · 삼보 회신으로 빈 칸을 채운다(DESIGN "열린 질문" — 원본에 적을 사실만 묻는다. 고르는 관행은 묻지 않는다) → 예제의 Check가 OK로 바뀌는지 `run`으로 본다.
+3. 실견적을 `tests/`의 예제로 더해 실제 선정이 Matched 안에 있는지(사용자가 고를 수 있는지) 센다 — 이것이 완전성의 잣대다. 지금: 9건 · 서로 다른 줄 186 가운데 Matched 안 163(엔진 맨 위 84 · 가격이 같은 동순위 36 · 그 아래 43), 엔진이 떨어뜨림 15, 후보가 아님 8(`test_quote_count.py`, `python -m pytest -m quotes`). 떨어뜨린 줄은 그 줄의 입력을 고쳐 다시 Match하고, 후보가 아닌 줄은 MA04–06 모델 행이 차야 한다. 갈리는 까닭은 DESIGN 9절이다 — 규칙은 그대로 두고, 원본 · 고정본을 고친 뒤에 다시 센다.
 4. MS 최신 토크표를 받으면 MS 계열 행을 넣는다.
 5. 견적서의 가산 항목 · 올림 규칙이 정해지면 가격 층에 넣고 양식에 칸을 더한다.
 

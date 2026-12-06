@@ -47,6 +47,8 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
   NOAH·삼보 원문서 쪽수, `docs/sst.md`를 클래스·함수 docstring에 적는다. 화면 · 사유 글 · 데이터시트에는 싣지 않는다.
 - SST에 없는 규칙은 업계 best practice(지금은 Inside Sales Guide)에서 근거를 찾고 인수 시험으로 검증한다. 시험과 맞추려고 규칙을 고르지 않는다.
 - 근거가 확인되지 않은 규칙은 `confidence="확인필요"`로 두고, 그 규칙으로 낸 판정은 "충족"이 아니라 "확인필요"가 된다.
+- NOAH 관행이 Inside Sales Guide · SST 규칙과 다른 곳(속도 · 한 단계 큰 모터 · 기어 고르기 · 직결과 기어 · 요구 시간의 아래쪽)은 규칙에 넣지 않는다.
+  엔진은 규칙대로 Matched를 내고, 사용자가 Alternatives에서 직접 고른다(사용자 결정 2026-12-06). 그 관행을 NOAH · 삼보에 묻지 않는다.
 - 주로 보는 노트: `3_Resources/제품/Noah MA.md`, `Noah MS.md`, `기어박스.md`, `전동 액추에이터.md`, `2_Areas/업무프로세스/견적.md`, `사양 검토.md`
 
 ## 참조하지 않는 것
