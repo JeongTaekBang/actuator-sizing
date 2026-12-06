@@ -123,6 +123,15 @@ def test_run_stops_on_input_errors_and_writes_nothing(tmp_path: Path, capsys) ->
     assert main(["run", str(tmp_path / "not-excel.xlsx")]) == 1
 
 
+def test_run_on_a_file_without_valve_lines_writes_nothing(tmp_path: Path, capsys) -> None:
+    """밸브 줄이 하나도 없는 파일(빈 양식 그대로)은 빈 데이터시트를 쓰고 성공으로 끝나지 않는다 — 알리고 종료 코드 1."""
+    path = tmp_path / "empty.xlsx"
+    path.write_bytes(batch_bytes([]))
+    assert main(["run", str(path), "--quotation"]) == 1
+    assert "empty.xlsx에 밸브 줄이 없다 — 7행부터 밸브 값을 적는다. 아무것도 쓰지 않았다" in capsys.readouterr().out
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["empty.xlsx"]
+
+
 def test_run_stops_when_the_master_has_errors(examples: Path, tmp_path: Path, capsys) -> None:
     assert main(["run", str(examples), "--master", str(tmp_path / "no-master")]) == 1
     assert "원본에 오류가 있다" in capsys.readouterr().out and not examples.with_name("examples_datasheet.xlsx").exists()

@@ -242,7 +242,7 @@
   SUBJECT는 머리말의 Description, 없으면 배치 이름이다 — 이름을 주지 않은 배치의 자리 표시("New batch")는 싣지 않는다.
   양식 폴더는 `templates/`이고 환경 변수 `ACTUATOR_SIZING_TEMPLATES`로 바꾼다.
 - 명령줄(`sizing/cli.py`, service만 부른다): `run 입력.xlsx [-o 출력] [--quotation [파일]] [--master 폴더] [--force]` — 줄마다 Status · Matching result · Warnings를 찍고
-  데이터시트를 쓴다(기본 `<입력>_datasheet.xlsx`, 있으면 `--force`가 있어야 덮는다). 입력 · 원본 오류는 종료 코드 1이고 아무것도 쓰지 않는다.
+  데이터시트를 쓴다(기본 `<입력>_datasheet.xlsx`, 있으면 `--force`가 있어야 덮는다). 입력 · 원본 오류와 밸브 줄이 하나도 없는 파일은 종료 코드 1이고 아무것도 쓰지 않는다.
   맞는 것이 없는 줄은 오류가 아니라 결과다. `--quotation`을 붙이면 견적서도 쓴다(기본 `<입력>_quotation.xlsx`) — 견적서를 만들 수 없으면
   (사이징된 줄이 없다 · 맞는 조합이 있는 줄이 없다 · 양식이 틀렸다) 데이터시트도 쓰지 않는다. 두 파일의 내용을 다 만들고, 이미 있는 파일을 쓸 수 있는지(엑셀에서 열려 있지 않은지)
   본 뒤에 쓴다 — 하나만 바뀐 채로 끝나지 않는다. `run --quotation 입력.xlsx`처럼 입력을 뒤에 적어도 된다(그 파일이 입력, 견적서는 기본 이름).
