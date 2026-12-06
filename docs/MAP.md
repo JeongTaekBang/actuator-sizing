@@ -197,13 +197,13 @@ actuatorSizing/
 │  └─ cli.py · __main__.py        ⑥ 명령줄 (run · template · check)
 ├─ app/                           ⑥ layout · home · batch(격자) · line_panel(탭 넷) · settings_dialog · admin · parts
 ├─ tools/                         make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시)
-└─ tests/                         시험 372개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
+└─ tests/                         시험 373개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
                                   fixtures/master_backdata(BACK DATA를 넣은 고정본) · fixtures/quotes/lines.csv(실견적에서 뽑은 줄)
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 372개 · 실견적 전부 세기는 `-m quotes` 4개)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 373개 · 실견적 전부 세기는 `-m quotes` 4개)
 
 | 시험 | 지키는 것 |
 |---|---|
@@ -215,7 +215,7 @@ actuatorSizing/
 | `test_cli.py` | 엑셀 한 파일 → `run` → 1순위 = NOAH 선정 · 데이터시트. `--quotation`(견적서도 쓴다 · 못 만들면 아무것도 쓰지 않는다 · 입력을 뒤에 적어도 된다 · 한 파일을 쓸 수 없으면 둘 다 안 쓴다). `run_sizing.bat`(다른 폴더 · 여러 파일). 덮어쓰기 거절 · 입력/원본 오류는 종료 코드 1 · 맞는 것 없음은 결과 · `template` · `check` · 예시 파일 |
 | `test_generality.py` | 가상 계열 · 웜 · 베벨이 코드 수정 없이 끝까지 돈다. 계열 값은 모든 크기에 통한다. 사유 글에 박힌 이름 · 꼬리표가 없다 |
 | `test_domain.py` | 규칙마다 작은 예(빌더): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원 · 웜 · 베벨 · 직결 우선 · 줄 입력 · MAST(stall) · 베이스 한도 · Included %(SST 식) · 모듈레이팅 추력 · Gearbox RPM · Limited turns · Rim pull · Coupling type · 떨어진 조합의 차례 · 나무 · 옵션 조건 · 단위 |
-| `test_schema.py` · `test_master_io.py` · `test_master_checks.py` | 파일 2 · 시트 13 · 출처 열 없음 · 관계가 키 열을 가리킨다 · 값은 한 표에 · 엔진 = 스키마 · 빈 칸/N/A/0 · 열 머리 · 파일 바뀜 · 오류/경고 · 시트 · 열별 빈 칸 |
+| `test_schema.py` · `test_master_io.py` · `test_master_checks.py` | 파일 2 · 시트 13 · 출처 열 없음 · 관계가 키 열을 가리킨다 · 값은 한 표에 · 열 ↔ 엔진 객체의 칸(한쪽만 더하면 어느 열인지 알린다) · 빈 칸/N/A/0 · 열 머리 · 파일 바뀜 · 오류/경고 · 시트 · 열별 빈 칸 |
 | `test_batch.py` · `test_project.py` | 입력 엑셀(% 서식 SF · 못 읽는 숫자 · 병합 칸 · Line ID 중복 · 줄 설정 열 · Settings 시트 · SST 원래 양식 · 커밋된 양식 = `template_bytes()`) · 배치 파일(덮어쓰지 않음 · 깨진 파일 건너뜀 · 바꿔치기 재시도 · 제 임시 파일 · 목록은 전부 + 읽을 수 없는 파일의 까닭 · 고객은 머리말 한 곳(v3 파일의 `customer`는 옮긴다) · 지운 배치는 `_deleted`로) |
 | `test_service.py` | 배치 · 줄: 줄 입력 상속 · Match/Reset 고른 줄 · 줄 더하기/베끼기/지우기/고치기 · 대안 고르기 · Match 막힘(오류 · 파일 바뀜) · Batch 단위 · 격자 열/줄/폼/패널 · 견적 · 자동 저장 |
 | `test_app.py` | 화면(user_simulation): Home 배치 전부 + 읽을 수 없는 파일 · 배치 지우기 · Match 두 번 눌러도 한 번 · 처리기가 잡지 못한 오류 알림 · 대화창 하나 · 빈 화면 카드 · 도구 줄 · Match → 탭 넷 · Input 폼에서 고치기 · 물려받은 칸 · Duplicate · 열 보기 · Batch settings · Data Admin · Datasheet · Quotation 내려받기 |

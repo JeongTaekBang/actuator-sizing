@@ -1,16 +1,18 @@
 """원본 엑셀 정의(sizing/master/schema.py)와 빈 양식 도구를 점검한다 — 평범한 표, 파일 2 · 시트 13."""
 
-from dataclasses import fields
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import fields, is_dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 from openpyxl import load_workbook
 
-from sizing.domain.catalog import GEARBOX_TYPES, SIZE_VALUES, ActuatorRange, GearboxRange
-from sizing.domain.configuration import TRIGGERS
+from sizing.domain.catalog import GEARBOX_TYPES, Catalog
+from sizing.domain.configuration import TRIGGERS, OptionCatalog
 from sizing.master.schema import (
-    ACTUATOR_RANGES, ACTUATOR_SIZES, FIRST_DATA_ROW, GEAR_TYPES, GEARBOX_RANGES, GEARBOXES, HEADER_ROW, LABEL_ROW,
-    OPTION_TRIGGERS, PRICES, SIZING, WORKBOOKS, Sheet,
+    FIRST_DATA_ROW, GEAR_TYPES, GEARBOX_RANGES, GEARBOXES, HEADER_ROW, LABEL_ROW, OPTION_TRIGGERS, PRICES, SIZING, WORKBOOKS,
+    Column, Sheet,
 )
 from tools import make_master_templates
 
@@ -62,14 +64,71 @@ def test_a_value_lives_in_one_table() -> None:
             assert set(sheet.keys) & set(parent.keys) <= set(parent.key), f"{sheet.name}: {parent.name}의 열을 다시 적었다"
 
 
-def test_engine_objects_follow_the_schema() -> None:
-    """엔진(catalog.py · configuration.py)이 읽는 열 · 허용값 = 원본 정의 — 두 곳이 같아야 한다."""
-    assert [f.name for f in fields(ActuatorRange)] == list(ACTUATOR_RANGES.keys)
-    assert ["size", "range", *SIZE_VALUES] == list(ACTUATOR_SIZES.keys)
-    assert [f.name for f in fields(GearboxRange)] == list(GEARBOX_RANGES.keys)
+def test_engine_values_follow_the_schema() -> None:
+    """엔진(catalog.py · configuration.py)이 아는 종류 · 조건 = 원본 정의의 허용값."""
     assert {cls.gear_type for cls in GEARBOX_TYPES} == set(GEAR_TYPES)
-    assert all(c in GEARBOXES.keys for cls in GEARBOX_TYPES for c in cls.OWN)
     assert set(TRIGGERS) == set(OPTION_TRIGGERS)
+
+
+# 시트 → 그 시트의 행으로 만든 엔진 객체. Flanges는 객체로 만들지 않는다(원본 점검의 기준표).
+BUILT: dict[str, Callable[[Catalog, OptionCatalog], Iterable[Any]]] = {
+    "ActuatorRanges": lambda cat, opts: cat.ranges.values(),
+    "ActuatorSizes": lambda cat, opts: cat.sizes.values(),
+    "Actuators": lambda cat, opts: cat.models,
+    "ActuatorSpeeds": lambda cat, opts: cat.speeds,
+    "GearboxRanges": lambda cat, opts: cat.gearbox_ranges.values(),
+    "Gearboxes": lambda cat, opts: cat.gearboxes.values(),
+    "Options": lambda cat, opts: opts.options.values(),
+}
+
+
+def _mark(sheet: Sheet, col: Column, tag: str = "") -> str:
+    """그 열에만 있는 표시 값. 부모를 가리키는 열은 부모 키의 표시 값을 쓴다 — 행이 이어져야 객체가 만들어진다."""
+    if col.ref and col.ref.must:
+        name, key = col.ref.targets[0].split(".")
+        return _mark(SHEETS[name], next(c for c in SHEETS[name].columns if c.key == key), tag)
+    return f"<{sheet.name}.{col.key}{tag}>"
+
+
+def _marked(sheet: Sheet, tag: str = "", **fixed: Any) -> dict[str, Any]:
+    return {c.key: _mark(sheet, c, tag) for c in sheet.columns} | fixed
+
+
+def _cells(obj: Any, where: str = "") -> Iterator[tuple[str, Any]]:
+    """객체에 실린 값 하나하나 (어느 클래스의 어느 칸인지, 값) — 안에 든 객체 · 목록도 따라 들어간다."""
+    if is_dataclass(obj):
+        for f in fields(obj):
+            yield from _cells(getattr(obj, f.name), f"{type(obj).__name__}.{f.name}")
+    elif isinstance(obj, (tuple, list)):
+        for x in obj:
+            yield from _cells(x, where)
+    else:
+        yield where, obj
+
+
+def test_every_column_reaches_an_engine_object_and_every_field_has_a_column() -> None:
+    """원본의 열과 엔진 객체의 칸은 짝이다 — 한쪽만 더하면 값이 말없이 버려지거나 늘 빈 칸이 된다.
+
+    열마다 서로 다른 표시 값을 넣은 행을 실제 길(Catalog · OptionCatalog)로 객체로 만들어 본다.
+    기어의 웜 · 베벨에만 있는 열은 어느 한쪽이 실으면 된다."""
+    assert set(BUILT) | {"Flanges"} == {s.name for s in SIZING.sheets}, "새 시트는 BUILT에 넣거나, 객체로 만들지 않는 까닭을 적는다"
+    tables = {s.name: [_marked(s)] for s in SIZING.sheets}
+    tables["GearboxRanges"] = [_marked(GEARBOX_RANGES, kind, gear_type=kind) for kind in GEAR_TYPES]
+    tables["Gearboxes"] = [_marked(GEARBOXES, kind) for kind in GEAR_TYPES]
+    cat, opts = Catalog(tables), OptionCatalog(tables)
+
+    dropped, unfed = [], []
+    for name, built in BUILT.items():
+        objects = list(built(cat, opts))
+        assert len(objects) == len(tables[name]), f"{name}: 표시 행이 객체가 되지 않았다"
+        cells = [cell for o in objects for cell in _cells(o)]
+        carried = {v for _, v in cells if isinstance(v, str)}
+        dropped += [f"{name}.{c.key} ({type(objects[0]).__name__})" for c in SHEETS[name].columns
+                    if not any(row[c.key] in carried for row in tables[name])]
+        unfed += [f"{where} ({name})" for where, v in cells if v is None]
+    assert not dropped, "객체에 실리지 않는 열 — 괄호 안 클래스(sizing/domain)에 같은 이름의 칸을 더한다: " + ", ".join(dropped)
+    assert not unfed, ("값을 주는 열이 없는 칸 — 괄호 안 시트(sizing/master/schema.py)에 같은 이름의 열을 더하거나 "
+                       "from_row에서 넘긴다: " + ", ".join(sorted(set(unfed))))
 
 
 @pytest.mark.parametrize("sheet", ALL_SHEETS, ids=lambda s: s.name)

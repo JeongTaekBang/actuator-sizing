@@ -7,6 +7,7 @@
 - 기어: 계열(GearboxRange: 제조사 · 종류 · IP · 방폭) → 기어 한 종(Gearboxes 한 행). 웜 · 베벨 하위 클래스는 계열의 종류(gear_type)가
   정하고, 종류마다 입력 회전수 · 추력 · 스템 · 최소 작동시간을 저마다 정한다(삼보 카탈로그 2020, ISG p.61 · 80–81 · 84–85).
 - 옵션은 엔진이 모른다 — 모델을 고른 뒤 Product options(configuration.py)가 붙인다(사용자 결정 2026-12-02).
+- 행을 객체로 옮기는 길은 하나다(from_columns): 클래스의 칸 이름 = 원본의 열 이름. 새 열은 스키마 한 줄 + 칸 한 줄이다.
 - 계산에 쓰는 수(빈 칸 · N/A = None)는 객체마다 한 번만 바꿔 둔다(cached_property) — 조합 미리 거르기가 한 줄에 수천 번 돈다.
 """
 
@@ -16,12 +17,13 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from dataclasses import dataclass, fields
 from functools import cached_property
-from typing import Any, ClassVar
+from typing import Any, ClassVar, TypeVar
 
 from sizing.domain.values import NA, known
 
 Row = dict[str, Any]
 Tables = dict[str, list[Row]]
+T = TypeVar("T")
 
 GEAR_MIN_STROKE_S = 5.0  # ISG p.61: multi-turn + part-turn 기어 조합은 최소 5초 (사이징 툴이 막는다)
 PART_TURN_ANGLE = 90.0
@@ -56,6 +58,12 @@ def items(v: Any) -> tuple:
     return v if isinstance(v, tuple) else ()
 
 
+def from_columns(cls: type[T], row: Row, **given: Any) -> T:
+    """원본 한 행을 객체로 옮긴다 — 클래스의 칸과 이름이 같은 열은 그대로 옮기고, 이름이 다르거나 객체 · 묶음인 칸만 given으로 준다.
+    그래서 새 열은 스키마 한 줄 + 클래스의 칸 한 줄이면 실린다(빠뜨린 쪽은 tests/test_schema.py가 알린다)."""
+    return cls(**{f.name: row.get(f.name) for f in fields(cls) if f.name not in given}, **given)
+
+
 # ── 액추에이터 ───────────────────────────────────────────────────
 
 @dataclass(frozen=True)
@@ -86,7 +94,7 @@ class ActuatorRange:
 
     @classmethod
     def from_row(cls, r: Row) -> ActuatorRange:
-        return cls(**{f.name: r.get(f.name) for f in fields(cls)})
+        return from_columns(cls, r)
 
 
 Range = ActuatorRange  # 이름 (matching.py가 계열 설명을 쓴다)
@@ -193,7 +201,7 @@ class ActuatorSize:
 
     @classmethod
     def from_row(cls, r: Row, actuator_range: ActuatorRange | None) -> ActuatorSize:
-        return cls(r["size"], actuator_range, **{name: r.get(name) for name in SIZE_VALUES})
+        return from_columns(cls, r, actuator_range=actuator_range)
 
     @property
     def range(self) -> str | None:
@@ -224,12 +232,13 @@ class ActuatorModel:
 
     @classmethod
     def from_row(cls, r: Row, size: ActuatorSize | None) -> ActuatorModel:
+        """베이스 열 묶음(thrust_* · key_*)만 손으로 담는다 — 열 이름이 베이스마다 다르다. 그 밖의 칸은 이름이 같은 열에서 온다."""
         s, flange = r["size"], r["flange"]
-        return cls(
-            s, flange, size,
-            Base("thrust", s, flange, r.get("thrust_stem_max_mm"), r.get("thrust_stem_min_mm"), r.get("thrust_max_torque_nm"),
-                 r.get("thrust_max_kn")),
-            Base("non-thrust", s, flange, r.get("key_bore_max_mm"), r.get("key_bore_min_mm"), r.get("key_max_torque_nm"), NA),
+        return from_columns(
+            cls, r, actuator_size=size,
+            thrust_base=Base("thrust", s, flange, r.get("thrust_stem_max_mm"), r.get("thrust_stem_min_mm"),
+                             r.get("thrust_max_torque_nm"), r.get("thrust_max_kn")),
+            key_base=Base("non-thrust", s, flange, r.get("key_bore_max_mm"), r.get("key_bore_min_mm"), r.get("key_max_torque_nm"), NA),
         )
 
     # ── 크기 · 계열의 값 ──
@@ -301,6 +310,10 @@ class Speed:
     max_torque_nm: Any
     rated_torque_nm: Any
 
+    @classmethod
+    def from_row(cls, r: Row) -> Speed:
+        return from_columns(cls, r)
+
     @property
     def label(self) -> str:
         return f"{self.size} {fmt(self.motor_kw)}kW {fmt(self.rpm)}rpm"
@@ -327,7 +340,10 @@ class GearboxRange:
 
     @classmethod
     def from_row(cls, r: Row) -> GearboxRange:
-        return cls(**{f.name: r.get(f.name) for f in fields(cls)})
+        return from_columns(cls, r)
+
+
+GEARBOX_RANGE_VALUES = frozenset(f.name for f in fields(GearboxRange)) - {"series"}            # 기어가 계열에서 읽는 값
 
 
 @dataclass(frozen=True)
@@ -353,30 +369,26 @@ class Gearbox(ABC):
     valve_turn_type: ClassVar[str]              # 이 기어로 다는 밸브 (Part · Multi — Requirement.required_turn_type)
     takes_thrust: ClassVar[bool] = False       # 밸브 추력을 기어가 받는가 (베벨, ISG p.84–85)
     min_stroke_s: ClassVar[float | None] = None  # 조합의 최소 작동시간 (웜, ISG p.61)
-    OWN: ClassVar[tuple[str, ...]] = ()          # 이 종류에만 있는 열 (다른 종류의 행에서는 N/A)
 
     @classmethod
     def from_row(cls, r: Row, gearbox_range: GearboxRange | None) -> Gearbox:
+        """하위 클래스(웜 · 베벨)가 더한 칸도 이름이 같은 열에서 같이 온다."""
         out = r.get("output_flanges")
-        common = dict(name=r["gearbox"], series=r.get("series"), gearbox_range=gearbox_range, ratio=r.get("ratio"),
-                      mech_advantage=r.get("mech_advantage"), max_input_torque_nm=r.get("max_input_torque_nm"),
-                      max_output_torque_nm=r.get("max_output_torque_nm"), max_input_rpm=r.get("max_input_rpm"),
-                      input_flange=r.get("input_flange"), input_shaft_mm=r.get("input_shaft_mm"),
-                      output_flanges=tuple(listed(out)) if known(out) else (), bore_max_mm=r.get("bore_max_mm"),
-                      weight_kg=r.get("weight_kg"))
-        return cls(**common, **{k: r.get(k) for k in cls.OWN})
+        return from_columns(cls, r, name=r["gearbox"], gearbox_range=gearbox_range,
+                            output_flanges=tuple(listed(out)) if known(out) else ())
 
-    @property
-    def maker(self) -> Any:
-        return self.gearbox_range.maker if self.gearbox_range else None
+    @classmethod
+    def own_columns(cls) -> tuple[str, ...]:
+        """이 종류에만 있는 열 = 하위 클래스가 더한 칸 (다른 종류의 행에서는 N/A)."""
+        common = {f.name for f in fields(Gearbox)}
+        return tuple(f.name for f in fields(cls) if f.name not in common)
 
-    @property
-    def ip(self) -> Any:
-        return self.gearbox_range.ip if self.gearbox_range else None
-
-    @property
-    def exp(self) -> Any:
-        return self.gearbox_range.exp if self.gearbox_range else None
+    def __getattr__(self, name: str) -> Any:
+        """기어 행에 없는 값은 계열 행에서 읽는다: gearbox.maker · gearbox.ip · gearbox.exp …
+        계열 행이 없으면(원본 점검이 오류로 막는다) 미확인(None)이다."""
+        if name in GEARBOX_RANGE_VALUES:
+            return getattr(self.gearbox_range, name) if self.gearbox_range else None
+        raise AttributeError(name)
 
     @cached_property
     def ma(self) -> float | None:
@@ -432,7 +444,6 @@ class WormGearbox(Gearbox):
     gear_type: ClassVar[str] = "worm"
     valve_turn_type: ClassVar[str] = "Part"
     min_stroke_s: ClassVar[float | None] = GEAR_MIN_STROKE_S
-    OWN: ClassVar[tuple[str, ...]] = ("turns_to_close",)
 
     @cached_property
     def ttc(self) -> float | None:
@@ -462,7 +473,6 @@ class BevelGearbox(Gearbox):
     gear_type: ClassVar[str] = "bevel"
     valve_turn_type: ClassVar[str] = "Multi"
     takes_thrust: ClassVar[bool] = True
-    OWN: ClassVar[tuple[str, ...]] = ("max_thrust_kn", "stem_max_mm")
 
     @cached_property
     def thrust_limit(self) -> float | None:
@@ -505,8 +515,7 @@ class Catalog:
         self.ranges = {r["range"]: ActuatorRange.from_row(r) for r in _rows(sizing, "ActuatorRanges")}
         self.sizes = {r["size"]: ActuatorSize.from_row(r, self.ranges.get(r.get("range"))) for r in _rows(sizing, "ActuatorSizes")}
         self.models = [ActuatorModel.from_row(r, self.sizes.get(r["size"])) for r in _rows(sizing, "Actuators")]
-        self.speeds = [Speed(r["size"], r["phase"], r["motor_kw"], r["frequency_hz"], r["rpm"], r.get("max_torque_nm"),
-                             r.get("rated_torque_nm")) for r in _rows(sizing, "ActuatorSpeeds")]
+        self.speeds = [Speed.from_row(r) for r in _rows(sizing, "ActuatorSpeeds")]
 
         self.gearbox_ranges = {r["series"]: GearboxRange.from_row(r) for r in _rows(sizing, "GearboxRanges")}
         kinds = {cls.gear_type: cls for cls in GEARBOX_TYPES}
@@ -548,5 +557,5 @@ class Catalog:
 
 __all__ = ["Catalog", "ActuatorRange", "Range", "ActuatorSize", "ActuatorModel", "Base", "Handwheel", "SupplyRange", "Speed",
            "GearboxRange", "Gearbox", "WormGearbox", "BevelGearbox", "GEARBOX_TYPES", "Row", "Tables",
-           "RANGE_VALUES", "SIZE_VALUES", "fmt", "shown", "num", "listed", "items", "NA", "known",
+           "RANGE_VALUES", "SIZE_VALUES", "GEARBOX_RANGE_VALUES", "from_columns", "fmt", "shown", "num", "listed", "items", "NA", "known",
            "MATE_OK", "MATE_NO", "MATE_UNKNOWN", "GEAR_MIN_STROKE_S"]

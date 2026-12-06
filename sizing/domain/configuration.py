@@ -17,7 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from sizing.domain.catalog import ActuatorModel, Tables, fmt, items, listed
+from sizing.domain.catalog import ActuatorModel, Tables, fmt, from_columns, items, listed
 from sizing.domain.evaluation import Evaluation
 from sizing.domain.pricing import Bom, CostBreakdown, PriceBook
 from sizing.domain.requirement import Requirement
@@ -69,9 +69,8 @@ class OptionCatalog:
     """옵션 (sizing.xlsx Options)."""
 
     def __init__(self, sizing: Tables) -> None:
-        self.options = {r["option"]: Option(r["option"], r.get("group"), r.get("name"), r.get("description"),
-                                            listed(r.get("available_for")), listed(r.get("not_for")), r.get("condition"),
-                                            r.get("item_name_token"), r.get("modulating_rating"), r.get("added_when"))
+        self.options = {r["option"]: from_columns(Option, r, code=r["option"], available_for=listed(r.get("available_for")),
+                                                  not_for=listed(r.get("not_for")))
                         for r in _rows(sizing, "Options")}
 
     def availability(self, code: str, model: ActuatorModel) -> str | None:

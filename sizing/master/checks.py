@@ -171,7 +171,7 @@ def _price_rows(m: _Master) -> None:
 
 def _gear_types(m: _Master) -> None:
     """기어 종류는 계열이 정한다. 그 종류에 없는 값은 N/A로 적는다 — 빈 칸으로 두면 물을 것(미확인)으로 세어진다."""
-    own = {cls.gear_type: cls.OWN for cls in GEARBOX_TYPES}
+    own = {cls.gear_type: cls.own_columns() for cls in GEARBOX_TYPES}
     kinds: dict[Any, Any] = {}
     for n, r in m.rows("GearboxRanges"):
         kinds[r["series"]] = r.get("gear_type")

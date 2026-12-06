@@ -53,6 +53,9 @@
 - 시트마다 키가 하나다(굵은 열). 시트 사이 관계는 열에 선언한다(`Column.ref`): 부모 행(`parent`)이 없으면 오류, 다른 표의 값(`lookup`)이 없으면 경고.
 - 1행 열 키, 2행 짧은 설명과 단위, 3행부터 값. 1행이 정의와 다르면 그 시트는 읽지 않고 오류로 알린다. 출처 · 메모 열은 없다.
 - 짧은 목록은 한 칸에 `|`로 적는다(전압 · 주파수 · 출력 플랜지 · 옵션 대상).
+- 열을 더할 때 고치는 곳은 둘이다: 스키마의 열 한 줄 + 엔진 객체(`catalog.py` · 옵션은 `configuration.py`)의 같은 이름의 칸 한 줄.
+  행을 객체로 옮기는 길이 하나(`from_columns` — 칸 이름 = 열 이름)라서 그렇다. 한쪽만 더하면 시험(`test_schema.py`)이 어느 열 · 어느 칸인지 알린다.
+  모델의 베이스 열(`thrust_*` · `key_*`)만 `ActuatorModel.from_row`에서 `Base`에 담는 줄이 하나 더 있다. 엑셀 1행에 열을 넣는 일은 사람이 한다.
 
 **시트**
 | 파일 | 시트 (키) | 한 행 | 적는 값 |
@@ -104,7 +107,8 @@
 
 ## 4. 엔진 (`sizing/domain/`, 순수 코드)
 - **나무** (`catalog.py`): ActuatorRange → ActuatorSize → ActuatorModel · Speed, GearboxRange → Gearbox(WormGearbox · BevelGearbox —
-  계열의 `gear_type`이 정한다). 자식은 부모 객체의 값을 그대로 읽는다(`model.ip` = 계열의 IP). 값마다 출처를 따라가는 장치는 없다.
+  계열의 `gear_type`이 정한다). 자식은 부모 객체의 값을 그대로 읽는다(`model.ip` = 계열의 IP, `gearbox.ip` = 기어 계열의 IP —
+  부모 클래스에 칸을 더하면 자식에서 바로 읽힌다). 값마다 출처를 따라가는 장치는 없다.
 - **요구** (`requirement.py`): `Requirement` = 밸브 줄(SST Batch 표 A–V) + 그 줄의 설정. 줄의 설정 = Batch settings + 줄이 덮어쓴 칸
   (`line_settings`, `LINE_INPUTS` — SST `a_*` 줄 속성). 밸브 SF · 커플링(Batch 표 열)도 같은 규칙(줄 값 ?? Batch settings)이다.
   줄 입력의 검증은 서비스의 한 곳(`SizingSession._stored_input`)이다 — 격자 칸 · 폼 · 입력 엑셀이 같이 지난다.
@@ -296,7 +300,7 @@
   - 처음 양식은 쓰던 견적 엑셀의 두 시트에서 틀만 떠 왔다(고객 · 태그 · 가격 · 담당자 값, 내부 가격 열, 문서 속성은 가져오지 않았다).
 
 ## 9. 검증
-- `python -m pytest` — 모두 통과해야 한다(2026-12-06: 372개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
+- `python -m pytest` — 모두 통과해야 한다(2026-12-06: 373개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
 - 실견적 대조(`tests/test_quote_lines.py`, 고정본 `tests/fixtures/master_backdata`): 실견적 한 건의 버터플라이 15줄(MA + 웜)을 그 견적의 조건으로 돌린다.
   실제 선정이 엔진의 Matched 안에 있다 15 / 15, 엔진 1순위 = 실제 선정 3 / 15 — 나머지는 엔진이 더 싼 조합(같은 기어에 한두 단계 작은 모터)을 먼저 고른다.
   잣대는 앞의 수다 — 실제 선정이 Matched 안에 있어 사용자가 고를 수 있는가(사용자 결정 2026-12-06: NOAH 관행은 Alternatives에서 고른다).
