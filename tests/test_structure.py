@@ -13,7 +13,9 @@ from openpyxl import load_workbook
 
 ROOT = Path(__file__).resolve().parents[1]
 SLANG = ("깡통", "분칠")  # 사용자의 말버릇 — 화면 · 파일은 SST/RQM 용어만 쓴다
-ORDER_NAMES = ("양식-2", "SJV", "에스제이브이", "SABIYA", "삼신")  # 실주문 예제 — tests/에만 있다
+# 실주문 · 실견적 예제의 이름 — tests/에만 있다 (뒤의 아홉은 tests/quote_extract.py가 뽑는 견적)
+ORDER_NAMES = ("양식-2", "SJV", "에스제이브이", "SABIYA", "삼신",
+               "양식-1", "NAIRYHA", "Rumah", "Hajar", "광양", "고성", "공주", "수원", "묘도")
 ORDER_NUMBERS = re.compile(r"(?<![\w-])(?:2\d-\d{4}|L2\d{5})(?![\w-])")  # 견적 번호(25-2633 꼴) · 수주 번호(L252016 꼴)
 DOMAIN_FORBIDDEN = {"openpyxl", "pandas", "nicegui", "xlwings", "sqlite3", "streamlit"}
 APP_ALLOWED_LOCAL = ("app", "sizing.service")

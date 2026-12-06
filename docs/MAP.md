@@ -194,17 +194,19 @@ actuatorSizing/
 │  └─ cli.py · __main__.py        ⑥ 명령줄 (run · template · check)
 ├─ app/                           ⑥ layout · home · batch(격자) · line_panel(탭 넷) · settings_dialog · admin · parts
 ├─ tools/                         make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시)
-└─ tests/                         시험 368개 (아래) · builders.py · fixtures/master(예제 원본) · fixtures/master_backdata(BACK DATA를 넣은 고정본)
+└─ tests/                         시험 372개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
+                                  fixtures/master_backdata(BACK DATA를 넣은 고정본) · fixtures/quotes/lines.csv(실견적에서 뽑은 줄)
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 368개)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 372개 · 실견적 전부 세기는 `-m quotes` 4개)
 
 | 시험 | 지키는 것 |
 |---|---|
 | `test_examples.py` | 예제 E1–E3(직결 · 웜 · 베벨): 1순위 = NOAH 선정, 값이 식대로. E4 Product options. 세 줄을 한 배치에 줄 입력으로 |
 | `test_quote_lines.py` | 실견적 한 건(버터플라이 15줄 · MA + 웜)을 BACK DATA 고정본으로: 실제 선정이 Matched 안에 15 / 15, 엔진 1순위 = 실제 선정 3 / 15. 바뀐 시간 구간에서는 작은 세 줄의 실제 선정이 구간 밖 |
+| `test_quote_count.py` | 실견적 9건 · 510줄(서로 다른 줄 186)을 BACK DATA 고정본으로 센다 — `quote_extract.py`가 원문에서 줄을 뽑고(가격 · 담당자 이름은 뽑지 않는다) `quote_lines_all.py`가 넣고 나눈다. 기본 실행: 뽑은 줄의 모양, 문서의 Turns · 정격 토크가 식 · 토크표와 맞는지, 실제 선정이 지키는 것(설정 90 % · 추력 한도 …), 예제 E1 · E3과 같은 결과. `-m quotes`(1분쯤): 조건 넷(문서 그대로 · 토크 ÷ 0.9 · 시간 90 % · 기어 지정)의 일치 수와 갈리는 까닭 |
 | `test_xlsx_template.py` | 양식 채우기 규칙(작은 양식으로): `{{이름}}` 칸 = 값 · 글 안 = 글자, 줄 틀 되풀이(서식 · 병합 · 행 높이), 아래 줄 내려가기, 수식(줄 안 · `SUM` 범위 · 다른 시트의 참조), 인쇄 영역, 여러 행 = 자리(차례로 · 남는 행 빈 칸 · 모자라면 거절 · 칸이 다르면 거절), 모르는 이름 · 세로 병합 거절, 병합 칸 테두리 그대로, 결과에 양식 작성자 이름 · 사용자 정의 속성 없음, 열 때 다시 계산, 양식의 그림 부분(묶은 그림 포함)이 그대로, 줄 틀 둘레의 것(자동 필터 · 인쇄 제목 · 틀 고정 · 쪽 나눔 · 조건부 서식 · 데이터 유효성 · 이름 정의 · 링크)이 줄을 따라감, 옮기지 못하는 것(배열 수식 · 열 전체 인쇄 영역 · 줄 틀 아래 그림 · 엑셀 표) · 값 칸 밖의 이름 거절 |
 | `test_quotation.py` | 견적서(실제 양식 + 예제 원본): 시트 둘 · 머리말 · 양식의 그림이 그대로, 줄마다 고른 조합과 단가 = 물건 값(액추에이터 + 기어), 옵션은 1쪽 OPTION PRICE 줄(옵션마다 한 줄 · 수량 합 · 값이 다르면 줄을 나눔), 합계 수식 · 1쪽이 상세 합계를 가리킴, No match · 물건 값이 빠진 줄 · 가격 없는 옵션은 싣고 알린다, 원가 · 배수 없음, Batch 단위, Match 전 · 양식 없음은 막힘, 양식을 고치면 그대로 나온다 |
 | `test_cli.py` | 엑셀 한 파일 → `run` → 1순위 = NOAH 선정 · 데이터시트. `--quotation`(견적서도 쓴다 · 못 만들면 아무것도 쓰지 않는다 · 입력을 뒤에 적어도 된다 · 한 파일을 쓸 수 없으면 둘 다 안 쓴다). `run_sizing.bat`(다른 폴더 · 여러 파일). 덮어쓰기 거절 · 입력/원본 오류는 종료 코드 1 · 맞는 것 없음은 결과 · `template` · `check` · 예시 파일 |
@@ -244,7 +246,7 @@ actuatorSizing/
 **다음 차례 — 실 데이터로 완전성**
 1. MA04–06 모델 행(`Actuators`: 출력 플랜지 · 베이스)을 넣는다 — 카탈로그 국문 · 영문의 플랜지가 달라 확인이 먼저다 → `python -m sizing check`.
 2. NOAH · 삼보 회신으로 빈 칸을 채운다(DESIGN "열린 질문") → 예제의 Check가 OK로 바뀌는지 `run`으로 본다.
-3. 과거 주문을 `tests/`의 예제로 더해 "엔진 1순위 = 실제 선정" 일치 수를 센다 — 이것이 완전성의 잣대다. 첫 건: 15줄 가운데 3줄(`test_quote_lines.py`).
+3. 실견적을 `tests/`의 예제로 더해 "엔진 1순위 = 실제 선정" 일치 수를 센다 — 이것이 완전성의 잣대다. 지금: 9건 · 서로 다른 줄 186 가운데 맨 위 일치 84 · 가격이 같은 동순위 36(`test_quote_count.py`, `python -m pytest -m quotes`). 갈리는 까닭은 DESIGN 9절이다 — 속도 고르기 · 설정 90 % · 기어 고르기 · 요구 구간의 아래쪽 · 추력 한도 · MA04–06 모델 행. 규칙 · 고정본을 고친 뒤에 다시 센다.
 4. MS 최신 토크표를 받으면 MS 계열 행을 넣는다.
 5. 견적서의 가산 항목 · 올림 규칙이 정해지면 가격 층에 넣고 양식에 칸을 더한다.
 

@@ -62,6 +62,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 - 명령줄: `python -X utf8 -m sizing run 입력.xlsx [-o 출력.xlsx] [--quotation [견적서.xlsx]] [--master 폴더] [--force]` · `template` · `check`.
   `run_sizing.bat`에 입력 엑셀을 끌어다 놓으면 `run`이 돈다. 원본을 고친 뒤에는 `check`(또는 Data Admin [Reload])로 오류 · 경고 · 빈 칸을 본다.
 - 테스트: `python -m pytest`. 화면 시험은 NiceGUI `user_simulation`(anyio)으로 브라우저 없이 돈다. Excel이 필요한 시험은 `@pytest.mark.excel`이고 기본 실행에서 건너뛴다(`-m excel`로 돌린다).
+  실견적 전부를 세는 시험은 `@pytest.mark.quotes`이고 1분쯤 걸려 기본 실행에서 건너뛴다(`-m quotes`) — 판단 규칙 · 시험 고정본을 고친 뒤에 돌려 숫자의 움직임을 본다.
 - PDF 추출(pymupdf·pdfplumber)은 env `rotork-work`로 돌린다. 이 도구의 실행 의존성에 넣지 않는다.
 - 패키지를 더할 때는 사용자 승인을 받고 `requirements.txt`에 버전을 고정한다.
 
