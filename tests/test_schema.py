@@ -1,14 +1,16 @@
 """원본 엑셀 정의(sizing/master/schema.py)와 빈 양식 도구를 점검한다 — 평범한 표, 파일 2 · 시트 13."""
 
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import fields, is_dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from pathlib import Path
 from typing import Any
 
 import pytest
 from openpyxl import load_workbook
 
-from sizing.domain.catalog import GEARBOX_TYPES, Catalog
+from sizing.domain.catalog import (
+    GEARBOX_RANGE_VALUES, GEARBOX_TYPES, RANGE_VALUES, SIZE_VALUES, ActuatorModel, Catalog, Gearbox,
+)
 from sizing.domain.configuration import TRIGGERS, OptionCatalog
 from sizing.master.schema import (
     FIRST_DATA_ROW, GEAR_TYPES, GEARBOX_RANGES, GEARBOXES, HEADER_ROW, LABEL_ROW, OPTION_TRIGGERS, PRICES, SIZING, WORKBOOKS,
@@ -94,16 +96,30 @@ def _marked(sheet: Sheet, tag: str = "", **fixed: Any) -> dict[str, Any]:
     return {c.key: _mark(sheet, c, tag) for c in sheet.columns} | fixed
 
 
-def _cells(obj: Any, where: str = "") -> Iterator[tuple[str, Any]]:
-    """객체에 실린 값 하나하나 (어느 클래스의 어느 칸인지, 값) — 안에 든 객체 · 목록도 따라 들어간다."""
+def _cells(obj: Any, where: str = "", skip: frozenset[int] = frozenset()) -> Iterator[tuple[str, Any]]:
+    """객체에 실린 값 하나하나 (어느 클래스의 어느 칸인지, 값) — 안에 든 객체 · 목록도 따라 들어간다.
+    skip = 따라 들어가지 않을 객체(id) — 다른 시트의 행으로 만든 부모 객체의 칸은 그 시트에서 센다.
+    빈 목록은 값을 받지 못한 칸이다(None) — 표시 행은 모든 열에 값이 있으므로, 비었다면 주는 열이 없는 것이다."""
+    if id(obj) in skip:
+        return
     if is_dataclass(obj):
         for f in fields(obj):
-            yield from _cells(getattr(obj, f.name), f"{type(obj).__name__}.{f.name}")
+            yield from _cells(getattr(obj, f.name), f"{type(obj).__name__}.{f.name}", skip)
     elif isinstance(obj, (tuple, list)):
+        if not obj:
+            yield where, None
         for x in obj:
-            yield from _cells(x, where)
+            yield from _cells(x, where, skip)
     else:
         yield where, obj
+
+
+def _marked_tables() -> dict[str, list[dict[str, Any]]]:
+    """시트마다 표시 값으로 채운 행 — 기어 계열 · 기어는 종류(웜 · 베벨)마다 한 행."""
+    tables = {s.name: [_marked(s)] for s in SIZING.sheets}
+    tables["GearboxRanges"] = [_marked(GEARBOX_RANGES, kind, gear_type=kind) for kind in GEAR_TYPES]
+    tables["Gearboxes"] = [_marked(GEARBOXES, kind) for kind in GEAR_TYPES]
+    return tables
 
 
 def test_every_column_reaches_an_engine_object_and_every_field_has_a_column() -> None:
@@ -112,23 +128,56 @@ def test_every_column_reaches_an_engine_object_and_every_field_has_a_column() ->
     열마다 서로 다른 표시 값을 넣은 행을 실제 길(Catalog · OptionCatalog)로 객체로 만들어 본다.
     기어의 웜 · 베벨에만 있는 열은 어느 한쪽이 실으면 된다."""
     assert set(BUILT) | {"Flanges"} == {s.name for s in SIZING.sheets}, "새 시트는 BUILT에 넣거나, 객체로 만들지 않는 까닭을 적는다"
-    tables = {s.name: [_marked(s)] for s in SIZING.sheets}
-    tables["GearboxRanges"] = [_marked(GEARBOX_RANGES, kind, gear_type=kind) for kind in GEAR_TYPES]
-    tables["Gearboxes"] = [_marked(GEARBOXES, kind) for kind in GEAR_TYPES]
+    tables = _marked_tables()
     cat, opts = Catalog(tables), OptionCatalog(tables)
 
     dropped, unfed = [], []
-    for name, built in BUILT.items():
-        objects = list(built(cat, opts))
-        assert len(objects) == len(tables[name]), f"{name}: 표시 행이 객체가 되지 않았다"
-        cells = [cell for o in objects for cell in _cells(o)]
-        carried = {v for _, v in cells if isinstance(v, str)}
-        dropped += [f"{name}.{c.key} ({type(objects[0]).__name__})" for c in SHEETS[name].columns
+    objects = {name: list(built(cat, opts)) for name, built in BUILT.items()}
+    for name, made in objects.items():
+        assert len(made) == len(tables[name]), f"{name}: 표시 행이 객체가 되지 않았다"
+        others = frozenset(id(o) for other, rows in objects.items() if other != name for o in rows)
+        carried = {v for o in made for _, v in _cells(o) if isinstance(v, str)}        # 부모 객체로 이어진 키 열도 실린 것이다
+        classes = " · ".join(sorted({type(o).__name__ for o in made}))                  # 기어 열은 웜 · 베벨 어느 쪽이든 실으면 된다
+        dropped += [f"{name}.{c.key} ({classes})" for c in SHEETS[name].columns
                     if not any(row[c.key] in carried for row in tables[name])]
-        unfed += [f"{where} ({name})" for where, v in cells if v is None]
+        unfed += [f"{where} ({name})" for o in made for where, v in _cells(o, skip=others) if v is None]   # 제 칸만 센다
     assert not dropped, "객체에 실리지 않는 열 — 괄호 안 클래스(sizing/domain)에 같은 이름의 칸을 더한다: " + ", ".join(dropped)
     assert not unfed, ("값을 주는 열이 없는 칸 — 괄호 안 시트(sizing/master/schema.py)에 같은 이름의 열을 더하거나 "
                        "from_row에서 넘긴다: " + ", ".join(sorted(set(unfed))))
+
+
+@dataclass(frozen=True)
+class _Probe:
+    name: Any
+    items: tuple
+
+
+def test_the_column_probe_counts_an_empty_list_as_unfed_and_leaves_parent_objects_to_their_own_sheet() -> None:
+    """위 시험이 스스로 틀리지 않는다 — 빈 목록을 값을 받은 칸으로 보지 않고, 부모 객체의 빈 칸을 자식 시트의 탓으로 돌리지 않는다."""
+    assert list(_cells(_Probe("S", ()))) == [("_Probe.name", "S"), ("_Probe.items", None)]
+    parent = _Probe(None, ("a",))
+    child = _Probe("child", (parent,))
+    assert ("_Probe.name", None) in list(_cells(child))                                 # 따라 들어가면 부모의 빈 칸이 보인다
+    assert list(_cells(child, skip=frozenset({id(parent)}))) == [("_Probe.name", "child")]
+
+
+def test_a_field_never_hides_a_value_handed_down_from_the_parent_row() -> None:
+    """모델 · 기어는 제 행에 없는 값을 부모 행(크기 · 계열)에서 넘겨받는다(`__getattr__` — 제 이름이 없을 때만 불린다).
+    넘겨받는 이름과 같은 이름의 칸 · 속성을 제 클래스에 두면 그 길이 말없이 막혀, 부모 값 대신 제 빈 칸이 읽힌다.
+    크기와 계열이 같은 이름의 값을 주면 크기 쪽이 계열 쪽을 가린다.
+    하나는 일부러 겹친다: 기어의 종류(`gear_type`)는 계열 행의 값이 클래스를 고르므로 클래스의 값과 계열의 값이 늘 같다."""
+    def own(cls: type) -> set[str]:
+        return {f.name for f in fields(cls)} | {n for k in cls.__mro__ if k is not object for n in vars(k)}
+
+    hidden = own(ActuatorModel) & (set(SIZE_VALUES) | set(RANGE_VALUES))
+    assert not hidden, f"ActuatorModel의 칸 · 속성이 크기 · 계열에서 넘겨받는 값을 가린다: {sorted(hidden)}"
+    for kind in (Gearbox, *GEARBOX_TYPES):
+        hidden = own(kind) & set(GEARBOX_RANGE_VALUES) - {"gear_type"}
+        assert not hidden, f"{kind.__name__}의 칸 · 속성이 기어 계열에서 넘겨받는 값을 가린다: {sorted(hidden)}"
+    both = set(SIZE_VALUES) & set(RANGE_VALUES)
+    assert not both, f"크기와 계열이 같은 이름의 값을 준다 — 크기 쪽이 계열 쪽을 가린다: {sorted(both)}"
+    gearboxes = list(Catalog(_marked_tables()).gearboxes.values())
+    assert [g.gear_type for g in gearboxes] == [g.gearbox_range.gear_type for g in gearboxes] == list(GEAR_TYPES)
 
 
 @pytest.mark.parametrize("sheet", ALL_SHEETS, ids=lambda s: s.name)

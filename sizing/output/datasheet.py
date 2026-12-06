@@ -1,6 +1,7 @@
 """데이터시트 렌더러 — SST Batch 표(시트 Table, A–BC: Input A–V + Output W–BC) + 내부용 `Item & price` 시트.
 
-입력 열은 받은 값 그대로, 출력 열은 content.output_values를 단위 칸에 맞춰 바꿔 쓴다. [Match]를 돌리지 않은 줄은 출력 칸이
+입력 열 · 출력 열 모두 Batch 단위(단위 칸)로 바꿔 소수 셋째 자리까지 쓴다(content.to_unit) — 입력은 밸브 줄의 값,
+출력은 content.output_values다. [Match]를 돌리지 않은 줄은 출력 칸이
 빈 채로 나간다(SST의 Capture 상태 — docs/sst.md). 글은 글로 쓴다(batch.write_cell).
 `Item & price` 시트에는 원가 · 고객 배수가 들어가므로 맨 위에 고객에게 보내지 않는다고 적는다.
 """
