@@ -641,12 +641,6 @@ class SizingSession:
     def match_rows(self, line_id: str) -> list[dict[str, Any]]:
         return views.match_rows(self.results.get(line_id), self.settings.units)
 
-    def rejected_rows(self, line_id: str, limit: int = 10) -> list[dict[str, Any]]:
-        return views.rejected_rows(self.results.get(line_id), limit)
-
-    def detail(self, line_id: str) -> dict[str, Any]:
-        return views.detail(self.chosen(line_id), self.results.get(line_id))
-
     # ── Product options ──
     def configurator(self) -> Configurator:
         return Configurator(self.options or OptionCatalog({}), self.prices or PriceBook({}))
@@ -688,10 +682,6 @@ class SizingSession:
             if self.chosen(ln.line_id):
                 self._store_options(ln.line_id, add, remove)
         self._changed()
-
-    def handwheel_choices(self, line_id: str) -> list[str]:
-        m = self.chosen(line_id)
-        return [h.hw_type for h in m.model.handwheels] if m else []
 
     def set_handwheel(self, line_id: str, hw_type: str | None) -> None:
         """Actuator handwheel — 표준 핸들을 고르면 기록하지 않는다(기본이 표준이다)."""
