@@ -21,6 +21,7 @@ from sizing.domain.catalog import ActuatorModel, Tables, fmt, from_columns, item
 from sizing.domain.evaluation import Evaluation
 from sizing.domain.pricing import Bom, CostBreakdown, PriceBook
 from sizing.domain.requirement import Requirement
+from sizing.domain.values import at_least
 
 
 @dataclass(frozen=True)
@@ -145,7 +146,7 @@ class Configurator:
             pct = model.modulating_torque_pct
             if mod_rated is None:
                 problems.append(f"{', '.join(modulating)}: {model.range_name} 모듈레이팅 정격 비율 미확인")
-            elif mod_need is not None and mod_rated < mod_need:
+            elif mod_need is not None and not at_least(mod_rated, mod_need):
                 t = req.settings.units.quantity("torque")
                 problems.append(f"{', '.join(modulating)}: 모듈레이팅 정격(최대 토크의 {fmt(pct)}%)으로 선정한다 — "
                                 f"{t.fixed(mod_rated, 0)} < {t.fixed(mod_need, 0)} {t.name}. "

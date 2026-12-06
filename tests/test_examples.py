@@ -62,8 +62,9 @@ def test_e1_direct_multi_turn(e1: SizingSession) -> None:
     assert v["ResultantThrustResult"] == pytest.approx(E1_THRUST * 540 / E1_TORQUE)           # 요구 추력 × 정격 ÷ 요구 토크
     assert e1.requirement("1").stroke_time_window == (0.0, 27.0)
     assert checks(best) == [("Low torque", "CHECK"), ("Low torque", "OK"), ("Low thrust", "OK"), ("Resultant thrust", "CHECK"),
-                            ("Stroke time", "OK"), ("Coupling dimension", "OK"), ("Power supply", "OK")]
+                            ("Stroke time", "OK"), ("Coupling dimension", "CHECK"), ("Power supply", "OK")]
     assert any("최대 토크 미확인" in c.message for c in best.checks)                            # 빈 칸 → ⚠ (NOAH가 채우면 풀린다)
+    assert any("최소 치수 미확인" in c.message for c in best.checks)                            # 스템 최소가 빈 칸 → ⚠ (채우면 풀린다)
     nxt = e1.results["1"].matches[1]
     assert (nxt.label, nxt.rank_price) == ("MA03 2.2kW 56rpm", 3147000)                       # 다음 대안은 한 크기 위
     rejected = {m.label: [c.name for c in m.checks if c.status.name == "FAIL"] for m in e1.results["1"].rejected}

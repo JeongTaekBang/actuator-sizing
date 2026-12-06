@@ -13,9 +13,10 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from sizing.domain.catalog import MATE_NO, ActuatorModel, Base, Gearbox, Speed, fmt, num, shown
+from sizing.domain.catalog import MATE_NO, ActuatorModel, Base, Gearbox, Speed, fmt, known, num, shown
 from sizing.domain.requirement import Requirement
 from sizing.domain.units import Quantity
+from sizing.domain.values import at_least, at_most
 
 
 @dataclass(frozen=True)
@@ -75,8 +76,8 @@ class Combination(ABC):
 
     @property
     @abstractmethod
-    def offered_flanges(self) -> tuple[str, ...]:
-        """밸브 쪽 출력 플랜지."""
+    def offered_flanges(self) -> tuple[str, ...] | None:
+        """밸브 쪽 출력 플랜지 — None은 미확인(빈 칸), 빈 튜플은 없다(N/A)."""
 
     @property
     @abstractmethod
@@ -139,8 +140,8 @@ class DirectDrive(Combination):
         return num(self.base.max_thrust_kn)
 
     @property
-    def offered_flanges(self) -> tuple[str, ...]:
-        return (self.model.flange,)
+    def offered_flanges(self) -> tuple[str, ...] | None:
+        return (self.model.flange,) if known(self.model.flange) else None
 
     @property
     def output_rpm(self) -> float | None:
@@ -209,7 +210,7 @@ class GearedDrive(Combination):
         return self.gearbox.thrust_capacity()
 
     @property
-    def offered_flanges(self) -> tuple[str, ...]:
+    def offered_flanges(self) -> tuple[str, ...] | None:
         return self.gearbox.output_flanges
 
     @property
@@ -221,9 +222,12 @@ class GearedDrive(Combination):
         return a, g, (a + g) if a is not None and g is not None else None
 
     def modulating_expr(self, actuator_torque: float, t: Quantity) -> tuple[str, int]:
-        g = self.gearbox
-        return (f"min({t.plain(actuator_torque)} × {fmt(self.model.modulating_torque_pct)}% × MA {fmt(g.ma)}, "
-                f"{t.plain(g.output_limit)})"), 0
+        """식은 값(modulating_torque)과 같은 길을 적는다 — 액추에이터 모듈레이팅 토크가 기어 최대 입력을 넘으면 그 한도가 보인다."""
+        g, f = self.gearbox, self.model.modulating_factor
+        torque = f"{t.plain(actuator_torque)} × {fmt(self.model.modulating_torque_pct)}%"
+        if f is not None and g.input_limit is not None and not at_most(actuator_torque * f, g.input_limit):
+            torque = f"min({torque}, 기어 최대 입력 {t.plain(g.input_limit)})"
+        return f"min({torque} × MA {fmt(g.ma)}, {t.plain(g.output_limit)})", 0
 
     def thrust_support(self) -> tuple[str, str]:
         g = self.gearbox
@@ -241,11 +245,11 @@ class GearedDrive(Combination):
                 "gearbox_rated_torque": g.output_limit, "actuator_rpm": self.speed.rpm, "output_rpm": self.output_rpm,
                 "gearbox_rated_thrust": g.thrust_capacity() if g.takes_thrust else None,
                 "coupling_type": coupling, "coupling_max_dimension": num(limit),
-                "actuator_weight": a, "gearbox_weight": gw, "weight": total, "flange": ", ".join(g.output_flanges) or None}
+                "actuator_weight": a, "gearbox_weight": gw, "weight": total, "flange": ", ".join(g.output_flanges or ()) or None}
 
     def screen(self, req: Requirement) -> str | None:
         """확실히 안 되는 조합을 평가 전에 거른다. 토크는 모터 최대로 본다 — 베이스 '최대토크'는 뜻이 확인필요라
-        (DESIGN 확인할 것 7) 거르지 않고 평가에서 ⚠로 본다."""
+        (DESIGN 확인할 것 7) 거르지 않고 평가에서 ⚠로 본다. 견주는 잣대는 규칙과 같다(values.at_least · at_most)."""
         g, sp = self.gearbox, self.speed
         if self.model.mates(g) == MATE_NO:
             return "붙일 수 없는 조합"
@@ -253,19 +257,19 @@ class GearedDrive(Combination):
         if motor_t is None or g.ma is None or g.output_limit is None:
             return None
         need = req.required_seating_torque_nm
-        if need is not None and self.rated_torque(motor_t) < need:
+        if need is not None and not at_least(self.rated_torque(motor_t), need):
             return "토크 부족"
         thrust, capacity = req.required_seating_thrust_kn, g.thrust_capacity()
-        if g.takes_thrust and thrust is not None and capacity is not None and capacity < thrust:
+        if g.takes_thrust and thrust is not None and capacity is not None and not at_least(capacity, thrust):
             return "추력 부족"
         turns_in = g.input_turns(req.line.number_of_turns)
         if turns_in is None or req.settings.match_torque_only or not sp.rpm > 0:   # rpm ≤ 0은 원본 점검이 오류로 막는다
             return None
         t = turns_in / sp.rpm * 60
-        if g.min_stroke_s is not None and t < g.min_stroke_s:
+        if g.min_stroke_s is not None and not at_least(t, g.min_stroke_s):
             return f"작동시간 {fmt(g.min_stroke_s)}초 미만"
         window = req.stroke_time_window
-        if window and not (window[0] <= t <= window[1]):
+        if window and not (at_least(t, window[0]) and at_most(t, window[1])):
             return "작동시간 구간 밖"
         return None
 

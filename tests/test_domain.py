@@ -692,3 +692,109 @@ def test_price_assembly_is_one_place() -> None:
     assert q.unit_price == q.base_price + 250000
     partly = book.quote(book.cost(Bom("MA01", 0.4, None, ("EXP", "PCU"))), None)       # 옵션 하나의 값을 몰라도 나머지는 안다
     assert (partly.base_price, partly.option_prices, partly.unit_price) == (won(1883000 * 1.25), {"EXP": None, "PCU": 250000}, None)
+
+
+# ── 검토 반영 (2026-12-06) ──
+def test_a_blank_gear_output_flange_is_unknown_not_a_mismatch() -> None:
+    """기어 출력 플랜지: 빈 칸 = 미확인 → ⚠, N/A = 없다 → ❌ (CLAUDE.md 데이터 규칙 — 둘을 섞지 않는다)."""
+    def adaption(flanges):
+        cat = Catalog({**WORM, "Gearboxes": [{**WORM["Gearboxes"][0], "output_flanges": flanges}]})
+        r = Requirement(part().line, part().settings.with_(output_flange="F10"))
+        m = by_label(Matcher(cat).match(r), "MA01 0.4kW 19rpm / SBWG-01-1SM")
+        return [(c.status, c.message) for c in m.checks if c.name == "Adaption"], m.values.get("Flange")
+    assert adaption(None) == ([(Status.CHECK, "SBWG-01-1SM 출력 플랜지 미확인")], None)
+    assert adaption(NA) == ([(Status.FAIL, "F10 ≠ 없음")], None)
+    assert adaption(("F14",)) == ([(Status.FAIL, "F10 ≠ F14")], "F14")
+    assert adaption(("F10", "F14"))[0] == [(Status.OK, "F10 = SBWG-01-1SM 플랜지")]
+    blank = Catalog({**WORM, "Gearboxes": [{**WORM["Gearboxes"][0], "output_flanges": None}]})
+    assert Matcher(blank).match(part()).matches, "플랜지 요구가 없으면 빈 칸을 묻지 않는다"
+
+
+def test_a_requirement_exactly_met_is_met() -> None:
+    """딱 맞는 값은 충족이다 — 계산 끝자리(170 × 1.1 = 187.00000000000003, 41 ÷ 20 × 60 = 122.99999999999999)로 떨어뜨리지 않는다.
+    평가 전 거르기(GearedDrive.screen)도 같은 잣대다."""
+    from sizing.domain.values import at_least, at_most
+    assert at_least(187.0, 170 * (1 + 10 / 100)) and at_most(123.0, 41 / 20 * 60)
+    assert not at_least(186.999, 187.0) and not at_most(123.001, 123.0)
+    sf = {(turn, "Isolating"): SafetyFactor(seating_pct=10) for turn in ("Multi", "Part")}
+    cat = Catalog(sizing([model("MA01", "F10", key_bore_max_mm=30, key_max_torque_nm=500)], [speed("MA01", 0.4, 20, 187)]))
+    r = Requirement(ValveLine(line_id="1", seating_torque_nm=170.0, number_of_turns=41.0, stroke_time_s=246.0),
+                    Settings(safety=sf, voltage_v=380.0))
+    assert r.required_seating_torque_nm > 187 and r.stroke_time_window[0] > 41 / 20 * 60     # 끝자리만 다른 값이다
+    m = by_label(Matcher(cat).match(r), "MA01 0.4kW 20rpm")
+    assert [(c.name, c.status) for c in m.checks if c.name in ("Low torque", "Stroke time")] == \
+        [("Low torque", Status.OK), ("Stroke time", Status.OK)]
+    geared = Catalog({**sizing([model("MA01", "F10", key_bore_max_mm=30, key_bore_min_mm=20, key_max_torque_nm=500)],
+                               [speed("MA01", 0.4, 20, 300)]),
+                      "GearboxRanges": [gearbox_range("SBWG", "worm")],
+                      "Gearboxes": [gearbox("G1", "SBWG", ratio=40, mech_advantage=1.0, max_input_torque_nm=400,
+                                            max_output_torque_nm=187, turns_to_close=10, input_flange="F10", input_shaft_mm=25,
+                                            bore_max_mm=60)]})
+    res = Matcher(geared).match(Requirement(ValveLine(line_id="P", seating_torque_nm=170.0, stroke_time_s=30.0),
+                                            Settings(turn_type="Part", safety=sf, voltage_v=380.0)))
+    assert not res.screened.get("토크 부족") and [m.label for m in res.matches] == ["MA01 0.4kW 20rpm / G1"]
+
+
+def test_modulating_torque_decided_by_the_base_cap_is_check(catalog) -> None:
+    """모듈레이팅도 시팅과 같다: 베이스 '최대토크'(뜻 확인필요)로 깎은 값으로만 모자라면 ❌가 아니라 ⚠."""
+    def mod(torque):
+        r = req(seating_torque_nm=torque)
+        r = Requirement(r.line, r.settings.with_(duty="Modulating", safety={("Multi", "Modulating"): SafetyFactor(seating_pct=20)}))
+        m = by_label(Matcher(catalog).match(r), "MA01 0.4kW 19rpm")
+        return [(c.status, c.message) for c in m.checks if "모듈레이팅" in c.message]
+    assert [s for s, _ in mod(50.0)] == [Status.OK]                                     # 138 × 50% = 69 ≥ 60
+    status, message = mod(60.0)[0]                                                      # 요구 72: 69 < 72 ≤ 모터 150 × 50% = 75
+    assert status is Status.CHECK and "베이스" in message and "75" in message
+    assert [s for s, _ in mod(65.0)] == [Status.FAIL]                                   # 요구 78 > 75
+
+
+def test_a_blank_base_minimum_is_unknown() -> None:
+    """직결 베이스의 최소 치수가 빈 칸이면 ⚠(미확인) — 기어 짝 맞추기(mates)와 같다. 0은 실제 0(아래 한도 없음)이다."""
+    def dimension(minimum, dim=25.0):
+        cat = Catalog(sizing([model("MA01", "F10", key_bore_max_mm=30, key_bore_min_mm=minimum, key_max_torque_nm=138)],
+                             [speed("MA01", 0.4, 19, 150)]))
+        m = by_label(Matcher(cat).match(req(coupling_dimension_mm=dim)), "MA01 0.4kW 19rpm")
+        return [(c.status, c.message) for c in m.checks if c.name == "Coupling dimension"]
+    assert dimension(None) == [(Status.CHECK, "25 mm ≤ MA01 F10 NON-THRUST 최대 30 mm — 최소 치수 미확인")]
+    assert dimension(20) == [(Status.OK, "25 mm, MA01 F10 NON-THRUST 허용 20–30 mm")]
+    assert dimension(0) == [(Status.OK, "25 mm, MA01 F10 NON-THRUST 허용 0–30 mm")]
+    assert [s for s, _ in dimension(None, dim=35.0)] == [Status.FAIL]                   # 최대를 넘으면 최소를 몰라도 ❌
+    assert [s for s, _ in dimension(20, dim=15.0)] == [Status.FAIL]
+
+
+def test_the_modulating_trace_shows_the_gear_input_limit_when_it_decides() -> None:
+    """계산 근거의 식이 값과 맞는다 — 액추에이터 모듈레이팅 토크가 기어 최대 입력을 넘으면 식에 그 한도가 보인다."""
+    r = part(seating_torque_nm=500.0, stroke_time_s=40.0)
+    r = Requirement(r.line, r.settings.with_(duty="Modulating"))
+    m = by_label(Matcher(Catalog(WORM)).match(r), "MA01 0.4kW 19rpm / SBWG-0M")          # 138 × 50% = 69 > 기어 최대 입력 58.1
+    expr = {t.label: (t.expr, t.result) for t in m.trace}["모듈레이팅 정격"]
+    assert expr == ("min(min(138 × 50%, 기어 최대 입력 58.1) × MA 13.4, 780)", "779 N·m")
+    fits = by_label(Matcher(Catalog(WORM)).match(Requirement(part().line, part().settings.with_(duty="Modulating"))),
+                    "MA01 0.4kW 19rpm / SBWG-01-1SM")                                   # 69 ≤ 71.8 — 한도가 걸리지 않는다
+    assert {t.label: t.expr for t in fits.trace}["모듈레이팅 정격"] == "min(138 × 50% × MA 27.8, 2000)"
+
+
+def test_a_message_never_reads_against_its_verdict() -> None:
+    """반올림한 글자가 판정과 어긋나게 읽히지 않는다 — 19.08 < 19.09 kgf·m를 '19.1 < 19.09'로 적지 않는다."""
+    from sizing.domain.requirement import Units
+    cat = Catalog(sizing([model("MA01", "F10", key_bore_max_mm=30, key_max_torque_nm=500)], [speed("MA01", 0.4, 19, 187)]))
+    r = Requirement(ValveLine(line_id="1", seating_torque_nm=187.1, number_of_turns=30.0, stroke_time_s=80.0),
+                    Settings(voltage_v=380.0, units=Units(torque="kgf.m")))
+    low = next(c for c in by_label(Matcher(cat).match(r), "MA01 0.4kW 19rpm").checks if c.name == "Low torque")
+    assert low.status is Status.FAIL and low.message.startswith("19.08 < 19.092 kgf·m")
+    late = Matcher(cat).match(Requirement(ValveLine(line_id="1", seating_torque_nm=100.0, number_of_turns=30.0, stroke_time_s=63.14),
+                                          Settings(voltage_v=380.0)))                    # 94.737 s > 허용 최대 94.71 s
+    time = next(c for c in by_label(late, "MA01 0.4kW 19rpm").checks if c.name == "Stroke time")
+    assert time.status is Status.FAIL and time.message == "94.74 s, 허용 31.57–94.71 s"
+
+
+def test_units_read_the_names_the_tool_writes() -> None:
+    """도구가 화면 · 사유 글에 적는 이름(N·m · kgf·m)을 단위 칸에서도 읽는다."""
+    assert from_unit("torque", 10, "N·m") == 10 and from_unit("torque", 10, "N.m") == 10 and unit_name("N.m") == "N·m"
+    assert from_unit("torque", 10, "kgf·m") == pytest.approx(98.0)
+
+
+def test_a_value_that_is_nowhere_is_a_plain_attribute_error(catalog) -> None:
+    for owner in (catalog.models[0], Catalog(WORM).gearboxes["SBWG-0M"]):
+        with pytest.raises(AttributeError, match="has no attribute 'nowhere'"):
+            owner.nowhere

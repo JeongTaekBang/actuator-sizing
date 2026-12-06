@@ -278,7 +278,7 @@ class ActuatorModel:
         if name in RANGE_VALUES:
             rng = self.actuator_range
             return getattr(rng, name) if rng else None
-        raise AttributeError(name)
+        raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
 
     def base(self, coupling_type: str) -> Base:
         return self.thrust_base if coupling_type == "thrust" else self.key_base
@@ -361,7 +361,7 @@ class Gearbox(ABC):
     max_input_rpm: Any
     input_flange: Any
     input_shaft_mm: Any
-    output_flanges: tuple[str, ...]
+    output_flanges: tuple[str, ...] | None      # None = 미확인(빈 칸), () = 없다(N/A)
     bore_max_mm: Any
     weight_kg: Any
 
@@ -372,10 +372,11 @@ class Gearbox(ABC):
 
     @classmethod
     def from_row(cls, r: Row, gearbox_range: GearboxRange | None) -> Gearbox:
-        """하위 클래스(웜 · 베벨)가 더한 칸도 이름이 같은 열에서 같이 온다."""
-        out = r.get("output_flanges")
+        """하위 클래스(웜 · 베벨)가 더한 칸도 이름이 같은 열에서 같이 온다.
+        출력 플랜지: 값이면 튜플, N/A는 빈 튜플(없다), 빈 칸은 None(미확인) — 둘을 섞지 않는다."""
+        out = listed(r.get("output_flanges"))
         return from_columns(cls, r, name=r["gearbox"], gearbox_range=gearbox_range,
-                            output_flanges=tuple(listed(out)) if known(out) else ())
+                            output_flanges=() if out is NA else out)
 
     @classmethod
     def own_columns(cls) -> tuple[str, ...]:
@@ -388,7 +389,7 @@ class Gearbox(ABC):
         계열 행이 없으면(원본 점검이 오류로 막는다) 미확인(None)이다."""
         if name in GEARBOX_RANGE_VALUES:
             return getattr(self.gearbox_range, name) if self.gearbox_range else None
-        raise AttributeError(name)
+        raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
 
     @cached_property
     def ma(self) -> float | None:

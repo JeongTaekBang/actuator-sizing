@@ -22,6 +22,7 @@ from sizing.domain.evaluation import Check, CheckName, Evaluation, Performance, 
 from sizing.domain.requirement import Requirement
 from sizing.domain.status import Status
 from sizing.domain.units import Quantity
+from sizing.domain.values import at_least, at_most, same
 
 ISG_STALL_BAND = (1.5, 2.0)  # ISG p.56–57: MAST와 비교하는 stall 배수 — IQ·CKc 1.5, 비지능형 2. 계열 값(stall_factor)이 비면 이 띠로 본다
 
@@ -33,6 +34,26 @@ def _sf_expr(q: Quantity, value: Any, required_pct: float, included_pct: float) 
     if not included_pct:
         return f"{v} × (1 + {shown(required_pct)}%)"
     return f"{v} × (1 + {shown(required_pct)}%) ÷ (1 + {shown(included_pct)}%)"
+
+
+def _more_digits(write: Callable[[float, int], str], *pairs: tuple[float, int, float, int]) -> int:
+    """견주는 두 값을 판정 글에 적을 때 더할 소수 자리. pairs = (값, 소수 자리, 견줄 값, 소수 자리) …
+    반올림한 글자가 실제 대소와 어긋나게 읽히면(19.08 < 19.092가 '19.1 < 19.09'로, 94.74 > 94.71이 '94.7 – 94.7'로)
+    바로 읽힐 때까지 한 자리씩 늘린다 — 어긋나지 않으면 0이라 글이 그대로다. 원본의 값(한도)은 자리를 넉넉히 준다."""
+    def order(a: float, b: float) -> int:
+        return 0 if same(a, b) else (-1 if a < b else 1)
+
+    for extra in range(6):
+        if all(order(float(write(a, da + extra)), float(write(b, db + extra))) == order(a, b) for a, da, b, db in pairs):
+            return extra
+    return 0
+
+
+def _seconds(value: float, digits: int) -> str:
+    return f"{value:.{digits}f}"
+
+
+EXACT = 9  # 원본에 적힌 값(한도)을 _more_digits에서 견줄 때 쓰는 자리 — 반올림하지 않은 값으로 본다
 
 
 def _pct(part: float | None, whole: float | None) -> float | None:
@@ -199,15 +220,17 @@ class SeatingTorque(Rule):
         ctx.explain("요구 토크", _sf_expr(t, req.line.seating_torque_nm, req.seating_safety_factor_pct, req.included_safety_factor_pct),
                     f"{t.fixed(need, 1)} {t.name}")
         ctx.perf["seating_pct"] = _pct(rated, req.line.seating_torque_nm)
-        if rated >= need:
-            ctx.check(self.name, Status.OK, f"{t.fixed(rated, 0)} ≥ {t.fixed(need, 1)} {t.name}")
-        elif uncapped >= need:
+        x = _more_digits(t.fixed, (rated, 0, need, 1), (uncapped, 0, need, 1))
+        have, want = t.fixed(rated, x), t.fixed(need, 1 + x)
+        if at_least(rated, need):
+            ctx.check(self.name, Status.OK, f"{have} ≥ {want} {t.name}")
+        elif at_least(uncapped, need):
             ctx.check(self.name, Status.CHECK,
-                      f"베이스 최대 토크로 깎으면 {t.fixed(rated, 0)} < {t.fixed(need, 1)} {t.name}, "
-                      f"모터 최대로는 {t.fixed(uncapped, 0)} {t.name} — 베이스 '최대토크'의 뜻 확인필요")
+                      f"베이스 최대 토크로 깎으면 {have} < {want} {t.name}, "
+                      f"모터 최대로는 {t.fixed(uncapped, x)} {t.name} — 베이스 '최대토크'의 뜻 확인필요")
         else:
             short = (need - rated) / need * 100
-            ctx.check(self.name, Status.FAIL, f"{t.fixed(rated, 0)} < {t.fixed(need, 1)} {t.name} ({short:.1f}% 모자람)")
+            ctx.check(self.name, Status.FAIL, f"{have} < {want} {t.name} ({short:.1f}% 모자람)")
 
 
 class GearboxInput(Rule):
@@ -226,9 +249,11 @@ class GearboxInput(Rule):
         if need is not None:
             need_in = need / ma
             ctx.explain("기어 입력 토크", f"{t.fixed(need, 1)} ÷ MA {fmt(ma)}", f"{t.fixed(need_in, 1)} {t.name} (최대 {t.plain(g_in)})")
-            if need_in > g_in:
-                ctx.check(self.name, Status.FAIL, f"필요 입력 {t.fixed(need_in, 1)} > {g.name} 최대 입력 {t.plain(g_in)} {t.name}")
-        if ctx.actuator_torque > g_in:
+            if not at_most(need_in, g_in):
+                x = _more_digits(t.fixed, (need_in, 1, g_in, EXACT))
+                ctx.check(self.name, Status.FAIL,
+                          f"필요 입력 {t.fixed(need_in, 1 + x)} > {g.name} 최대 입력 {t.plain(g_in)} {t.name}")
+        if not at_most(ctx.actuator_torque, g_in):
             ctx.check(self.name, Status.CHECK,
                       f"액추에이터 최대 {t.plain(ctx.actuator_torque)} > {g.name} 최대 입력 {t.plain(g_in)} {t.name} — "
                       "토크 스위치를 최대 입력 이하로 설정")
@@ -245,13 +270,14 @@ class GearboxRpm(Rule):
     def apply(self, ctx: Evaluating) -> None:
         g, rpm = ctx.combo.gearbox, ctx.combo.speed.rpm
         limit = num(g.max_input_rpm)
-        if limit is not None and rpm > limit:
+        if limit is not None and not at_most(rpm, limit):
             ctx.check(self.name, Status.CHECK, f"액추에이터 {fmt(rpm)} rpm > {g.name} 최대 입력 {fmt(limit)} rpm")
 
 
 class ModulatingTorque(Rule):
     """모듈레이팅 정격 ≥ 모듈레이팅 요구. 모듈레이팅 정격 = 최대 토크 × 계열의 모듈레이팅 비율(계열 값, 예: MA 50 % —
-    MA 카탈로그 2025 p.4 각주). 비율이 비면 기본값을 지어내지 않고 ⚠다.
+    MA 카탈로그 2025 p.4 각주). 비율이 비면 기본값을 지어내지 않고 ⚠다. 최대 토크는 베이스 한도로 깎은 값이다 —
+    깎지 않은 값(모터 최대)으로는 되면 SeatingTorque처럼 ⚠(베이스 '최대토크' 뜻 확인필요).
     모듈레이팅 요구는 줄 값(0도 실제 0) × (1 + Modulating %) ÷ (1 + Included %)이고(SST 식), 비면 시팅 요구다.
     % of Modulating의 분모는 SF를 넣기 전 밸브 값이다."""
 
@@ -271,14 +297,21 @@ class ModulatingTorque(Rule):
             ctx.check(self.name, Status.CHECK, f"{model.range_name} 모듈레이팅 정격 비율 미확인")
             return
         expr, digits = ctx.combo.modulating_expr(ctx.actuator_torque, t)
-        rated = t.fixed(mod_rated, digits)
-        ctx.explain("모듈레이팅 정격", expr, f"{rated} {t.name}")
+        ctx.explain("모듈레이팅 정격", expr, f"{t.fixed(mod_rated, digits)} {t.name}")
         line = req.line
         ctx.perf["modulating_pct"] = _pct(mod_rated, line.seating_torque_nm if line.modulating_torque_nm is None
                                           else line.modulating_torque_nm)
-        status = Status.OK if mod_rated >= mod_need else Status.FAIL
-        sign = "≥" if status is Status.OK else "<"
-        ctx.check(self.name, status, f"모듈레이팅 {rated} {sign} {t.fixed(mod_need, 1)} {t.name}")
+        uncapped = ctx.combo.modulating_torque(ctx.motor_torque)
+        x = _more_digits(t.fixed, (mod_rated, digits, mod_need, 1), (uncapped, digits, mod_need, 1))
+        have, want = t.fixed(mod_rated, digits + x), t.fixed(mod_need, 1 + x)
+        if at_least(mod_rated, mod_need):
+            ctx.check(self.name, Status.OK, f"모듈레이팅 {have} ≥ {want} {t.name}")
+        elif at_least(uncapped, mod_need):
+            ctx.check(self.name, Status.CHECK,
+                      f"베이스 최대 토크로 깎으면 모듈레이팅 {have} < {want} {t.name}, "
+                      f"모터 최대로는 {t.fixed(uncapped, digits + x)} {t.name} — 베이스 '최대토크'의 뜻 확인필요")
+        else:
+            ctx.check(self.name, Status.FAIL, f"모듈레이팅 {have} < {want} {t.name}")
 
 
 # ── 추력 · 시간 · 치수 · 플랜지 ─────────────────────────────────
@@ -308,18 +341,20 @@ class Thrust(Rule):
             ctx.explain("요구 추력", _sf_expr(k, req.line.seating_thrust_kn, req.thrust_safety_factor_pct, req.included_safety_factor_pct),
                         f"{k.fixed(need, 1)} {k.name}")
             ctx.perf["thrust_pct"] = _pct(capacity, req.line.seating_thrust_kn)
-            ok = capacity >= need
+            ok = at_least(capacity, need)
+            x = _more_digits(k.fixed, (need, 1, capacity, EXACT))
             ctx.check(self.name, Status.OK if ok else Status.FAIL,
-                      f"{where} {k.plain(capacity)} {'≥' if ok else '<'} {k.fixed(need, 1)} {k.name}")
+                      f"{where} {k.plain(capacity)} {'≥' if ok else '<'} {k.fixed(need, 1 + x)} {k.name}")
         if req.line.seating_torque_nm:
             resultant = req.line.seating_thrust_kn * rated / req.line.seating_torque_nm
             ctx.perf["resultant_thrust"] = resultant
             ctx.explain("Resultant thrust",
                         f"{k.plain(req.line.seating_thrust_kn, 3)} × {t.plain(rated, 1)} ÷ {t.plain(req.line.seating_torque_nm, 3)}",
                         f"{k.fixed(resultant, 1)} {k.name}")
-            if capacity is not None and resultant > capacity:
+            if capacity is not None and not at_most(resultant, capacity):
+                x = _more_digits(k.fixed, (resultant, 1, capacity, EXACT))
                 ctx.check(CheckName.RESULTANT_THRUST, Status.CHECK,
-                          f"토크 스위치를 정격까지 쓰면 추력 {k.fixed(resultant, 1)} {k.name} > {where} {k.plain(capacity)} {k.name} — "
+                          f"토크 스위치를 정격까지 쓰면 추력 {k.fixed(resultant, 1 + x)} {k.name} > {where} {k.plain(capacity)} {k.name} — "
                           "설정 토크를 낮춘다")
 
 
@@ -348,10 +383,12 @@ class ModulatingThrust(Rule):
                                              req.included_safety_factor_pct), f"{k.fixed(need, 1)} {k.name}")
         if capacity is None:
             ctx.check(self.name, Status.CHECK, f"모듈레이팅 추력 {k.fixed(need, 1)} {k.name} — {blank}")
-        elif capacity < need:
-            ctx.check(self.name, Status.FAIL, f"모듈레이팅 추력 {k.fixed(need, 1)} > {where} {k.plain(capacity)} {k.name}")
+            return
+        want = k.fixed(need, 1 + _more_digits(k.fixed, (need, 1, capacity, EXACT)))
+        if not at_least(capacity, need):
+            ctx.check(self.name, Status.FAIL, f"모듈레이팅 추력 {want} > {where} {k.plain(capacity)} {k.name}")
         else:
-            ctx.check(self.name, Status.CHECK, f"모듈레이팅 추력 {k.fixed(need, 1)} ≤ {where} {k.plain(capacity)} {k.name} — "
+            ctx.check(self.name, Status.CHECK, f"모듈레이팅 추력 {want} ≤ {where} {k.plain(capacity)} {k.name} — "
                       "모듈레이팅 추력 정격 미확인")
 
 
@@ -376,15 +413,18 @@ class StrokeTime(Rule):
         ctx.explain("작동시간", f"{combo.input_turns_expr(turns)} ÷ {fmt(combo.speed.rpm)} rpm × 60", f"{t:.1f} s")
         ctx.perf["stroke_time"] = t
         relax, minimum = req.settings.match_torque_only, combo.min_stroke_s
-        if minimum is not None and t < minimum:
-            ctx.check(self.name, Status.CHECK if relax else Status.FAIL, f"{t:.1f} s < 기어 조합 최소 {fmt(minimum)} s")
+        if minimum is not None and not at_least(t, minimum):
+            x = _more_digits(_seconds, (t, 1, minimum, EXACT))
+            ctx.check(self.name, Status.CHECK if relax else Status.FAIL, f"{t:.{1 + x}f} s < 기어 조합 최소 {fmt(minimum)} s")
         window = req.stroke_time_window
         if window is None:
             ctx.check(self.name, Status.CLARIFY, "Stroke time 요구가 없다 — 시간으로 거르지 않았다")
             return
         lo, hi = window
-        inside = lo <= t <= hi
-        ctx.check(self.name, Status.OK if inside else (Status.CHECK if relax else Status.FAIL), f"{t:.1f} s, 허용 {lo:.1f}–{hi:.1f} s")
+        inside = at_least(t, lo) and at_most(t, hi)
+        d = 1 + _more_digits(_seconds, (t, 1, lo, 1), (t, 1, hi, 1))
+        ctx.check(self.name, Status.OK if inside else (Status.CHECK if relax else Status.FAIL),
+                  f"{t:.{d}f} s, 허용 {lo:.{d}f}–{hi:.{d}f} s")
 
 
 class LimitedTurns(Rule):
@@ -397,7 +437,7 @@ class LimitedTurns(Rule):
     def apply(self, ctx: Evaluating) -> None:
         model = ctx.combo.model
         limit, turns = num(model.max_turns), ctx.combo.input_turns(ctx.req.line.number_of_turns)
-        if limit is not None and turns is not None and turns > limit:
+        if limit is not None and turns is not None and not at_most(turns, limit):
             ctx.check(self.name, Status.CHECK, f"액추에이터 회전수 {fmt(turns)} > {model.range_name} 최대 {fmt(limit)} turns (확인필요)")
 
 
@@ -447,7 +487,9 @@ class Pairing(Rule):
 
 
 class BaseDimension(Rule):
-    """밸브 스템 · 축 ≤ 액추에이터 베이스 (SST Coupling Max/Min dimension) — thrust 베이스 스템, key 베이스 보어."""
+    """밸브 스템 · 축이 액추에이터 베이스의 최소 – 최대 안인가 (SST Coupling Max/Min dimension) — thrust 베이스 스템,
+    key 베이스 보어. 최대를 넘거나 최소에 못 미치면 ❌. 최소가 빈 칸이면 최대 안이어도 ⚠(미확인) — 기어 짝 맞추기
+    (ActuatorModel.mates)와 같다. 아래 한도가 없는 베이스는 원본에 0을 적는다."""
 
     name = CheckName.COUPLING_DIMENSION
     kinds = ("direct",)
@@ -461,10 +503,14 @@ class BaseDimension(Rule):
         if mx is None:
             ctx.check(self.name, Status.CHECK, f"{base.name} 최대 치수 미확인")
             return
-        ok = dim <= mx and (mn is None or dim >= mn)
-        status = Status.OK if ok else (Status.CHECK if ctx.req.settings.match_torque_only else Status.FAIL)
         d = ctx.length
-        ctx.check(self.name, status, f"{d.plain(dim)} {d.name}, {base.name} 허용 {d.plain(mn) if mn else '-'}–{d.plain(mx)} {d.name}")
+        ok = at_most(dim, mx) and (mn is None or at_least(dim, mn))
+        if ok and mn is None:
+            ctx.check(self.name, Status.CHECK, f"{d.plain(dim)} {d.name} ≤ {base.name} 최대 {d.plain(mx)} {d.name} — 최소 치수 미확인")
+            return
+        status = Status.OK if ok else (Status.CHECK if ctx.req.settings.match_torque_only else Status.FAIL)
+        ctx.check(self.name, status,
+                  f"{d.plain(dim)} {d.name}, {base.name} 허용 {d.plain(mn) if mn is not None else '-'}–{d.plain(mx)} {d.name}")
 
 
 class StemDimension(Rule):
@@ -484,14 +530,15 @@ class StemDimension(Rule):
         if limit is None:
             ctx.check(self.name, Status.CHECK, f"{g.name} {what} 미확인")
             return
-        ok = dim <= limit
+        ok = at_most(dim, limit)
         status = Status.OK if ok else (Status.CHECK if ctx.req.settings.match_torque_only else Status.FAIL)
         d = ctx.length
         ctx.check(self.name, status, f"{d.plain(dim)} {d.name} {'≤' if ok else '>'} {g.name} {what} {d.plain(limit)} {d.name}")
 
 
 class OutputFlange(Rule):
-    """출력 플랜지 (RQM p.98: Adaption allowed면 어댑터로, Match torque only면 플랜지를 보지 않고 경고만)."""
+    """출력 플랜지 (RQM p.98: Adaption allowed면 어댑터로, Match torque only면 플랜지를 보지 않고 경고만).
+    조합의 출력 플랜지가 빈 칸이면 ⚠(미확인)이다 — 맞지 않는다고 떨어뜨리지 않는다. N/A(없다)는 맞지 않는 것이다."""
 
     name = CheckName.ADAPTION
 
@@ -501,14 +548,18 @@ class OutputFlange(Rule):
         if not want:
             return
         offered, what = ctx.combo.offered_flanges, ctx.combo.flange_owner
+        if offered is None:
+            ctx.check(self.name, Status.CHECK, f"{what} 출력 플랜지 미확인")
+            return
+        differs = f"{want} ≠ {', '.join(offered) or '없음'}"
         if want in offered:
             ctx.check(self.name, Status.OK, f"{want} = {what} 플랜지")
         elif s.allow_adaption:
-            ctx.check(self.name, Status.CHECK, f"{want} ≠ {', '.join(offered) or '미확인'} — 어댑터가 필요하다")
+            ctx.check(self.name, Status.CHECK, f"{differs} — 어댑터가 필요하다")
         elif s.match_torque_only:
-            ctx.check(self.name, Status.CHECK, f"{want} ≠ {', '.join(offered) or '미확인'} — Match torque only라 경고만")
+            ctx.check(self.name, Status.CHECK, f"{differs} — Match torque only라 경고만")
         else:
-            ctx.check(self.name, Status.FAIL, f"{want} ≠ {', '.join(offered) or '미확인'}")
+            ctx.check(self.name, Status.FAIL, differs)
 
 
 # ── 전원 · 외함 · starts · MAST ───────────────────────────────
@@ -572,7 +623,7 @@ class Starts(Rule):
         have = num(model.max_starts_per_hour)
         if have is None:
             ctx.check(self.name, Status.CHECK, f"요구 {fmt(need)}회/h — {model.range_name} 최대 starts/h 미확인")
-        elif have >= need:
+        elif at_least(have, need):
             ctx.check(self.name, Status.OK, f"{fmt(have)} ≥ {fmt(need)}회/h")
         else:
             ctx.check(self.name, Status.FAIL, f"{fmt(have)} < {fmt(need)}회/h")
@@ -613,7 +664,7 @@ class Mast(Rule):
             per_nm = line.seating_thrust_kn / line.seating_torque_nm
             checks.append((ctx.force, lo * per_nm, hi * per_nm, line.mast_thrust_kn))
         for q, s_lo, s_hi, mast in checks:
-            if s_hi <= mast:
+            if at_most(s_hi, mast):
                 ctx.check(self.name, Status.OK, f"stall 최대 {q.fixed(s_hi, 1)} ≤ MAST {q.plain(mast)} {q.name}")
             elif factor is None:
                 ctx.check(self.name, Status.CHECK,

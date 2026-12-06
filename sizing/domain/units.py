@@ -18,7 +18,7 @@ LBFFT_NM = 1.3558179483314
 INCH_MM = 25.4
 LB_KG = 0.45359237
 
-TORQUE_UNITS = {"Nm": 1.0, "kgf.m": KGF_N, "kgm": KGF_N, "lbf.ft": LBFFT_NM, "ft.lb": LBFFT_NM}
+TORQUE_UNITS = {"Nm": 1.0, "N.m": 1.0, "kgf.m": KGF_N, "kgm": KGF_N, "lbf.ft": LBFFT_NM, "ft.lb": LBFFT_NM}
 FORCE_UNITS = {"kN": 1.0, "N": 0.001, "kgf": KGF_N / 1000, "lbf": LBF_N / 1000}
 RIM_PULL_UNITS = {"N": 1.0, "kgf": KGF_N, "lbf": LBF_N}
 LENGTH_UNITS = {"mm": 1.0, "in": INCH_MM}
@@ -27,7 +27,7 @@ MASS_UNITS = {"kg": 1.0, "lb": LB_KG}
 # 종류(Units 필드 이름) → (단위 → 안쪽 단위 몇인가), 오류에 적는 이름
 KINDS = {"torque": (TORQUE_UNITS, "토크"), "force": (FORCE_UNITS, "힘"), "length": (LENGTH_UNITS, "길이"),
          "mass": (MASS_UNITS, "무게"), "rim_pull": (RIM_PULL_UNITS, "림풀")}
-NAMES = {"nm": "N·m", "kgf.m": "kgf·m", "kgm": "kgf·m", "lbf.ft": "lbf·ft", "ft.lb": "lbf·ft"}  # 화면 · 사유 글에 적는 이름
+NAMES = {"nm": "N·m", "n.m": "N·m", "kgf.m": "kgf·m", "kgm": "kgf·m", "lbf.ft": "lbf·ft", "ft.lb": "lbf·ft"}  # 화면 · 사유 글에 적는 이름
 
 
 def _key(unit: str | None) -> str:

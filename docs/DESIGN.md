@@ -98,7 +98,8 @@
   사람이 `master/`에 행을 더해도 시험은 깨지지 않는다.
 - 점검: 오류 0, 경고 4(베벨 출력 플랜지 F20이 Flanges에 없다 · 모델 행이 없는 크기 MA04–06 · 가격 행이 없는 기어 14종 · 가격 행이 없는 옵션 EXP · HV600), 빈 칸 684칸
   (새 속도 행의 정격 토크 333, 기어 입력 플랜지 · 축 · 최대 입력 rpm · 무게 각 52, 새 기어의 출력 플랜지 · 보어 각 44 …).
-- 예제의 판정이 OK가 아니라 Check인 이유는 빈 칸이다(Thrust 베이스 최대 토크, 기어 입력 플랜지 · 축, MA starts). 사람이 채우면 풀린다.
+- 예제의 판정이 OK가 아니라 Check인 이유는 빈 칸이다(Thrust 베이스 최대 토크, 베이스의 스템 · 보어 최소, 기어 입력 플랜지 · 축, MA starts). 사람이 채우면 풀린다.
+  아래 한도가 없는 베이스는 최소에 `0`을 적는다(빈 칸은 미확인이다).
 - 나머지(MA04–06 모델 행 · MS · 옵션 · 빈 칸)는 사람이 채운다.
 
 **채우는 길**: 엑셀에 행을 더한다 → `python -m sizing check` 또는 Data Admin [Reload] → 오류 · 경고 · 빈 칸을 본다. 불러오기 단추 · 불러온 기록은 없다 —
@@ -122,17 +123,22 @@
   | Limited turns: 액추에이터 회전수 > 계열 `max_turns`이면 Check. 값이 있을 때만 | `docs/rqm.md` (RQM Warnings) |
   | Rim pull: Max rim pull을 받았는데 원본에 림풀을 낼 값이 없다 → Check | `docs/rqm.md` (RQM Warnings · Handwheel 탭) |
   | Coupling type: 아는 이름(`requirement.COUPLING_KINDS`)만 그 뜻대로, 모르는 글자는 추력 요구로 정하고 Check | `docs/sst.md` (고르는 목록) |
-  | MAST는 stall과 비교 (stall = 모터 최대 토크 × 기어 MA × 계열 stall 배수, 비면 ISG 1.5–2배 띠로 보고 Check). MAST 추력을 받고 밸브 추력 · 토크가 없으면 비교하지 못했다고 Check | ISG p.56–57 |
-  | 기어 조합 최소 작동시간 5 s | ISG p.61 |
+  | MAST는 stall과 비교 (stall = 모터 최대 토크 × 기어 MA × 계열 stall 배수). 배수가 비면 ISG 1.5–2배 띠로 본다 — 2배로도 MAST 안이면 OK, 아니면 Check. MAST 추력을 받고 밸브 추력 · 토크가 없으면 비교하지 못했다고 Check | ISG p.56–57 |
+  | 웜기어 조합 최소 작동시간 5 s (베벨 조합에는 없다) | ISG p.61 |
   | 작동시간 구간 = 요구 × (1 − Tol−) … × (1 + Tol+), % of Seating, Resultant thrust | `docs/sst.md` (SST 확인) |
   | Requires gearbox Any → 직결 먼저 | ISG p.84 |
   | 같은 순위 가격 → 요구 시간에 가까운 속도 | ISG p.70 |
-  | 모듈레이팅 정격 = 최대 토크 × 계열 모듈레이팅 % (비면 Check) | 계열 행의 `modulating_torque_pct` |
+  | 모듈레이팅 정격 = 베이스 한도로 깎은 액추에이터 토크 × 계열 모듈레이팅 % (기어 조합은 그 값을 기어로 올린다). 비율이 비면 Check. 깎은 값으로만 모자라고 모터 최대로는 되면 시팅 토크처럼 Check | 계열 행의 `modulating_torque_pct` |
+  | 출력 플랜지: 조합의 플랜지가 빈 칸이면 Check(미확인), `N/A`거나 다르면 Fail (Adaption allowed · Match torque only면 Check) | RQM p.98 · 데이터 규칙 |
+  | 직결 Coupling dimension: 베이스 최소 – 최대 안이면 OK. 최소가 빈 칸이면 최대 안이어도 Check(미확인) — 기어 짝(`mates`)과 같다 | `docs/sst.md` (Coupling Max/Min dimension) · 데이터 규칙 |
+- **견주기**: 요구와 한도는 `values.at_least` · `at_most`로 견준다 — 10억분의 1 안쪽은 같은 값이다(170 × 1.1 = 187.00000000000003이 정격 187에서 떨어지지 않게).
+  평가 전 거르기(`GearedDrive.screen`)와 Product options의 모듈레이팅 점검도 같은 잣대다.
 - **제품 사실은 데이터다**: 모듈레이팅 % · stall 배수 · max starts/h · 기어 방폭 · 계열 외부 이름 · 기본 선택 계열 · 기본 제어 표기 ·
   옵션 Item name 표기 · 모듈레이팅 정격 점검 · 옵션이 붙는 조건. 빈 칸이면 조용히 기본값을 쓰지 않고 Check다.
 - **사유 글**: 원본의 물건 이름으로 무엇이 비었는지만 말한다("MA02 F14 THRUST 최대 토크 미확인"). 출처 · 문서 이름 · 제조사 꼬리표는 없다.
   숫자는 그 줄의 Batch 단위와 이름으로 찍는다(`units.Quantity`) — 기본 단위(N·m · kN · mm)에서는 글이 그대로이고, 단위가 10배 커질 때마다
-  소수 한 자리를 늘리고(kgf·m +1) 작아지면 줄인다(kgf −2).
+  소수 한 자리를 늘리고(kgf·m +1) 작아지면 줄인다(kgf −2). 반올림한 글자가 판정과 어긋나게 읽히면(19.08 < 19.092가 "19.1 < 19.09"로)
+  바로 읽힐 때까지 자리를 늘린다(`rules._more_digits`). 계산 근거의 식은 값을 낸 길 그대로 적는다(기어 최대 입력이 걸리면 식에 보인다).
 - **평가 · 순위**: `Evaluation`은 바뀌지 않는다(판정 `Check(name, status, message)` · 계산 근거 `TraceLine(label, expr, result)` · `Performance` → SST `Cb*` 이름).
   `Ranking` = 순위 가격 오름차순, 같으면 동순위 "=n", Requires gearbox가 Any이고 multi-turn이면 통과한 직결 묶음이 먼저.
   떨어진 조합(Rejected)은 가까운 차례다: 떨어진 항목 수 → 토크 모자람 → 토크 여유.
