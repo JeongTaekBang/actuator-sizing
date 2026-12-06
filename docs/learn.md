@@ -7,16 +7,17 @@ tags:
 created: 2026-12-07
 updated: 2026-12-07
 source:
-  - "Inside Sales Guide PUB000-120-00 (ISG) p.11, 15–16, 56, 79–80, 86, 98, 102 — 볼트 3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md"
+  - "Inside Sales Guide PUB000-120-00 (ISG) p.11, 15–16, 56, 79–80, 86, 97–98, 102 — 볼트 3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md"
   - "원본 master/sizing.xlsx — ActuatorRanges · Actuators · ActuatorSpeeds · Gearboxes (2026-12-07 읽음)"
-  - "엔진 실행 결과 (2026-12-07, 고정본 tests/fixtures/master_backdata)"
+  - "엔진 실행 결과 (2026-12-07, 고정본 tests/fixtures/master_backdata · X1은 원본 master/)"
+  - "입력 양식 templates/sst_batch_input.xlsx · example_batch.xlsx (2026-12-07 읽음)"
   - "볼트 3_Resources/제품/Noah MA.md · IQ3.md · 기어박스.md"
 ---
 
 # 배움 노트 — 사이징을 이해하려고 묻고 답한 것
 
 > [!abstract] 이 문서
-> 사이징 시트 · SST · 우리 도구를 보다가 생긴 물음과 답을 모은다. 갈래(밸브 · 액추에이터 · 토크 설정 · 기어박스 · Batch settings · 우리 도구)로 나누고,
+> 사이징 시트 · SST · 우리 도구를 보다가 생긴 물음과 답을 모은다. 갈래(밸브 · 액추에이터 · 토크 설정 · 기어박스 · Batch settings · 입력 양식 · 우리 도구)로 나누고,
 > 물음마다 **짧은 답 → 풀이 → 근거** 차례로 적는다.
 > 규칙을 정하는 문서가 아니다. 정한 것은 [DESIGN.md](DESIGN.md), SST에서 확인한 것은 [sst.md](sst.md), 숲을 보는 지도는 [MAP.md](MAP.md)에 있다.
 
@@ -50,6 +51,8 @@ source:
 | [G4](#g4-final-operating-time은-어떻게-나오나) | Final operating time | Turns to close ÷ rpm × 60 |
 | [G5](#g5-turns-to-close는-왜-기어-표에-있나) | Turns to close는 왜 기어 표에 있나 | 기어비 ÷ 4와 겹쳐서 2026-12-07에 열을 없앴다. 엔진이 계산한다 |
 | [B1](#b1-batch-settings의-adaption-allowed는-무엇인가) | Batch settings의 Adaption allowed | 플랜지가 달라도 어댑터로 붙이는 조합을 결과에 남긴다. 기본 꺼짐 |
+| [X1](#x1-입력-양식-s열의-torque는-무엇이고-i열-valve-required-torque와-무슨-사이인가) | 입력 양식 S열의 Torque와 I열 | S열은 그 줄의 안전율(%)이다. 사이징 토크 = I열 × (1 + S %) |
+| [X2](#x2-입력-양식에-왜-output-열까지-들어-있나) | 입력 양식에 왜 Output 열이 있나 | SST Batch Table 그대로라서다. 입력 쪽만 읽고 Output은 비워 둔다 |
 | [T1](#t1-우리-기어-표에-이-값들이-있나) | 우리 기어 표에 이 값들이 있나 | 네 값은 `Gearboxes` 시트에 있고, Turns to close는 엔진이 계산한다 |
 | [T2](#t2-엔진은-이-줄에-무엇을-내나) | 엔진은 이 줄에 무엇을 내나 | 같은 조합이 Matched 안, 1순위는 한 단계 작은 모터 |
 
@@ -103,6 +106,7 @@ source:
 
 - SST 이름으로는 seating torque × seating safety factor다.
 - 결과의 % of Seating = 조합의 정격 토크 ÷ 밸브 요구 × 100이다.
+- 입력 양식에서는 I열(요구 토크)과 S열(안전율 %)이다 → [X1](#x1-입력-양식-s열의-torque는-무엇이고-i열-valve-required-torque와-무슨-사이인가).
 - 근거: [sst.md](sst.md) · 프로젝트 `CLAUDE.md`의 "SST에 맞춘다"
 
 ### V4. Required operating time 10~120초는 어떻게 쓰이나
@@ -297,6 +301,64 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
 ---
 
+## X. 입력 양식 (엑셀)
+입력 양식은 [templates/sst_batch_input.xlsx](../templates/sst_batch_input.xlsx)이고, 지어낸 세 줄(직결 · 웜 · 베벨)을 채워 둔 것이 [templates/example_batch.xlsx](../templates/example_batch.xlsx)다.
+
+### X1. 입력 양식 S열의 Torque는 무엇이고 I열 Valve required torque와 무슨 사이인가
+> **짧은 답** — S열은 토크 값이 아니라 그 줄의 안전율(%)이다. 사이징에 쓰는 토크 = I열 × (1 + S열 %)다.
+
+- **머리는 두 줄로 읽는다.** 5행 묶음 "Requested Safety Factors"(S–V) 아래의 6행 "Torque"라서 "요구 안전율 — 토크"다. I열은 5행 묶음 "Valve Requirements" 아래의 "Valve required torque [Nm]"다.
+
+| 열 | 6행 머리 | 무엇에 붙나 |
+|---|---|---|
+| S | Torque | I열 Valve required torque |
+| T | Modulating Torque | J열 Modulating torque |
+| U | Thrust | K열 Valve required thrust |
+| V | Modulating Thrust | L열 Modulating thrust |
+
+- **식**: 사이징 값 = 입력 값 × (1 + Required 또는 Modulating %) ÷ (1 + Included %). Included %(밸브 값에 이미 들어 있는 안전율)는 줄마다 적는 칸이 없고 `Settings` 시트의 안전율 표에만 있다.
+- **빈 칸과 0은 다르다.** 빈 칸이면 그 줄은 `Settings` 시트 안전율 표(Turn type × Duty 줄)의 Seating %를 물려받고, 표도 비어 있으면 0 %다. 0을 적으면 표에 값이 있어도 그 줄은 0 %다.
+- **적는 법**: 25 = 25 %다. 엑셀 % 서식 칸(25 %를 0.25로 저장한 칸)과 글자 "25%"도 25 %로 읽는다. 배수처럼 1.25를 적으면 1.25 %로 읽힌다(800 → 810).
+- **돌려 본 예** — 양식 예제의 둘째 줄(버터플라이 800 N·m · 30 s · Part), 원본 `master/`, 2026-12-07:
+
+| S열 | Settings 안전율 표 | 사이징 토크 | Matched | 1순위 | 정격 | % of Seating |
+|---|---|---|---|---|---|---|
+| 빈 칸 | 빈 칸 | 800.0 | 870 | MA01 0.2kW 19rpm / SBWG-00M | 1,057.5 | 132.2 |
+| 25 | 빈 칸 | 1,000.0 | 861 | 같다 | 1,057.5 | 132.2 |
+| 50 | 빈 칸 | 1,200.0 | 819 | MA01 0.2kW 43rpm / SBWG-00-1SM | 1,200.0 | 150.0 |
+| 빈 칸 | Seating 25 | 1,000.0 | 861 | S = 25와 같다 | 1,057.5 | 132.2 |
+| 50 | Seating 25 | 1,200.0 | 819 | S = 50과 같다 (줄이 이긴다) | 1,200.0 | 150.0 |
+| 25 | Included 10 | 909.1 | 866 | MA01 0.2kW 19rpm / SBWG-00M | 1,057.5 | 132.2 |
+
+- **S는 통과 선을 올린다.** % of Seating = 정격 ÷ I열(안전율을 넣기 전 값) × 100이라, S를 올려도 같은 조합이면 이 숫자는 그대로다. 달라지는 것은 Matched에 남는 조합이다 — S = 25면 % of Seating이 125 이상인 조합만 남는다(Included가 0일 때).
+- **실견적 양식의 "Torque X1"과 같은 것이다**([V3](#v3-torque와-torque-x1은-무엇이-다른가)). ×1 = S열 0, ×1.5 = S열 50이다.
+- **조심**: S열에 토크 값을 적으면 그대로 %로 읽는다. 1000을 적으면 1,000 %가 되어 800 × 11 = 8,800 N·m로 사이징하고, 알림은 없다. 음수와 글자는 칸 주소와 함께 [Match]를 막는다("7행 S열 Torque: 0 이상이어야 한다").
+- **데이터시트의 S열**에는 그 줄에 적은 값만 나간다. 빈 칸으로 두고 `Settings` 표에서 물려받은 줄은 데이터시트에서도 빈 칸이다.
+- 근거: ISG p.97–98(RQM General의 Safety factors 표: Seating % · Modulating % · Included %) · [sst.md](sst.md)(사용 안내서 7번의 식, Batch 939) · [sizing/batch.py](../sizing/batch.py)의 `INPUT_COLUMNS` · `_percent` · [sizing/domain/requirement.py](../sizing/domain/requirement.py)의 `with_safety_factor` · 엔진 실행(2026-12-07)
+
+### X2. 입력 양식에 왜 Output 열까지 들어 있나
+> **짧은 답** — 양식이 SST Batch Table 그대로이기 때문이다. SST는 입력(A–V)과 결과(W–BC)를 한 표에 둔다. 우리 도구는 입력 쪽만 읽으므로 Output 칸은 비워 둔다.
+
+- **SST의 표가 그렇게 생겼다.** Batch 격자의 한 줄 = 입력 열 + 결과 열이고, 엑셀로 내보내면 시트 `Table` 하나에 Input A–V와 Output W–BC가 같이 나온다. [Match] 전의 줄은 Output이 빈 채로 나온다 — 그 모양이 곧 입력 파일이다.
+- **열 자리를 SST와 똑같이 둔 까닭은 둘이다.** SST에서 내보낸 엑셀을 고치지 않고 읽을 수 있고(값은 열 자리로 읽는다), 우리가 내는 데이터시트가 같은 표의 Output 칸을 채운 것이다. 입력 양식과 데이터시트는 같은 코드(`new_table_sheet`)로 머리를 그린다.
+
+| 자리 | 무엇 | 가져올 때 |
+|---|---|---|
+| D2 · D3 · I2 · I3 · N2 · N3 | 머리말(Quote Number · Revision · Customer · Description · Assignee · Created) | 읽는다 |
+| S2 · U2 · W2 · S3 · U3 | 단위 칸(Length · Force · Torque · Mass · RimPull) | 읽는다 — 토크 · 힘 · 길이 칸이 비면 [Match]를 막는다 |
+| A–V | Input: 밸브 값과 Requested Safety Factors | 읽는다 |
+| W–BC | Output: 결과 | 읽지 않는다 — 값이 적혀 있어도 무시한다 |
+| BH–BW | Line settings: 그 줄만 다른 설정 (우리가 더한 열) | 읽는다 — 빈 칸은 `Settings` 시트를 따른다 |
+| 시트 `Settings` | 배치 공통 설정과 안전율 표 (우리가 더한 시트) | 읽는다 — 빈 칸은 지금의 Batch settings를 따른다 |
+
+- **양식에서 X–BF는 접혀 있다**(숨긴 묶음). 줄 설정 열이 밸브 값 옆에 보이게 하려는 것이다. W열만 보이는 것은 토크 단위 칸(W2)이 그 열에 있어서다. 열 머리 위의 [+]를 누르면 펼쳐진다.
+- **돌려 본 것**: 입력 파일의 W · AL · AT 칸에 아무 값을 적어도 결과와 알림이 같았다.
+- **결과는 입력 파일에 되쓰지 않는다.** 입력 엑셀은 읽기만 하고, 결과는 새 파일인 데이터시트(같은 표 A–BC + 시트 `Item & price`)로 나간다.
+- **데이터시트는 입력 양식을 대신하지 못한다.** 데이터시트에는 줄 설정 열과 `Settings` 시트가 없다(SST 양식 A–BC뿐). 다시 가져오면 밸브 값은 읽히지만 Turn type 같은 줄 설정이 Batch settings 기본값으로 돌아간다 — Part로 사이징한 줄이 Multi로 읽혔다. 다시 돌릴 때는 입력 양식 파일을 쓴다.
+- 근거: [sst.md](sst.md)(Batch Table 양식 · Match 전의 줄은 출력이 없다) · [DESIGN.md](DESIGN.md) · [sizing/batch.py](../sizing/batch.py)의 `read_batch` · `template_bytes` · 엔진 실행(2026-12-07)
+
+---
+
 ## T. 우리 도구
 
 ### T1. 우리 기어 표에 이 값들이 있나
@@ -352,3 +414,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-07 — 처음 씀. 물음 19개(V 5 · A 3 · S 4 · G 5 · T 2).
 - 2026-12-07 — `turns_to_close` 열을 없앤 대로 G4 · G5 · T1 · T2를 고쳤다.
 - 2026-12-07 — 갈래 B(Batch settings)를 더하고 B1(Adaption allowed)을 적었다. 물음 20개.
+- 2026-12-07 — 갈래 X(입력 양식)를 더하고 X1(S열 Torque = 안전율 %) · X2(Output 열)를 적었다. 물음 22개.
