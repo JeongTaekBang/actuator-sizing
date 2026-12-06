@@ -242,6 +242,28 @@ def test_a_percent_sign_that_is_only_text_in_the_format_does_not_scale() -> None
     assert (b.inputs["1"]["stroke_time_tolerance_min_pct"].value, b.inputs["1"]["stroke_time_tolerance_max_pct"].value) == (25, 40.0)
 
 
+def test_text_in_a_percent_formatted_cell_is_not_scaled() -> None:
+    """% 서식 칸에 글자로 적힌 "20"은 엑셀이 0.2로 저장한 값이 아니다 — 100배 하지 않는다(진짜 숫자만 곱한다)."""
+    fmt = {f"S{FIRST_ROW}": "0%", f"U{FIRST_ROW}": "0%", f"BQ{FIRST_ROW}": "0%"}
+    b = read_batch(workbook([{**GATE, "S": "20", "U": 0.2, "BQ": "25"}], fmt=fmt))
+    assert (b.lines[0].sf_torque_pct, b.lines[0].sf_thrust_pct) == (20.0, 20.0) and b.errors == []
+    assert b.inputs["1"]["stroke_time_tolerance_min_pct"].value == "25"
+
+
+def test_a_formula_without_a_computed_value_is_an_error_not_a_blank(session) -> None:
+    """계산값이 저장되지 않은 수식 칸(엑셀이 아닌 도구가 만든 파일)은 빈 칸으로 읽힌다 — 값이 말없이 '요구 없음' · 기본값이
+    되지 않게 칸 자리와 함께 알리고 [Match]를 막는다. 읽지 않는 칸(출력 열)의 수식은 묻지 않는다."""
+    out = session.import_batch(workbook([{**GATE, "K": "=10*5", "AA": "=1+1"}]), "formula.xlsx")
+    assert [e for e in out if "수식" in e] == [f"{FIRST_ROW}행 K열: 수식의 계산값이 파일에 없다 — 빈 칸으로 읽힌다. "
+                                              "엑셀에서 열어 저장한 뒤 다시 가져온다"]
+    assert not valves_done(session)
+    out = session.import_batch(batch_bytes([GATE], settings={"Voltage [V]": "=380+60"}), "formula-settings.xlsx")
+    assert any(e.startswith(f"{SETTINGS_SHEET} B") and "수식의 계산값이 파일에 없다" in e for e in out) and not valves_done(session)
+    many = [{**GATE, "A": i + 1, "K": "=10*5", "L": "=1+1"} for i in range(8)]
+    out = [e for e in session.import_batch(workbook(many), "many.xlsx") if "수식" in e]
+    assert len(out) == 11 and out[-1] == "수식의 계산값이 없는 칸이 6칸 더 있다"
+
+
 def test_a_blank_unit_cell_is_not_read_as_the_default_unit(session) -> None:
     """토크 · 힘 · 길이 단위 칸이 비면 값을 어떤 단위로 읽을지 모른다 — 오류. 무게 · rim pull은 기본 단위로 보고 알린다."""
     wb = load_workbook(BytesIO(workbook([GATE])))

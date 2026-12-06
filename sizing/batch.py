@@ -16,6 +16,7 @@ SST 엑셀도 그대로 읽힌다.
 from __future__ import annotations
 
 import re
+import zipfile
 from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
@@ -171,7 +172,7 @@ def _percent(cell: Any) -> float | None:
     if isinstance(v, str) and v.strip().endswith("%"):
         return _number(v.strip()[:-1])
     n = _number(v)
-    if n is not None and _percent_format(cell):
+    if n is not None and not isinstance(v, str) and _percent_format(cell):   # 글자로 적은 "20"은 엑셀이 0.2로 저장한 값이 아니다
         return round(n * 100, 9)
     return n
 
@@ -294,6 +295,45 @@ def _sheet(wb: Any, name: str) -> Any | None:
     return next((wb[n] for n in wb.sheetnames if _same(n, name)), None)
 
 
+_FORMULA = re.compile(rb"<f[\s>/]")  # 시트 XML의 수식 칸
+HEADER_CELLS = {"quote_number": "D2", "revision": "D3", "customer": "I2", "description": "I3", "assignee": "N2", "created": "N3"}
+UNCOMPUTED_SHOWN = 10
+
+
+def _uncomputed(source: Path | bytes, ws: Any, settings_ws: Any | None, line_cols: list[Col]) -> list[str]:
+    """계산값이 파일에 없는 수식 칸 — 읽는 칸(머리말 · 단위 · 밸브 입력 · 줄 설정 · Settings 시트)만 본다.
+    그런 칸은 빈 칸으로 읽혀 값이 말없이 '요구 없음' · 기본값이 된다(엑셀이 아닌 도구가 수식을 써 넣은 파일). 엑셀에서 열어
+    저장하면 계산값이 들어간다. 수식이 하나도 없는 파일(대부분)은 다시 읽지 않는다."""
+    def opened() -> Any:
+        return BytesIO(source) if isinstance(source, (bytes, bytearray)) else source
+
+    with zipfile.ZipFile(opened()) as z:
+        if not any(_FORMULA.search(z.read(n)) for n in z.namelist() if n.startswith("xl/worksheets/")):
+            return []
+    formulas = load_workbook(opened())  # 수식 그대로 (ws는 계산값으로 읽은 것이다)
+    read_cols = set(range(1, LAST_INPUT_COL + 1)) | {column_index_from_string(c.letter) for c in line_cols}
+    head_cells = set(UNIT_CELLS.values()) | set(HEADER_CELLS.values())
+    found = []
+    for sheet, table in ((ws, True), (settings_ws, False)):
+        if sheet is None:
+            continue
+        for (row, col), cell in sorted(formulas[sheet.title]._cells.items()):
+            if cell.data_type != "f" or getattr(sheet._cells.get((row, col)), "value", None) is not None:
+                continue
+            if not table:
+                found.append(f"{SETTINGS_SHEET} {cell.coordinate}")
+            elif row >= FIRST_ROW and col in read_cols:
+                found.append(f"{row}행 {get_column_letter(col)}열")
+            elif cell.coordinate in head_cells:
+                found.append(cell.coordinate)
+    formulas.close()
+    out = [f"{where}: 수식의 계산값이 파일에 없다 — 빈 칸으로 읽힌다. 엑셀에서 열어 저장한 뒤 다시 가져온다"
+           for where in found[:UNCOMPUTED_SHOWN]]
+    if len(found) > UNCOMPUTED_SHOWN:
+        out.append(f"수식의 계산값이 없는 칸이 {len(found) - UNCOMPUTED_SHOWN}칸 더 있다")
+    return out
+
+
 def _units(ws: Any, issues: list[str], errors: list[str]) -> Units:
     """단위 칸 → Batch 단위. 밸브 값을 바꾸는 단위(토크 · 힘 · 길이) 칸이 비면 오류다 — kgf·m로 적은 값을 N·m로 읽으면
     열 배 가까이 틀린다. 결과에만 쓰는 단위(무게 · rim pull)는 기본 단위로 보고 알린다. 모르는 단위는 ValueError."""
@@ -344,9 +384,10 @@ def read_batch(source: Path | bytes) -> BatchFile:
     if _text(ws["A6"].value) != "Line ID" or _text(ws["I6"].value) is None or "torque" not in _text(ws["I6"].value).lower():
         raise ValueError("SST Batch 표가 아니다: 6행 A열 'Line ID', I열 'Valve required torque'가 있어야 한다")
     units = _units(ws, issues, errors)
-    header = {"quote_number": _text(ws["D2"].value), "revision": _text(ws["D3"].value), "customer": _text(ws["I2"].value),
-              "description": _text(ws["I3"].value), "assignee": _text(ws["N2"].value), "created": _text(ws["N3"].value)}
+    header = {key: _text(ws[ref].value) for key, ref in HEADER_CELLS.items()}
     line_cols = _line_columns(ws, units, errors)
+    settings_ws = _sheet(wb, SETTINGS_SHEET)
+    errors += _uncomputed(source, ws, settings_ws, line_cols)
     errors += [f"{rng}: 병합된 칸이다 — 첫 칸 말고는 빈 칸으로 읽힌다. 병합을 풀고 줄마다 값을 채운다"
                for rng in _merged_inputs(ws, line_cols)]
     _input_heads(ws, units, issues)
@@ -391,7 +432,6 @@ def read_batch(source: Path | bytes) -> BatchFile:
         if given:
             inputs[values["line_id"]] = given
     settings, safety = {}, {}
-    settings_ws = _sheet(wb, SETTINGS_SHEET)
     if settings_ws is not None:
         settings, safety, more = _read_settings(settings_ws, units)
         errors += more
