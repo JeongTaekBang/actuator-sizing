@@ -7,7 +7,7 @@ tags:
 created: 2026-12-07
 updated: 2026-12-07
 source:
-  - "Inside Sales Guide PUB000-120-00 (ISG) p.11, 15–16, 56, 79–80, 86 — 볼트 3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md"
+  - "Inside Sales Guide PUB000-120-00 (ISG) p.11, 15–16, 56, 79–80, 86, 98, 102 — 볼트 3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md"
   - "원본 master/sizing.xlsx — ActuatorRanges · Actuators · ActuatorSpeeds · Gearboxes (2026-12-07 읽음)"
   - "엔진 실행 결과 (2026-12-07, 고정본 tests/fixtures/master_backdata)"
   - "볼트 3_Resources/제품/Noah MA.md · IQ3.md · 기어박스.md"
@@ -16,7 +16,7 @@ source:
 # 배움 노트 — 사이징을 이해하려고 묻고 답한 것
 
 > [!abstract] 이 문서
-> 사이징 시트 · SST · 우리 도구를 보다가 생긴 물음과 답을 모은다. 갈래(밸브 · 액추에이터 · 토크 설정 · 기어박스 · 우리 도구)로 나누고,
+> 사이징 시트 · SST · 우리 도구를 보다가 생긴 물음과 답을 모은다. 갈래(밸브 · 액추에이터 · 토크 설정 · 기어박스 · Batch settings · 우리 도구)로 나누고,
 > 물음마다 **짧은 답 → 풀이 → 근거** 차례로 적는다.
 > 규칙을 정하는 문서가 아니다. 정한 것은 [DESIGN.md](DESIGN.md), SST에서 확인한 것은 [sst.md](sst.md), 숲을 보는 지도는 [MAP.md](MAP.md)에 있다.
 
@@ -49,6 +49,7 @@ source:
 | [G3](#g3-max-input--max-output-torque는-무엇을-막나) | Max input · Max output | 기어가 견디는 한도. 입력 × MA ≈ 출력 |
 | [G4](#g4-final-operating-time은-어떻게-나오나) | Final operating time | Turns to close ÷ rpm × 60 |
 | [G5](#g5-turns-to-close는-왜-기어-표에-있나) | Turns to close는 왜 기어 표에 있나 | 기어비 ÷ 4와 겹쳐서 2026-12-07에 열을 없앴다. 엔진이 계산한다 |
+| [B1](#b1-batch-settings의-adaption-allowed는-무엇인가) | Batch settings의 Adaption allowed | 플랜지가 달라도 어댑터로 붙이는 조합을 결과에 남긴다. 기본 꺼짐 |
 | [T1](#t1-우리-기어-표에-이-값들이-있나) | 우리 기어 표에 이 값들이 있나 | 네 값은 `Gearboxes` 시트에 있고, Turns to close는 엔진이 계산한다 |
 | [T2](#t2-엔진은-이-줄에-무엇을-내나) | 엔진은 이 줄에 무엇을 내나 | 같은 조합이 Matched 안, 1순위는 한 단계 작은 모터 |
 
@@ -271,6 +272,31 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
 ---
 
+## B. Batch settings
+
+### B1. Batch settings의 Adaption allowed는 무엇인가
+> **짧은 답** — 밸브 쪽 플랜지가 요구와 다른 조합도 "어댑터를 끼우면 된다"고 보고 결과에 남기는 스위치다. 기본은 꺼짐이다.
+
+- **전제**: Flange(Output flange) 요구가 있어야 뜻이 있다. Flange가 빈 칸(SST의 "All")이면 플랜지를 보지 않으므로 이 스위치는 아무 일도 하지 않는다.
+- **SST · RQM**: 체크하면 직접 붙는 결과에 더해, 권장 adaption 부품으로 출력 플랜지를 맞추는 결과도 보인다. 요구 속성 이름은 `a_allow_adaption`이고, Warnings 탭에 Adaption 열이 있다.
+- **견주는 플랜지**는 밸브에 붙는 쪽이다. 직결이면 액추에이터 모델의 플랜지, 기어 조합이면 기어박스의 출력 플랜지다.
+
+| Flange 요구 | 조합의 플랜지 | 꺼짐 (기본) | 켜짐 |
+|---|---|---|---|
+| 없음 | — | 보지 않는다 | 보지 않는다 |
+| F14 | F14 | OK | OK |
+| F14 | F16 (다르다) | Fail — Matched에서 빠진다 | Check — "F14 ≠ F16 — 어댑터가 필요하다" |
+| F14 | 빈 칸 (미확인) | Check — 출력 플랜지 미확인 | Check — 같다 |
+
+- **돌려 본 예**: 예제 E1(직결)에 Flange F10을 요구하면 MA02(F14) · MA03(F16)이 모두 떨어져 Matched가 0이다. 스위치를 켜면 7개가 Check로 돌아온다. 예제 E2(웜)에 F14를 요구하면 0 → 39다.
+- **SST와 다른 점**: 우리 도구에는 어댑터 부품 표가 없다. 어떤 어댑터인지 고르거나 값을 더하지 않고 "어댑터가 필요하다"는 Check만 낸다. 어댑터의 사양과 가격은 사람이 챙긴다.
+- **Match torque only와의 차이**: Match torque only는 플랜지뿐 아니라 작동시간 · 커플링 치수까지 보지 않고 경고만 낸다. Adaption allowed는 플랜지만 푼다.
+- **헷갈리기 쉬운 것**: 결과의 "Adaption" 경고는 하나가 더 있다 — 액추에이터와 기어박스 사이(입력 플랜지 · 축)가 맞는지 미확인이라는 경고다. 이것은 이 스위치와 상관없다([T2](#t2-엔진은-이-줄에-무엇을-내나)의 판정이 Check인 까닭이 이것이다).
+- **켜는 곳**: Batch settings 창의 스위치(배치 공통), 입력 양식 `Table` 시트의 BW열(줄마다 — Flange는 BP열), 화면의 Input 탭.
+- 근거: ISG p.98 · p.102 · [rqm.md](rqm.md) · [sst.md](sst.md) · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `OutputFlange` · [DESIGN.md](DESIGN.md) · 엔진 실행(2026-12-07)
+
+---
+
 ## T. 우리 도구
 
 ### T1. 우리 기어 표에 이 값들이 있나
@@ -316,6 +342,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | MA의 INCHING 정격 | 원본의 듀티 정격에는 ON-OFF · MODULATING만 있다 | V5 |
 | 0.75 kW의 토크가 56 rpm까지 180에서 평평한 까닭 | 크기의 기계 한도로 읽었다(해석) | A1 |
 | Key 베이스 최대 토크 138의 뜻 | DESIGN 열린 질문 1 | A3 |
+| SST가 권하는 adaption 부품을 어떻게 고르고 값에 넣는가 | 가이드에는 "권장 adaption 부품"이라고만 있다. SST에서 확인하지 않았다 | B1 |
 
 ## 열어 둔 결정
 - 지금 열어 둔 것은 없다.
@@ -324,3 +351,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 ## 바뀐 기록
 - 2026-12-07 — 처음 씀. 물음 19개(V 5 · A 3 · S 4 · G 5 · T 2).
 - 2026-12-07 — `turns_to_close` 열을 없앤 대로 G4 · G5 · T1 · T2를 고쳤다.
+- 2026-12-07 — 갈래 B(Batch settings)를 더하고 B1(Adaption allowed)을 적었다. 물음 20개.
