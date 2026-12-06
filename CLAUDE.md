@@ -5,6 +5,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 화면은 SST 용어 · 열을 쓰는 한 화면(줄 격자 + 고른 줄의 탭)이고, 화면 없이 명령줄(`python -m sizing run 입력.xlsx`)로도 돈다.
 기본값은 RQM General(Batch settings, Inside Sales Guide Appendix 4)이다. 설계 원문은 `docs/DESIGN.md`이고,
 구현이 달라지면 그 문서도 같이 고친다. 숲을 보는 지도는 `docs/MAP.md`다 — 단계를 마치거나 구조가 바뀌면 지도도 같이 고친다.
+사용자가 사이징을 이해하려고 묻고 답한 것은 `docs/learn.md`(배움 노트)에 모은다 — 그런 물음에 답하면 그 문서에도 적는다.
 대화는 한국어로 한다.
 
 ## SST에 맞춘다

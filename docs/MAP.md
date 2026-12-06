@@ -1,6 +1,7 @@
 # 설계 지도 — actuator-sizing
 
 이 문서는 숲을 보는 지도다. 결정과 이유는 `docs/DESIGN.md`, 작업 규칙은 `CLAUDE.md`, SST에서 확인한 것은 `docs/sst.md`에 있다.
+사이징을 이해하려고 묻고 답한 것은 `docs/learn.md`(배움 노트)에 모은다.
 코드나 원본이 바뀌어 이 지도와 다르면 이 지도도 고친다. (2026-12-04 정리 P0–P7 뒤, 2026-12-05 BACK DATA 행을 넣은 뒤)
 
 **한 줄로:** NOAH 전동 액추에이터 MA · MS와 삼보 기어박스(베벨 SB-V(H), 웜 SBWG)를 Rotork SST처럼 사이징하는 도구다.
@@ -178,7 +179,7 @@ actuatorSizing/
 ├─ CLAUDE.md · README.md          작업 규칙 · 시작하기
 ├─ main.py · run_app.bat          화면 진입점 (http://localhost:8510)
 ├─ run_sizing.bat                 입력 엑셀(여러 파일도)을 끌어다 놓으면 파일마다 데이터시트 (python -m sizing run)
-├─ docs/  MAP.md(이 지도) · DESIGN.md(지금 설계 · 정한 것 · 열린 질문) · sst.md · rqm.md
+├─ docs/  MAP.md(이 지도) · DESIGN.md(지금 설계 · 정한 것 · 열린 질문) · sst.md · rqm.md · learn.md(배움 노트 — 묻고 답한 것)
 ├─ templates/                     ① sst_batch_input.xlsx(빈 입력 양식) · example_batch.xlsx(지어낸 예시 세 줄) · ⑤ quotation.xlsx(견적서 양식)
 ├─ master/                        ②③ 원본 엑셀 둘 (sizing · prices)
 ├─ sizing/
