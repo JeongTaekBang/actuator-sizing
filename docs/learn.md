@@ -411,6 +411,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **그대로 바꾸면 빠지는 것**은 셋이다. 가격표(SST 표에는 가격 열이 없고, 1쪽 합계가 가리킬 곳이 없어진다), NOAH 견적에서 보여 주던 칸(kW · MA · Turns to close · 기어 한도 — [따라가 본 줄](#따라가-본-줄--dn600-버터플라이--ma01--sbwg-35-1sm)의 칸들), 손으로 채우는 칸의 자리.
 - **할 수 있는 것**: Detail 양식의 줄 틀(15행)에 `{{line.열 키}}`를 적으면 SST 출력 열의 값이 그대로 실린다. 양식 사본으로 돌려 보니 `{{line.RatedTorqueSafetyFactorResult}}`(% of Seating) → 132.188, `{{line.Voltage}}` → 380, `{{line.CouplingMaxDimension}}` → 36, `{{line.SizingResultExternal}}` → "MA01 0.2kW 19rpm / SBWG-00M"이 나왔다. 열 키는 [sizing/batch.py](../sizing/batch.py)의 `OUTPUT_COLUMNS`에 있다. 양식은 엑셀에서 고쳐 저장하고, 코드는 고치지 않는다.
 - 데이터시트 파일은 그대로 고객에게 보내는 파일이 아니다. `Item & price` 시트 맨 위에 "Internal — do not send to the customer"라고 적혀 있다.
+- **정한 것 (2026-12-07)**: Detail은 그대로 둔다. 데이터시트는 견적서와 따로 나가는 파일이라 두 표를 하나로 합치지 않는다.
 - 근거: [DESIGN.md](DESIGN.md) 8절 · [sizing/output/content.py](../sizing/output/content.py)의 `_quotation_line` · [templates/quotation.xlsx](../templates/quotation.xlsx) · 엔진 실행(2026-12-07, 양식 예제 · 원본 `master/`)
 
 ---
@@ -436,3 +437,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-07 — 갈래 B(Batch settings)를 더하고 B1(Adaption allowed)을 적었다. 물음 20개.
 - 2026-12-07 — 갈래 X(입력 양식)를 더하고 X1(S열 Torque = 안전율 %) · X2(Output 열)를 적었다. 물음 22개.
 - 2026-12-07 — T3(데이터시트로 견적서 Detail을 대체할 수 있나)을 적었다. 물음 23개.
+- 2026-12-07 — T3에 정한 것(Detail은 그대로 둔다)을 적었다.
