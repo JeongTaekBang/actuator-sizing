@@ -10,7 +10,7 @@ source:
   - "Inside Sales Guide PUB000-120-00 (ISG) p.11, 15–16, 56, 60, 70–72, 79–80, 86, 97–98, 102 — 볼트 3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md"
   - "원본 master/sizing.xlsx — ActuatorRanges · Actuators · ActuatorSpeeds · Gearboxes (2026-12-07 읽음)"
   - "엔진 실행 결과 (2026-12-07, 고정본 tests/fixtures/master_backdata · X1은 원본 master/)"
-  - "입력 양식 templates/sst_batch_input.xlsx · example_batch.xlsx · 견적서 양식 templates/quotation.xlsx (2026-12-07 읽음)"
+  - "입력 양식 templates/valve_input.xlsx · example_batch.xlsx · 견적서 양식 templates/quotation.xlsx (2026-12-07 읽음)"
   - "볼트 3_Resources/제품/Noah MA.md · Noah MS.md · IQ3.md · 기어박스.md"
 ---
 
@@ -58,12 +58,13 @@ source:
 | [G5](#g5-turns-to-close는-왜-기어-표에-있나) | Turns to close는 왜 기어 표에 있나 | 기어비 ÷ 4와 겹쳐서 2026-12-07에 열을 없앴다. 엔진이 계산한다 |
 | [G6](#g6-adaption-경고의-입력-플랜지--축-미확인은-어디와-어디-사이인가) | Adaption 경고 "입력 플랜지·축 미확인" | 액추에이터와 기어박스 사이다. 원본의 그 칸이 비어 있다. 사유에 견준 값과 빈 값의 이름이 적힌다 |
 | [B1](#b1-batch-settings의-adaption-allowed는-무엇인가) | Batch settings의 Adaption allowed | 플랜지가 달라도 어댑터로 붙이는 조합을 결과에 남긴다. 기본 꺼짐 |
-| [X1](#x1-입력-양식-s열의-torque는-무엇이고-i열-valve-required-torque와-무슨-사이인가) | 입력 양식 S열의 Torque와 I열 | S열은 그 줄의 안전율(%)이다. 사이징 토크 = I열 × (1 + S %) |
-| [X2](#x2-입력-양식에-왜-output-열까지-들어-있나) | 입력 양식에 왜 Output 열이 있나 | SST Batch Table 그대로라서다. 입력 쪽만 읽고 Output은 비워 둔다 |
+| [X1](#x1-입력-양식-s열의-torque는-무엇이고-i열-valve-required-torque와-무슨-사이인가) | 입력 양식 S열의 Torque와 I열 | S열은 그 줄의 안전율(%)이다. 사이징 토크 = I열 × (1 + S %). 새 양식에서는 `Safety factor torque` 열을 더해 적는다 |
+| [X2](#x2-입력-양식에-왜-output-열까지-들어-있나) | 입력 양식에 왜 Output 열이 있나 | SST Batch Table 그대로였기 때문이다. 2026-12-07부터 입력 양식에는 없다 — SST 표는 데이터시트로만 낸다 |
+| [X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나) | 밸브 값만 적게 할 수 없나 · 데이터시트에는 SST 값이 다 나가나 | 된다 — 입력 양식은 밸브 값 14칸짜리 시트 `Valves`다. 데이터시트는 그대로 SST 표 A–BC 전부다 |
 | [T1](#t1-우리-기어-표에-이-값들이-있나) | 우리 기어 표에 이 값들이 있나 | 네 값은 `Gearboxes` 시트에 있고, Turns to close는 엔진이 계산한다 |
 | [T2](#t2-엔진은-이-줄에-무엇을-내나) | 엔진은 이 줄에 무엇을 내나 | 같은 조합이 Matched 안, 1순위는 한 단계 작은 모터 |
 | [T3](#t3-데이터시트의-sst-표로-견적서의-detail-시트를-대체할-수-있나) | 데이터시트로 견적서 Detail을 대체할 수 있나 | 그대로는 안 된다 — Detail은 가격표이기도 하다. SST 열은 `{{line.열 키}}`로 Detail에 실을 수 있다 |
-| [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가) | Lift · Pitch · TPI 칸이 없다 — 멀티턴에 맞지 않나 | 맞는다. Lift는 P열이고, 2026-12-07부터 Stem pitch · Stem starts 칸(BX · BY)으로 Turns가 계산된다. 막히는 곳은 원본의 MA04–06 행이다 |
+| [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가) | Lift · Pitch · TPI 칸이 없다 — 멀티턴에 맞지 않나 | 맞는다. Lift는 Stroke length 칸이고, 2026-12-07부터 Stem pitch · Stem starts 칸으로 Turns가 계산된다. 막히는 곳은 원본의 MA04–06 행이다 |
 
 ## 따라가 본 줄 — DN600 버터플라이 + MA01 + SBWG-35-1SM
 실견적 한 건의 첫 줄이다([tests/test_quote_lines.py](../tests/test_quote_lines.py)). 아래 물음은 모두 이 한 줄의 칸을 읽다가 나왔다.
@@ -162,7 +163,7 @@ source:
 | GATE 150# DN450 | 405 mm | 7 × 1 = 7 mm | 57.86 (시트 57.9) | 72.5 | 47.9 s |
 
 - 리드가 크면 Turns가 줄어 같은 rpm에서 빨리 닫힌다. 대신 같은 추력을 내는 데 토크가 더 든다(토크 ↔ 추력의 바꿈은 밸브 메이커가 준 Thrust · Torque 두 값에 이미 들어 있다 — 우리는 바꾸지 않는다).
-- **우리 입력 양식** (2026-12-07부터): Turns(O열) · Stroke length(P열 = Lift) · Stem pitch(BX열) · Stem starts(BY열). Turns를 적으면 그 값을 쓰고, 비우면 Stroke length ÷ (Stem pitch × Stem starts)로 계산한다. 화면의 Turns 칸에는 계산값이 흐리게 보이고, Calculation에 스템 리드 · Turns 줄이 나오고, 데이터시트 O열에는 사이징에 쓴 Turns가 나온다.
+- **우리 입력 양식** (2026-12-07부터): `Stroke length`(= Lift) · `Stem pitch` · `Stem starts` · `Turns` 칸. Turns를 적으면 그 값을 쓰고, 비우면 Stroke length ÷ (Stem pitch × Stem starts)로 계산한다. 화면의 Turns 칸에는 계산값이 흐리게 보이고, Calculation에 스템 리드 · Turns 줄이 나오고, 데이터시트 O열에는 사이징에 쓴 Turns가 나온다.
 - Stem starts를 비우면 1로 보지 않는다(빈 칸 = 미확인). 한 줄 나사면 1을 적는다. 비어 있으면 그 줄은 "Turns가 없다 — Stem starts 값이 없어 Stroke length ÷ (Stem pitch × Stem starts)로 계산할 수 없다"로 [Match]가 막힌다.
 - TPI 칸은 없다. Stem pitch에 25.4 ÷ TPI mm(길이 단위가 inch면 1 ÷ TPI)를 적는다 — TPI가 인치당 나사산 수이면 Stem starts는 줄 수 그대로, 인치당 바퀴 수(ISG의 쓰임)이면 Stem starts는 1이다 → [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가).
 - 근거: ISG p.70–71 · 코드 계산(2026-12-07) · [sizing/domain/requirement.py](../sizing/domain/requirement.py)의 `ValveLine.turns` · [sizing/batch.py](../sizing/batch.py)의 `STEM_COLUMNS`
@@ -466,16 +467,22 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **SST와 다른 점**: 우리 도구에는 어댑터 부품 표가 없다. 어떤 어댑터인지 고르거나 값을 더하지 않고 "어댑터가 필요하다"는 Check만 낸다. 어댑터의 사양과 가격은 사람이 챙긴다.
 - **Match torque only와의 차이**: Match torque only는 플랜지뿐 아니라 작동시간 · 커플링 치수까지 보지 않고 경고만 낸다. Adaption allowed는 플랜지만 푼다.
 - **헷갈리기 쉬운 것**: 결과의 "Adaption" 경고는 하나가 더 있다 — 액추에이터와 기어박스 사이(입력 플랜지 · 축)가 맞는지 미확인이라는 경고다. 이것은 이 스위치와 상관없다([T2](#t2-엔진은-이-줄에-무엇을-내나)의 판정이 Check인 까닭이 이것이다).
-- **켜는 곳**: Batch settings 창의 스위치(배치 공통), 입력 양식 `Table` 시트의 BW열(줄마다 — Flange는 BP열), 화면의 Input 탭.
+- **켜는 곳**: Batch settings 창의 스위치(배치 공통), 입력 양식의 `Settings` 시트(배치 공통) 또는 `Valves` 시트에 더한 `Adaption allowed` 열(줄마다 — Flange는 `Flange` 열), 화면의 Input 탭.
 - 근거: ISG p.98 · p.102 · [rqm.md](rqm.md) · [sst.md](sst.md) · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `OutputFlange` · [DESIGN.md](DESIGN.md) · 엔진 실행(2026-12-07)
 
 ---
 
 ## X. 입력 양식 (엑셀)
-입력 양식은 [templates/sst_batch_input.xlsx](../templates/sst_batch_input.xlsx)이고, 지어낸 세 줄(직결 · 웜 · 베벨)을 채워 둔 것이 [templates/example_batch.xlsx](../templates/example_batch.xlsx)다.
+입력 양식은 [templates/valve_input.xlsx](../templates/valve_input.xlsx)이고, 지어낸 세 줄(직결 · 웜 · 베벨)을 채워 둔 것이 [templates/example_batch.xlsx](../templates/example_batch.xlsx)다.
+2026-12-07에 양식이 SST Batch 표 꼴에서 밸브 값 14칸짜리 시트 `Valves`로 바뀌었다([X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나)). X1 · X2는 바뀌기 전의 양식을 보고 물은 것이다.
 
 ### X1. 입력 양식 S열의 Torque는 무엇이고 I열 Valve required torque와 무슨 사이인가
 > **짧은 답** — S열은 토크 값이 아니라 그 줄의 안전율(%)이다. 사이징에 쓰는 토크 = I열 × (1 + S열 %)다.
+
+> [!note] 지금 양식에서는 ([X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나))
+> 아래의 열 글자(S · I …)와 5 · 6행 머리는 SST Batch 표의 자리다 — 지금은 데이터시트와 SST 표 꼴의 입력 파일에서 본다.
+> 새 입력 양식(시트 `Valves`)에는 이 칸이 없다. 줄마다 다른 안전율은 `Safety factor torque [%]` 열을 더해 적는다 — 이름에 Safety factor가 들어 있어 토크 값과 헷갈리지 않는다.
+> 식 · 빈 칸과 0 · 적는 법 · 돌려 본 예는 그대로다.
 
 - **머리는 두 줄로 읽는다.** 5행 묶음 "Requested Safety Factors"(S–V) 아래의 6행 "Torque"라서 "요구 안전율 — 토크"다. I열은 5행 묶음 "Valve Requirements" 아래의 "Valve required torque [Nm]"다.
 
@@ -502,15 +509,19 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
 - **S는 통과 선을 올린다.** % of Seating = 정격 ÷ I열(안전율을 넣기 전 값) × 100이라, S를 올려도 같은 조합이면 이 숫자는 그대로다. 달라지는 것은 Matched에 남는 조합이다 — S = 25면 % of Seating이 125 이상인 조합만 남는다(Included가 0일 때).
 - **실견적 양식의 "Torque X1"과 같은 것이다**([V3](#v3-torque와-torque-x1은-무엇이-다른가)). ×1 = S열 0, ×1.5 = S열 50이다.
-- **조심**: S열에 토크 값을 적으면 그대로 %로 읽는다. 1000을 적으면 1,000 %가 되어 800 × 11 = 8,800 N·m로 사이징하고, 알림은 없다. 음수와 글자는 칸 주소와 함께 [Match]를 막는다("7행 S열 Torque: 0 이상이어야 한다").
+- **조심**: S열에 토크 값을 적으면 그대로 %로 읽는다. 1000을 적으면 1,000 %가 되어 800 × 11 = 8,800 N·m로 사이징하고, 알림은 없다. 음수와 글자는 칸 주소와 함께 [Match]를 막는다("7행 S열 Torque: 0 이상이어야 한다" — 새 양식에서는 "3행 O열 Safety factor torque: 0 이상이어야 한다"처럼 그 열의 자리와 이름으로 나온다).
 - **데이터시트의 S열**에는 그 줄에 적은 값만 나간다. 빈 칸으로 두고 `Settings` 표에서 물려받은 줄은 데이터시트에서도 빈 칸이다.
 - 근거: ISG p.97–98(RQM General의 Safety factors 표: Seating % · Modulating % · Included %) · [sst.md](sst.md)(사용 안내서 7번의 식, Batch 939) · [sizing/batch.py](../sizing/batch.py)의 `INPUT_COLUMNS` · `_percent` · [sizing/domain/requirement.py](../sizing/domain/requirement.py)의 `with_safety_factor` · 엔진 실행(2026-12-07)
 
 ### X2. 입력 양식에 왜 Output 열까지 들어 있나
-> **짧은 답** — 양식이 SST Batch Table 그대로이기 때문이다. SST는 입력(A–V)과 결과(W–BC)를 한 표에 둔다. 우리 도구는 입력 쪽만 읽으므로 Output 칸은 비워 둔다.
+> **짧은 답** — 양식이 SST Batch Table 그대로였기 때문이다. SST는 입력(A–V)과 결과(W–BC)를 한 표에 둔다. 우리 도구는 입력 쪽만 읽으므로 Output 칸은 비워 두면 됐다.
+
+> [!note] 2026-12-07부터 입력 양식에는 Output 열이 없다 ([X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나))
+> 이 물음이 양식을 바꾼 까닭이 됐다. 지금 입력 양식은 밸브 값 14칸짜리 시트 `Valves`이고, SST 표는 데이터시트로만 나온다.
+> 아래는 SST 표 꼴의 파일(SST에서 내보낸 엑셀 · 옛 양식으로 채워 둔 파일)을 가져올 때의 이야기로 남긴다 — 그 파일들은 여전히 읽힌다.
 
 - **SST의 표가 그렇게 생겼다.** Batch 격자의 한 줄 = 입력 열 + 결과 열이고, 엑셀로 내보내면 시트 `Table` 하나에 Input A–V와 Output W–BC가 같이 나온다. [Match] 전의 줄은 Output이 빈 채로 나온다 — 그 모양이 곧 입력 파일이다.
-- **열 자리를 SST와 똑같이 둔 까닭은 둘이다.** SST에서 내보낸 엑셀을 고치지 않고 읽을 수 있고(값은 열 자리로 읽는다), 우리가 내는 데이터시트가 같은 표의 Output 칸을 채운 것이다. 입력 양식과 데이터시트는 같은 코드(`new_table_sheet`)로 머리를 그린다.
+- **열 자리를 SST와 똑같이 둔 까닭은 둘이다.** SST에서 내보낸 엑셀을 고치지 않고 읽을 수 있고(값은 열 자리로 읽는다), 우리가 내는 데이터시트가 같은 표의 Output 칸을 채운 것이다.
 
 | 자리 | 무엇 | 가져올 때 |
 |---|---|---|
@@ -522,11 +533,39 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | BX–BY | Valve stem: Stem pitch · Stem starts (우리가 더한 열) | 읽는다 — Turns(O열)가 빈 줄의 Turns를 계산한다([V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가)) |
 | 시트 `Settings` | 배치 공통 설정과 안전율 표 (우리가 더한 시트) | 읽는다 — 빈 칸은 지금의 Batch settings를 따른다 |
 
-- **양식에서 X–BF는 접혀 있다**(숨긴 묶음). 줄 설정 열이 밸브 값 옆에 보이게 하려는 것이다. W열만 보이는 것은 토크 단위 칸(W2)이 그 열에 있어서다. 열 머리 위의 [+]를 누르면 펼쳐진다.
+- 옛 양식에서는 X–BF를 접어(숨긴 묶음) 줄 설정 열이 밸브 값 옆에 보이게 했다. 그 양식은 2026-12-07에 없앴다.
 - **돌려 본 것**: 입력 파일의 W · AL · AT 칸에 아무 값을 적어도 결과와 알림이 같았다.
 - **결과는 입력 파일에 되쓰지 않는다.** 입력 엑셀은 읽기만 하고, 결과는 새 파일인 데이터시트(같은 표 A–BC + 시트 `Item & price`)로 나간다.
 - **데이터시트는 입력 양식을 대신하지 못한다.** 데이터시트에는 줄 설정 열 · 스템 열과 `Settings` 시트가 없다(SST 양식 A–BC뿐 — Turns는 사이징에 쓴 값이 O열에 적혀 나가 그대로 읽힌다). 다시 가져오면 밸브 값은 읽히지만 Turn type 같은 줄 설정이 Batch settings 기본값으로 돌아간다 — Part로 사이징한 줄이 Multi로 읽혔다. 다시 돌릴 때는 입력 양식 파일을 쓴다.
-- 근거: [sst.md](sst.md)(Batch Table 양식 · Match 전의 줄은 출력이 없다) · [DESIGN.md](DESIGN.md) · [sizing/batch.py](../sizing/batch.py)의 `read_batch` · `template_bytes` · 엔진 실행(2026-12-07)
+- 근거: [sst.md](sst.md)(Batch Table 양식 · Match 전의 줄은 출력이 없다) · [DESIGN.md](DESIGN.md) · [sizing/batch.py](../sizing/batch.py)의 `read_batch` · `_table_layout` · 엔진 실행(2026-12-07)
+
+### X3. 입력 양식에 밸브 값만 적게 할 수 없나 — 데이터시트에는 SST 값이 다 나가나
+> **짧은 답** — 된다. 2026-12-07부터 입력 양식은 밸브 값 14칸만 있는 시트 `Valves` 하나다(+ `Settings` 시트). 데이터시트는 그대로 SST Batch 표 A–BC 전부다 — 밸브 값(A–V)을 되적은 것과 결과(W–BC). 입력 양식이 바뀌어도 데이터시트는 달라지지 않는다.
+
+- **왜 바꿨나.** 옛 양식은 SST Batch 표 꼴이라 열면 41칸이 보였다(A–V 22칸 + W + 줄 설정 16칸 + 스템 2칸). 실제로 적는 칸은 열 남짓이었다([X2](#x2-입력-양식에-왜-output-열까지-들어-있나)).
+- **양식의 14칸** — 시트 `Valves`, 1행 도움말 · 2행 머리 · 3행부터 줄:
+
+| 칸 | 적는 것 |
+|---|---|
+| Valve tag · Quantity · Type · Size · Class | 밸브 이름 · 수량 · 종류 · 크기 · 등급. Type · Size · Class는 적어 두기만 한다([V2](#v2-class-150--dn600은-계산에-들어가나)) |
+| Turn type | Multi · Part · Linear. 빈 칸 = `Settings` 시트 값 |
+| Valve required torque · Valve required thrust | 요구 토크 · 추력. 단위는 머리 칸에서 고른다 |
+| Coupling dimension | 스템 지름 |
+| Stroke length | Lift |
+| Stem pitch · Stem starts | 나사 피치(Stroke length와 같은 길이 단위) · 줄 수(한 줄 나사 = 1) |
+| Turns | 비우면 Stroke length ÷ (Stem pitch × Stem starts)로 계산한다([V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가)) |
+| Stroke time | 요구 작동시간(초) |
+
+- **열은 자리가 아니라 머리 이름으로 읽는다.** 순서를 바꿔도, 안 쓰는 열을 지워도 된다. `Valve required torque` 열만 꼭 있어야 한다.
+- **단위는 머리 글의 `[ ]` 안이다.** 머리 칸을 누르면 목록이 나온다(`Valve required torque [Nm]` · `[kgf.m]` · `[lbf.ft]`). 같은 종류의 열(길이: Coupling dimension · Stroke length · Stem pitch)은 단위가 같아야 한다 — 다르면 [Match]를 막는다.
+- **더 필요한 열은 이름을 적어 더한다.** 그 줄만 다른 조건(`Voltage [V]` · `Duty` · `Requires gearbox` · `Flange` · `Time −` · `Time +` …)과 드문 밸브 값(`Line ID` · `Coupling type` · `MAST torque` · `Modulating torque` · `Safety factor torque` …)이다. 줄 설정 칸을 비우면 `Settings` 시트를 따른다. 적을 수 있는 이름은 `Settings` 시트의 설정 이름과 그 시트 위의 안내 글에 있다.
+- **Line ID 열은 없다.** 줄 차례대로 1 · 2 · 3이 붙는다. 번호를 직접 정하려면 `Line ID` 열을 더한다.
+- **견적 머리말(Quote Number · Customer …)과 배치 공통 조건 · 안전율 표는 `Settings` 시트에 적는다.** 비워 두면 기본값이다.
+- **잘못 적으면 알린다** — 돌려 본 것(지어낸 줄, 2026-12-07). 머리를 `Voltagee [V]`로 잘못 적으니 "O2: 머리 'Voltagee [V]'는 아는 열 이름이 아니다 — 그 열의 값을 읽지 못한다"와 적을 수 있는 열 이름이 나왔고, 토크 칸에 글자를 적으니 "4행 G열 Valve required torque: 숫자로 읽을 수 없다"가 나왔다. 둘 다 [Match]를 막는다 — 값이 말없이 버려지거나 기본값이 되지 않는다.
+- **데이터시트는 SST Batch 표 A–BC 전부다.** 입력에 적은 밸브 값은 A–V에 되적히고(적지 않은 칸은 빈 칸), W–BC에 결과가 찬다. 양식 예제 세 줄을 옛 양식과 새 양식으로 돌려 견주니 Matched 수(156 · 870 · 127)와 순위 · 조합 · 판정 줄이 모두 같았다. 데이터시트에서 다른 칸은 넷뿐이다 — 새 예제는 첫 줄의 Turns를 비우고 Lift 240 · Pitch 6 · Starts 1을 적어서 P7(Stroke length 240)과 AR7(Linear speed 3.4)이 찼고, Coupling type을 적지 않아서 M7 · M9가 비었다.
+- **돌려 본 줄** (지어낸 값, 원본 `master/`, 2026-12-07): 빈 양식에 게이트 한 줄(400 N·m · 90 kN · 스템 36 mm · Lift 300 · Pitch 6 · Starts 2 · 75 s)과 버터플라이 한 줄(Part · 600 N·m · 20 s)을 적어 돌렸다. 게이트는 Turns 25(= 300 ÷ 12)로 MA02 1.5kW 19rpm · 78.9 s · Linear speed 3.8 mm/sec, 버터플라이는 MA01 0.2kW 24.5rpm / SBWG-0M · 22.0 s가 나왔다.
+- **SST 표 꼴의 엑셀도 여전히 읽는다** — SST에서 내보낸 파일과 옛 양식으로 채워 둔 파일이다. 양식 · 화면 · 안내 글에는 더 나오지 않는다. 이 읽기를 걷어낼지는 정하지 않았다([열어 둔 결정](#열어-둔-결정)).
+- 근거: [sizing/batch.py](../sizing/batch.py)의 `TEMPLATE_COLUMNS` · `NAMED_COLUMNS` · `_valves_layout` · `read_batch` · [tests/test_batch.py](../tests/test_batch.py) · [DESIGN.md](DESIGN.md) 5절 · 엔진 실행(2026-12-07, 원본 `master/`)
 
 ---
 
@@ -585,27 +624,27 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 근거: [DESIGN.md](DESIGN.md) 8절 · [sizing/output/content.py](../sizing/output/content.py)의 `_quotation_line` · [templates/quotation.xlsx](../templates/quotation.xlsx) · 엔진 실행(2026-12-07, 양식 예제 · 원본 `master/`)
 
 ### T4. 입력 양식에 Lift · Pitch · TPI 칸이 없다 — 멀티턴 사이징에 맞지 않는 것 아닌가
-> **짧은 답** — 맞지 않는 것이 아니다. SST 양식은 멀티턴을 Turns 한 칸(O열)으로 받고, Lift는 Stroke length(P열)에 적는다. 2026-12-07부터 우리 양식에는 Stem pitch · Stem starts 칸(BX · BY열)이 있어 Turns를 비우면 계산된다. 지금 실제로 막히는 곳은 양식이 아니라 원본이다 — MA04–06의 모델 행이 없다.
+> **짧은 답** — 맞지 않는 것이 아니다. SST 양식은 멀티턴을 Turns 한 칸으로 받고, Lift는 Stroke length에 적는다. 2026-12-07부터 우리 양식에는 Stem pitch · Stem starts 칸이 있어 Turns를 비우면 계산된다. 지금 실제로 막히는 곳은 양식이 아니라 원본이다 — MA04–06의 모델 행이 없다.
 
 | 시트의 칸 | 입력 양식의 칸 | 엔진이 하는 일 |
 |---|---|---|
-| Type · Class · Size | D · F · E | 적어 두기만 한다([V2](#v2-class-150--dn600은-계산에-들어가나)) |
-| Lift | P열 Stroke length | 데이터시트 P열에 그대로 나온다. Turns(비었을 때) · Linear speed · 완충 베이스 확인에 쓴다 |
+| Type · Class · Size | `Type` · `Class` · `Size` | 적어 두기만 한다([V2](#v2-class-150--dn600은-계산에-들어가나)) |
+| Lift | `Stroke length` | 데이터시트 P열에 그대로 나온다. Turns(비었을 때) · Linear speed · 완충 베이스 확인에 쓴다 |
 | Diff. Press. · Temp | 없다 | 쓰지 않는다 |
-| Stem Dia | N열 Coupling dimension | 베이스의 스템 최대와 견준다 |
-| Rising / Rotating | M열 Coupling type (`Thrust Base - Threaded` …) | 추력을 받는 베이스인지 정한다 |
-| Pitch · Start | BX열 Stem pitch · BY열 Stem starts | Turns가 비면 Stroke length ÷ (pitch × starts)([V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가)) |
+| Stem Dia | `Coupling dimension` | 베이스의 스템 최대와 견준다 |
+| Rising / Rotating | `Coupling type` 열을 더해 적는다(`Thrust Base - Threaded` …) — 없으면 추력이 있는 줄은 thrust다 | 추력을 받는 베이스인지 정한다 |
+| Pitch · Start | `Stem pitch` · `Stem starts` | Turns가 비면 Stroke length ÷ (pitch × starts)([V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가)) |
 | Threads(TR · LH) · TPI | 없다 | TPI는 Stem pitch로 바꿔 적는다([V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가)). 나사 종류 · 방향은 쓰지 않는다 |
-| Thrust · Torque | K열 · I열 | 추력 · 토크 요구 |
-| X1.5 | U열 · S열에 50 | 안전율 |
-| Required operating time ≤ 60 | Q열 60 + Time −100 % · +0 % | 0–60 s 구간 |
-| MODE | 줄 설정 Duty | |
-| Number of Turn | O열 Turns (비우면 스템 칸으로 계산한다) | 작동시간 = Turns ÷ rpm × 60 |
+| Thrust · Torque | `Valve required thrust` · `Valve required torque` | 추력 · 토크 요구 |
+| X1.5 | `Safety factor thrust` · `Safety factor torque` 열을 더해 50 (또는 `Settings` 안전율 표) | 안전율 |
+| Required operating time ≤ 60 | `Stroke time` 60 + Time − 100 % · Time + 0 % (`Settings` 또는 더한 열) | 0–60 s 구간 |
+| MODE | Duty (`Settings` 또는 더한 열) | |
+| Number of Turn | `Turns` (비우면 스템 칸으로 계산한다) | 작동시간 = Turns ÷ rpm × 60 |
 | 완충형 베이스 | 칸은 없다 — 엔진이 스템 속도로 본다 | 직결 Thrust 베이스 줄이 추천 속도 이상이면 Check([A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가)) |
 | 인치당 5초 | 없다 | [V7](#v7-인치당-5초는-무엇인가) |
 
 - SST가 Turns로 받는 것은 ISG의 방식 그대로다. ISG의 "사이징 도구에 꼭 넣을 값"에 Operating turns는 들어 있고 Pitch · 리드는 들어 있지 않다. 스템 지름과 Turns를 넣으라고 한다.
-- 엑셀에서 저장한 파일이면 수식의 계산값을 읽는다. O열에 `=P7/(10*2)`처럼 Lift ÷ 리드를 수식으로 적어도 된다(BX · BY 칸을 쓰면 수식이 필요 없다).
+- 엑셀에서 저장한 파일이면 수식의 계산값을 읽는다. `Turns` 칸에 `=J3/(10*2)`처럼 Lift ÷ 리드를 수식으로 적어도 된다(Stem pitch · Stem starts 칸을 쓰면 수식이 필요 없다).
 - **두 줄을 엔진에 돌린 결과** (원본 `master/`, 380 V 3상 60 Hz, 시간 구간 0–60 s):
 
 | 줄 | 시트 | 엔진 |
@@ -617,7 +656,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - DN550 줄이 다른 까닭은 원본이다. `Actuators` 시트에 MA04–06 행(출력 플랜지 · 베이스)이 없어 후보가 되지 않는다. 카탈로그의 국문 · 영문 Base 표가 MA04부터 서로 달라 확인이 먼저다(DESIGN 열린 질문 11). 추력 33,582 kgf(329.1 kN)는 MA03 Thrust 베이스 160 kN을 넘고 스템 72 mm도 최대 67 mm를 넘어서, MA03 직결은 떨어지고 베벨 조합만 남는다.
 - **멀티턴에서 빈 곳**:
   1. 원본 — MA04–06 모델 행. 큰 추력의 줄은 이것이 없으면 NOAH 선정이 나오지 않는다.
-  2. (닫음 2026-12-07) 입력 — Stem pitch · Stem starts 칸(BX · BY)이 생겨 Turns를 비우면 계산된다.
+  2. (닫음 2026-12-07) 입력 — Stem pitch · Stem starts 칸이 생겨 Turns를 비우면 계산된다.
   3. (닫음 2026-12-07) 점검 — Linear speed를 내고, 완충 베이스(TCB)는 Check로 알린다. 옵션 · 가격으로 넣지는 않는다.
   4. 기본값 — 작동시간이 빈 줄에 "인치당 5초"를 넣어 주지 않는다.
 - 직결 멀티턴 한 줄과 베벨 멀티턴 한 줄은 시험이 NOAH 선정과 맞춰 본다([tests/test_examples.py](../tests/test_examples.py)의 E1 · E3).
@@ -643,9 +682,11 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
 ## 열어 둔 결정
 - (닫음 2026-12-07) 결과(Output performance 카드 · 계산 표 · 견적서 이름)에 토크 스위치 설정 — 필요 설정과 상한 — 을 보인다. 판정 · 순위는 바꾸지 않는 표시 값이다 → [S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나).
-- (닫음 2026-12-07) 입력 양식에 Stem pitch · Stem starts 칸(BX · BY)을 더했다. Turns가 빈 줄은 Stroke length ÷ (pitch × starts)로 계산한다 → [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가) · [V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가).
+- (닫음 2026-12-07) 입력 양식에 Stem pitch · Stem starts 칸을 더했다. Turns가 빈 줄은 Stroke length ÷ (pitch × starts)로 계산한다 → [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가) · [V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가).
 - (닫음 2026-12-07) 스템 속도(Linear speed)를 결과에 보이고, 완충 베이스(TCB)는 떨어뜨리지 않는 Check로 넣었다 — 추천 조건의 방향이 확인필요라 판정(충족 · 탈락)으로는 넣지 않았다 → [A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가).
 - (열림 2026-12-07) 완충 베이스를 옵션 · 가격으로 넣을지 — 원본 `Options`에 TCB 행과 값이 있어야 한다 → [A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가).
+- (닫음 2026-12-07) 입력 양식을 밸브 값 14칸짜리 시트 `Valves`로 바꾸고 SST 꼴의 빈 양식을 없앴다. SST 꼴은 데이터시트로만 낸다 → [X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나).
+- (열림 2026-12-07) SST 표 꼴의 엑셀을 입력으로 읽는 기능은 남겨 두었다(이미 채운 파일 · SST에서 내보낸 파일). 걷어낼지는 정하지 않았다 → [X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나).
 - (닫음 2026-12-07) `turns_to_close` 열을 없애고 엔진이 기어비 ÷ 4로 계산한다 — [G5](#g5-turns-to-close는-왜-기어-표에-있나).
 
 ## 바뀐 기록
@@ -662,3 +703,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-07 — 멀티턴 시트를 보고 V6(Lift · Pitch · TPI와 Turns) · V7(인치당 5초) · A5(완충형 베이스) · T4(멀티턴에 맞지 않나)를 적었다. 물음 31개.
 - 2026-12-07 — A5에 시트의 식(Lift ÷ 10, Operating time > 그 값)과 10의 까닭(600 mm/min = 10 mm/s)을 적었다.
 - 2026-12-07 — Stem pitch · Stem starts 칸, Linear speed, 완충 베이스(TCB) 확인을 넣은 대로 V6 · A5 · T4 · X2를 고치고, 열어 둔 결정 둘을 닫았다(FALSE = 적용).
+- 2026-12-07 — 입력 양식을 밸브 값 14칸(시트 `Valves`)으로 바꾼 대로 X3을 적고 V6 · B1 · X1 · X2 · T4를 고쳤다. 물음 32개.
