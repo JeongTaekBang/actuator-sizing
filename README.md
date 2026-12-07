@@ -10,12 +10,15 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 ## 쓰는 법 — 두 길, 같은 엔진
 
 **① 엑셀 한 파일 → 데이터시트 (화면 없이)**
-1. `templates/sst_batch_input.xlsx`를 복사해 채운다. `Table` 시트 = 밸브 줄(SST Batch 양식 A–V) + 그 줄만 다른 조건(BH–BW) +
-   스템(BX Stem pitch · BY Stem starts — Turns를 비우면 Stroke length ÷ (pitch × starts)로 계산한다),
-   `Settings` 시트 = 배치 공통 조건 · 안전율. 빈 칸은 기본값을 쓴다. 채운 보기는 `templates/example_batch.xlsx`다.
+1. `templates/valve_input.xlsx`를 복사해 채운다. `Valves` 시트 = 밸브 줄이고, 밸브 값 14칸이 전부다(Valve tag · Quantity · Type · Size · Class ·
+   Turn type · Valve required torque · Valve required thrust · Coupling dimension · Stroke length · Stem pitch · Stem starts · Turns · Stroke time).
+   Turns를 비우면 Stroke length ÷ (pitch × starts)로 계산한다. 단위는 머리 칸에서 고른다(`Valve required torque [kgf.m]`).
+   열 순서를 바꾸거나 안 쓰는 열을 지워도 된다(머리 이름으로 읽는다). 그 줄만 다른 조건은 설정 이름을 머리로 적은 열을 더한다(`Voltage [V]` · `Requires gearbox` …).
+   `Settings` 시트 = 견적 머리말 · 배치 공통 조건 · 안전율. 빈 칸은 기본값을 쓴다. 채운 보기는 `templates/example_batch.xlsx`다.
+   SST Batch 표 꼴의 엑셀(SST에서 내보낸 파일)도 그대로 읽는다.
 2. 그 파일을 `run_sizing.bat`에 끌어다 놓는다(여러 파일도 된다) → 줄마다 Status · Matching result · Warnings가 찍히고, 옆에 `<이름>_datasheet.xlsx`가 생긴다.
    명령줄에서 `--quotation`을 붙이면 견적서 `<이름>_quotation.xlsx`(1쪽 견적서 + 상세)도 생긴다.
-   입력 파일은 고치지 않는다. 틀린 칸은 "7행 BK열 Voltage: …"처럼 알리고 멈춘다.
+   입력 파일은 고치지 않는다. 틀린 칸은 "3행 G열 Valve required torque: …"처럼 알리고 멈춘다.
 
 **② 화면** — `run_app.bat`을 두 번 누른다 → http://localhost:8510 (회사 PC 안에서만, 창을 닫으면 멈춘다)
 - Home → New batch → [Import Excel](위 양식) 또는 [+ Line]으로 줄을 더해 격자 · Input 탭에 바로 넣는다.
@@ -58,7 +61,7 @@ $py = "$env:LOCALAPPDATA\miniconda3\envs\actuator-sizing\python.exe"
 
 ## 폴더
 ```
-templates/       입력 양식(sst_batch_input.xlsx) · 지어낸 예시(example_batch.xlsx) · 견적서 양식(quotation.xlsx)
+templates/       입력 양식(valve_input.xlsx) · 지어낸 예시(example_batch.xlsx) · 견적서 양식(quotation.xlsx)
 master/          원본 엑셀: sizing.xlsx(액추에이터 · 기어박스 · 플랜지 · 옵션) · prices.xlsx(가격, 내부)
 sizing/batch.py  입력 엑셀 읽기 · 양식 만들기        sizing/project.py  배치 JSON
 sizing/domain/   판단 (순수 코드)

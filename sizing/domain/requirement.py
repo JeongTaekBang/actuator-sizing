@@ -235,7 +235,7 @@ def setting_input(name: str, value: Any) -> Any:
 
 @dataclass(frozen=True)
 class ValveLine:
-    """밸브 줄 하나 — SST Batch 표 Input 열(A–V) + 스템 칸 둘(입력 양식 BX · BY — SST 표에는 없다). 단위는 이미 안쪽 단위로 바꿨다.
+    """밸브 줄 하나 — SST Batch 표 Input 열(A–V) + 스템 칸 둘(입력 양식의 Stem pitch · Stem starts — SST 표에는 없다). 단위는 이미 안쪽 단위로 바꿨다.
     줄의 설정 덮어쓰기는 따로 든다(line_settings)."""
 
     line_id: str

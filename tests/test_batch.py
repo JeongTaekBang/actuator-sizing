@@ -1,5 +1,6 @@
 """입력 엑셀 가져오기 — 값이 말없이 '요구 없음' · 기본값이 되거나 한 줄이 다른 줄을 덮지 않는다 (리뷰 반영 2026-12-02).
-줄 설정 열(BH–BW)과 Settings 시트는 격자 칸과 같은 검증을 지나고, 틀린 칸은 그 칸 자리와 함께 알린다."""
+줄 설정 열과 Settings 시트는 격자 칸과 같은 검증을 지나고, 틀린 칸은 그 칸 자리와 함께 알린다.
+입력 양식은 시트 Valves(열 이름으로 읽는다 — 끝의 시험들)이고, SST Batch 표 꼴의 파일(열 자리 — `workbook`)도 그대로 읽는다."""
 
 from io import BytesIO
 from pathlib import Path
@@ -8,18 +9,19 @@ import pytest
 from openpyxl import load_workbook
 
 from sizing.batch import (
-    FIRST_ROW, LINE_COLUMNS, SETTINGS_ROWS, SETTINGS_SHEET, STEM_COLUMNS, new_table_sheet, read_batch, template_bytes,
+    FIRST_ROW, LINE_COLUMNS, NAMED_COLUMNS, SETTINGS_HEAD, SETTINGS_ROWS, SETTINGS_SHEET, STEM_COLUMNS, TEMPLATE_COLUMNS,
+    TEMPLATE_HEAD_ROW, VALVES_SHEET, new_table_sheet, read_batch, template_bytes,
 )
 from sizing.domain.requirement import InputError, number_of
 from sizing.service import LINE_INPUTS, SafetyFactor, SizingSession, Units
-from tests.conftest import GATE, batch_bytes
+from tests.conftest import GATE, batch_bytes, table_form, valves_bytes
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def workbook(lines: list[dict], fmt: dict[str, str] | None = None, merge: str | None = None) -> bytes:
     """SST Batch 표 꼴. fmt: 칸 → 숫자 서식, merge: 병합할 칸 범위."""
-    wb = load_workbook(BytesIO(template_bytes()))
+    wb = load_workbook(BytesIO(table_form()))
     ws = wb["Table"]
     for i, cells in enumerate(lines):
         for letter, value in cells.items():
@@ -128,7 +130,7 @@ def test_a_wrong_settings_value_or_name_is_an_error(session) -> None:
     buf = BytesIO()
     wb.save(buf)
     out = session.import_batch(buf.getvalue(), "bad-settings.xlsx")
-    assert any(e.startswith("Settings B7 Phase: 2은 고를 수 있는 값이 아니다") for e in out)
+    assert any(e.startswith("Settings B15 Phase: 2은 고를 수 있는 값이 아니다") for e in out)
     assert any("Flange: F99은 원본에 없다" in e for e in out)
     assert any(e.startswith("Settings A30: 'Volt'는 설정 이름이 아니다") for e in out)
     assert session.settings.phase == "3" and not valves_done(session)
@@ -420,8 +422,155 @@ def test_committed_templates_match_the_generators() -> None:
     for name, made in ((make_templates.BLANK, template_bytes()), (make_templates.EXAMPLE, make_templates.example_bytes())):
         assert _shape(load_workbook(ROOT / "templates" / name)) == _shape(load_workbook(BytesIO(made))), name
     shape = _shape(load_workbook(BytesIO(template_bytes())))
-    assert list(shape) == ["Table", SETTINGS_SHEET] and "X" in shape["Table"]["hidden"] and "W" not in shape["Table"]["hidden"]
+    assert list(shape) == [VALVES_SHEET, SETTINGS_SHEET] and shape[VALVES_SHEET]["hidden"] == []
     cells = shape[SETTINGS_SHEET]["cells"]
-    assert [cells[f"A{5 + i}"].split(" [")[0] for i in range(len(SETTINGS_ROWS))] == [c.label for c, _ in SETTINGS_ROWS]
-    assert all(cells.get(f"B{5 + i}") is None for i in range(len(SETTINGS_ROWS))), "양식은 Value를 비워서 낸다"
+    first = next(int(ref[1:]) for ref, value in cells.items() if ref[0] == "A" and value == SETTINGS_HEAD[0]) + 1
+    assert [cells[f"A{first + i}"].split(" [")[0] for i in range(len(SETTINGS_ROWS))] == [c.label for c, _ in SETTINGS_ROWS]
+    filled = [ref for ref in cells if ref[0] == "B" and int(ref[1:]) < first + len(SETTINGS_ROWS) and int(ref[1:]) != first - 1]
+    assert filled == [], "양식은 견적 머리말과 Value를 비워서 낸다"
     assert read_batch(template_bytes()).safety == {}
+
+
+# ── 입력 양식 (시트 Valves) — 열은 자리가 아니라 머리 이름으로 읽는다 ──
+VALVE = {"Valve tag": "GV-101", "Quantity": 2, "Type": "Gate", "Size": "8in", "Valve required torque": 500, "Valve required thrust": 100,
+         "Coupling dimension": 40, "Turns": 30, "Stroke time": 60}
+
+
+def saved(wb) -> bytes:
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_the_blank_form_has_fourteen_valve_columns_and_nothing_else() -> None:
+    """빈 양식의 시트 Valves — 도움말 한 줄 + 머리 한 줄(밸브 값 14칸)이 전부다. 채우지 않은 양식은 줄도 오류도 없다.
+    단위는 머리 글에 있고 머리 칸에서 고른다."""
+    ws = load_workbook(BytesIO(template_bytes()))[VALVES_SHEET]
+    assert [str(c.value).partition(" [")[0] for c in ws[TEMPLATE_HEAD_ROW]] == [
+        "Valve tag", "Quantity", "Type", "Size", "Class", "Turn type", "Valve required torque", "Valve required thrust",
+        "Coupling dimension", "Stroke length", "Stem pitch", "Stem starts", "Turns", "Stroke time"]
+    assert len(TEMPLATE_COLUMNS) == 14 and (ws.max_row, ws.max_column, TEMPLATE_HEAD_ROW) == (2, 14, 2) and not ws.merged_cells.ranges
+    picks = {str(dv.sqref): dv.formula1 for dv in ws.data_validations.dataValidation}
+    assert picks["G2"] == '"Valve required torque [Nm],Valve required torque [kgf.m],Valve required torque [lbf.ft]"'
+    assert picks["F3:F502"] == '"Multi,Part,Linear"' and sorted(picks) == ["F3:F502", "G2", "H2", "I2", "J2", "K2"]
+    b = read_batch(template_bytes())
+    assert (b.lines, b.errors, b.issues, b.inputs, b.settings) == ([], [], [], {}, {})
+    assert len({c.label for c in NAMED_COLUMNS}) == len(NAMED_COLUMNS), "열 이름은 겹치지 않는다"
+
+
+def test_the_same_values_read_the_same_from_the_valves_form_and_the_sst_table() -> None:
+    """같은 값을 입력 양식(머리 이름)과 SST 표(열 자리)에 적으면 읽은 것이 같다 — 줄 · 줄 설정 · 단위 · 머리말 · Settings."""
+    named = {"Line ID": 1, "Valve tag": "GV-101", "Quantity": 2, "Type": "Gate", "Size": "8in", "Class": "150", "Turn type": "Multi",
+             "Valve required torque": 500, "Valve required thrust": 100, "Coupling type": "Thrust Base - Threaded",
+             "Coupling dimension": 40, "Stroke length": 300, "Stem pitch": 10, "Stem starts": 1, "Stroke time": 60,
+             "Safety factor torque [%]": 20, "Safety factor thrust [%]": 20, "MAST torque [Nm]": 900, "Voltage [V]": 440,
+             "Requires gearbox": "No", "Time − [%]": 25}
+    lettered = {"A": 1, "B": "GV-101", "C": 2, "D": "Gate", "E": "8in", "F": "150", "BH": "Multi", "I": 500, "K": 100,
+                "M": "Thrust Base - Threaded", "N": 40, "P": 300, "BX": 10, "BY": 1, "Q": 60, "S": 20, "U": 20, "G": 900, "BK": 440,
+                "BU": "No", "BQ": 25}
+    settings = {"Frequency [Hz]": 50}
+    new, old = read_batch(valves_bytes([named], settings)), read_batch(batch_bytes([lettered], settings))
+    assert new.errors == old.errors == [] and new.issues == old.issues == []
+    assert new.lines == old.lines and new.units == old.units and new.header == old.header and new.safety == old.safety
+    assert ({k: c.value for k, c in new.inputs["1"].items()} == {k: c.value for k, c in old.inputs["1"].items()}
+            == {"turn_type": "Multi", "voltage_v": 440, "requires_gearbox": "No", "stroke_time_tolerance_min_pct": 25})
+    assert {k: c.value for k, c in new.settings.items()} == {k: c.value for k, c in old.settings.items()} == {"frequency_hz": 50}
+
+
+def test_columns_are_found_by_name_whatever_their_order(session) -> None:
+    """열을 통째로 옮기고, 안 쓰는 열과 도움말 줄을 지워도 같은 줄이 읽힌다 — 시트에는 머리 줄과 값뿐이라 깨질 칸이 없다.
+    Line ID 열이 없으면 줄 차례대로 번호가 붙는다(알리지 않는다). 줄 설정 칸은 그 파일에서의 칸 자리로 알린다."""
+    wb = load_workbook(BytesIO(valves_bytes([VALVE, {**VALVE, "Valve tag": "GV-102", "Turn type": "Part", "Turns": 0.25}])))
+    ws = wb[VALVES_SHEET]
+    plain = read_batch(saved(wb))
+    assert [ln.line_id for ln in plain.lines] == ["1", "2"] and (plain.errors, plain.issues) == ([], [])
+    assert plain.inputs == {"2": plain.inputs["2"]} and plain.inputs["2"]["turn_type"].where == "4행 F열 Turn type"
+    for r in range(1, TEMPLATE_HEAD_ROW + 3):                    # Valve tag(A)와 Valve required torque(G) 열을 맞바꾼다
+        ws[f"A{r}"].value, ws[f"G{r}"].value = ws[f"G{r}"].value, ws[f"A{r}"].value
+    ws.delete_cols(5)                                            # Class — 안 쓰는 열을 지운다
+    ws.delete_rows(TEMPLATE_HEAD_ROW - 1)                        # 도움말 줄을 지운다
+    moved = read_batch(saved(wb))
+    assert moved.lines == plain.lines and (moved.errors, moved.issues) == ([], [])
+    assert moved.inputs["2"]["turn_type"].where == "3행 E열 Turn type"
+    assert session.import_batch(saved(wb), "moved.xlsx") == [] and session.settings_for("2").turn_type == "Part"
+    assert session.settings_for("1").turn_type == "Multi" and session.line_inputs("1") == {}
+
+
+def test_a_column_added_by_name_is_read_and_a_wrong_value_is_reported_with_its_cell(session) -> None:
+    """양식에 없는 열도 이름을 적어 더하면 읽힌다 — 드문 밸브 값(Safety factor · Coupling type)과 그 줄만 다른 조건(Voltage …).
+    틀린 값은 말없이 기본값이 되지 않는다: 칸 자리와 이유를 알리고 [Match]를 막는다."""
+    rows = [{**VALVE, "Safety factor torque [%]": 20, "Coupling type": "thrust", "Voltage [V]": 440, "Requires gearbox": "yes"},
+            {**VALVE, "Valve tag": "GV-102"}]
+    assert session.import_batch(valves_bytes(rows), "added.xlsx") == []
+    one, two = session.project.lines
+    assert (one.sf_torque_pct, one.coupling_type, one.quantity, two.sf_torque_pct, two.coupling_type) == (20.0, "thrust", 2.0, None, None)
+    assert session.line_inputs("1") == {"voltage_v": 440.0, "requires_gearbox": "Yes"} and session.line_inputs("2") == {}
+    out = session.import_batch(valves_bytes([{**VALVE, "Valve required torque": "abc", "Quantity": 1.5, "Turn type": "Half",
+                                              "Voltage [V]": "x"}]), "bad.xlsx")
+    assert any(e.startswith("3행 G열 Valve required torque: 숫자로 읽을 수 없다") for e in out)
+    assert any(e.startswith("3행 B열 Quantity: 1 이상의 정수여야 한다 (1.5)") for e in out)
+    assert any(e.startswith("3행 F열 Turn type: Half은 고를 수 있는 값이 아니다") for e in out)
+    assert any(e.startswith("3행 O열 Voltage: 숫자로 읽을 수 없다") for e in out)
+    assert len(out) == 4 and not valves_done(session)
+
+
+def test_a_header_that_is_not_a_column_name_is_an_error_when_the_column_has_values() -> None:
+    """오타 난 머리 · 머리 없는 열 · 같은 머리 둘 — 그 열의 값이 말없이 버려지지 않는다. 값이 없는 열의 모르는 머리는 넘어간다."""
+    wb = load_workbook(BytesIO(valves_bytes([VALVE])))
+    ws = wb[VALVES_SHEET]
+    ws["H2"], ws["O2"], ws["O3"], ws["P3"], ws["Q2"], ws["R2"], ws["R3"] = "Thrust [kN]", "Turns", 12, "note", "Remarks", "Size", "DN50"
+    b = read_batch(saved(wb))
+    assert b.errors == ["H2: 머리 'Thrust [kN]'는 아는 열 이름이 아니다 — 그 열의 값을 읽지 못한다",
+                        "O2: 머리 'Turns'가 M2에도 있다 — 한 열만 둔다",
+                        "P열: 2행 머리가 없는데 값이 있다 — 열 이름을 적거나 값을 지운다",
+                        "R2: 머리 'Size'가 D2에도 있다 — 한 열만 둔다",
+                        "적을 수 있는 열 이름: " + " · ".join(c.label for c in NAMED_COLUMNS)]
+    assert b.lines[0].seating_thrust_kn is None and b.lines[0].number_of_turns == 30.0 and b.lines[0].valve_size == "8in"
+    ws = load_workbook(BytesIO(valves_bytes([VALVE])))
+    ws[VALVES_SHEET]["G2"] = "Torque [Nm]"
+    with pytest.raises(ValueError, match="입력 양식이 아니다: 시트 'Valves'의 머리 줄에 'Valve required torque' 열이 있어야 한다"):
+        read_batch(saved(ws))
+
+
+def test_units_are_read_from_the_headers(session) -> None:
+    """단위는 머리 글의 [ ] 안이다 — 열을 옮기면 같이 간다. 단위가 없거나, 모르는 단위거나, 같은 종류의 열끼리 다르면 오류다.
+    결과에만 쓰는 단위(무게 · rim pull)는 그 배치의 것이 남는다. 단위가 정해진 열에 다른 단위를 적으면 오류다."""
+    session.apply_settings(session.settings.with_(units=Units(mass="lb", rim_pull="lbf")))
+    row = {"Valve tag": "GV-1", "Quantity": 1, "Valve required torque [kgf.m]": 50, "Valve required thrust [kgf]": 1000,
+           "Coupling dimension [in]": 2, "Stroke length [in]": 16, "Stem pitch [in]": 0.25, "Stem starts": 2, "Stroke time": 60}
+    assert session.import_batch(valves_bytes([row]), "units.xlsx") == []
+    line = session.project.lines[0]
+    assert (line.seating_torque_nm, line.seating_thrust_kn) == (pytest.approx(490), pytest.approx(9.8))
+    assert (line.coupling_dimension_mm, line.stem_pitch_mm, line.turns) == (pytest.approx(50.8), pytest.approx(6.35), pytest.approx(32))
+    assert session.settings.units == Units(length="in", mass="lb", force="kgf", rim_pull="lbf", torque="kgf.m")
+    bad = {**row, "Valve required torque": 50, "Valve required thrust [ton]": 1, "Stroke length [mm]": 400, "Stroke time [min]": 1}
+    wb = load_workbook(BytesIO(valves_bytes([bad])))
+    wb[VALVES_SHEET]["G2"] = "Valve required torque"
+    b = read_batch(saved(wb))
+    assert b.errors == [
+        "G2: 머리 'Valve required torque'에 단위가 없다 — 값을 어떤 단위로 읽을지 모른다 "
+        "('Valve required torque [Nm]'처럼 Nm · kgf.m · lbf.ft 중 하나를 적는다)",
+        "H2: 머리 'Valve required thrust [ton]'의 단위 'ton'는 아는 단위가 아니다 (kN · kgf · lbf 중 하나를 적는다)",
+        "J2: 머리 'Stroke length [mm]'의 단위가 I2(in)와 다르다 — Length 단위는 한 가지로 적는다",
+        "N2: 머리 'Stroke time [min]' — Stroke time은 sec로 적는다"]
+
+
+def test_merged_cells_and_uncomputed_formulas_are_found_in_the_valves_form() -> None:
+    """병합 칸 · 계산값 없는 수식 — SST 표에서와 같은 검사가 그 파일의 줄 자리 · 읽는 열에서 돈다."""
+    rows = [VALVE, {**VALVE, "Valve tag": "GV-102", "Valve required thrust": None}]
+    wb = load_workbook(BytesIO(valves_bytes(rows)))
+    ws = wb[VALVES_SHEET]
+    ws.merge_cells("H3:H4")
+    ws["M3"] = "=10*3"
+    b = read_batch(saved(wb))
+    assert any(e.startswith("H3:H4: 병합된 칸이다") for e in b.errors)
+    assert any(e.startswith("3행 M열: 수식의 계산값이 파일에 없다") for e in b.errors) and len(b.errors) == 2
+
+
+def test_the_quote_header_is_on_the_settings_sheet(session) -> None:
+    """입력 양식의 견적 머리말(Quote Number · Customer …)은 Settings 시트에 적는다 — 배치에 값이 없으면 파일 값이 들어온다."""
+    b = read_batch(valves_bytes([VALVE], {"Quote Number": "Q-1", "Customer": "Example customer", "Revision #": 2}))
+    assert b.errors == [] and (b.header["quote_number"], b.header["customer"], b.header["revision"], b.header["created"]) == (
+        "Q-1", "Example customer", "2", None)
+    session.import_batch(valves_bytes([VALVE], {"Customer": "Example customer"}), "customer.xlsx")
+    assert session.project.customer == "Example customer"

@@ -34,7 +34,7 @@
 | 2026-12-05 | 새 판정은 SST 사용 안내서 · ISG에 근거가 있는 것만 넣고, 비교할 값이 원본에 없으면 떨어뜨리지 않고 Check(확인필요)로 드러낸다 |
 | 2026-12-04 | 원본의 표 구조(계열 → 크기 → 모델 · 토크표, 기어 계열 → 기어)는 남기고 그 위에 얹힌 것을 걷어낸다 — 예외 표 `Overrides` · 빈 `Exclusions` · `OptionRules` · 나뉜 기어 시트 · `configuration.xlsx`. 파일 2 · 시트 13 |
 | 2026-12-04 | `source` · `note` 열을 원본 엑셀에서도 없앤다. 화면 · 사유 글 · 결과물에 출처 · 문서 이름 · 제조사 꼬리표를 싣지 않는다. 규칙의 근거는 코드 docstring에만 둔다 |
-| 2026-12-04 | 입력은 엑셀 양식과 화면 직접 입력 둘 다다. 줄마다 다른 조건은 `Table` 시트의 SST 열 뒤(BH–BW), 배치 공통은 `Settings` 시트에 적는다 |
+| 2026-12-04 | 입력은 엑셀 양식과 화면 직접 입력 둘 다다. 줄마다 다른 조건은 `Table` 시트의 SST 열 뒤(BH–BW), 배치 공통은 `Settings` 시트에 적는다 (양식의 모양은 2026-12-07에 바꿨다 — 아래 줄) |
 | 2026-12-04 | 화면은 줄 목록 + 탭 한 화면이다(Input · Result · Alternatives · Options & price). 설명 문단 대신 상태 칩 · 짧은 안내만 둔다 |
 | 2026-12-04 | 격자 · 폼 · 결과 · 사유 글의 숫자는 Batch 단위(예: kgf·m · kgf · mm)로 받고 보인다 |
 | 2026-12-05 | NOAH BACK DATA(토크표 · 기어박스 · 가격)를 원본에 넣는다 — 제품 · 가격표이지 견적 줄이 아니다. BACK DATA에 없는 값은 빈 칸으로 둔다. 견적 줄은 `tests/`에서만 엔진과 견준다 |
@@ -46,9 +46,10 @@
 | 2026-12-07 | 웜기어의 입력 회전은 기어비 ÷ 4로 계산한다(ISG p.80 · 86) — `Gearboxes`의 `turns_to_close` 열을 없앤다. 원본의 웜 29행 모두 그 열이 기어비 ÷ 4와 같았다(기어비 131.7인 두 기어만 32.9 ↔ 32.925). 값은 한 번 두고 계산은 코드로 한다. 견적서 상세의 "Turns to close" 칸은 그대로이고 계산한 값이 찍힌다 |
 | 2026-12-07 | Adaption 사유(액추에이터 ↔ 기어 입력)에 견준 값을 적는다 — 기어 입력 플랜지 · 입력축과 액추에이터 플랜지 · key 베이스 보어 최소–최대, 빈 칸이 있으면 원본에 없는 값의 이름. 맞으면 값이 실린 OK 줄을 낸다(전에는 줄이 없었다). 판정(`ActuatorModel.mates`)과 평가 전 거르기는 그대로다 |
 | 2026-12-07 | 토크 스위치 설정을 결과에 보인다(NOAH 견적 양식의 Output setting torque) — 필요 = 요구 토크 ÷ MA, 상한 = 밸브 쪽 정격 ÷ MA(직결은 ÷ MA 없이), % = ÷ 모터 최대 토크(토크표 값). 표시 값이고 판정 · 순위에 쓰지 않는다 — MA 토크 스위치의 눈금 기준과 설정 범위가 확인필요라서다. Output performance 카드 · Calculation · 견적서 이름(`setting_torque` …)에 나온다. 데이터시트(SST 표)에는 그 열이 없어 싣지 않는다. 올림 · 내림은 하지 않는다 |
-| 2026-12-07 | 입력 양식에 스템 칸 둘(BX `Stem pitch` · BY `Stem starts`)을 더한다 — Turns(O열)가 비면 Turns = Stroke length ÷ (Stem pitch × Stem starts)로 계산한다(ISG p.70–71). 적은 Turns가 먼저다. Starts가 비면 1로 보지 않는다(빈 칸 = 미확인 — 한 줄 나사면 1을 적는다). SST 표(A–V)에는 없는 칸이라 줄 설정 열 뒤에 두고, 머리 글이 맞을 때만 읽는다. 화면의 Turns 칸은 계산값을 흐리게 보이고, 데이터시트 O열 · 견적서의 `number_of_turns`는 사이징에 쓴 Turns다. 데이터시트는 SST 양식 A–BC 그대로라 스템 칸은 싣지 않는다. TPI 칸은 두지 않는다(Pitch = 25.4 ÷ TPI mm) |
+| 2026-12-07 | 입력 양식에 스템 칸 둘(`Stem pitch` · `Stem starts`)을 더한다 — Turns가 비면 Turns = Stroke length ÷ (Stem pitch × Stem starts)로 계산한다(ISG p.70–71). 적은 Turns가 먼저다. Starts가 비면 1로 보지 않는다(빈 칸 = 미확인 — 한 줄 나사면 1을 적는다). SST 표(A–V)에는 없는 칸이다(SST 표 꼴의 파일에서는 줄 설정 열 뒤 BX · BY — 머리 글이 맞을 때만 읽는다). 화면의 Turns 칸은 계산값을 흐리게 보이고, 데이터시트 O열 · 견적서의 `number_of_turns`는 사이징에 쓴 Turns다. 데이터시트는 SST 양식 A–BC 그대로라 스템 칸은 싣지 않는다. TPI 칸은 두지 않는다(Pitch = 25.4 ÷ TPI mm) |
 | 2026-12-07 | SST Batch 표의 Linear speed(AR열, mm/sec)를 채운다 — Stroke length ÷ 작동시간(스템 속도). Stroke length가 없는 줄 · Part-turn 줄은 빈 칸이다. SST가 이 열에 넣는 값은 확인하지 못했다(`docs/sst.md` 확인필요). Output performance 카드 · Calculation · 데이터시트에 나온다 |
 | 2026-12-07 | 완충 베이스(TCB) 확인을 넣는다 — 직결 thrust 베이스 줄의 스템 속도가 계열의 추천 속도(`ActuatorRanges.tcb_gate_mm_min` · `tcb_globe_mm_min`, MA는 600 · 300 mm/min) 이상이면 `Thrust compensation base` Check를 낸다. 카탈로그는 이상 · 이하를 적지 않는다 — 고속 작동 때의 하중을 받는 옵션이라는 글대로 이상으로 읽는다(사용자 확인). 방향이 원문서에 없어 확인필요이므로 떨어뜨리지 않고, 미만이라고 OK 줄도 내지 않는다. 밸브 종류는 Type 글(gate · globe)에서 읽고, 둘 다 아니면 낮은 쪽과 견준다 — 그래서 Type은 고치면 그 줄을 다시 Match하는 칸이 됐다. 옵션 · 가격으로 자동 추가하지 않는다(원본 `Options`에 TCB 행이 없다) |
+| 2026-12-07 | 입력 양식은 밸브 값 14칸만 있는 시트 `Valves` 하나(+ `Settings`)다 — SST 표 꼴의 양식은 칸이 많아 헷갈린다. 열은 자리가 아니라 머리 이름으로 읽는다(순서를 바꾸거나 안 쓰는 열을 지워도 된다). 그 줄만 다른 조건 · 드문 밸브 값은 이름을 적어 열을 더한다. 모르는 머리 · 머리 없는 열의 값은 오류다. SST 꼴의 빈 양식(`sst_batch_input.xlsx`)은 없앤다 — SST 꼴은 데이터시트로만 낸다(A–BC 전부: 밸브 값 A–V를 되적은 것 + 결과 W–BC — 입력 양식이 바뀌어도 그대로다). SST 꼴 엑셀을 읽는 코드는 그대로 둔다(이미 채운 파일 · SST에서 내보낸 파일 · 시험 입력 — 양식 · 화면 · 안내 글에는 나오지 않는다). 구현하며 정한 것: 단위는 머리 글의 `[ ]`, 견적 머리말은 `Settings` 시트 — 표 위에 머리말 · 단위 칸을 두면 열을 통째로 지우거나 옮길 때 그 칸이 깨진다 |
 
 ## 3. 데이터 — 평범한 표 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
 **규칙**
@@ -137,7 +138,7 @@
   | Rim pull: Max rim pull을 받았는데 원본에 림풀을 낼 값이 없다 → Check | `docs/rqm.md` (RQM Warnings · Handwheel 탭) |
   | Coupling type: 아는 이름(`requirement.COUPLING_KINDS`)만 그 뜻대로, 모르는 글자는 추력 요구로 정하고 Check | `docs/sst.md` (고르는 목록) |
   | MAST는 stall과 비교 (stall = 모터 최대 토크 × 기어 MA × 계열 stall 배수). 배수가 비면 ISG 1.5–2배 띠로 본다 — 2배로도 MAST 안이면 OK, 아니면 Check. MAST 추력을 받고 밸브 추력 · 토크가 없으면 비교하지 못했다고 Check | ISG p.56–57 |
-  | Turns: 적은 값(O열)이 먼저다. 비면 Stroke length ÷ 리드, 리드 = Stem pitch × Stem starts. 셋 중 하나라도 없으면 Turns가 없는 줄이다 — Starts를 1로 보지 않는다 | ISG p.70–71 · 데이터 규칙 |
+  | Turns: 적은 값이 먼저다. 비면 Stroke length ÷ 리드, 리드 = Stem pitch × Stem starts. 셋 중 하나라도 없으면 Turns가 없는 줄이다 — Starts를 1로 보지 않는다 | ISG p.70–71 · 데이터 규칙 |
   | 웜기어 조합 최소 작동시간 5 s (베벨 조합에는 없다) | ISG p.61 |
   | 작동시간 구간 = 요구 × (1 − Tol−) … × (1 + Tol+), % of Seating, Resultant thrust | `docs/sst.md` (SST 확인) |
   | Requires gearbox Any → 직결 먼저 | ISG p.84 |
@@ -171,35 +172,49 @@
 - **단위** (`units.py`): 종류(torque · force · length · mass · rim_pull)별 환산 한 쌍(`to_unit` · `from_unit`)과 표시 이름. kgf 상수 9.8은 여기만 있다.
 
 ## 5. 입력 (`sizing/batch.py` · `templates/`)
-- **입력 양식** `templates/sst_batch_input.xlsx` = `sizing.batch.template_bytes()` 그대로(앱의 [Input template] · `python -m sizing template`과 같다).
-  - 시트 `Table`: SST Batch 양식 A–BC 그대로. 단위는 단위 칸(S2 · U2 · W2 · S3 · U3)이고, 파일의 단위가 Batch 단위가 된다.
-    **BH–BW = Line settings** 16칸: Turn type · Duty · Phase · Voltage · Frequency · Starts / hour · Enclosure type · Control type · Flange ·
-    Time − % · Time + % · Actuator ranges · Gearbox ranges · Requires gearbox · Match torque only · Adaption allowed. 빈 칸 = Settings 값을 물려받는다.
-    6행 머리 글이 맞을 때만 읽는다. 빈 양식에서는 출력 열 X–BF를 접어 줄 설정이 밸브 값 옆에 보인다.
-    **BX–BY = Valve stem** 2칸: Stem pitch(길이 단위 — inch면 1 ÷ TPI) · Stem starts(1 이상의 정수). 밸브 값이다(물려받지 않는다). Turns(O열)가 빈 줄은
-    Stroke length(P열) ÷ (pitch × starts)로 Turns를 낸다. 6행 머리 글이 맞을 때만 읽고, 머리의 단위만 단위 칸과 다르면 알리고 읽는다.
-    Pitch ≤ 0 · 정수가 아닌 Starts는 칸 주소와 함께 [Match]를 막는다.
-  - 시트 `Settings`: 배치 공통 — `Setting | Value | Allowed values | Default` 줄(줄 설정과 같은 항목 + Coupling type)과 안전율 표.
-    Value가 빈 칸이면 건드리지 않는다(명령줄에서는 기본값, 앱에서는 지금의 Batch defaults).
-  - 드롭다운은 고정 목록에만 건다(원본에서 오는 계열 · 전압 · 옵션 목록은 걸지 않는다). 목록에 없는 값은 엑셀이 받지 않는다.
-- Settings 시트 · 줄 설정 열 · 스템 열이 없는 SST 엑셀도 그대로 읽힌다.
+- **입력 양식** `templates/valve_input.xlsx` = `sizing.batch.template_bytes()` 그대로(앱의 [Input template] · `python -m sizing template`과 같다).
+  - 시트 `Valves`: 1행 도움말, 2행 머리, 3행부터 밸브 줄. 양식에는 **밸브 값 14칸**(`TEMPLATE_COLUMNS`)만 있다 — Valve tag · Quantity · Type · Size · Class ·
+    Turn type · Valve required torque · Valve required thrust · Coupling dimension · Stroke length · Stem pitch · Stem starts · Turns · Stroke time.
+    - **열은 자리가 아니라 머리 이름으로 읽는다**(`_valves_layout`). 머리 줄 = `Valve required torque` 머리가 있는 첫 행(위에서 30행 안)이다. 열 순서를 바꾸거나
+      안 쓰는 열 · 도움말 줄을 지워도 된다 — `Valve required torque` 열만 꼭 있어야 한다. 이름은 대소문자 · 빈칸 · 끝의 `:` · `[단위]`를 가리지 않는다.
+    - **단위는 머리 글의 `[ ]` 안이다**(`Valve required torque [kgf.m]` — 머리 칸의 목록에서 고른다). 토크 · 힘 · 길이 열의 머리에 단위가 없거나, 모르는 단위거나,
+      같은 종류의 열끼리 다르면 오류다. 파일의 단위가 Batch 단위가 된다. 머리에 없는 종류와 결과에만 쓰는 단위(무게 · rim pull)는 지금의 Batch 단위가 남는다.
+      단위가 정해진 열(`Stroke time [sec]` · `Voltage [V]` · `… [%]`)에 다른 단위를 적으면 오류다.
+    - **더 필요한 열은 머리 이름을 적어 더한다**(`NAMED_COLUMNS`): 드문 밸브 값(Line ID · Coupling type · MAST torque · MAST thrust · Modulating torque ·
+      Modulating thrust · Safety factor torque · Safety factor thrust · Safety factor modulating torque · Safety factor modulating thrust)과
+      그 줄만 다른 조건(Duty · Phase · Voltage · Frequency · Starts / hour · Enclosure type · Control type · Flange · Time − · Time + · Actuator ranges ·
+      Gearbox ranges · Requires gearbox · Match torque only · Adaption allowed — Turn type은 양식에 있다). 줄 설정의 빈 칸 = Settings 값을 물려받는다.
+    - 모르는 머리 · 머리 없는 열에 값이 있으면 오류다(오타 난 열의 값이 말없이 버려지지 않는다 — 적을 수 있는 열 이름을 같이 알린다). 같은 머리가 둘이어도 오류다.
+    - Line ID 열이 없으면 줄 차례대로 1 · 2 · 3…을 붙인다(알리지 않는다).
+    - 스템 칸: Stem pitch(길이 단위 — inch면 1 ÷ TPI) · Stem starts(1 이상의 정수). 밸브 값이다(물려받지 않는다). Turns가 빈 줄은 Stroke length ÷ (pitch × starts)로
+      Turns를 낸다. Pitch ≤ 0 · 정수가 아닌 Starts는 칸 주소와 함께 [Match]를 막는다.
+    - 시트에는 머리 줄(과 도움말 줄)과 값뿐이다 — 견적 머리말 · 단위 칸을 표 위에 두지 않는다(열을 통째로 지우거나 옮겨도 깨지는 칸이 없게).
+  - 시트 `Settings`: 견적 머리말(Quote Number · Revision # · Customer · Description · Assignee · Created) + 배치 공통 — `Setting | Value | Allowed values | Default`
+    줄(줄 설정과 같은 항목 + Coupling type)과 안전율 표. Value가 빈 칸이면 건드리지 않는다(명령줄에서는 기본값, 앱에서는 지금의 Batch defaults).
+  - 드롭다운은 고정 목록에만 건다(Turn type · 머리 칸의 단위 · Settings의 고정 목록 — 원본에서 오는 계열 · 전압 · 옵션 목록은 걸지 않는다). 목록에 없는 값은 엑셀이 받지 않는다.
+- **SST Batch 표 꼴의 엑셀도 그대로 읽는다**(시트 `Table` — SST에서 내보낸 파일 · 2026-12-07 이전의 입력 양식). 값은 열 자리(A–V)로 읽고, 단위는 단위 칸
+  (S2 · U2 · W2 · S3 · U3), 머리말은 1–3행이다. SST 표 뒤의 줄 설정 열(BH–BW) · 스템 열(BX–BY)은 6행 머리 글이 맞을 때만 읽고, Settings 시트가 없어도 된다.
+  양식 · 화면 · 안내 글에는 이 꼴이 더 나오지 않는다 — SST 꼴은 데이터시트로만 낸다.
+  - 두 꼴은 "어느 열이 어디 있는가"(`_Layout`)만 다르고 줄은 같은 코드가 읽는다(숫자 · 범위 · 단위 환산 · Line ID · 겹침 · 병합 칸 · 수식 검사는 한 벌).
+  - 시트 `Valves`가 있으면 입력 양식이다. 없으면 `Table`(없으면 첫 시트)을 보고, SST 머리(A6 Line ID · I6 torque)면 SST 표, 아니면 입력 양식으로 읽어 본다.
+    머리 줄을 찾지 못하면 "입력 양식이 아니다"로 읽지 않는다.
 - 우선순위: 파일에 적힌 값(Settings · 줄 설정 · 단위)이 이긴다. 머리말(Quote Number …)은 배치에 이미 있으면 배치 값이고,
   파일 값과 다르면 알린다(고객이 다르면 고객 배수도 다르다).
-- 틀린 값은 말없이 기본값이 되지 않는다 — "7행 BK열 Voltage: …"로 `batch_errors`에 들어가 [Match] · `run`을 막는다.
+- 틀린 값은 말없이 기본값이 되지 않는다 — "3행 G열 Valve required torque: …"로 `batch_errors`에 들어가 [Match] · `run`을 막는다.
   - 숫자: 쉼표는 천 단위(`1,234.5`)일 때만 받는다(`1,5` · `1.234,5`는 오류). NaN · 무한대는 숫자가 아니다(`requirement.number_of` 한 곳).
   - 범위: 밸브 숫자 칸은 0 이상(SST 칸 범위, `docs/sst.md`), Quantity는 1 이상의 정수, 안전율은 0 이상, 전압은 0보다 크다.
     Stroke time tolerance는 막지 않는다(Time +%가 음수면 위 끝이 요구 시간보다 짧다는 뜻이다).
   - % 칸: 엑셀 % 서식(0.2로 저장한 20%)의 **숫자**만 100배 한다. 서식에 글자로만 적힌 %(`0"%"`)와 % 서식 칸에 글자로 적힌 값(`"20"`)은 그대로 읽는다.
   - 수식 칸: 계산값이 파일에 없는 수식(엑셀이 아닌 도구가 써 넣은 수식)은 빈 칸으로 읽힌다 — 읽는 칸(머리말 · 단위 · 밸브 입력 · 줄 설정 ·
-    Settings 시트)에 있으면 "7행 K열: 수식의 계산값이 파일에 없다"로 막는다(엑셀에서 열어 저장하면 풀린다). 수식이 없는 파일은 한 번만 읽는다.
-  - 단위 칸: 토크 · 힘 · 길이 칸이 비면 오류다(값을 어떤 단위로 읽을지 모른다). 무게 · rim pull은 기본 단위로 보고 알린다.
+    Settings 시트)에 있으면 "3행 H열: 수식의 계산값이 파일에 없다"로 막는다(엑셀에서 열어 저장하면 풀린다). 수식이 없는 파일은 한 번만 읽는다.
+  - 단위: 토크 · 힘 · 길이의 단위(머리 글 — SST 표에서는 단위 칸)가 없으면 오류다(값을 어떤 단위로 읽을지 모른다). SST 표의 빈 무게 · rim pull 칸은 기본 단위로 보고 알린다.
   - 격자 칸 · Input 탭 · Batch settings 폼도 같은 검증을 지난다. 폼의 빈 Tol. %는 0이 되지 않고 그 칸을 알린다.
-  - Coupling type(M열)은 아는 이름만 그 뜻대로 읽는다(thrust · non-thrust · Thrust Base - Threaded · Bore and Rectangular/Square Key ·
+  - Coupling type은 아는 이름만 그 뜻대로 읽는다(thrust · non-thrust · Thrust Base - Threaded · Bore and Rectangular/Square Key ·
     Female Square · Flat Head · Male Square). 모르는 글자는 칸 자리와 함께 알리고, 추력 요구로 thrust · non-thrust를 정한 뒤 결과에 Check로 남긴다.
 - 알리기만 하는 것(`batch_issues`): 빈 Line ID를 붙였다 · 빈 Quantity(1로 바꾸지 않는다 — 견적서를 낼 때 막는다) ·
-  A–V 머리 글이 양식과 다르다(값은 열 자리로 읽는다) · 머리의 단위가 단위 칸과 다르다 · 머리말이 배치와 다르다.
-- 시트 이름(`Table` · `Settings`)은 대소문자 · 빈칸을 가리지 않고 찾는다. 값이 든 줄만 읽는다(서식만 있는 빈 줄 수만 개는 훑지 않는다).
-- `templates/example_batch.xlsx`: 지어낸 예시 세 줄(직결 · 웜 · 베벨, 태그 EXAMPLE-n) — 실주문 값이 아니다. `tools/make_templates.py`가 두 파일을 쓴다(시험이 견준다).
+  머리말이 배치와 다르다 · SST 표에서: A–V 머리 글이 SST와 다르다(값은 열 자리로 읽는다) · 머리의 단위가 단위 칸과 다르다.
+- 시트 이름(`Valves` · `Table` · `Settings`)은 대소문자 · 빈칸을 가리지 않고 찾는다. 값이 든 줄만 읽는다(서식만 있는 빈 줄 수만 개는 훑지 않는다).
+- `templates/example_batch.xlsx`: 지어낸 예시 세 줄(직결 · 웜 · 베벨, 태그 EXAMPLE-n) — 실주문 값이 아니다. 첫 줄은 Turns를 비우고 Stroke length · Stem pitch · Stem starts로 내게 했고, 셋째 줄은 더한 열 `Requires gearbox`를 보인다. `tools/make_templates.py`가 두 파일을 쓴다(시험이 견준다).
 
 ## 6. 서비스 (`sizing/service/`) — 화면과 명령줄이 부르는 한 곳
 - `SizingSession` = 배치 하나. 원본(`MasterData`) · 엔진 · 구성 · 가격 · 폼(`forms.py`) · 격자 내용(`views.py`)에 일을 넘긴다.
@@ -370,7 +385,7 @@
   - 처음 양식은 쓰던 견적 엑셀의 두 시트에서 틀만 떠 왔다(고객 · 태그 · 가격 · 담당자 값, 내부 가격 열, 문서 속성은 가져오지 않았다).
 
 ## 9. 검증
-- `python -m pytest` — 모두 통과해야 한다(2026-12-07: 426개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
+- `python -m pytest` — 모두 통과해야 한다(2026-12-07: 434개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
 - 실견적 대조(`tests/test_quote_lines.py`, 고정본 `tests/fixtures/master_backdata`): 실견적 한 건의 버터플라이 15줄(MA + 웜)을 그 견적의 조건으로 돌린다.
   실제 선정이 엔진의 Matched 안에 있다 15 / 15, 엔진 1순위 = 실제 선정 3 / 15 — 나머지는 엔진이 더 싼 조합(같은 기어에 한두 단계 작은 모터)을 먼저 고른다.
   잣대는 앞의 수다 — 실제 선정이 Matched 안에 있어 사용자가 고를 수 있는가(사용자 결정 2026-12-06: NOAH 관행은 Alternatives에서 고른다).

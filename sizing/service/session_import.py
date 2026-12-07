@@ -9,33 +9,30 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from sizing.batch import read_batch, template_bytes
+from sizing.batch import HEADER_LABELS, read_batch, template_bytes
 from sizing.domain.requirement import SETTING_INPUTS, InputError, line_settings
 from sizing.service.session_inputs import SessionInputs
 
-HEADER_LABELS = {"quote_number": "Quote Number", "revision": "Revision #", "customer": "Customer", "description": "Description",
-                 "assignee": "Assignee", "created": "Created"}
-
 
 class SessionImport(SessionInputs):
-    """입력 엑셀(SST Batch 표 + 줄 설정 열 + Settings 시트) → 이 배치."""
+    """입력 엑셀(시트 Valves + Settings — SST Batch 표 꼴의 파일도 읽는다) → 이 배치."""
 
     @staticmethod
     def batch_template() -> bytes:
         return template_bytes()
 
     def import_batch(self, content: bytes, filename: str) -> list[str]:
-        """[Import Excel] — 입력 엑셀(SST Batch 표 + 줄 설정 열 + Settings 시트)을 이 배치의 줄로 바꾼다.
+        """[Import Excel] — 입력 엑셀(시트 Valves의 밸브 줄 · 그 줄만 다른 조건을 적은 열 + Settings 시트)을 이 배치의 줄로 바꾼다.
         돌려주는 것 = 오류(엑셀을 고쳐 다시 가져온다) + 알림. 오류가 있으면 [Match]를 막는다.
 
-        파일에 적힌 값이 이긴다: 단위 칸 → Batch settings 단위(데이터시트도 그 단위로 쓴다), Settings 시트의 빈 칸이 아닌 값 →
+        파일에 적힌 값이 이긴다: 머리 글의 단위 → Batch settings 단위(데이터시트도 그 단위로 쓴다), Settings 시트의 빈 칸이 아닌 값 →
         Batch settings, 줄 설정 칸 → 그 줄이 덮어쓴 칸. 머리말은 배치에 이미 있는 값이 남고, 파일 값과 다르면 알린다
         (고객이 다르면 고객 배수도 다르다). 설정 칸은 격자 칸 · 폼과 같은 검증(_stored_input)을 지나고, 틀린 칸은
-        "7행 BK열 Voltage: …"로 알린다 — 말없이 기본값이 되지 않는다.
+        "3행 O열 Voltage: …"로 알린다 — 말없이 기본값이 되지 않는다.
         값을 모두 바꾼 뒤에 한 번에 넣는다 — 읽다가 멈추면 배치는 그대로다(반쯤 바뀐 배치가 남지 않는다).
         줄이 바뀌었으므로 화면에서 덮어쓴 칸 · 고른 대안 · Product options를 지운다."""
-        batch = read_batch(content)
         p = self.project
+        batch = read_batch(content, p.settings.units)
         errors, notices = list(batch.errors), list(batch.issues)
         settings = p.settings.with_(units=batch.units)
         stored = {name: self._stored_cell(name, cell, errors) for name, cell in batch.settings.items()}

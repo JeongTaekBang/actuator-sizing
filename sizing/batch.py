@@ -1,25 +1,36 @@
-"""입력 엑셀 한 파일 — SST Batch 표(시트 `Table`) + 이 도구의 줄 설정 열 · `Settings` 시트 (docs/sst.md).
+"""입력 엑셀 한 파일 — 밸브 값만 적는 양식(시트 `Valves`) + `Settings` 시트. SST Batch 표(시트 `Table`)는 데이터시트의 꼴이고,
+그 꼴로 된 입력 파일(SST에서 내보낸 엑셀 · 옛 양식)도 그대로 읽는다 (docs/sst.md).
 
-시트 `Table` — 밸브 입력(A–V)과 데이터시트 출력(W–BC)이 한 표에 있다(SST 양식 그대로).
+시트 `Valves` — 입력 양식. 열은 자리가 아니라 머리 이름으로 읽는다(순서를 바꾸거나 안 쓰는 열을 지워도 된다).
+- 머리 줄 = 'Valve required torque' 머리가 있는 첫 행, 그 아래가 밸브 줄이다. 시트에는 머리 줄(과 그 위의 도움말 줄)과 값뿐이다 —
+  열을 통째로 지우거나 옮겨도 다른 칸이 깨지지 않는다.
+- 단위는 머리 글에 적는다("Valve required torque [kgf.m]"). 토크 · 힘 · 길이 열의 머리에 단위가 없거나, 같은 종류의 열끼리
+  단위가 다르면 오류다. 결과에만 쓰는 단위(무게 · rim pull)와 머리에 없는 종류는 지금의 Batch 단위를 그대로 둔다.
+- 견적 머리말(Quote Number · Customer …)은 `Settings` 시트에 적는다.
+- 양식에는 밸브 값 14칸(`TEMPLATE_COLUMNS`)만 있다. 다른 열(`NAMED_COLUMNS` — 드문 밸브 값 · 그 줄만 다른 조건)은 머리 이름을 적어
+  더한다. 모르는 머리 · 머리 없는 열에 값이 있으면 오류다(오타 난 열의 값이 말없이 버려지지 않게).
+- Line ID 열이 없으면 줄 차례대로 번호를 붙인다. 줄 설정 열(Turn type …)의 빈 칸 = Batch settings를 물려받는다.
+
+시트 `Table` — SST Batch 표. 밸브 입력(A–V)과 데이터시트 출력(W–BC)이 한 표에 있다(SST 양식 그대로). 값은 열 자리로 읽는다.
 - 1–3행: 머리말(Quote Number · Revision # · Customer · Description · Assignee · Created)과 단위 칸
   (R2 Length=S2, T2 Force=U2, V2 Torque=W2, R3 Mass=S3, T3 RimPull=U3).
 - 4–5행: 묶음 머리, 6행: 열 이름, 7행부터 줄.
-- BH–BW: 줄 설정(`LINE_COLUMNS` = 요구의 `LINE_INPUTS`) — 그 줄만 다른 조건. 빈 칸 = Batch settings를 물려받는다.
+- BH–BW: 줄 설정(`LINE_COLUMNS` = 요구의 `LINE_INPUTS`), BX–BY: 밸브 스템(`STEM_COLUMNS`) — 옛 입력 양식이 SST 표 뒤에 더한 열이다.
   SST 파일은 BF까지만 쓰므로 겹치지 않는다. 6행 머리 글이 맞는 열만 읽는다.
-- BX–BY: 밸브 스템(`STEM_COLUMNS` — Stem pitch · Stem starts). 밸브 값이다(물려받지 않는다). Turns(O열)가 비면
-  Stroke length(P열) ÷ (pitch × starts)로 Turns를 낸다. SST 표에는 없는 칸이라 A–V에 넣지 않았다. 머리 글이 맞을 때만 읽는다.
-시트 `Settings` — 배치 공통 조건(`Setting | Value`)과 안전율 표. Value가 빈 칸이면 건드리지 않는다.
 
-입력 엑셀은 읽기만 한다. 밸브 값은 단위 칸을 읽어 안쪽 단위(N·m · kN · mm)로 바꾼다. 줄 설정 · Settings 칸은 여기서
-꼴만 읽고(값 + 칸 자리), 고를 수 있는 값인지는 서비스가 격자 칸 · 폼과 같은 검증으로 본다. 줄 설정 열 · Settings 시트가 없는
-SST 엑셀도 그대로 읽힌다.
+시트 `Settings` — 견적 머리말(Quote Number · Customer …), 배치 공통 조건(`Setting | Value`)과 안전율 표. Value가 빈 칸이면
+건드리지 않는다.
+
+입력 엑셀은 읽기만 한다. 두 꼴은 "어느 열이 어디 있는가"(`_Layout`)만 다르고 줄은 같은 코드가 읽는다. 밸브 값은 그 파일의 단위(머리 글 ·
+SST 표의 단위 칸)를 읽어 안쪽 단위(N·m · kN · mm)로 바꾼다. 줄 설정 · Settings 칸은 여기서 꼴만 읽고(값 + 칸 자리), 고를 수 있는 값인지는 서비스가
+격자 칸 · 폼과 같은 검증으로 본다.
 """
 
 from __future__ import annotations
 
 import re
 import zipfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -30,10 +41,11 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import column_index_from_string, get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from sizing.domain.units import CHOICES as UNIT_CHOICES
+from sizing.domain.units import CHOICES as UNIT_CHOICES, factor
 from sizing.domain.requirement import DUTIES, INPUT_CHOICES, LINE_INPUTS, TURN_TYPES, Settings, Units, ValveLine, coupling_kind, number_of
 
-SHEET = "Table"
+SHEET = "Table"            # SST Batch 표 — 데이터시트, 그리고 SST 모양 입력 파일
+VALVES_SHEET = "Valves"    # 입력 양식 — 밸브 값만. 열은 이름으로 읽는다
 SETTINGS_SHEET = "Settings"
 HEADER_ROW = 6
 FIRST_ROW = 7
@@ -81,7 +93,7 @@ OUTPUT_COLUMNS: tuple[Col, ...] = (
     Col("BA", ""), Col("BB", "Actuator size name", key="ActuatorSizeNameInternal"), Col("BC", ""),
 )
 
-# 줄 설정 — SST 열 뒤. key = 요구의 줄 입력(LINE_INPUTS), 같은 순서다
+# 줄 설정 — key = 요구의 줄 입력(LINE_INPUTS), 같은 순서다. 열 글자는 SST 모양 입력 파일(옛 양식)에서의 자리다
 LINE_COLUMNS: tuple[Col, ...] = (
     Col("BH", "Turn type", key="turn_type"), Col("BI", "Duty", key="duty"), Col("BJ", "Phase", key="phase"),
     Col("BK", "Voltage", "V", "voltage_v"), Col("BL", "Frequency", "Hz", "frequency_hz"),
@@ -93,10 +105,8 @@ LINE_COLUMNS: tuple[Col, ...] = (
     Col("BW", "Adaption allowed", key="allow_adaption"),
 )
 assert tuple(c.key for c in LINE_COLUMNS) == LINE_INPUTS
-LINE_GROUPS = ((4, "BH", "BW", "Line settings"), (5, "BH", "BW", "Only where this line differs — blank = Settings sheet"))
-# 밸브 스템 — 줄 설정 열 뒤. key = ValveLine 필드(밸브 값이다 — Batch settings를 물려받지 않는다)
+# 밸브 스템 — key = ValveLine 필드(밸브 값이다 — Batch settings를 물려받지 않는다). SST 표에는 없는 칸이다
 STEM_COLUMNS: tuple[Col, ...] = (Col("BX", "Stem pitch", "length", "stem_pitch_mm"), Col("BY", "Stem starts", key="stem_starts"))
-STEM_GROUPS = ((4, "BX", "BY", "Valve stem"), (5, "BX", "BY", "Turns = length ÷ (pitch × starts)"))
 PERCENT_KEYS = ("stroke_time_tolerance_min_pct", "stroke_time_tolerance_max_pct")
 YES_NO = ("Yes", "No")
 
@@ -127,6 +137,32 @@ TEXT_KEYS = ("line_id", "valve_tag", "valve_type", "valve_size", "valve_class", 
 INPUT_KEYS = tuple(c.key for c in INPUT_COLUMNS if c.key)
 VALVE_KEYS = INPUT_KEYS + tuple(c.key for c in STEM_COLUMNS)   # 밸브 값 칸 전부 — SST 열(A–V) + 스템 열
 LAST_INPUT_COL = column_index_from_string("V")
+
+# ── 입력 양식(시트 Valves)의 열 — 이름으로 읽는다. 이름은 SST 열의 label 그대로다. 안전율 네 칸만 SST 표에서는 묶음 머리
+#    "Requested Safety Factors" 아래의 "Torque" · "Thrust"라, 혼자 서는 이름을 붙인다.
+SAFETY_LABELS = {"sf_torque_pct": "Safety factor torque", "sf_modulating_torque_pct": "Safety factor modulating torque",
+                 "sf_thrust_pct": "Safety factor thrust", "sf_modulating_thrust_pct": "Safety factor modulating thrust"}
+
+
+def _named(col: Col) -> Col:
+    if col.key in SAFETY_LABELS:
+        return replace(col, label=SAFETY_LABELS[col.key], unit="%")
+    return replace(col, label=col.label.strip())
+
+
+VALVE_NAMED = tuple(_named(c) for c in INPUT_COLUMNS + STEM_COLUMNS if c.key)      # 밸브 값
+NAMED_COLUMNS = VALVE_NAMED + tuple(_named(c) for c in LINE_COLUMNS)               # 양식에 적을 수 있는 열 전부(밸브 값 + 줄 설정)
+TEMPLATE_KEYS = ("valve_tag", "quantity", "valve_type", "valve_size", "valve_class", "turn_type", "seating_torque_nm",
+                 "seating_thrust_kn", "coupling_dimension_mm", "stroke_length_mm", "stem_pitch_mm", "stem_starts",
+                 "number_of_turns", "stroke_time_s")
+TEMPLATE_COLUMNS = tuple(next(c for c in NAMED_COLUMNS if c.key == key) for key in TEMPLATE_KEYS)   # 빈 양식의 14칸
+TEMPLATE_HINTS = {"valve_type": "Gate · Globe · Butterfly …", "turn_type": "Multi · Part — blank = Settings",
+                  "seating_torque_nm": "unit: pick in the header", "seating_thrust_kn": "unit: pick in the header",
+                  "coupling_dimension_mm": "stem diameter", "stroke_length_mm": "lift", "stem_pitch_mm": "same length unit as lift",
+                  "stem_starts": "1 = single start", "number_of_turns": "blank = length ÷ (pitch × starts)"}
+TEMPLATE_HEAD_ROW = 2                      # 빈 양식의 머리 줄(1행은 도움말) — 읽을 때는 이 숫자를 쓰지 않고 머리 글로 찾는다
+HEAD_SEARCH_ROWS = 30                      # 머리 줄을 찾는 범위
+REQUIRED_HEAD = "Valve required torque"    # 이 머리가 있는 첫 행이 머리 줄이다
 
 
 @dataclass(frozen=True)
@@ -212,11 +248,10 @@ def valve_value(key: str, value: Any) -> Any:
         raise ValueError(f"{key}: {err} ({value!r})") from None
 
 
-def _merged_inputs(ws: Any, line_cols: list[Col]) -> list[str]:
-    """줄 영역(7행부터, A–V열과 읽는 줄 설정 · 스템 열)에 걸친 병합 칸. 병합된 칸은 첫 칸 말고는 빈 칸으로 읽힌다."""
-    read = set(range(1, LAST_INPUT_COL + 1)) | {column_index_from_string(c.letter) for c in line_cols}
-    return [str(rng) for rng in ws.merged_cells.ranges
-            if rng.max_row >= FIRST_ROW and read & set(range(rng.min_col, rng.max_col + 1))]
+def _merged_inputs(layout: _Layout) -> list[str]:
+    """줄 영역(첫 밸브 줄부터, 읽는 열)에 걸친 병합 칸. 병합된 칸은 첫 칸 말고는 빈 칸으로 읽힌다."""
+    return [str(rng) for rng in layout.ws.merged_cells.ranges
+            if rng.max_row >= layout.first_row and layout.read_cols & set(range(rng.min_col, rng.max_col + 1))]
 
 
 def _same(a: Any, b: str) -> bool:
@@ -259,17 +294,23 @@ def _headed_columns(ws: Any, units: Units, issues: list[str], errors: list[str],
     return found
 
 
-def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tuple[str, str], dict[str, float]], list[str]]:
-    """Settings 시트 — A열 이름으로 줄을 찾는다(순서는 상관없다): `Setting | Value` 줄과 안전율 표의 줄
-    (Turn type · Duty | Seating · Modulating · Included). 빈 칸은 넣지 않는다. 모르는 이름의 줄에 값이 있으면 오류."""
+def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tuple[str, str], dict[str, float]], dict[str, Any], list[str]]:
+    """Settings 시트 — A열 이름으로 줄을 찾는다(순서는 상관없다): 견적 머리말(Quote Number · Customer …), `Setting | Value` 줄,
+    안전율 표의 줄(Turn type · Duty | Seating · Modulating · Included). 빈 칸은 넣지 않는다. 모르는 이름의 줄에 값이 있으면 오류.
+    돌려주는 것 = 설정 칸, 안전율, 머리말, 오류."""
     by_label = {"".join(unit_label(c, units).split()).lower(): c for c, _ in SETTINGS_ROWS}
     by_label |= {"".join(c.label.split()).lower(): c for c, _ in SETTINGS_ROWS}
+    head_keys = {_name(label): key for key, label in HEADER_LABELS.items()}
     settings: dict[str, InputCell] = {}
     safety: dict[tuple[str, str], dict[str, float]] = {}
+    header: dict[str, Any] = {}
     errors: list[str] = []
     for r in range(1, ws.max_row + 1):
         a, b = _text(ws[f"A{r}"].value), ws[f"B{r}"]
         if a is None or _same(a, SAFETY_TITLE) or _same(a, SETTINGS_HEAD[0]) or (_same(a, SAFETY_HEAD[0]) and _same(b.value, SAFETY_HEAD[1])):
+            continue
+        if _name(a) in head_keys:
+            header[head_keys[_name(a)]] = _text(b.value)
             continue
         pair = next(((t, d) for t in TURN_TYPES for d in DUTIES if _same(a, t) and _same(b.value, d)), None)
         if pair:
@@ -292,7 +333,7 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
             errors.append(f"{SETTINGS_SHEET} A{r}: '{a}'는 설정 이름이 아니다 — 양식의 이름을 그대로 쓴다")
         else:
             settings[col.key] = InputCell(value, f"{SETTINGS_SHEET} B{r} {col.label}")
-    return settings, safety, errors
+    return settings, safety, header, errors
 
 
 def _text(v: Any) -> str | None:
@@ -312,10 +353,27 @@ def _sheet(wb: Any, name: str) -> Any | None:
 
 _FORMULA = re.compile(rb"<f[\s>/]")  # 시트 XML의 수식 칸
 HEADER_CELLS = {"quote_number": "D2", "revision": "D3", "customer": "I2", "description": "I3", "assignee": "N2", "created": "N3"}
+HEADER_LABELS = {"quote_number": "Quote Number", "revision": "Revision #", "customer": "Customer", "description": "Description",
+                 "assignee": "Assignee", "created": "Created"}   # 머리말의 이름표 — 양식에는 끝에 ':'를 붙여 적는다
 UNCOMPUTED_SHOWN = 10
 
 
-def _uncomputed(source: Path | bytes, ws: Any, settings_ws: Any | None, line_cols: list[Col]) -> list[str]:
+@dataclass
+class _Layout:
+    """입력 시트 하나를 읽는 자리. SST 모양(열 자리)과 Valves 모양(열 이름)은 여기까지만 다르고, 줄은 같은 코드가 읽는다."""
+
+    ws: Any
+    units: Units
+    first_row: int                         # 첫 밸브 줄
+    valve_at: list[tuple[Col, int]]        # 밸브 값 열과 0부터 센 자리 — Col.letter는 이 파일에서의 열 글자다
+    line_at: list[tuple[Col, int]]         # 줄 설정 열
+    read_cols: set[int]                    # 읽는 열(1부터) — 병합 칸 · 계산값 없는 수식을 이 열에서 찾는다
+    header: dict[str, Any] = field(default_factory=dict)     # 이 시트에 적힌 머리말 (SST 표 — Valves 양식은 Settings 시트에 적는다)
+    fixed_cells: frozenset[str] = frozenset()                # 줄 밖에서 읽는 칸(머리말 · 단위 칸) — 계산값 없는 수식을 여기서도 찾는다
+    number_lines: bool = False             # Line ID 열이 없다 — 줄 차례대로 번호를 붙이고 알리지 않는다
+
+
+def _uncomputed(source: Path | bytes, layout: _Layout, settings_ws: Any | None) -> list[str]:
     """계산값이 파일에 없는 수식 칸 — 읽는 칸(머리말 · 단위 · 밸브 입력 · 줄 설정 · Settings 시트)만 본다.
     그런 칸은 빈 칸으로 읽혀 값이 말없이 '요구 없음' · 기본값이 된다(엑셀이 아닌 도구가 수식을 써 넣은 파일). 엑셀에서 열어
     저장하면 계산값이 들어간다. 수식이 하나도 없는 파일(대부분)은 다시 읽지 않는다."""
@@ -325,11 +383,9 @@ def _uncomputed(source: Path | bytes, ws: Any, settings_ws: Any | None, line_col
     with zipfile.ZipFile(opened()) as z:
         if not any(_FORMULA.search(z.read(n)) for n in z.namelist() if n.startswith("xl/worksheets/")):
             return []
-    formulas = load_workbook(opened())  # 수식 그대로 (ws는 계산값으로 읽은 것이다)
-    read_cols = set(range(1, LAST_INPUT_COL + 1)) | {column_index_from_string(c.letter) for c in line_cols}
-    head_cells = set(UNIT_CELLS.values()) | set(HEADER_CELLS.values())
+    formulas = load_workbook(opened())  # 수식 그대로 (layout.ws는 계산값으로 읽은 것이다)
     found = []
-    for sheet, table in ((ws, True), (settings_ws, False)):
+    for sheet, table in ((layout.ws, True), (settings_ws, False)):
         if sheet is None:
             continue
         for (row, col), cell in sorted(formulas[sheet.title]._cells.items()):
@@ -337,9 +393,9 @@ def _uncomputed(source: Path | bytes, ws: Any, settings_ws: Any | None, line_col
                 continue
             if not table:
                 found.append(f"{SETTINGS_SHEET} {cell.coordinate}")
-            elif row >= FIRST_ROW and col in read_cols:
+            elif row >= layout.first_row and col in layout.read_cols:
                 found.append(f"{row}행 {get_column_letter(col)}열")
-            elif cell.coordinate in head_cells:
+            elif cell.coordinate in layout.fixed_cells:
                 found.append(cell.coordinate)
     formulas.close()
     out = [f"{where}: 수식의 계산값이 파일에 없다 — 빈 칸으로 읽힌다. 엑셀에서 열어 저장한 뒤 다시 가져온다"
@@ -350,7 +406,7 @@ def _uncomputed(source: Path | bytes, ws: Any, settings_ws: Any | None, line_col
 
 
 def _units(ws: Any, issues: list[str], errors: list[str]) -> Units:
-    """단위 칸 → Batch 단위. 밸브 값을 바꾸는 단위(토크 · 힘 · 길이) 칸이 비면 오류다 — kgf·m로 적은 값을 N·m로 읽으면
+    """SST 표의 단위 칸 → Batch 단위. 밸브 값을 바꾸는 단위(토크 · 힘 · 길이) 칸이 비면 오류다 — kgf·m로 적은 값을 N·m로 읽으면
     열 배 가까이 틀린다. 결과에만 쓰는 단위(무게 · rim pull)는 기본 단위로 보고 알린다. 모르는 단위는 ValueError."""
     defaults, found = Units(), {}
     for kind, ref in UNIT_CELLS.items():
@@ -382,34 +438,132 @@ def _input_heads(ws: Any, units: Units, issues: list[str]) -> None:
                           f"값은 단위 칸({getattr(units, col.unit)})으로 읽었다")
 
 
-def _used_rows(ws: Any) -> list[int]:
-    """값이 든 칸이 하나라도 있는 줄(7행부터). 서식만 칠해 둔 빈 줄이 수만 개여도 그 줄들은 훑지 않는다
-    (openpyxl은 칸을 읽을 때마다 칸을 만든다 — 5만 줄이면 몇 초가 걸렸다)."""
-    return sorted({row for (row, _), cell in ws._cells.items() if row >= FIRST_ROW and cell.value is not None})
+def _is_table(ws: Any) -> bool:
+    """SST Batch 표인가 — 6행 A열 'Line ID', I열 'Valve required torque'."""
+    head = _text(ws["I6"].value)
+    return _text(ws["A6"].value) == "Line ID" and head is not None and "torque" in head.lower()
 
 
-def read_batch(source: Path | bytes) -> BatchFile:
-    wb = load_workbook(BytesIO(source) if isinstance(source, (bytes, bytearray)) else source, data_only=True)
-    ws = _sheet(wb, SHEET) or wb.worksheets[0]
-    issues: list[str] = []
-    errors: list[str] = []
-    if _text(ws["A6"].value) != "Line ID" or _text(ws["I6"].value) is None or "torque" not in _text(ws["I6"].value).lower():
-        raise ValueError("SST Batch 표가 아니다: 6행 A열 'Line ID', I열 'Valve required torque'가 있어야 한다")
+def _table_layout(ws: Any, issues: list[str], errors: list[str]) -> _Layout:
+    """SST Batch 표 — 밸브 값은 A–V의 열 자리로, 줄 설정(BH–BW) · 스템(BX–BY) 열은 6행 머리 글이 맞을 때 읽는다.
+    단위는 단위 칸, 머리말은 2–3행의 칸이다."""
     units = _units(ws, issues, errors)
-    header = {key: _text(ws[ref].value) for key, ref in HEADER_CELLS.items()}
     line_cols = _headed_columns(ws, units, issues, errors, LINE_COLUMNS, "줄 설정 열")
     stem_cols = _headed_columns(ws, units, issues, errors, STEM_COLUMNS, "스템 열")
-    settings_ws = _sheet(wb, SETTINGS_SHEET)
-    errors += _uncomputed(source, ws, settings_ws, line_cols + stem_cols)
-    errors += [f"{rng}: 병합된 칸이다 — 첫 칸 말고는 빈 칸으로 읽힌다. 병합을 풀고 줄마다 값을 채운다"
-               for rng in _merged_inputs(ws, line_cols + stem_cols)]
     _input_heads(ws, units, issues)
-    lines: list[ValveLine] = []
-    inputs: dict[str, dict[str, InputCell]] = {}
     valve_at = [(c, column_index_from_string(c.letter) - 1) for c in (*INPUT_COLUMNS, *stem_cols) if c.key]
     line_at = [(c, column_index_from_string(c.letter) - 1) for c in line_cols]
+    read = set(range(1, LAST_INPUT_COL + 1)) | {at + 1 for _, at in valve_at + line_at}
+    header = {key: _text(ws[ref].value) for key, ref in HEADER_CELLS.items()}
+    return _Layout(ws, units, FIRST_ROW, valve_at, line_at, read, header, frozenset(UNIT_CELLS.values()) | frozenset(HEADER_CELLS.values()))
+
+
+def _name(head: Any) -> str:
+    """머리 글 · 이름표 → 견주는 이름. 단위 꼬리([N.m])와 끝의 ':'를 떼고, 대소문자 · 빈칸 · 뺄셈표(− · -)를 가리지 않는다."""
+    return "".join(str(head or "").partition("[")[0].split()).lower().replace("−", "-").rstrip(":")
+
+
+def _header_row(ws: Any) -> int | None:
+    """시트 Valves의 머리 줄 — 'Valve required torque' 머리가 있는 첫 행. 위쪽 줄(도움말)을 지우거나 줄을 더해도 찾는다."""
+    for row in ws.iter_rows(min_row=1, max_row=min(ws.max_row, HEAD_SEARCH_ROWS)):
+        if any(_name(c.value) == _name(REQUIRED_HEAD) for c in row):
+            return row[0].row
+    return None
+
+
+def _head_unit(col: Col, head: str, where: str, units: dict[str, tuple[str, str]], errors: list[str]) -> None:
+    """머리 글의 단위([ ] 안)를 본다. 토크 · 힘 · 길이 열은 단위가 있어야 하고(units에 모은다: 종류 → (단위, 칸)), 같은 종류의 열끼리
+    같아야 한다. 단위가 정해진 열(Stroke time [sec] · Voltage [V] …)에 다른 단위가 적혀 있으면 오류다 — 분으로 적은 값을 초로 읽지 않게."""
+    unit = head.partition("[")[2].rstrip("] ").strip()
+    if col.unit not in INPUT_UNITS:
+        if unit and col.unit and not _same(unit, col.unit):
+            errors.append(f"{where}: 머리 '{head}' — {col.label}은 {col.unit}로 적는다")
+        return
+    choices = " · ".join(UNIT_CHOICES[col.unit])
+    if not unit:
+        errors.append(f"{where}: 머리 '{head}'에 단위가 없다 — 값을 어떤 단위로 읽을지 모른다 "
+                      f"('{col.label} [{UNIT_CHOICES[col.unit][0]}]'처럼 {choices} 중 하나를 적는다)")
+        return
+    try:
+        factor(col.unit, unit)
+    except ValueError:
+        errors.append(f"{where}: 머리 '{head}'의 단위 '{unit}'는 아는 단위가 아니다 ({choices} 중 하나를 적는다)")
+        return
+    first = units.setdefault(col.unit, (unit, where))
+    if factor(col.unit, first[0]) != factor(col.unit, unit):
+        errors.append(f"{where}: 머리 '{head}'의 단위가 {first[1]}({first[0]})와 다르다 — {UNIT_LABELS[col.unit]} 단위는 한 가지로 적는다")
+
+
+def _valves_layout(ws: Any, base: Units, issues: list[str], errors: list[str]) -> _Layout:
+    """입력 양식(시트 Valves) — 머리 이름으로 열을 찾는다. 아는 이름(NAMED_COLUMNS)의 열만 읽고, 모르는 머리 · 머리 없는 열에
+    값이 있으면 오류다(그 값이 말없이 버려지지 않게). 같은 머리가 둘이면 뒤의 것은 읽지 않고 오류로 알린다.
+    단위는 머리 글에서 읽는다(_head_unit). 머리에 없는 종류와 결과 단위(무게 · rim pull)는 base — 지금의 Batch 단위 — 그대로다."""
+    head_row = _header_row(ws)
+    if head_row is None:
+        raise ValueError(f"입력 양식이 아니다: 시트 '{VALVES_SHEET}'의 머리 줄에 '{REQUIRED_HEAD}' 열이 있어야 한다 (양식을 다시 받는다)")
+    first = head_row + 1
+    known = {_name(c.label): c for c in NAMED_COLUMNS}
+    valve_keys = {c.key for c in VALVE_NAMED}
+    filled = {col for (row, col), cell in ws._cells.items() if row >= first and cell.value is not None}   # 값이 든 열
+    valve_at: list[tuple[Col, int]] = []
+    line_at: list[tuple[Col, int]] = []
+    seen: dict[str, str] = {}
+    head_units: dict[str, tuple[str, str]] = {}
+    unknown = False
+    for cell in ws[head_row]:
+        head = _text(cell.value)
+        col = known.get(_name(head)) if head else None
+        if col is None:
+            if cell.column in filled and head:
+                errors.append(f"{cell.coordinate}: 머리 '{head}'는 아는 열 이름이 아니다 — 그 열의 값을 읽지 못한다")
+                unknown = True
+            elif cell.column in filled:
+                errors.append(f"{get_column_letter(cell.column)}열: {head_row}행 머리가 없는데 값이 있다 — 열 이름을 적거나 값을 지운다")
+            continue
+        if col.key in seen:
+            errors.append(f"{cell.coordinate}: 머리 '{head}'가 {seen[col.key]}에도 있다 — 한 열만 둔다")
+            continue
+        seen[col.key] = cell.coordinate
+        _head_unit(col, head, cell.coordinate, head_units, errors)
+        (valve_at if col.key in valve_keys else line_at).append((replace(col, letter=get_column_letter(cell.column)), cell.column - 1))
+    if unknown:
+        errors.append("적을 수 있는 열 이름: " + " · ".join(c.label for c in NAMED_COLUMNS))
+    units = replace(base, **{kind: unit for kind, (unit, _) in head_units.items()})
+    read = {at + 1 for _, at in valve_at + line_at}
+    return _Layout(ws, units, first, valve_at, line_at, read, number_lines="line_id" not in seen)
+
+
+def _used_rows(ws: Any, first_row: int) -> list[int]:
+    """값이 든 칸이 하나라도 있는 줄(첫 밸브 줄부터). 서식만 칠해 둔 빈 줄이 수만 개여도 그 줄들은 훑지 않는다
+    (openpyxl은 칸을 읽을 때마다 칸을 만든다 — 5만 줄이면 몇 초가 걸렸다)."""
+    return sorted({row for (row, _), cell in ws._cells.items() if row >= first_row and cell.value is not None})
+
+
+def read_batch(source: Path | bytes, base: Units | None = None) -> BatchFile:
+    """입력 엑셀을 읽는다. 시트 `Valves`가 있으면 입력 양식(열 이름), 없으면 SST Batch 표(시트 `Table` 또는 첫 시트 — 열 자리)다.
+    첫 시트가 SST Batch 표가 아니면 그 시트를 입력 양식으로 읽어 본다(시트 이름을 바꾼 파일).
+    base = 지금의 Batch 단위 — 입력 양식이 적지 않는 단위(결과 단위 · 머리에 없는 종류)는 이것을 그대로 둔다."""
+    base = base or Units()
+    wb = load_workbook(BytesIO(source) if isinstance(source, (bytes, bytearray)) else source, data_only=True)
+    issues: list[str] = []
+    errors: list[str] = []
+    ws = _sheet(wb, VALVES_SHEET)
+    if ws is None:
+        table = _sheet(wb, SHEET)
+        ws = table if table is not None else wb.worksheets[0]
+        layout = _table_layout(ws, issues, errors) if _is_table(ws) else _valves_layout(ws, base, issues, errors)
+    else:
+        layout = _valves_layout(ws, base, issues, errors)
+    units, first = layout.units, layout.first_row
+    settings_ws = _sheet(wb, SETTINGS_SHEET)
+    errors += _uncomputed(source, layout, settings_ws)
+    errors += [f"{rng}: 병합된 칸이다 — 첫 칸 말고는 빈 칸으로 읽힌다. 병합을 풀고 줄마다 값을 채운다" for rng in _merged_inputs(layout)]
+    lines: list[ValveLine] = []
+    inputs: dict[str, dict[str, InputCell]] = {}
+    valve_at, line_at = layout.valve_at, layout.line_at
+    letters = {c.key: c.letter for c, _ in valve_at}
     width = max(at + 1 for _, at in valve_at + line_at)
-    for r in _used_rows(ws):
+    for r in _used_rows(ws, first):
         row = next(ws.iter_rows(min_row=r, max_row=r, max_col=width))
         given = {c.key: InputCell(v, f"{r}행 {c.letter}열 {c.label}") for c, at in line_at
                  if (v := _raw(row[at], c.key in PERCENT_KEYS)) is not None}
@@ -417,7 +571,7 @@ def read_batch(source: Path | bytes) -> BatchFile:
             if given:
                 errors.append(f"{r}행: 밸브 값이 없는데 줄 설정({', '.join(g.where.split(' ', 1)[1] for g in given.values())})이 있다")
             continue
-        values: dict[str, Any] = {}
+        values: dict[str, Any] = dict.fromkeys(VALVE_KEYS)   # 파일에 없는 열은 빈 칸이다 — Quantity도 1로 보지 않는다
         refused: set[str] = set()  # 틀린 값이 적힌 칸 — 그 칸을 "없다 · 비어 있다"로 또 알리지 않는다
         for c, at in valve_at:
             cell = row[at]
@@ -431,23 +585,26 @@ def read_batch(source: Path | bytes) -> BatchFile:
                 refused.add(c.key)
                 n = None
             values[c.key] = units.read(c.unit, n) if c.unit in INPUT_UNITS else n
-        if values["line_id"] is None:
-            values["line_id"] = str(r - FIRST_ROW + 1)
+        if values["line_id"] is None and layout.number_lines:
+            values["line_id"] = str(len(lines) + 1)
+        elif values["line_id"] is None:
+            values["line_id"] = str(r - first + 1)
             issues.append(f"{r}행: Line ID가 없어 {values['line_id']}로 붙였다")
         if values["seating_torque_nm"] is None and "seating_torque_nm" not in refused:
             errors.append(f"{r}행 (Line {values['line_id']}): Valve required torque가 없다")
         if values["coupling_type"] and coupling_kind(values["coupling_type"]) is None:
-            issues.append(f"{r}행 M열 Coupling type: '{values['coupling_type']}'은 아는 이름이 아니다 — 추력 요구로 thrust · "
+            issues.append(f"{r}행 {letters['coupling_type']}열 Coupling type: '{values['coupling_type']}'은 아는 이름이 아니다 — 추력 요구로 thrust · "
                           "non-thrust를 정하고 Check로 알린다 (아는 이름: thrust · non-thrust · Thrust Base - Threaded · Bore and … Key)")
         if values["quantity"] is None and "quantity" not in refused:  # 빈 칸 = 미확인 — 1로 바꾸지 않는다(사용자 결정 2026-12-05). 견적서는 수량을 채워야 낸다
             issues.append(f"{r}행 (Line {values['line_id']}): Quantity가 비어 있다 — 견적서는 수량을 채워야 낸다")
         lines.append(ValveLine(**values))
         if given:
             inputs[values["line_id"]] = given
-    settings, safety = {}, {}
+    settings, safety, noted = {}, {}, {}
     if settings_ws is not None:
-        settings, safety, more = _read_settings(settings_ws, units)
+        settings, safety, noted, more = _read_settings(settings_ws, units)
         errors += more
+    header = {key: layout.header.get(key) or noted.get(key) for key in HEADER_LABELS}   # 머리말: 그 시트의 칸, 없으면 Settings 시트
     wb.close()
     ids = [ln.line_id for ln in lines]
     for dup in sorted({i for i in ids if ids.count(i) > 1}):
@@ -474,9 +631,8 @@ def write_cell(cell: Any, value: Any) -> None:
         cell.value = value
 
 
-def new_table_sheet(units: Units, header: dict[str, Any] | None = None, line_settings: bool = False) -> tuple[Workbook, Any]:
-    """SST Batch 표 머리(1–6행)를 그린다. 빈 양식과 데이터시트가 같이 쓴다. line_settings = 줄 설정 열(BH–BW) · 스템 열(BX–BY)
-    머리도 그린다(입력 양식만 — 데이터시트는 SST 양식 A–BC 그대로다)."""
+def new_table_sheet(units: Units, header: dict[str, Any] | None = None) -> tuple[Workbook, Any]:
+    """SST Batch 표 머리(1–6행)를 그린다 — 데이터시트의 꼴이다(SST 양식 A–BC 그대로)."""
     header = header or {}
     wb = Workbook()
     ws = wb.active
@@ -486,28 +642,26 @@ def new_table_sheet(units: Units, header: dict[str, Any] | None = None, line_set
     for ref, text in labels.items():
         ws[ref] = text
         ws[ref].font = Font(bold=True)
-    for ref, key in (("D2", "quote_number"), ("D3", "revision"), ("I2", "customer"), ("I3", "description"),
-                     ("N2", "assignee"), ("N3", "created")):
+    for key, ref in HEADER_CELLS.items():
         write_cell(ws[ref], header.get(key))
     for kind, ref in UNIT_CELLS.items():
         ws[ref] = getattr(units, kind)
     for rng in ("D2:F2", "D3:F3", "I2:K2", "I3:K3", "N2:P2", "N3:P3", "R1:W1"):
         ws.merge_cells(rng)
-    extra = LINE_COLUMNS + STEM_COLUMNS if line_settings else ()
-    for row, start, end, text in GROUPS + (LINE_GROUPS + STEM_GROUPS if line_settings else ()):
+    for row, start, end, text in GROUPS:
         ws[f"{start}{row}"] = text
         ws[f"{start}{row}"].font = WHITE
         ws[f"{start}{row}"].fill = HEAD_FILL
         ws[f"{start}{row}"].alignment = Alignment(horizontal="center")
         if start != end:
             ws.merge_cells(f"{start}{row}:{end}{row}")
-    for col in INPUT_COLUMNS + OUTPUT_COLUMNS + extra:
+    for col in INPUT_COLUMNS + OUTPUT_COLUMNS:
         cell = ws[f"{col.letter}{HEADER_ROW}"]
         cell.value = unit_label(col, units) or None
         cell.font = Font(bold=True)
-        cell.fill = LINE_FILL if col in LINE_COLUMNS else SUB_FILL
+        cell.fill = SUB_FILL
         cell.alignment = Alignment(wrap_text=True, vertical="top")
-    for i in range(1, column_index_from_string((extra or OUTPUT_COLUMNS)[-1].letter) + 1):
+    for i in range(1, column_index_from_string(OUTPUT_COLUMNS[-1].letter) + 1):
         ws.column_dimensions[get_column_letter(i)].width = 16.7
     ws.row_dimensions[HEADER_ROW].height = 32
     ws.freeze_panes = f"A{FIRST_ROW}"
@@ -538,14 +692,23 @@ def _shown_default(key: str) -> Any:
     return v
 
 
-def _settings_sheet(wb: Workbook, units: Units) -> None:
+def add_settings_sheet(wb: Workbook, units: Units) -> None:
+    """시트 `Settings` — 배치 공통 조건(`Setting | Value | Allowed values | Default`)과 안전율 표. 줄 설정의 이름이 여기 다 있다."""
     ws = wb.create_sheet(SETTINGS_SHEET)
     ws["A1"] = "Batch settings"
     ws["A1"].font = Font(bold=True, size=13)
     ws["A2"] = ("Applies to every line. A blank Value keeps the current Batch settings (the defaults, when run from the command line). "
-                "Values that differ for one line go in the Line settings columns of the Table sheet (BH–BW).")
-    ws["A2"].font = NOTE
+                f"A value that differs for one line: add a column to the {VALVES_SHEET} sheet with the setting's name as its header (e.g. Voltage [V]).")
+    ws["A3"] = (f"The {VALVES_SHEET} sheet also reads these columns when they are added by name: "
+                + ", ".join(unit_label(c, units) for c in VALVE_NAMED if c.key not in TEMPLATE_KEYS) + ".")
+    ws["A2"].font = ws["A3"].font = NOTE
     row = 4
+    for label in HEADER_LABELS.values():       # 견적 머리말 — 이름표 | 값
+        row += 1
+        ws.cell(row=row, column=1, value=label).font = Font(bold=True)
+        ws.cell(row=row, column=2).fill = LINE_FILL
+    row += 2
+    head_row = row
     for j, text in enumerate(SETTINGS_HEAD, start=1):
         cell = ws.cell(row=row, column=j, value=text)
         cell.font, cell.fill = WHITE, HEAD_FILL
@@ -574,24 +737,33 @@ def _settings_sheet(wb: Workbook, units: Units) -> None:
                 ws.cell(row=row, column=j).fill = LINE_FILL
     for letter, width in (("A", 24), ("B", 22), ("C", 58), ("D", 14), ("E", 14)):
         ws.column_dimensions[letter].width = width
-    ws.freeze_panes = "A5"
+    ws.freeze_panes = f"A{head_row + 1}"
 
 
 def template_bytes(units: Units | None = None) -> bytes:
-    """빈 입력 양식 — 시트 `Table`(SST Batch 표 + 줄 설정 열 BH–BW + 스템 열 BX–BY) + 시트 `Settings`(배치 공통 · 안전율 표).
-    결과 열(X–BF)은 접어 두어 줄 설정이 밸브 값 옆에 보인다. 고정 목록에만 드롭다운을 건다."""
+    """빈 입력 양식 — 시트 `Valves`(밸브 값 14칸, `TEMPLATE_COLUMNS`) + 시트 `Settings`(견적 머리말 · 배치 공통 · 안전율 표).
+    시트 Valves는 1행 도움말, 2행 머리, 3행부터 줄이 전부다. 단위는 머리 글에 있고 머리 칸에서 고른다. 읽을 때는 이 자리가 아니라
+    머리 이름으로 찾는다(_valves_layout). 고정 목록(Turn type · 단위)에만 드롭다운을 건다."""
     units = units or Units()
-    wb, ws = new_table_sheet(units, line_settings=True)
-    ws.column_dimensions.group("X", "BF", hidden=True)   # W(Matching result · 단위 칸 W2)는 보이게 둔다
-    ws["V3"] = "values are read in these units"
-    ws["V3"].font = NOTE
-    last = FIRST_ROW + TEMPLATE_ROWS - 1
-    for col in LINE_COLUMNS:
+    wb = Workbook()
+    ws = wb.active
+    ws.title = VALVES_SHEET
+    last = TEMPLATE_HEAD_ROW + TEMPLATE_ROWS
+    for j, col in enumerate(TEMPLATE_COLUMNS, start=1):
+        letter = get_column_letter(j)
+        ws.cell(row=TEMPLATE_HEAD_ROW - 1, column=j, value=TEMPLATE_HINTS.get(col.key)).font = NOTE
+        head = ws.cell(row=TEMPLATE_HEAD_ROW, column=j, value=unit_label(col, units))
+        head.font = Font(bold=True)
+        head.fill = LINE_FILL if col.key in LINE_INPUTS else SUB_FILL      # 줄 설정 열은 빈 칸 = Settings
+        head.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.column_dimensions[letter].width = 16.7
+        if col.unit in INPUT_UNITS:                                         # 단위는 머리 칸에서 고른다
+            _dropdown(ws, head.coordinate, tuple(f"{col.label} [{unit}]" for unit in UNIT_CHOICES[col.unit]))
         if _choices(col.key):
-            _dropdown(ws, f"{col.letter}{FIRST_ROW}:{col.letter}{last}", _choices(col.key))
-    for kind, ref in UNIT_CELLS.items():
-        _dropdown(ws, ref, UNIT_CHOICES[kind])
-    _settings_sheet(wb, units)
+            _dropdown(ws, f"{letter}{TEMPLATE_HEAD_ROW + 1}:{letter}{last}", _choices(col.key))
+    ws.row_dimensions[TEMPLATE_HEAD_ROW].height = 32
+    ws.freeze_panes = f"A{TEMPLATE_HEAD_ROW + 1}"
+    add_settings_sheet(wb, units)
     buf = BytesIO()
     wb.save(buf)
     return buf.getvalue()

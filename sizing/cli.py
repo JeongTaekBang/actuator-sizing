@@ -23,7 +23,7 @@ from pathlib import Path
 
 from sizing.service import SizingSession
 
-TEMPLATE_NAME = "sst_batch_input.xlsx"
+TEMPLATE_NAME = "valve_input.xlsx"
 
 
 def _master_problems(session: SizingSession) -> list[str]:
@@ -81,7 +81,7 @@ def run(args: argparse.Namespace) -> int:
         return 1
     try:
         notes = session.import_batch_path(str(source))
-    except Exception as err:  # noqa: BLE001 — 엑셀이 아니거나 SST Batch 표가 아닌 파일
+    except Exception as err:  # noqa: BLE001 — 엑셀이 아니거나 입력 양식 · SST Batch 표가 아닌 파일
         print(f"{source.name}을 읽을 수 없다: {err}")
         return 1
     errors = session.project.batch_errors
@@ -167,7 +167,7 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m sizing", description="NOAH MA·MS + Sambo gearbox sizing — Excel in, datasheet (and quotation) out.")
     sub = p.add_subparsers(dest="command", required=True)
     r = sub.add_parser("run", help="size an input Excel file and write the datasheet")
-    r.add_argument("input", nargs="?", help="input Excel file (templates/sst_batch_input.xlsx, filled in)")
+    r.add_argument("input", nargs="?", help="input Excel file (templates/valve_input.xlsx, filled in)")
     r.add_argument("-o", "--output", help="datasheet file (default: <input>_datasheet.xlsx next to the input)")
     r.add_argument("--quotation", nargs="?", const="", metavar="FILE",
                    help="also write the quotation: 1-page quote + detail sheet (default: <input>_quotation.xlsx next to the input)")

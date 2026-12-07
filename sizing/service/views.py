@@ -102,7 +102,7 @@ GRID_COLUMNS: tuple[GridColumn, ...] = (
     GridColumn("alternatives", "Alternatives", kind="line"),
     _valve("valve_tag", "Valve tag", editor="text", key=True),
     _result("matching_result", "Matching result", key=True),
-    # 밸브 값 (입력 엑셀 Table A–V + 스템 열 BX · BY)
+    # 밸브 값 (SST Batch 표 A–V + 스템 칸 Stem pitch · Stem starts)
     _valve("quantity", "Quantity"),
     _valve("valve_type", "Type", "Valve", "text", name="Valve type"),
     _valve("valve_size", "Size", "Valve", "text", name="Valve size"),
@@ -124,7 +124,7 @@ GRID_COLUMNS: tuple[GridColumn, ...] = (
     _valve("sf_modulating_torque_pct", "Mod. torque %", "Safety factors", name="Modulating torque %"),
     _valve("sf_thrust_pct", "Thrust %", "Safety factors"),
     _valve("sf_modulating_thrust_pct", "Mod. thrust %", "Safety factors", name="Modulating thrust %"),
-    # 줄 설정 (입력 엑셀 Table BH–BW와 같은 순서) — 빈 칸이면 Batch defaults를 물려받는다
+    # 줄 설정 (LINE_INPUTS와 같은 순서) — 빈 칸이면 Batch defaults를 물려받는다
     _input("turn_type", "Turn type"),
     _input("duty", "Duty"),
     _input("phase", "Phase", "Power supply"),

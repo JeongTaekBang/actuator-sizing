@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from openpyxl import load_workbook
 
-from sizing.batch import INPUT_COLUMNS, LINE_COLUMNS, STEM_COLUMNS
+from sizing.batch import INPUT_COLUMNS, LINE_COLUMNS, NAMED_COLUMNS, STEM_COLUMNS
 from sizing.domain.pricing import Bom
 from sizing.domain.requirement import LINE_INPUTS, TURN_TYPES, InputError, Units
 from sizing.output.content import match_row, output_values
@@ -612,12 +612,12 @@ def test_grid_columns_follow_the_three_views(ready: SizingSession) -> None:
 
 
 def test_the_grid_the_form_and_the_excel_file_have_the_same_cells() -> None:
-    """고칠 수 있는 격자 열 = 입력 폼의 칸 = 입력 엑셀의 칸(A–V 밸브 값 + BH–BW 줄 설정 + BX–BY 스템). 줄 설정은 엑셀과 같은 순서다."""
+    """고칠 수 있는 격자 열 = 입력 폼의 칸 = 입력 엑셀이 이름으로 읽는 열(밸브 값 + 스템 + 줄 설정 — `NAMED_COLUMNS`). 줄 설정은 엑셀과 같은 순서다."""
     editable = [c.field for c in views.GRID_COLUMNS if c.editor]
     form = [name for _, fields in views.FORM for name in fields]
     assert sorted(form) == sorted(editable) and len(set(form)) == len(form)
     excel = [c.key for c in INPUT_COLUMNS if c.key and c.key != "line_id"] + [c.key for c in LINE_COLUMNS + STEM_COLUMNS]
-    assert sorted(editable) == sorted(excel)
+    assert sorted(editable) == sorted(excel) == sorted(c.key for c in NAMED_COLUMNS if c.key != "line_id")
     assert tuple(c.field for c in views.GRID_COLUMNS if c.kind == "input") == LINE_INPUTS
 
 

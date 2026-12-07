@@ -15,16 +15,17 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 - 결과 한 줄은 조합(액추에이터 [+ 기어박스])이다. 조합 값은 SST `Cb*` 이름을 쓴다(CbRatedTorque, CbRatedThrust,
   CbMaxStartsPerHour, CbWeight, CbRankPrice). 순위는 순위 가격 오름차순, 같으면 동순위("=n").
 - 결과 용어: Matching result, % of Seating(= 정격 ÷ 밸브 요구 × 100), Stroke time, Resultant thrust, Warnings.
-- 밸브 입력과 데이터시트는 SST Batch Table 양식(A–BC 55열)이다. 입력 양식(`templates/sst_batch_input.xlsx`)은 그 뒤에
-  줄 설정 열(BH–BW) · 스템 열(BX–BY: Stem pitch · Stem starts — Turns가 비면 Stroke length ÷ (pitch × starts)로 계산한다)과
-  `Settings` 시트(배치 공통)를 더한 것이고, 그것들이 없는 SST 엑셀도 그대로 읽는다.
+- 데이터시트는 SST Batch Table 양식(A–BC 55열)이다. 입력 양식(`templates/valve_input.xlsx`)은 밸브 값 14칸만 있는 시트 `Valves`와
+  `Settings` 시트(견적 머리말 · 배치 공통)다. `Valves`의 열은 머리 이름으로 읽는다 — 단위는 머리 글의 `[ ]` 안이고, 그 줄만 다른 조건 · 드문 밸브 값은
+  이름을 적어 열을 더한다(`Voltage [V]` · `Requires gearbox` …). Turns가 비면 Stroke length ÷ (Stem pitch × Stem starts)로 계산한다.
+  SST Batch 표 꼴의 엑셀(SST에서 내보낸 파일)도 그대로 읽는다.
 - SST에서 확인한 동작은 `docs/sst.md`에 적는다. 확인하지 못한 것은 "확인필요"로 둔다.
 - SST는 위의 구조 · 이름 · 양식과 `docs/sst.md`에서 확인한 공식까지만 따른다. 더 역설계하지 않는다(사용자 결정 2026-12-02).
 
 ## 층 — 바뀌는 이유가 다르면 파일도 다르다
 | 층 | 위치 | 규칙 |
 |---|---|---|
-| ① 입력 | 입력 엑셀(`sizing/batch.py`) 또는 화면 직접 입력 + 프로젝트 JSON(`%LOCALAPPDATA%\actuator-sizing\projects`) | 입력 엑셀은 가져오기만 한다. 틀린 값은 기본값으로 바꾸지 않고 칸 주소("7행 BK열 Voltage: …")와 함께 [Match]를 막는다 |
+| ① 입력 | 입력 엑셀(`sizing/batch.py`) 또는 화면 직접 입력 + 프로젝트 JSON(`%LOCALAPPDATA%\actuator-sizing\projects`) | 입력 엑셀은 가져오기만 한다. 틀린 값은 기본값으로 바꾸지 않고 칸 주소("3행 G열 Valve required torque: …")와 함께 [Match]를 막는다 |
 | ② 사이징 · 구성 원본 | `master/sizing.xlsx`(시트 8: 액추에이터 계열 · 크기 · 모델 · 토크표, 기어 계열 · 기어, 플랜지, 옵션) | 구조 + 시험으로 검증한 예제 몇 줄로 시작하고, 나머지는 사람이 채우며 쓰면서 검증한다. 모르는 값은 빈 칸 |
 | ③ 가격 | `master/prices.xlsx`(시트 5) | 가격표 이름 · 날짜 · 통화는 `Meta` 시트에 한 번 적는다 |
 | ④ 판단 | `sizing/domain/` | 순수 코드. openpyxl·pandas·nicegui를 import하지 않는다(시험이 막는다) |

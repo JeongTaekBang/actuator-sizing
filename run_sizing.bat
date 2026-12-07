@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 > nul
-rem Drop one or more filled-in input Excel files (templates\sst_batch_input.xlsx) on this file.
+rem Drop one or more filled-in input Excel files (templates\valve_input.xlsx) on this file.
 rem Each is sized and <name>_datasheet.xlsx is written next to it. The input files are not changed.
 rem The files are taken by their full path, so this also works when it is run from another folder.
 set "HERE=%~dp0"
@@ -23,6 +23,6 @@ shift /1
 goto next
 :usage
 echo Drop filled-in input Excel files on run_sizing.bat, or run:  run_sizing.bat INPUT.xlsx [INPUT2.xlsx ...]
-echo A blank input file is in templates\sst_batch_input.xlsx
+echo A blank input file is in templates\valve_input.xlsx
 :done
 pause

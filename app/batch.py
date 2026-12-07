@@ -314,7 +314,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         ui.notify(f"Line {', '.join(ids)} → new line {', '.join(new)}")
 
     def template() -> None:
-        ui.download.content(session.batch_template(), "sst_batch_input.xlsx")
+        ui.download.content(session.batch_template(), "valve_input.xlsx")
 
     def imported(issues: list[str], dialog: ui.dialog) -> None:
         dialog.close()
@@ -344,7 +344,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
             def from_path() -> None:
                 try:
                     issues = session.import_batch_path(path.value or "")
-                except Exception as err:  # noqa: BLE001 — 경로가 없거나 SST 표가 아니다
+                except Exception as err:  # noqa: BLE001 — 경로가 없거나 입력 양식이 아니다
                     ui.notify(f"읽지 못했다: {err}", type="negative", multi_line=True)
                     return
                 imported(issues, dialog)
