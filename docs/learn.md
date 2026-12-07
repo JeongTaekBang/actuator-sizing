@@ -38,13 +38,13 @@ source:
 | [V3](#v3-torque와-torque-x1은-무엇이-다른가) | Torque와 Torque X1 | 요구 토크와, 거기에 안전율을 곱한 값 |
 | [V4](#v4-required-operating-time-10120초는-어떻게-쓰이나) | Required operating time 10~120초 | 액추에이터 속도(rpm)의 범위를 정한다 |
 | [V5](#v5-mode의-onoff--inching--modulating은-무엇이-다른가) | ON/OFF · INCHING · MODULATING | 끝에서 끝으로만 / 중간에 조금씩 / 계속 맞춘다 |
-| [V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가) | Lift · Pitch · Start · TPI와 Turns | Turns = Lift ÷ 리드, 리드 = Pitch × Start. 사이징에는 Turns만 들어간다 |
+| [V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가) | Lift · Pitch · Start · TPI와 Turns | Turns = Lift ÷ 리드, 리드 = Pitch × Start. Turns를 비우고 Stroke length · Stem pitch · Stem starts를 적으면 도구가 계산한다 |
 | [V7](#v7-인치당-5초는-무엇인가) | 인치당 5초 | 작동시간이 사양에 없을 때의 기본값. 밸브 크기 1인치마다 5초 |
 | [A1](#a1-motor-powerkw는-무슨-뜻인가) | Motor Power(kW) | 모터의 정격 출력. 토크 × 속도의 크기다 |
 | [A2](#a2-iq3는-크기-이름뿐인데-ma는-왜-kw를-따로-적나) | IQ3는 이름뿐인데 MA는 왜 kW를 적나 | MA01은 몸체 이름이라 그 안의 모터를 따로 적는다 |
 | [A3](#a3-액추에이터-torque-180은-어디서-오나) | 액추에이터 Torque 180 | 토크표의 한 칸(크기 · kW · Hz · rpm) |
 | [A4](#a4-계산식의-138은-끼워-넣은-숫자인가) | 계산식의 138은 끼워 넣은 숫자인가 | 아니다. 원본 `Actuators`의 Key 베이스 최대 토크다. 뜻은 확인필요 |
-| [A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가) | 완충형 베이스와 시트의 시간 확인 · 적용 유무 | 스프링을 더한 Thrust 베이스 옵션(TCB). 시트의 시간은 Lift ÷ 10 — 10은 600 mm/min = 10 mm/s. TRUE의 뜻은 확인필요 |
+| [A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가) | 완충형 베이스와 시트의 시간 확인 · 적용 유무 | 스프링을 더한 Thrust 베이스 옵션(TCB). 시트의 시간은 Lift ÷ 10 — 10은 600 mm/min = 10 mm/s. FALSE(600 mm/min 이상)가 적용이다. 도구는 그때 Check를 낸다 |
 | [S1](#s1-output-setting-torque는-무엇이고-어떻게-나온-숫자인가) | Output setting torque | 토크 스위치가 끊는 값. 선정이 아니라 설정이다 |
 | [S2](#s2-왜-설정을-낮추나) | 왜 낮추나 | 100 %면 기어 최대 출력을 넘는다 |
 | [S3](#s3-sst--inside-sales-guide에는-왜-이-칸이-없나) | SST · ISG에는 왜 없나 | 정격(스위치 100 %)으로 사이징하고 설정은 시운전 몫이다 |
@@ -63,7 +63,7 @@ source:
 | [T1](#t1-우리-기어-표에-이-값들이-있나) | 우리 기어 표에 이 값들이 있나 | 네 값은 `Gearboxes` 시트에 있고, Turns to close는 엔진이 계산한다 |
 | [T2](#t2-엔진은-이-줄에-무엇을-내나) | 엔진은 이 줄에 무엇을 내나 | 같은 조합이 Matched 안, 1순위는 한 단계 작은 모터 |
 | [T3](#t3-데이터시트의-sst-표로-견적서의-detail-시트를-대체할-수-있나) | 데이터시트로 견적서 Detail을 대체할 수 있나 | 그대로는 안 된다 — Detail은 가격표이기도 하다. SST 열은 `{{line.열 키}}`로 Detail에 실을 수 있다 |
-| [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가) | Lift · Pitch · TPI 칸이 없다 — 멀티턴에 맞지 않나 | 맞는다. Turns 한 칸으로 받는다. 막히는 곳은 원본의 MA04–06 행이다 |
+| [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가) | Lift · Pitch · TPI 칸이 없다 — 멀티턴에 맞지 않나 | 맞는다. Lift는 P열이고, 2026-12-07부터 Stem pitch · Stem starts 칸(BX · BY)으로 Turns가 계산된다. 막히는 곳은 원본의 MA04–06 행이다 |
 
 ## 따라가 본 줄 — DN600 버터플라이 + MA01 + SBWG-35-1SM
 실견적 한 건의 첫 줄이다([tests/test_quote_lines.py](../tests/test_quote_lines.py)). 아래 물음은 모두 이 한 줄의 칸을 읽다가 나왔다.
@@ -141,7 +141,7 @@ source:
 - 근거: ISG p.15–16 · 원본 `ActuatorRanges`(duty_rating · modulating_torque_pct) · [tests/test_quote_lines.py](../tests/test_quote_lines.py)
 
 ### V6. 멀티턴 시트의 Lift · Pitch · Start · TPI는 Turns와 무슨 사이인가
-> **짧은 답** — 모두 Turns(끝에서 끝까지 스템 너트가 도는 바퀴 수)를 내는 재료다. Turns = Lift ÷ 리드, 리드 = Pitch × Start. 사이징에 들어가는 것은 Turns 하나다.
+> **짧은 답** — 모두 Turns(끝에서 끝까지 스템 너트가 도는 바퀴 수)를 내는 재료다. Turns = Lift ÷ 리드, 리드 = Pitch × Start. 사이징에 들어가는 것은 Turns 하나다. Turns를 비우고 Stroke length(Lift) · Stem pitch · Stem starts를 적으면 도구가 이 식으로 계산한다.
 
 | 칸 | 뜻 |
 |---|---|
@@ -162,8 +162,10 @@ source:
 | GATE 150# DN450 | 405 mm | 7 × 1 = 7 mm | 57.86 (시트 57.9) | 72.5 | 47.9 s |
 
 - 리드가 크면 Turns가 줄어 같은 rpm에서 빨리 닫힌다. 대신 같은 추력을 내는 데 토크가 더 든다(토크 ↔ 추력의 바꿈은 밸브 메이커가 준 Thrust · Torque 두 값에 이미 들어 있다 — 우리는 바꾸지 않는다).
-- 우리 입력 양식에는 Turns(O열)와 Stroke length(P열)가 있고 Pitch · Start · TPI 칸은 없다 → [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가).
-- 근거: ISG p.70–71 · 코드 계산(2026-12-07)
+- **우리 입력 양식** (2026-12-07부터): Turns(O열) · Stroke length(P열 = Lift) · Stem pitch(BX열) · Stem starts(BY열). Turns를 적으면 그 값을 쓰고, 비우면 Stroke length ÷ (Stem pitch × Stem starts)로 계산한다. 화면의 Turns 칸에는 계산값이 흐리게 보이고, Calculation에 스템 리드 · Turns 줄이 나오고, 데이터시트 O열에는 사이징에 쓴 Turns가 나온다.
+- Stem starts를 비우면 1로 보지 않는다(빈 칸 = 미확인). 한 줄 나사면 1을 적는다. 비어 있으면 그 줄은 "Turns가 없다 — Stem starts 값이 없어 Stroke length ÷ (Stem pitch × Stem starts)로 계산할 수 없다"로 [Match]가 막힌다.
+- TPI 칸은 없다. Stem pitch에 25.4 ÷ TPI mm(길이 단위가 inch면 1 ÷ TPI)를 적는다 — TPI가 인치당 나사산 수이면 Stem starts는 줄 수 그대로, 인치당 바퀴 수(ISG의 쓰임)이면 Stem starts는 1이다 → [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가).
+- 근거: ISG p.70–71 · 코드 계산(2026-12-07) · [sizing/domain/requirement.py](../sizing/domain/requirement.py)의 `ValveLine.turns` · [sizing/batch.py](../sizing/batch.py)의 `STEM_COLUMNS`
 
 ### V7. 인치당 5초는 무엇인가
 > **짧은 답** — 작동시간이 사양에 없을 때 쓰는 업계 기본값이다. 밸브 크기 1인치(25 mm)마다 5초, 곧 1분에 12인치다. 시트는 DN ÷ 25 × 5로 적었다.
@@ -242,9 +244,9 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 근거: 원본 `Actuators` · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `ActuatorTorque` · `GearData` · 볼트 `Noah MA.md`(Base 표 · 확인 필요) · [DESIGN.md](DESIGN.md) 열린 질문 1
 
 ### A5. 완충형 베이스는 무엇이고 시트의 완충형 베이스 시간 확인 · 적용 유무는 어떻게 나온 값인가
-> **짧은 답** — 완충 베이스(TCB, Thrust Compensation Base)는 MA · MS의 옵션이다. Thrust 베이스에 스프링을 더해, 스템이 빠르게 움직일 때의 축 방향 충격과 스템 하중을 받아 낸다. 시트의 숫자는 Lift ÷ 10이다. 10은 게이트 밸브의 추천 기준 속도 600 mm/min을 초로 바꾼 10 mm/s라서, 그 속도로 Lift를 다 움직이는 데 걸리는 시간(초)이 된다.
+> **짧은 답** — 완충 베이스(TCB, Thrust Compensation Base)는 MA · MS의 옵션이다. Thrust 베이스에 스프링을 더해, 스템이 빠르게 움직일 때의 축 방향 충격과 스템 하중을 받아 낸다. 시트의 숫자는 Lift ÷ 10이다. 10은 게이트 밸브의 추천 기준 속도 600 mm/min을 초로 바꾼 10 mm/s라서, 그 속도로 Lift를 다 움직이는 데 걸리는 시간(초)이 된다. 적용 유무 FALSE(작동시간이 그보다 짧다 = 600 mm/min 이상)가 완충 베이스를 단다는 쪽이고, 우리 도구는 그때 `Thrust compensation base` Check를 낸다.
 
-- 카탈로그의 추천 조건은 동작 속도 globe 300 mm/min · gate 600 mm/min이다. 그 속도 이상인지 이하인지는 카탈로그에 표시가 없다(확인필요).
+- 카탈로그의 추천 조건은 동작 속도 globe 300 mm/min · gate 600 mm/min이다. 그 속도 이상인지 이하인지는 카탈로그에 표시가 없다. "고속 작동 때"의 하중을 받는 옵션이라는 글대로 "이상"으로 읽는다(원문서로는 확인필요).
 - 시트의 세 칸을 다시 계산하면 이렇다:
 
 | 줄 | Lift | 완충형 베이스 시간 확인 = Lift ÷ 10 | 고른 조합의 작동시간 | 스템 속도 = Lift ÷ 작동시간 | 적용 유무 |
@@ -255,10 +257,22 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **시트의 식** (사용자가 시트에서 확인, 2026-12-07): 완충형 베이스 시간 확인 = Lift ÷ 10, 적용 유무 = Operating time(sec) > 완충형 베이스 시간 확인.
 - **10이 들어간 까닭**: 600 mm/min ÷ 60 = 10 mm/s다. Lift(mm) ÷ 10(mm/s)은 단위가 초가 되어 작동시간과 바로 견줄 수 있다. 카탈로그의 gate 기준 속도를 초 단위로 바꿔 넣은 상수로 읽힌다(해석 — 시트에 그 설명은 없다). 같은 식이면 globe(300 mm/min = 5 mm/s)는 Lift ÷ 5가 된다.
 - 그래서 적용 유무는 "스템 속도(Lift ÷ 작동시간)가 10 mm/s보다 느린가"와 같은 판별이다. 8.46 mm/s → TRUE, 11.33 mm/s → FALSE.
-- **TRUE가 무엇을 하라는 뜻인지는 식만으로는 알 수 없다.** 읽는 법이 둘이다: ① 600 mm/min보다 느리면 완충 베이스를 단다, ② 600 mm/min 안이라 기준을 채운다. 카탈로그는 "고속 작동 때"의 하중을 받는 옵션이라고 적고, 기준 속도의 이상 · 이하는 적지 않았다. 더 빠른 줄이 FALSE인 것은 ①과 카탈로그 글이 어긋나 보이는 점이다(확인필요).
+- **FALSE가 "완충 베이스를 단다"이다** (사용자가 그렇게 읽었다, 2026-12-07). 칸 이름(적용 유무)만 보면 TRUE가 적용처럼 보이지만, 식은 "600 mm/min보다 느린가"를 묻는다. TRUE = 느려서 완충 베이스 없이 된다, FALSE = 600 mm/min 이상이라 단다. 카탈로그의 "고속 작동 때"라는 글과 맞는 쪽이 이것이다. 시트를 만든 쪽의 설명은 보지 못했고 카탈로그도 이상 · 이하를 적지 않아, 도구는 이것을 판정(충족 · 탈락)이 아니라 Check로만 낸다.
 - 옆 칸 "인치당 5초"는 다른 것이다 → [V7](#v7-인치당-5초는-무엇인가).
-- 우리 도구에는 이 점검이 없다. 원본 `Options`에 TCB가 없고(PCU · EXP · HV600 셋), 스템 속도도 내지 않는다(SST 표의 Linear speed 열은 빈 칸으로 나간다).
-- 근거: 볼트 `Noah MA.md`(옵션 표) · `Noah MS.md`(카탈로그 p.4 · p.9) · 원본 `Options`(2026-12-07 읽음) · 코드 계산(2026-12-07)
+- **우리 도구** (2026-12-07부터):
+  - Stroke length가 있는 Multi-turn 줄은 스템 속도를 낸다 — Linear speed = Stroke length ÷ 작동시간. SST 표에 원래 있던 AR열(mm/sec)이고, Output performance 카드 · Calculation · 데이터시트에 나온다.
+  - 직결 Thrust 베이스 조합의 스템 속도가 계열의 추천 속도 이상이면 Warnings에 `Thrust compensation base` Check 한 줄이 나온다. 추천 속도는 원본 `ActuatorRanges`의 `tcb_gate_mm_min`(600) · `tcb_globe_mm_min`(300)이다. 조합을 떨어뜨리지 않고 순위도 바꾸지 않는다. 느리면 줄이 없다.
+  - 밸브 종류는 Type(D열) 글에서 읽는다(gate · globe, 대소문자 무시). 둘 다 아니면 낮은 쪽(300)과 견주고 그렇게 했다고 적는다. 기어 조합은 보지 않는다(추력을 기어박스가 받는다).
+  - 옵션 · 가격으로는 넣지 않는다 — 원본 `Options`에 TCB 행이 없다(PCU · EXP · HV600 셋). Check를 보고 사람이 정한다.
+  - Check는 화면의 Warnings 탭과 명령줄 출력에 나온다. 데이터시트의 SST 표에는 규칙 경고를 싣는 칸이 없어 Linear speed 값만 나온다.
+- **엔진에 돌려 본 것** — 시트의 두 스템과 속도를 그대로 두고 요구 토크 · 추력은 지어낸 값으로 넣었다. 시트의 TRUE · FALSE와 같은 쪽이 나온다:
+
+| 스템 (Type Gate) | 직결 조합의 속도 | Turns | 작동시간 | Linear speed | Warnings |
+|---|---|---|---|---|---|
+| Lift 405 · Pitch 7 × Starts 1 | 72.5 rpm | 57.857 | 47.9 s | 8.46 mm/sec (508 mm/min) | 없다 |
+| Lift 487 · Pitch 10 × Starts 2 | 34 rpm | 24.35 | 43.0 s | 11.33 mm/sec (680 mm/min) | 스템 속도 680 mm/min ≥ Gate 추천 600 mm/min — 완충 베이스(TCB) 적용을 확인한다 |
+
+- 근거: 볼트 `Noah MA.md`(옵션 표) · `Noah MS.md`(카탈로그 p.4 · p.9) · 원본 `Options` · `ActuatorRanges`(2026-12-07 읽음) · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `ThrustCompensationBase` · `StrokeTime` · 엔진 실행(2026-12-07, 원본 `master/`)
 
 볼트에서 더 읽기: [[Noah MA]] · [[Noah MS]] · [[IQ3]]
 
@@ -505,12 +519,13 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | A–V | Input: 밸브 값과 Requested Safety Factors | 읽는다 |
 | W–BC | Output: 결과 | 읽지 않는다 — 값이 적혀 있어도 무시한다 |
 | BH–BW | Line settings: 그 줄만 다른 설정 (우리가 더한 열) | 읽는다 — 빈 칸은 `Settings` 시트를 따른다 |
+| BX–BY | Valve stem: Stem pitch · Stem starts (우리가 더한 열) | 읽는다 — Turns(O열)가 빈 줄의 Turns를 계산한다([V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가)) |
 | 시트 `Settings` | 배치 공통 설정과 안전율 표 (우리가 더한 시트) | 읽는다 — 빈 칸은 지금의 Batch settings를 따른다 |
 
 - **양식에서 X–BF는 접혀 있다**(숨긴 묶음). 줄 설정 열이 밸브 값 옆에 보이게 하려는 것이다. W열만 보이는 것은 토크 단위 칸(W2)이 그 열에 있어서다. 열 머리 위의 [+]를 누르면 펼쳐진다.
 - **돌려 본 것**: 입력 파일의 W · AL · AT 칸에 아무 값을 적어도 결과와 알림이 같았다.
 - **결과는 입력 파일에 되쓰지 않는다.** 입력 엑셀은 읽기만 하고, 결과는 새 파일인 데이터시트(같은 표 A–BC + 시트 `Item & price`)로 나간다.
-- **데이터시트는 입력 양식을 대신하지 못한다.** 데이터시트에는 줄 설정 열과 `Settings` 시트가 없다(SST 양식 A–BC뿐). 다시 가져오면 밸브 값은 읽히지만 Turn type 같은 줄 설정이 Batch settings 기본값으로 돌아간다 — Part로 사이징한 줄이 Multi로 읽혔다. 다시 돌릴 때는 입력 양식 파일을 쓴다.
+- **데이터시트는 입력 양식을 대신하지 못한다.** 데이터시트에는 줄 설정 열 · 스템 열과 `Settings` 시트가 없다(SST 양식 A–BC뿐 — Turns는 사이징에 쓴 값이 O열에 적혀 나가 그대로 읽힌다). 다시 가져오면 밸브 값은 읽히지만 Turn type 같은 줄 설정이 Batch settings 기본값으로 돌아간다 — Part로 사이징한 줄이 Multi로 읽혔다. 다시 돌릴 때는 입력 양식 파일을 쓴다.
 - 근거: [sst.md](sst.md)(Batch Table 양식 · Match 전의 줄은 출력이 없다) · [DESIGN.md](DESIGN.md) · [sizing/batch.py](../sizing/batch.py)의 `read_batch` · `template_bytes` · 엔진 실행(2026-12-07)
 
 ---
@@ -570,25 +585,27 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 근거: [DESIGN.md](DESIGN.md) 8절 · [sizing/output/content.py](../sizing/output/content.py)의 `_quotation_line` · [templates/quotation.xlsx](../templates/quotation.xlsx) · 엔진 실행(2026-12-07, 양식 예제 · 원본 `master/`)
 
 ### T4. 입력 양식에 Lift · Pitch · TPI 칸이 없다 — 멀티턴 사이징에 맞지 않는 것 아닌가
-> **짧은 답** — 맞지 않는 것이 아니다. SST 양식은 멀티턴을 Turns 한 칸(O열)으로 받고, Lift는 Stroke length(P열)에 적는다. Pitch · Start · TPI 칸은 없어서 Turns는 넣기 전에 계산한다. 지금 실제로 막히는 곳은 양식이 아니라 원본이다 — MA04–06의 모델 행이 없다.
+> **짧은 답** — 맞지 않는 것이 아니다. SST 양식은 멀티턴을 Turns 한 칸(O열)으로 받고, Lift는 Stroke length(P열)에 적는다. 2026-12-07부터 우리 양식에는 Stem pitch · Stem starts 칸(BX · BY열)이 있어 Turns를 비우면 계산된다. 지금 실제로 막히는 곳은 양식이 아니라 원본이다 — MA04–06의 모델 행이 없다.
 
 | 시트의 칸 | 입력 양식의 칸 | 엔진이 하는 일 |
 |---|---|---|
 | Type · Class · Size | D · F · E | 적어 두기만 한다([V2](#v2-class-150--dn600은-계산에-들어가나)) |
-| Lift | P열 Stroke length | 받아서 보이기만 한다. 판정에 쓰지 않는다 |
+| Lift | P열 Stroke length | 데이터시트 P열에 그대로 나온다. Turns(비었을 때) · Linear speed · 완충 베이스 확인에 쓴다 |
 | Diff. Press. · Temp | 없다 | 쓰지 않는다 |
 | Stem Dia | N열 Coupling dimension | 베이스의 스템 최대와 견준다 |
 | Rising / Rotating | M열 Coupling type (`Thrust Base - Threaded` …) | 추력을 받는 베이스인지 정한다 |
-| Threads · Pitch · Start · TPI | 없다 | Turns로 바꿔 O열에 적는다([V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가)) |
+| Pitch · Start | BX열 Stem pitch · BY열 Stem starts | Turns가 비면 Stroke length ÷ (pitch × starts)([V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가)) |
+| Threads(TR · LH) · TPI | 없다 | TPI는 Stem pitch로 바꿔 적는다([V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가)). 나사 종류 · 방향은 쓰지 않는다 |
 | Thrust · Torque | K열 · I열 | 추력 · 토크 요구 |
 | X1.5 | U열 · S열에 50 | 안전율 |
 | Required operating time ≤ 60 | Q열 60 + Time −100 % · +0 % | 0–60 s 구간 |
 | MODE | 줄 설정 Duty | |
-| Number of Turn | O열 Turns | 작동시간 = Turns ÷ rpm × 60 |
-| 완충형 베이스 · 인치당 5초 | 없다 | [A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가) · [V7](#v7-인치당-5초는-무엇인가) |
+| Number of Turn | O열 Turns (비우면 스템 칸으로 계산한다) | 작동시간 = Turns ÷ rpm × 60 |
+| 완충형 베이스 | 칸은 없다 — 엔진이 스템 속도로 본다 | 직결 Thrust 베이스 줄이 추천 속도 이상이면 Check([A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가)) |
+| 인치당 5초 | 없다 | [V7](#v7-인치당-5초는-무엇인가) |
 
 - SST가 Turns로 받는 것은 ISG의 방식 그대로다. ISG의 "사이징 도구에 꼭 넣을 값"에 Operating turns는 들어 있고 Pitch · 리드는 들어 있지 않다. 스템 지름과 Turns를 넣으라고 한다.
-- 엑셀에서 저장한 파일이면 수식의 계산값을 읽는다. O열에 `=P7/(10*2)`처럼 Lift ÷ 리드를 수식으로 적어도 된다.
+- 엑셀에서 저장한 파일이면 수식의 계산값을 읽는다. O열에 `=P7/(10*2)`처럼 Lift ÷ 리드를 수식으로 적어도 된다(BX · BY 칸을 쓰면 수식이 필요 없다).
 - **두 줄을 엔진에 돌린 결과** (원본 `master/`, 380 V 3상 60 Hz, 시간 구간 0–60 s):
 
 | 줄 | 시트 | 엔진 |
@@ -600,11 +617,11 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - DN550 줄이 다른 까닭은 원본이다. `Actuators` 시트에 MA04–06 행(출력 플랜지 · 베이스)이 없어 후보가 되지 않는다. 카탈로그의 국문 · 영문 Base 표가 MA04부터 서로 달라 확인이 먼저다(DESIGN 열린 질문 11). 추력 33,582 kgf(329.1 kN)는 MA03 Thrust 베이스 160 kN을 넘고 스템 72 mm도 최대 67 mm를 넘어서, MA03 직결은 떨어지고 베벨 조합만 남는다.
 - **멀티턴에서 빈 곳**:
   1. 원본 — MA04–06 모델 행. 큰 추력의 줄은 이것이 없으면 NOAH 선정이 나오지 않는다.
-  2. 입력 — Pitch · Start(또는 리드) 칸이 없어 Turns를 넣기 전에 계산해야 한다.
-  3. 점검 — 완충 베이스(TCB)와 스템 속도가 없다.
+  2. (닫음 2026-12-07) 입력 — Stem pitch · Stem starts 칸(BX · BY)이 생겨 Turns를 비우면 계산된다.
+  3. (닫음 2026-12-07) 점검 — Linear speed를 내고, 완충 베이스(TCB)는 Check로 알린다. 옵션 · 가격으로 넣지는 않는다.
   4. 기본값 — 작동시간이 빈 줄에 "인치당 5초"를 넣어 주지 않는다.
 - 직결 멀티턴 한 줄과 베벨 멀티턴 한 줄은 시험이 NOAH 선정과 맞춰 본다([tests/test_examples.py](../tests/test_examples.py)의 E1 · E3).
-- 근거: 엔진 실행(2026-12-07, 원본 `master/`) · [sizing/batch.py](../sizing/batch.py)의 `INPUT_COLUMNS` · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `StrokeTime` · ISG p.72 · [DESIGN.md](DESIGN.md) 열린 질문 11 · `python -m sizing check`
+- 근거: 엔진 실행(2026-12-07, 원본 `master/`) · [sizing/batch.py](../sizing/batch.py)의 `INPUT_COLUMNS` · `STEM_COLUMNS` · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `StrokeTime` · ISG p.72 · [DESIGN.md](DESIGN.md) 열린 질문 11 · `python -m sizing check`
 
 ---
 
@@ -619,14 +636,16 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | 0.75 kW의 토크가 56 rpm까지 180에서 평평한 까닭 | 크기의 기계 한도로 읽었다(해석) | A1 |
 | Key 베이스 최대 토크 138의 뜻 | DESIGN 열린 질문 1 | A3 · A4 |
 | SST가 권하는 adaption 부품을 어떻게 고르고 값에 넣는가 | 가이드에는 "권장 adaption 부품"이라고만 있다. SST에서 확인하지 않았다 | B1 |
-| 완충 베이스(TCB)의 추천 조건 — 300 · 600 mm/min 이상인가 이하인가 | 카탈로그는 화살표로만 적었다 | A5 |
-| 시트의 "적용 유무" TRUE가 완충 베이스를 단다는 뜻인가 | 식은 Operating time > Lift ÷ 10이다(스템이 600 mm/min보다 느리면 TRUE). TRUE가 무엇을 하라는 뜻인지는 시트에 없다 | A5 |
+| 완충 베이스(TCB)의 추천 조건 — 300 · 600 mm/min 이상인가 이하인가 | 카탈로그는 화살표로만 적었다. "고속 작동 때"라는 글대로 이상으로 읽고, 도구는 Check만 낸다 | A5 |
+| 시트의 "적용 유무"에서 완충 베이스를 다는 쪽이 FALSE인가 | 식은 Operating time > Lift ÷ 10이다(스템이 600 mm/min보다 느리면 TRUE). 사용자는 FALSE를 적용으로 읽었고 카탈로그 글과 맞는다. 시트를 만든 쪽의 설명은 보지 못했다 | A5 |
+| SST가 Batch 표의 Linear speed 열에 넣는 값 | 6월 파일에서는 빈 칸이었다. 도구는 Stroke length ÷ 작동시간을 넣는다 | A5 |
 | MA04–06의 출력 플랜지 · 베이스 값 | 카탈로그 국문 · 영문 표가 다르다(DESIGN 열린 질문 11) | T4 |
 
 ## 열어 둔 결정
 - (닫음 2026-12-07) 결과(Output performance 카드 · 계산 표 · 견적서 이름)에 토크 스위치 설정 — 필요 설정과 상한 — 을 보인다. 판정 · 순위는 바꾸지 않는 표시 값이다 → [S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나).
-- (제안 2026-12-07) 줄 설정에 Stem lead(또는 Pitch · Start) 칸을 더해, Turns가 빈 줄은 Stroke length ÷ 리드로 계산할지 → [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가) · [V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가).
-- (제안 2026-12-07) 스템 속도(Stroke length ÷ 작동시간)를 결과에 보일지. 완충 베이스(TCB)는 추천 조건의 방향이 확인필요라 판정으로는 넣지 못한다 → [A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가).
+- (닫음 2026-12-07) 입력 양식에 Stem pitch · Stem starts 칸(BX · BY)을 더했다. Turns가 빈 줄은 Stroke length ÷ (pitch × starts)로 계산한다 → [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가) · [V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가).
+- (닫음 2026-12-07) 스템 속도(Linear speed)를 결과에 보이고, 완충 베이스(TCB)는 떨어뜨리지 않는 Check로 넣었다 — 추천 조건의 방향이 확인필요라 판정(충족 · 탈락)으로는 넣지 않았다 → [A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가).
+- (열림 2026-12-07) 완충 베이스를 옵션 · 가격으로 넣을지 — 원본 `Options`에 TCB 행과 값이 있어야 한다 → [A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가).
 - (닫음 2026-12-07) `turns_to_close` 열을 없애고 엔진이 기어비 ÷ 4로 계산한다 — [G5](#g5-turns-to-close는-왜-기어-표에-있나).
 
 ## 바뀐 기록
@@ -642,3 +661,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-07 — S6(설정 상한 92 %의 뜻 · 모터 최대 150의 출처)을 적었다. 물음 27개.
 - 2026-12-07 — 멀티턴 시트를 보고 V6(Lift · Pitch · TPI와 Turns) · V7(인치당 5초) · A5(완충형 베이스) · T4(멀티턴에 맞지 않나)를 적었다. 물음 31개.
 - 2026-12-07 — A5에 시트의 식(Lift ÷ 10, Operating time > 그 값)과 10의 까닭(600 mm/min = 10 mm/s)을 적었다.
+- 2026-12-07 — Stem pitch · Stem starts 칸, Linear speed, 완충 베이스(TCB) 확인을 넣은 대로 V6 · A5 · T4 · X2를 고치고, 열어 둔 결정 둘을 닫았다(FALSE = 적용).
