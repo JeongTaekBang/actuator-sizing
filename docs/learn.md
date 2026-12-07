@@ -10,7 +10,7 @@ source:
   - "Inside Sales Guide PUB000-120-00 (ISG) p.11, 15–16, 56, 79–80, 86, 97–98, 102 — 볼트 3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md"
   - "원본 master/sizing.xlsx — ActuatorRanges · Actuators · ActuatorSpeeds · Gearboxes (2026-12-07 읽음)"
   - "엔진 실행 결과 (2026-12-07, 고정본 tests/fixtures/master_backdata · X1은 원본 master/)"
-  - "입력 양식 templates/sst_batch_input.xlsx · example_batch.xlsx (2026-12-07 읽음)"
+  - "입력 양식 templates/sst_batch_input.xlsx · example_batch.xlsx · 견적서 양식 templates/quotation.xlsx (2026-12-07 읽음)"
   - "볼트 3_Resources/제품/Noah MA.md · IQ3.md · 기어박스.md"
 ---
 
@@ -55,6 +55,7 @@ source:
 | [X2](#x2-입력-양식에-왜-output-열까지-들어-있나) | 입력 양식에 왜 Output 열이 있나 | SST Batch Table 그대로라서다. 입력 쪽만 읽고 Output은 비워 둔다 |
 | [T1](#t1-우리-기어-표에-이-값들이-있나) | 우리 기어 표에 이 값들이 있나 | 네 값은 `Gearboxes` 시트에 있고, Turns to close는 엔진이 계산한다 |
 | [T2](#t2-엔진은-이-줄에-무엇을-내나) | 엔진은 이 줄에 무엇을 내나 | 같은 조합이 Matched 안, 1순위는 한 단계 작은 모터 |
+| [T3](#t3-데이터시트의-sst-표로-견적서의-detail-시트를-대체할-수-있나) | 데이터시트로 견적서 Detail을 대체할 수 있나 | 그대로는 안 된다 — Detail은 가격표이기도 하다. SST 열은 `{{line.열 키}}`로 Detail에 실을 수 있다 |
 
 ## 따라가 본 줄 — DN600 버터플라이 + MA01 + SBWG-35-1SM
 실견적 한 건의 첫 줄이다([tests/test_quote_lines.py](../tests/test_quote_lines.py)). 아래 물음은 모두 이 한 줄의 칸을 읽다가 나왔다.
@@ -393,6 +394,25 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 큰 모터를 고르는 것은 규칙이 아니라 관행이다. 엔진은 규칙대로 Matched를 내고, 사용자가 Alternatives에서 고른다.
 - 근거: 엔진 실행(2026-12-07, 조건은 [tests/test_quote_lines.py](../tests/test_quote_lines.py)와 같다) · 프로젝트 `CLAUDE.md`(2026-12-06 결정)
 
+### T3. 데이터시트의 SST 표로 견적서의 Detail 시트를 대체할 수 있나
+> **짧은 답** — 그대로는 안 된다. Detail은 사이징 결과표이면서 견적서의 가격표다. 대신 Detail 양식에 SST 열 이름을 적으면 그 값이 실리므로, 필요한 열만 옮겨 오면 된다.
+
+- 두 표는 같은 엔진 값에서 나온다. 양식 예제의 둘째 줄은 작동시간 31.579 s · 토크 1,057.5 N·m가 두 곳에 똑같이 찍힌다. 다른 것은 실리는 칸과 받는 사람이다.
+
+| | 데이터시트 `Table` | 견적서 `Detail` |
+|---|---|---|
+| 양식 | SST Batch Table A–BC 그대로 | NOAH 견적 양식 "ACTUATOR SELECTION DATA SHEET" — 사람이 엑셀로 고친다 |
+| 받는 사람 | 안쪽. 같은 파일의 `Item & price` 시트에 원가 · 고객 배수가 있다 | 고객. 원가 · 배수가 없다 |
+| 가격 | 없다 (`Item & price` 시트에 따로) | Q'ty · Base Unit Price · Base Total Price. 1쪽의 수량 · 금액은 이 시트의 합계 칸을 가리키는 수식이다 |
+| 액추에이터 · 기어 이름 | "Matching result" 한 칸 | 칸을 나눠 적는다 (Model · kW · RPM · 기어 Type · Model · Ratio) |
+| 여기에만 있는 값 | MAST · Modulating 값 · Requested SF · Coupling type · Coupling max dimension · 무게 · 핸드휠 · Rated thrust · Resultant thrust · Output RPM · % of Seating · 전원 | Sizing Torque(안전율을 넣은 값) · MODE · Motor Power · 액추에이터만의 토크 · MA · Turns to close · 기어 Max input · Max output |
+| 손으로 채우는 칸 | 없다 | Diff. Press. · Temp · TPI · PITCH · Start · Rising/Rotating · Output setting torque · Wiring No. · Drawing No. · LOCATION · SPD |
+
+- **그대로 바꾸면 빠지는 것**은 셋이다. 가격표(SST 표에는 가격 열이 없고, 1쪽 합계가 가리킬 곳이 없어진다), NOAH 견적에서 보여 주던 칸(kW · MA · Turns to close · 기어 한도 — [따라가 본 줄](#따라가-본-줄--dn600-버터플라이--ma01--sbwg-35-1sm)의 칸들), 손으로 채우는 칸의 자리.
+- **할 수 있는 것**: Detail 양식의 줄 틀(15행)에 `{{line.열 키}}`를 적으면 SST 출력 열의 값이 그대로 실린다. 양식 사본으로 돌려 보니 `{{line.RatedTorqueSafetyFactorResult}}`(% of Seating) → 132.188, `{{line.Voltage}}` → 380, `{{line.CouplingMaxDimension}}` → 36, `{{line.SizingResultExternal}}` → "MA01 0.2kW 19rpm / SBWG-00M"이 나왔다. 열 키는 [sizing/batch.py](../sizing/batch.py)의 `OUTPUT_COLUMNS`에 있다. 양식은 엑셀에서 고쳐 저장하고, 코드는 고치지 않는다.
+- 데이터시트 파일은 그대로 고객에게 보내는 파일이 아니다. `Item & price` 시트 맨 위에 "Internal — do not send to the customer"라고 적혀 있다.
+- 근거: [DESIGN.md](DESIGN.md) 8절 · [sizing/output/content.py](../sizing/output/content.py)의 `_quotation_line` · [templates/quotation.xlsx](../templates/quotation.xlsx) · 엔진 실행(2026-12-07, 양식 예제 · 원본 `master/`)
+
 ---
 
 ## 아직 모르는 것 (확인필요)
@@ -415,3 +435,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-07 — `turns_to_close` 열을 없앤 대로 G4 · G5 · T1 · T2를 고쳤다.
 - 2026-12-07 — 갈래 B(Batch settings)를 더하고 B1(Adaption allowed)을 적었다. 물음 20개.
 - 2026-12-07 — 갈래 X(입력 양식)를 더하고 X1(S열 Torque = 안전율 %) · X2(Output 열)를 적었다. 물음 22개.
+- 2026-12-07 — T3(데이터시트로 견적서 Detail을 대체할 수 있나)을 적었다. 물음 23개.
