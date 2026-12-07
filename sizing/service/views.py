@@ -337,6 +337,7 @@ def performance(item: SheetLine) -> list[dict[str, Any]]:
     panels = [
         {"title": "Output performance", "rows": [
             ("Matching result", m.label), ("Stroke time", _shown(v.get("StrokeTimeResult"), "s")),
+            ("Linear speed", _shown(v.get("ActuatorLinearSpeed"), "mm/sec", 2)),
             ("Rated torque", qty("torque", out.get("CbRatedTorque"))), ("Rated thrust", qty("force", out.get("CbRatedThrust"))),
             ("Resultant thrust", qty("force", v.get("ResultantThrustResult"))),
             ("% of Seating (torque)", _shown(v.get("RatedTorqueSafetyFactorResult"), "%", 0)),

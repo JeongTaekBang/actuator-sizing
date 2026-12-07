@@ -366,6 +366,58 @@ def test_torque_switch_setting_is_shown_not_judged(catalog: Catalog) -> None:
     assert (blank.torque_setting_max, blank.torque_setting_max_pct) == (138, pytest.approx(92.0))
 
 
+def tcb(evaluation) -> list[tuple[Status, str]]:
+    """그 조합의 완충 베이스(Thrust compensation base) 판정 — (판정, 사유)."""
+    return [(c.status, c.message) for c in evaluation.checks if c.name == "Thrust compensation base"]
+
+
+def test_linear_speed_is_the_stroke_length_over_the_stroke_time(catalog: Catalog) -> None:
+    """Linear speed(SST Batch 표 AR열) = Stroke length ÷ 작동시간, mm/sec. Stroke length가 없는 줄 · Part-turn 줄은 내지 않는다."""
+    m = by_label(Matcher(catalog).match(req(stroke_length_mm=300.0)), "MA02 0.75kW 19rpm")     # 30 turns ÷ 19 rpm × 60 = 94.7 s
+    assert m.performance.linear_speed == m.values["ActuatorLinearSpeed"] == pytest.approx(300 / (30 / 19 * 60))
+    assert {t.label: (t.expr, t.result) for t in m.trace}["Linear speed"] == ("Stroke length 300 mm ÷ 94.7 s", "3.17 mm/sec (190 mm/min)")
+    without = by_label(Matcher(catalog).match(req()), "MA02 0.75kW 19rpm")
+    assert without.performance.linear_speed is None and "Linear speed" not in {t.label for t in without.trace}
+    worm = by_label(Matcher(Catalog(WORM)).match(part(stroke_length_mm=300.0)), "MA01 0.4kW 19rpm / SBWG-01-1SM")
+    assert worm.performance.stroke_time is not None and worm.performance.linear_speed is None   # 직선 행정이 없다
+
+
+def test_a_fast_stem_asks_to_check_the_thrust_compensation_base() -> None:
+    """완충 베이스(TCB) — 스템 속도가 계열의 추천 속도(gate 600 · globe 300 mm/min) 이상이면 ⚠, 미만이면 줄이 없다("충족"도 없다).
+    직결 thrust 베이스 줄만 본다. Type이 Gate · Globe가 아니면 낮은 쪽과 견준다. 추천 속도가 원본에 없으면 보지 않는다."""
+    def fast(ranges: list[dict] | None = None, **line):
+        """MA01 0.4kW 43rpm · 30 turns → 41.9 s. Stroke length 500 mm = 717 mm/min, 400 mm = 573 mm/min, 200 mm = 287 mm/min."""
+        data = {**SIZING, "ActuatorRanges": ranges or [actuator_range(tcb_gate_mm_min=600.0, tcb_globe_mm_min=300.0)]}
+        r = req(**{"seating_torque_nm": 80.0, "seating_thrust_kn": 20.0, "stroke_time_s": 40.0, **line})
+        return by_label(Matcher(Catalog(data)).match(r), "MA01 0.4kW 43rpm")
+
+    gate = fast(valve_type="GATE", stroke_length_mm=500.0)
+    assert tcb(gate) == [(Status.CHECK, "스템 속도 717 mm/min ≥ Gate 추천 600 mm/min — 완충 베이스(TCB) 적용을 확인한다")]
+    assert gate.status is Status.CHECK and gate.performance.linear_speed * 60 == pytest.approx(500 / (30 / 43 * 60) * 60)
+    assert tcb(fast(valve_type="Gate", stroke_length_mm=400.0)) == []                    # 573 < 600 — 줄이 없다
+    assert tcb(fast(valve_type="Globe", stroke_length_mm=400.0)) == [
+        (Status.CHECK, "스템 속도 573 mm/min ≥ Globe 추천 300 mm/min — 완충 베이스(TCB) 적용을 확인한다")]
+    assert tcb(fast(valve_type="Sluice", stroke_length_mm=400.0)) == [
+        (Status.CHECK, "스템 속도 573 mm/min ≥ 300 mm/min (Type이 Gate · Globe가 아니어서 낮은 쪽 추천 속도와 견주었다) — "
+                       "완충 베이스(TCB) 적용을 확인한다")]
+    assert tcb(fast(valve_type=None, stroke_length_mm=200.0)) == []                      # 287 < 300
+    assert tcb(fast(valve_type="Gate", stroke_length_mm=None)) == []                     # 스템 속도를 모른다
+    assert tcb(fast(valve_type="Gate", stroke_length_mm=500.0, seating_thrust_kn=None)) == []   # non-thrust 베이스 — 추력을 받지 않는다
+    assert tcb(fast([actuator_range()], valve_type="Gate", stroke_length_mm=500.0)) == []        # 원본에 추천 속도가 없다
+    assert tcb(fast([actuator_range(tcb_gate_mm_min=NA, tcb_globe_mm_min=300.0)], valve_type="Gate", stroke_length_mm=500.0)) == []
+    exact = fast(valve_type="Gate", stroke_length_mm=600 * (30 / 43))                    # 꼭 600 mm/min — 이상이다
+    assert tcb(exact) == [(Status.CHECK, "스템 속도 600 mm/min ≥ Gate 추천 600 mm/min — 완충 베이스(TCB) 적용을 확인한다")]
+    bevel = Matcher(Catalog(BEVEL)).match(req(seating_torque_nm=900.0, seating_thrust_kn=100.0, valve_type="Gate", stroke_length_mm=5000.0,
+                                             stroke_time_s=None))
+    assert bevel.matches and all(tcb(m) == [] for m in bevel.matches + bevel.rejected if m.gearbox)   # 기어가 추력을 받는다
+
+
+def test_valve_kind_reads_gate_and_globe_from_the_type_text() -> None:
+    from sizing.domain.requirement import valve_kind
+    assert [valve_kind(t) for t in ("GATE", "Gate valve", "Knife gate", "globe", "Globe (angle)")] == ["gate"] * 3 + ["globe"] * 2
+    assert [valve_kind(t) for t in (None, "", "Butterfly", "Sluice", "Gate/Globe")] == [None] * 5
+
+
 def test_worm_needs_input_within_limit() -> None:
     res = Matcher(Catalog(WORM)).match(part(seating_torque_nm=2100.0))
     assert not any(m.gearbox and m.gearbox.name == "SBWG-01-1SM" for m in res.matches)  # 2100 > 71.8 × 27.8 = 1996
@@ -742,6 +794,8 @@ def test_rules_are_objects_in_one_order() -> None:
                        "MA02 0.75kW 19rpm")
     assert any(c.name == "MAST" for c in with_mast.checks) and not any(c.name == "MAST" for c in without.checks)
     assert [t.label for t in with_mast.trace][-1] == "Stall (MAST 비교)"
+    order = [type(s).__name__ for s in STEPS]                                            # 완충 베이스는 작동시간(스템 속도) 뒤, 베이스 치수 옆
+    assert order.index("StrokeTime") < order.index("BaseDimension") < order.index("ThrustCompensationBase") < order.index("Mast")
 
 
 # ── Product options · 가격 조립 ──

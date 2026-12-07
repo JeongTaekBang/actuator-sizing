@@ -47,6 +47,8 @@
 | 2026-12-07 | Adaption 사유(액추에이터 ↔ 기어 입력)에 견준 값을 적는다 — 기어 입력 플랜지 · 입력축과 액추에이터 플랜지 · key 베이스 보어 최소–최대, 빈 칸이 있으면 원본에 없는 값의 이름. 맞으면 값이 실린 OK 줄을 낸다(전에는 줄이 없었다). 판정(`ActuatorModel.mates`)과 평가 전 거르기는 그대로다 |
 | 2026-12-07 | 토크 스위치 설정을 결과에 보인다(NOAH 견적 양식의 Output setting torque) — 필요 = 요구 토크 ÷ MA, 상한 = 밸브 쪽 정격 ÷ MA(직결은 ÷ MA 없이), % = ÷ 모터 최대 토크(토크표 값). 표시 값이고 판정 · 순위에 쓰지 않는다 — MA 토크 스위치의 눈금 기준과 설정 범위가 확인필요라서다. Output performance 카드 · Calculation · 견적서 이름(`setting_torque` …)에 나온다. 데이터시트(SST 표)에는 그 열이 없어 싣지 않는다. 올림 · 내림은 하지 않는다 |
 | 2026-12-07 | 입력 양식에 스템 칸 둘(BX `Stem pitch` · BY `Stem starts`)을 더한다 — Turns(O열)가 비면 Turns = Stroke length ÷ (Stem pitch × Stem starts)로 계산한다(ISG p.70–71). 적은 Turns가 먼저다. Starts가 비면 1로 보지 않는다(빈 칸 = 미확인 — 한 줄 나사면 1을 적는다). SST 표(A–V)에는 없는 칸이라 줄 설정 열 뒤에 두고, 머리 글이 맞을 때만 읽는다. 화면의 Turns 칸은 계산값을 흐리게 보이고, 데이터시트 O열 · 견적서의 `number_of_turns`는 사이징에 쓴 Turns다. 데이터시트는 SST 양식 A–BC 그대로라 스템 칸은 싣지 않는다. TPI 칸은 두지 않는다(Pitch = 25.4 ÷ TPI mm) |
+| 2026-12-07 | SST Batch 표의 Linear speed(AR열, mm/sec)를 채운다 — Stroke length ÷ 작동시간(스템 속도). Stroke length가 없는 줄 · Part-turn 줄은 빈 칸이다. SST가 이 열에 넣는 값은 확인하지 못했다(`docs/sst.md` 확인필요). Output performance 카드 · Calculation · 데이터시트에 나온다 |
+| 2026-12-07 | 완충 베이스(TCB) 확인을 넣는다 — 직결 thrust 베이스 줄의 스템 속도가 계열의 추천 속도(`ActuatorRanges.tcb_gate_mm_min` · `tcb_globe_mm_min`, MA는 600 · 300 mm/min) 이상이면 `Thrust compensation base` Check를 낸다. 카탈로그는 이상 · 이하를 적지 않는다 — 고속 작동 때의 하중을 받는 옵션이라는 글대로 이상으로 읽는다(사용자 확인). 방향이 원문서에 없어 확인필요이므로 떨어뜨리지 않고, 미만이라고 OK 줄도 내지 않는다. 밸브 종류는 Type 글(gate · globe)에서 읽고, 둘 다 아니면 낮은 쪽과 견준다 — 그래서 Type은 고치면 그 줄을 다시 Match하는 칸이 됐다. 옵션 · 가격으로 자동 추가하지 않는다(원본 `Options`에 TCB 행이 없다) |
 
 ## 3. 데이터 — 평범한 표 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
 **규칙**
@@ -130,6 +132,8 @@
   | 모듈레이팅 추력: 추력 한도를 넘으면 Fail, 안 넘어도 Check(원본에 모듈레이팅 추력 정격이 없다) | `docs/sst.md` (Mod. thrust 칸) |
   | Gearbox RPM: 액추에이터 rpm > 기어 최대 입력 RPM이면 Check — 떨어뜨리지 않는다. 값이 있을 때만 | `docs/sst.md` (SST 사용 안내서 9쪽) |
   | Limited turns: 액추에이터 회전수 > 계열 `max_turns`이면 Check. 값이 있을 때만 | `docs/rqm.md` (RQM Warnings) |
+  | Linear speed = Stroke length ÷ 작동시간 (mm/sec) — Stroke length가 있는 Multi-turn 줄만. 표시 값이다 | `docs/sst.md` (Batch 표 AR열 — 넣는 값은 확인필요) |
+  | Thrust compensation base: 직결 thrust 베이스 줄의 스템 속도 ≥ 계열의 추천 속도(gate · globe)이면 Check — 떨어뜨리지 않고, 미만이면 줄이 없다. Type이 gate · globe가 아니면 낮은 쪽과 견준다. 값이 있을 때만 | NOAH MA 카탈로그 p.4 · MS p.4 · p.9. 이상 · 이하는 원문서에 없다(확인필요) |
   | Rim pull: Max rim pull을 받았는데 원본에 림풀을 낼 값이 없다 → Check | `docs/rqm.md` (RQM Warnings · Handwheel 탭) |
   | Coupling type: 아는 이름(`requirement.COUPLING_KINDS`)만 그 뜻대로, 모르는 글자는 추력 요구로 정하고 Check | `docs/sst.md` (고르는 목록) |
   | MAST는 stall과 비교 (stall = 모터 최대 토크 × 기어 MA × 계열 stall 배수). 배수가 비면 ISG 1.5–2배 띠로 본다 — 2배로도 MAST 안이면 OK, 아니면 Check. MAST 추력을 받고 밸브 추력 · 토크가 없으면 비교하지 못했다고 Check | ISG p.56–57 |
@@ -145,7 +149,7 @@
   | 토크 스위치 설정(판정 없음 — 표시 값): 필요 = 요구 토크 ÷ MA, 상한 = 정격 ÷ MA(직결은 ÷ MA 없이), % = ÷ 모터 최대 토크 | ISG p.56 · 80–81. MA의 눈금 기준 · 설정 범위는 확인필요 — 그래서 판정하지 않는다 |
 - **견주기**: 요구와 한도는 `values.at_least` · `at_most`로 견준다 — 10억분의 1 안쪽은 같은 값이다(170 × 1.1 = 187.00000000000003이 정격 187에서 떨어지지 않게).
   평가 전 거르기(`GearedDrive.screen`)와 Product options의 모듈레이팅 점검도 같은 잣대다.
-- **제품 사실은 데이터다**: 모듈레이팅 % · stall 배수 · max starts/h · 기어 방폭 · 계열 외부 이름 · 기본 선택 계열 · 기본 제어 표기 ·
+- **제품 사실은 데이터다**: 모듈레이팅 % · stall 배수 · max starts/h · 완충 베이스 추천 속도 · 기어 방폭 · 계열 외부 이름 · 기본 선택 계열 · 기본 제어 표기 ·
   옵션 Item name 표기 · 모듈레이팅 정격 점검 · 옵션이 붙는 조건. 빈 칸이면 조용히 기본값을 쓰지 않고 Check다.
 - **사유 글**: 원본의 물건 이름으로 무엇이 비었는지만 말한다("MA02 F14 THRUST 최대 토크 미확인"). 출처 · 문서 이름 · 제조사 꼬리표는 없다.
   기어 짝(Adaption)은 견준 값을 다 적는다("SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 25 mm, MA01 F10 NON-THRUST 허용 20–30 mm") —
@@ -366,7 +370,7 @@
   - 처음 양식은 쓰던 견적 엑셀의 두 시트에서 틀만 떠 왔다(고객 · 태그 · 가격 · 담당자 값, 내부 가격 열, 문서 속성은 가져오지 않았다).
 
 ## 9. 검증
-- `python -m pytest` — 모두 통과해야 한다(2026-12-07: 422개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
+- `python -m pytest` — 모두 통과해야 한다(2026-12-07: 426개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
 - 실견적 대조(`tests/test_quote_lines.py`, 고정본 `tests/fixtures/master_backdata`): 실견적 한 건의 버터플라이 15줄(MA + 웜)을 그 견적의 조건으로 돌린다.
   실제 선정이 엔진의 Matched 안에 있다 15 / 15, 엔진 1순위 = 실제 선정 3 / 15 — 나머지는 엔진이 더 싼 조합(같은 기어에 한두 단계 작은 모터)을 먼저 고른다.
   잣대는 앞의 수다 — 실제 선정이 Matched 안에 있어 사용자가 고를 수 있는가(사용자 결정 2026-12-06: NOAH 관행은 Alternatives에서 고른다).
@@ -448,6 +452,8 @@
 17. (NOAH 기술) 모듈레이팅 추력 정격(SST의 Mod. thrust)이 따로 있는가 — 지금은 추력 한도 하나와 견주고 Check다.
 18. (NOAH 기술) 핸드휠 림풀(또는 핸드휠 효율) · 계열의 최대 출력 회전수(`max_turns`) · 삼보 기어의 최대 입력 RPM — 값이 없어 Rim pull은 늘 Check이고, Limited turns · Gearbox RPM은 비교하지 않는다.
 19. (SST) Coupling type "Thrust Base - Key"의 뜻(스템 치수를 어느 한도와 견주는가) — 지금은 모르는 이름으로 보고 Check다.
+    (NOAH 기술) 완충 베이스(TCB) 추천 속도 gate 600 · globe 300 mm/min이 "이상"인가 — 카탈로그는 화살표로만 적었다. 지금은 이상으로 읽고 Check만 낸다.
+    (SST) Batch 표 Linear speed 열에 SST가 넣는 값 — 지금은 Stroke length ÷ 작동시간을 넣는다.
 20. (닫음 2026-12-06 — Alternatives에서 고른다) 속도: 순위 가격이 같은 속도들은 동순위("=n")로 나란히 나오고, 엔진은 요구 시간에 가까운 것을 먼저 놓는다(ISG p.70).
     실견적: 크기 · kW가 맞은 120줄에서 실제 선정은 가장 느린 것 76 · 가운데 31 · 가장 빠른 것 5(속도가 하나뿐 8)다. 속도를 먼저 정하고 모터를 고른 것으로 보이는 줄이 4줄 있다.
     남은 것 (NOAH 영업): 속도가 달라도 가격이 같은 것이 맞는가 — 가격표의 사실이라 묻는다.

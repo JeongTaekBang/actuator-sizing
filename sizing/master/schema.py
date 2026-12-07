@@ -156,6 +156,8 @@ ACTUATOR_RANGES = Sheet(
         num("stall_factor", "stall 배수 (모터 최대 토크 × 배수, MAST 비교)", "×"),
         enum("hw_standard", "표준 핸들 (top · side)", HANDWHEEL_TYPES),
         info("default_control", "Item name 제어 표기 기본값 (예: ON-OFF)"),
+        num("tcb_gate_mm_min", "완충 베이스(TCB) 추천 동작 속도 — gate 밸브", "mm/min"),
+        num("tcb_globe_mm_min", "완충 베이스(TCB) 추천 동작 속도 — globe 밸브", "mm/min"),
     ),
 )
 

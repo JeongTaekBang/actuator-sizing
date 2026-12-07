@@ -20,7 +20,8 @@ from sizing.domain.status import Status, worst
 
 class CheckName:
     """AX2009 RQM Warnings 이름 (docs/rqm.md: Limited turns · Low torque · Rim pull …)과 SST 경고 이름(Gearbox RPM,
-    docs/sst.md) — 판정 이름은 이것만 쓴다 (글자 그대로 화면 · 데이터시트에 나간다)."""
+    docs/sst.md) — 판정 이름은 이것만 쓴다 (글자 그대로 화면 · 데이터시트에 나간다).
+    Thrust compensation base는 RQM · SST에 없는 이름이다 — NOAH MA · MS의 완충 베이스(TCB) 옵션 이름 그대로다."""
 
     LOW_TORQUE = "Low torque"
     LOW_THRUST = "Low thrust"
@@ -37,6 +38,7 @@ class CheckName:
     ENCLOSURE = "Enclosure"
     STARTS = "Starts"
     MAST = "MAST"
+    TCB = "Thrust compensation base"
 
 
 @dataclass(frozen=True)
@@ -70,6 +72,7 @@ class Performance:
     actuator_rpm: float | None = None
     actuator_weight: float | None = None
     stroke_time: float | None = None              # 작동시간 (s)
+    linear_speed: float | None = None             # 스템이 움직이는 속도 (mm/s) = Stroke length ÷ 작동시간
     seating_pct: float | None = None              # % of Seating = 정격 ÷ 밸브 토크 × 100
     torque_setting: float | None = None           # 토크 스위치 설정 — 요구 토크를 내는 액추에이터 토크 (SST에 없는 값)
     torque_setting_pct: float | None = None       # 그 토크 ÷ 모터 최대 토크 × 100
@@ -93,6 +96,7 @@ class Performance:
         "rated_torque": "CbRatedTorque", "rated_modulating_torque": "CbRatedModulatingTorque",
         "rated_thrust": "CbRatedThrust", "output_rpm": "CbOutputRPM", "weight": "CbWeight", "rank_price": "CbRankPrice",
         "actuator_rpm": "ActuatorSpeedRPM", "actuator_weight": "ActuatorWeight", "stroke_time": "StrokeTimeResult",
+        "linear_speed": "ActuatorLinearSpeed",
         "seating_pct": "RatedTorqueSafetyFactorResult", "modulating_pct": "ModulatingTorqueSafetyFactorResult",
         "torque_setting": "TorqueSwitchSetting", "torque_setting_pct": "TorqueSwitchSettingPercent",
         "torque_setting_max": "TorqueSwitchSettingMax", "torque_setting_max_pct": "TorqueSwitchSettingMaxPercent",

@@ -31,6 +31,17 @@ def coupling_kind(text: Any) -> str | None:
     """Coupling type 글 → thrust · non-thrust. 빈 글 · 모르는 이름은 None (대소문자 · 빈칸은 가리지 않는다)."""
     return COUPLING_KINDS.get(" ".join(str(text or "").lower().split()))
 
+# 밸브 종류 — Type 칸(D열)은 자유 글이다. 종류마다 다른 값(완충 베이스 추천 속도)을 고를 때만 읽는다
+VALVE_KINDS = ("gate", "globe")
+
+
+def valve_kind(text: Any) -> str | None:
+    """Type 글 → gate · globe — 그 낱말이 들어 있는가(대소문자는 가리지 않는다: "GATE" · "Knife gate" · "Globe (angle)").
+    빈 글 · 둘 다 아닌 글 · 둘 다 든 글은 None이다."""
+    found = [kind for kind in VALVE_KINDS if kind in str(text or "").lower()]
+    return found[0] if len(found) == 1 else None
+
+
 # 줄마다 덮어쓸 수 있는 Batch settings 항목 — SST 줄 속성(a_required_turn_type · a_required_voltage · a_requires_gearbox …)
 LINE_INPUTS = ("turn_type", "duty", "phase", "voltage_v", "frequency_hz", "min_starts_per_hour", "enclosure_type", "option_cards",
                "output_flange", "stroke_time_tolerance_min_pct", "stroke_time_tolerance_max_pct", "actuator_ranges",

@@ -118,9 +118,12 @@ flowchart TB
   | 웜 | 위와 같다 | 비 × 각도/360(90°면 비 ÷ 4) ÷ rpm × 60, 최소 5초 | 스템 ≤ 보어 | ISG p.61 · 80 · 86 |
 - **Turns**: 적은 값(O열)이 먼저다. 비면 Stroke length ÷ 리드, 리드 = Stem pitch × Stem starts(ISG p.70–71) — 셋 중 하나라도 없으면 Turns가 없는 줄이다.
   화면의 Turns 칸은 계산값을 흐리게 보이고, Calculation · 데이터시트 O열 · 견적서에는 사이징에 쓴 Turns가 나온다.
+- **Linear speed** (SST Batch 표 AR열, mm/sec) = Stroke length ÷ 작동시간 — Stroke length가 있는 Multi-turn 줄만. 카드 · Calculation · 데이터시트에 나온다.
+- **완충 베이스(TCB)**: 직결 thrust 베이스 줄의 스템 속도(Linear speed × 60)가 계열의 추천 속도(`ActuatorRanges.tcb_gate_mm_min` · `tcb_globe_mm_min` — MA 600 · 300 mm/min)
+  이상이면 `Thrust compensation base` Check. 떨어뜨리지 않고, 미만이면 줄이 없다. 밸브 종류는 Type 글(gate · globe)에서 읽는다(방향은 확인필요 — DESIGN 정한 것 2026-12-07).
 - **토크 스위치 설정** (표시 값 — 판정 · 순위에 쓰지 않는다): 필요 = 요구 토크 ÷ MA, 상한 = 정격 토크 ÷ MA(직결은 ÷ MA 없이), % = ÷ 모터 최대 토크.
   Output performance 카드 · Calculation · 견적서 이름 `setting_torque…`에 나온다 (ISG p.56 · 80–81 — MA의 눈금 기준 · 설정 범위는 확인필요).
-- **Warnings (RQM · SST 이름):** Low torque · Low thrust · Resultant thrust · Stroke time · Limited turns · Coupling type · Coupling dimension · Adaption · Gearbox · Gearbox RPM · Power supply · Enclosure · Starts · MAST · Rim pull.
+- **Warnings (RQM · SST 이름):** Low torque · Low thrust · Resultant thrust · Stroke time · Limited turns · Coupling type · Coupling dimension · Adaption · Gearbox · Gearbox RPM · Power supply · Enclosure · Starts · MAST · Rim pull · Thrust compensation base(NOAH 옵션 이름 — RQM · SST에는 없다).
   요구 값 = 밸브 값 × (1 + Required 또는 Modulating %) ÷ (1 + Included %) (SST 식). 비교할 값이 원본에 없으면 떨어뜨리지 않고 Check다.
 - **판정:** ✅ OK · ⚠ Check(빈 칸 · 확인필요 규칙) · ❓ Input missing · ⬜ Not evaluable · ❌ Fail (`Status.text` 한 곳).
 - **NOAH 관행은 고르기로:** 규칙은 Inside Sales Guide · SST대로 둔다(사용자 결정 2026-12-06). 1순위는 규칙이 낸 답이고, NOAH가 다르게 고르는 줄
@@ -205,7 +208,7 @@ actuatorSizing/
 │  └─ cli.py · __main__.py        ⑥ 명령줄 (run · template · check)
 ├─ app/                           ⑥ layout · home · batch(격자) · line_panel(탭 넷) · settings_dialog · admin · parts
 ├─ tools/                         make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시)
-└─ tests/                         시험 422개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
+└─ tests/                         시험 426개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
                                   fixtures/master_backdata(BACK DATA를 넣은 고정본) · fixtures/quotes/lines.csv(실견적에서 뽑은 줄)
 ```
 
@@ -222,7 +225,7 @@ actuatorSizing/
 | `test_quotation.py` | 견적서(실제 양식 + 예제 원본): 시트 둘 · 머리말 · 양식의 그림이 그대로, 줄마다 고른 조합과 단가 = 물건 값(액추에이터 + 기어), 옵션은 1쪽 OPTION PRICE 줄(옵션마다 한 줄 · 수량 합 · 값이 다르면 줄을 나눔), 합계 수식 · 1쪽이 상세 합계를 가리킴, No match · 물건 값이 빠진 줄 · 가격 없는 옵션은 싣고 알린다, 원가 · 배수 없음, Batch 단위, Match 전 · 양식 없음은 막힘, 양식을 고치면 그대로 나온다 · Output setting torque 칸에 이름을 적으면 토크 스위치 설정이 찍힌다 |
 | `test_cli.py` | 엑셀 한 파일 → `run` → 1순위 = NOAH 선정 · 데이터시트. `--quotation`(견적서도 쓴다 · 못 만들면 아무것도 쓰지 않는다 · 입력을 뒤에 적어도 된다 · 한 파일을 쓸 수 없으면 둘 다 안 쓴다). `run_sizing.bat`(다른 폴더 · 여러 파일). 덮어쓰기 거절 · 입력/원본 오류 · 밸브 줄이 없는 파일은 종료 코드 1 · 맞는 것 없음은 결과 · `template` · `check` · 예시 파일 |
 | `test_generality.py` | 가상 계열 · 웜 · 베벨이 코드 수정 없이 끝까지 돈다. 계열 값은 모든 크기에 통한다. 사유 글에 박힌 이름 · 꼬리표가 없다 |
-| `test_domain.py` | 규칙마다 작은 예(빌더): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원 · 웜(입력 회전 = 비 ÷ 4) · 베벨 · 직결 우선 · 줄 입력 · MAST(stall) · 베이스 한도 · Included %(SST 식) · 모듈레이팅 추력 · Gearbox RPM · Limited turns · Rim pull · Coupling type · 떨어진 조합의 차례 · 나무 · 옵션 조건 · 단위 · 빈 칸은 Check(기어 출력 플랜지 · 베이스 최소 치수) · 딱 맞는 값은 맞는 값 · 사유 글의 자릿수 · 기어 짝 사유의 견준 값 · 토크 스위치 설정(표시 값) · 스템 값으로 낸 Turns |
+| `test_domain.py` | 규칙마다 작은 예(빌더): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원 · 웜(입력 회전 = 비 ÷ 4) · 베벨 · 직결 우선 · 줄 입력 · MAST(stall) · 베이스 한도 · Included %(SST 식) · 모듈레이팅 추력 · Gearbox RPM · Limited turns · Rim pull · Coupling type · 떨어진 조합의 차례 · 나무 · 옵션 조건 · 단위 · 빈 칸은 Check(기어 출력 플랜지 · 베이스 최소 치수) · 딱 맞는 값은 맞는 값 · 사유 글의 자릿수 · 기어 짝 사유의 견준 값 · 토크 스위치 설정(표시 값) · 스템 값으로 낸 Turns · Linear speed · 완충 베이스(TCB) 확인 |
 | `test_schema.py` · `test_master_io.py` · `test_master_checks.py` | 파일 2 · 시트 13 · 출처 열 없음 · 관계가 키 열을 가리킨다 · 값은 한 표에 · 열 ↔ 엔진 객체의 칸(한쪽만 더하면 어느 열 · 어느 클래스인지 알린다, 빈 목록도 잡는다) · 부모 행에서 넘겨받는 이름을 제 칸이 가리지 않는다 · 빈 칸/N/A/0 · 열 머리 · 파일 바뀜 · 오류/경고 · 시트 · 열별 빈 칸 |
 | `test_batch.py` · `test_project.py` | 입력 엑셀(% 서식 SF · % 칸의 글자 · 계산값이 없는 수식 · 못 읽는 숫자 · 병합 칸 · Line ID 중복 · 줄 설정 열 · 스템 열(BX · BY — 길이 단위 · 틀린 값 · 머리 없는 열) · Settings 시트 · SST 원래 양식 · 커밋된 양식 = `template_bytes()`) · 배치 파일(덮어쓰지 않음 · 깨진 파일 건너뜀 · 바꿔치기 재시도 · 제 임시 파일 · 목록은 전부 + 읽을 수 없는 파일의 까닭 · 고객은 머리말 한 곳(v3 파일의 `customer`는 옮긴다) · 지운 배치는 `_deleted`로 · 줄에 딸린 저장 비우기는 한 곳 · 모르는 단위가 적힌 파일은 읽을 수 없음) |
 | `test_service.py` | 배치 · 줄: 줄 입력 상속 · Match/Reset 고른 줄 · 줄 더하기/베끼기/지우기/고치기 · 대안 고르기 · Match 막힘(오류 · 파일 바뀜) · Batch 단위 · 격자 열/줄/폼/패널 · 견적 · 자동 저장 · 저장된 핸들은 다른 모델에 실리지 않는다 · 사라진 Control type 카드 · 바뀐 것이 없는 [Apply] · 다시 계산이 깨져도 열린다 · Match는 한 번에 하나 · 림풀 단위 |

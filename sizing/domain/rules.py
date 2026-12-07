@@ -19,7 +19,7 @@ from typing import Any, Callable, ClassVar
 from sizing.domain.catalog import MATE_NO, MATE_UNKNOWN, ActuatorModel, Catalog, Gearbox, Speed, fmt, known, num, shown
 from sizing.domain.combination import Combination
 from sizing.domain.evaluation import Check, CheckName, Evaluation, Performance, TraceLine
-from sizing.domain.requirement import Requirement
+from sizing.domain.requirement import VALVE_KINDS, Requirement, valve_kind
 from sizing.domain.status import Status
 from sizing.domain.units import Quantity
 from sizing.domain.values import at_least, at_most, same
@@ -438,6 +438,18 @@ class StrokeTime(Rule):
         typed = "" if line.number_of_turns is None else f" (사이징에 쓴 값은 입력한 Turns {shown(line.number_of_turns)})"
         ctx.explain("Turns", f"Stroke length {d.plain(line.stroke_length_mm)} ÷ 리드 {lead}", f"{shown(computed)}{typed}")
 
+    @staticmethod
+    def _linear_speed(ctx: Evaluating, stroke_time: float) -> None:
+        """Linear speed = Stroke length ÷ 작동시간 — 스템이 움직이는 속도(SST Batch 표 Linear speed [mm/sec] 열).
+        SST가 다회전 줄의 이 열에 무엇을 넣는지는 확인하지 못했다(docs/sst.md 확인필요) — 이 도구는 스템 속도를 넣는다.
+        Stroke length가 없는 줄 · Part-turn 줄(직선 행정이 없다)은 내지 않는다. 단위는 그 열대로 mm/sec로 고정한다."""
+        stroke = ctx.req.line.stroke_length_mm
+        if not stroke or not stroke_time > 0 or ctx.req.required_turn_type == "Part":
+            return
+        speed = stroke / stroke_time
+        ctx.explain("Linear speed", f"Stroke length {shown(stroke)} mm ÷ {stroke_time:.1f} s", f"{speed:.2f} mm/sec ({speed * 60:.0f} mm/min)")
+        ctx.perf["linear_speed"] = speed
+
     def apply(self, ctx: Evaluating) -> None:
         combo, req = ctx.combo, ctx.req
         turns = req.line.turns
@@ -452,6 +464,7 @@ class StrokeTime(Rule):
         t = turns_in / combo.speed.rpm * 60
         ctx.explain("작동시간", f"{combo.input_turns_expr(turns)} ÷ {fmt(combo.speed.rpm)} rpm × 60", f"{t:.1f} s")
         ctx.perf["stroke_time"] = t
+        self._linear_speed(ctx, t)
         relax, minimum = req.settings.match_torque_only, combo.min_stroke_s
         if minimum is not None and not at_least(t, minimum):
             x = _more_digits(_seconds, (t, 1, minimum, EXACT))
@@ -597,6 +610,40 @@ class BaseDimension(Rule):
         status = Status.OK if ok else (Status.CHECK if ctx.req.settings.match_torque_only else Status.FAIL)
         ctx.check(self.name, status,
                   f"{d.plain(dim)} {d.name}, {base.name} 허용 {d.plain(mn) if mn is not None else '-'}–{d.plain(mx)} {d.name}")
+
+
+class ThrustCompensationBase(Rule):
+    """완충 베이스(TCB, Thrust Compensation Base) — 스템 속도가 추천 속도 이상이면 적용을 확인하라고 알린다. 떨어뜨리지 않는다.
+
+    근거: NOAH MA 카탈로그 p.4 · MS 카탈로그 p.4 · p.9 — 베이스에 스프링을 넣어 "고속 작동 때"의 축방향 동하중 · 스템 하중을 받는
+    옵션이고, 추천 동작 속도는 globe 300 mm/min · gate 600 mm/min이다(원본 ActuatorRanges.tcb_*_mm_min).
+    카탈로그는 그 속도 "이상"인지 적지 않는다 — 고속 작동용이므로 이상으로 읽는다(사용자 확인 2026-12-07). 방향이 원문서에 없으므로
+    확인필요다: 이상이면 ⚠만 내고, 미만이라고 "충족"을 내지 않는다(줄이 없다).
+
+    직결 thrust 베이스 줄만 본다 — 추력을 받는 것이 액추에이터 베이스일 때다(기어 조합은 기어가 받는다).
+    밸브 종류는 Type 글에서 읽는다(requirement.valve_kind). gate · globe가 아니면 두 추천 속도 중 낮은 쪽과 견주고 그렇다고 적는다.
+    스템 속도(Stroke length가 없다) · 원본의 추천 속도가 없으면 보지 않는다 — 빈 칸은 원본 점검의 빈 칸 목록에 있다."""
+
+    name = CheckName.TCB
+    kinds = ("direct",)
+
+    def applies(self, ctx: Evaluating) -> bool:
+        return ctx.combo.base.kind == "thrust"
+
+    def apply(self, ctx: Evaluating) -> None:
+        speed, model = ctx.perf.get("linear_speed"), ctx.combo.model
+        if speed is None:
+            return
+        limits = {kind: num(getattr(model, f"tcb_{kind}_mm_min")) for kind in VALVE_KINDS}
+        kind = valve_kind(ctx.req.line.valve_type)
+        limit = limits[kind] if kind else min((v for v in limits.values() if v is not None), default=None)
+        mm_min = speed * 60
+        if limit is None or not at_least(mm_min, limit):
+            return
+        d = _more_digits(_seconds, (mm_min, 0, limit, EXACT))
+        against = (f"{kind.capitalize()} 추천 {fmt(limit)} mm/min" if kind
+                   else f"{fmt(limit)} mm/min (Type이 Gate · Globe가 아니어서 낮은 쪽 추천 속도와 견주었다)")
+        ctx.check(self.name, Status.CHECK, f"스템 속도 {mm_min:.{d}f} mm/min ≥ {against} — 완충 베이스(TCB) 적용을 확인한다")
 
 
 class StemDimension(Rule):
@@ -775,7 +822,7 @@ class RankPrice(Step):
 STEPS: tuple[Step, ...] = (
     ActuatorTorque(), GearData(), CombinationValues(),
     SeatingTorque(), GearboxInput(), TorqueSetting(), GearboxRpm(), ModulatingTorque(), Thrust(), ModulatingThrust(), StrokeTime(), LimitedTurns(),
-    Pairing(), CouplingType(), BaseDimension(), StemDimension(), OutputFlange(),
+    Pairing(), CouplingType(), BaseDimension(), ThrustCompensationBase(), StemDimension(), OutputFlange(),
     PowerSupply(), Enclosure(), Starts(), Mast(), RimPull(),
     RankPrice(),
 )

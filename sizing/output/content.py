@@ -71,6 +71,7 @@ def output_values(item: SheetLine) -> dict[str, Any]:
         "CbRatedThrust": v.get("CbRatedThrust") if isinstance(v.get("CbRatedThrust"), (int, float)) else None,
         "ResultantThrustResult": v.get("ResultantThrustResult"),
         "CbOutputRPM": v.get("CbOutputRPM"),
+        "ActuatorLinearSpeed": v.get("ActuatorLinearSpeed"),
         "StrokeTimeResult": v.get("StrokeTimeResult"),
         "RatedTorqueSafetyFactorResult": v.get("RatedTorqueSafetyFactorResult"),
         "ModulatingTorqueSafetyFactorResult": v.get("ModulatingTorqueSafetyFactorResult"),

@@ -166,4 +166,7 @@ HV600)은 SST에 없는 이 도구의 것이고, 저장하지 않고 늘 지금�
   (BA 빈 열) · Internal: Actuator size name · (BC 빈 열)
 - 표는 **A–BC 55열**이다: 4행 Input A4:V4 · Output W4:BC4 병합, 5행 Internal Data BA5:BC5 병합 (6월 파일, Output이 채워진 것으로 확인 2026-12-02).
   시트 사용 범위는 BF까지(58열)인데, BD5에 병합되지 않은 "Internal Data" 글이 하나 더 있을 뿐 표 열이 아니다. 우리 데이터시트도 A–BC를 쓴다.
+- **Linear speed [mm/sec](AR열)에 SST가 넣는 값은 확인하지 못했다(확인필요)** — 6월 파일에서는 빈 칸이었다. 이 도구는 Stroke length가 있는 Multi-turn 줄에
+  Stroke length ÷ Stroke time(스템 속도)을 넣는다(2026-12-07). Stroke length가 없는 줄 · Part-turn 줄은 SST 파일처럼 빈 칸이다.
+- 이 도구의 입력 양식이 SST 표 뒤에 더한 열(줄 설정 BH–BW · 스템 BX–BY)은 SST에 없는 열이다 — SST 파일에는 없고, 데이터시트에도 싣지 않는다.
 - 12월 파일은 Output 열이 비어 있었다 — Match 전(Capture 상태)의 줄은 출력이 없다(사용 안내서 8 · 12쪽). 6월 파일은 X · AC · AP · AQ · AR · AU–AW가 빈 칸이고 나머지 Output이 찼다.

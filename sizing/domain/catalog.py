@@ -91,6 +91,8 @@ class ActuatorRange:
     stall_factor: Any = None
     hw_standard: Any = None
     default_control: Any = None
+    tcb_gate_mm_min: Any = None
+    tcb_globe_mm_min: Any = None
 
     @classmethod
     def from_row(cls, r: Row) -> ActuatorRange:
