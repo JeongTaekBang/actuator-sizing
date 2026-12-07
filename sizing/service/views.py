@@ -102,7 +102,7 @@ GRID_COLUMNS: tuple[GridColumn, ...] = (
     GridColumn("alternatives", "Alternatives", kind="line"),
     _valve("valve_tag", "Valve tag", editor="text", key=True),
     _result("matching_result", "Matching result", key=True),
-    # 밸브 값 (입력 엑셀 Table A–V)
+    # 밸브 값 (입력 엑셀 Table A–V + 스템 열 BX · BY)
     _valve("quantity", "Quantity"),
     _valve("valve_type", "Type", "Valve", "text", name="Valve type"),
     _valve("valve_size", "Size", "Valve", "text", name="Valve size"),
@@ -118,6 +118,8 @@ GRID_COLUMNS: tuple[GridColumn, ...] = (
     _valve("number_of_turns", "Turns", "Stroke"),
     _valve("stroke_length_mm", "Length", "Stroke", q="length", name="Stroke length"),
     _valve("stroke_time_s", "Time (s)", "Stroke", name="Stroke time (s)"),
+    _valve("stem_pitch_mm", "Pitch", "Stem", q="length", name="Stem pitch"),
+    _valve("stem_starts", "Starts", "Stem", name="Stem starts"),
     _valve("sf_torque_pct", "Torque %", "Safety factors"),
     _valve("sf_modulating_torque_pct", "Mod. torque %", "Safety factors", name="Modulating torque %"),
     _valve("sf_thrust_pct", "Thrust %", "Safety factors"),
@@ -175,8 +177,8 @@ FORM: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Valve", ("valve_tag", "quantity", "valve_type", "valve_size", "valve_class", "coupling_type", "coupling_dimension_mm")),
     ("Torque & thrust", ("seating_torque_nm", "seating_thrust_kn", "modulating_torque_nm", "modulating_thrust_kn",
                          "mast_torque_nm", "mast_thrust_kn")),
-    ("Stroke", ("number_of_turns", "stroke_length_mm", "stroke_time_s", "stroke_time_tolerance_min_pct",
-                "stroke_time_tolerance_max_pct")),
+    ("Stroke", ("number_of_turns", "stroke_length_mm", "stem_pitch_mm", "stem_starts", "stroke_time_s",
+                "stroke_time_tolerance_min_pct", "stroke_time_tolerance_max_pct")),
     ("Duty & power supply", ("turn_type", "duty", "min_starts_per_hour", "phase", "voltage_v", "frequency_hz")),
     ("Selection", ("actuator_ranges", "requires_gearbox", "gearbox_ranges", "output_flange", "enclosure_type", "option_cards",
                    "match_torque_only", "allow_adaption")),
@@ -227,7 +229,8 @@ def defaults_summary(s: Settings) -> str:
 def input_form(row: dict[str, Any], settings: Settings, units: Units, choices: dict[str, Any],
                default_ranges: tuple[str, ...]) -> list[dict[str, Any]]:
     """고른 줄의 입력 폼 — 묶음마다 칸(이름 · 편집기 · 고를 값 · 지금 값 · 덮어썼는가). 값은 격자 줄(batch_row)과 같다 —
-    Batch 단위이고, 줄 설정 칸은 물려받은 값 또는 덮어쓴 값이다. 여럿 고르는 칸(list)만 목록으로 준다."""
+    Batch 단위이고, 줄 설정 칸은 물려받은 값 또는 덮어쓴 값이다. 여럿 고르는 칸(list)만 목록으로 준다.
+    computed = 적은 값이 아니라 계산해 보인 값이다(Turns — 스템 값으로 계산)."""
     lists = {"actuator_ranges": list(settings.actuator_ranges or default_ranges), "gearbox_ranges": list(settings.gearbox_ranges),
              "option_cards": list(settings.option_cards)}
     groups = []
@@ -242,18 +245,23 @@ def input_form(row: dict[str, Any], settings: Settings, units: Units, choices: d
             if missing:
                 options = {**options, **{v: v for v in missing}} if isinstance(options, dict) else [*options, *missing]
             cells.append({"field": name, "label": col.full_name(units), "editor": col.editor, "kind": col.kind,
-                          "choices": options, "value": value, "overridden": name in row["_overridden"]})
+                          "choices": options, "value": value, "overridden": name in row["_overridden"],
+                          "computed": name in row["_computed"]})
         groups.append({"title": title, "fields": cells})
     return groups
 
 
 def batch_row(line: ValveLine, settings: Settings, inputs: dict[str, Any], res: LineResult | None, item: SheetLine | None,
               quote: Quote | None, status: str, alternative: bool, default_ranges: tuple[str, ...]) -> dict[str, Any]:
-    """Batch 격자 한 줄 — 밸브 값 + 그 줄의 설정(물려받은 값 또는 덮어쓴 값) + 결과. `_overridden` = 덮어쓴 칸(굵게)."""
+    """Batch 격자 한 줄 — 밸브 값 + 그 줄의 설정(물려받은 값 또는 덮어쓴 값) + 결과. `_overridden` = 덮어쓴 칸(굵게).
+    `_computed` = 적은 값이 없어 계산한 값을 보이는 칸(흐리게) — Turns가 비고 Stroke length · Stem pitch · Stem starts가 있을 때."""
     s, u = settings, settings.units
     row: dict[str, Any] = {k: _in(u, QUANTITY[k], v, 3) if k in QUANTITY else _round(v, 3) for k, v in line.__dict__.items()}
+    computed = line.number_of_turns is None and line.turns is not None
+    if computed:
+        row["number_of_turns"] = _round(line.turns, 3)
     row.update({
-        "status": status, "_overridden": sorted(inputs),
+        "status": status, "_overridden": sorted(inputs), "_computed": ["number_of_turns"] if computed else [],
         "turn_type": s.turn_type, "duty": s.duty, "voltage_v": s.voltage_v, "phase": s.phase, "frequency_hz": s.frequency_hz,
         "actuator_ranges": _join(s.actuator_ranges or default_ranges), "requires_gearbox": s.requires_gearbox,
         "gearbox_ranges": _join(s.gearbox_ranges) or "All", "output_flange": s.output_flange or "",

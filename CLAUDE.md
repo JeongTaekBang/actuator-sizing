@@ -16,7 +16,8 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
   CbMaxStartsPerHour, CbWeight, CbRankPrice). 순위는 순위 가격 오름차순, 같으면 동순위("=n").
 - 결과 용어: Matching result, % of Seating(= 정격 ÷ 밸브 요구 × 100), Stroke time, Resultant thrust, Warnings.
 - 밸브 입력과 데이터시트는 SST Batch Table 양식(A–BC 55열)이다. 입력 양식(`templates/sst_batch_input.xlsx`)은 그 뒤에
-  줄 설정 열(BH–BW)과 `Settings` 시트(배치 공통)를 더한 것이고, 둘이 없는 SST 엑셀도 그대로 읽는다.
+  줄 설정 열(BH–BW) · 스템 열(BX–BY: Stem pitch · Stem starts — Turns가 비면 Stroke length ÷ (pitch × starts)로 계산한다)과
+  `Settings` 시트(배치 공통)를 더한 것이고, 그것들이 없는 SST 엑셀도 그대로 읽는다.
 - SST에서 확인한 동작은 `docs/sst.md`에 적는다. 확인하지 못한 것은 "확인필요"로 둔다.
 - SST는 위의 구조 · 이름 · 양식과 `docs/sst.md`에서 확인한 공식까지만 따른다. 더 역설계하지 않는다(사용자 결정 2026-12-02).
 

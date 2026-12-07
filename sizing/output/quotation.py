@@ -13,13 +13,13 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from sizing.batch import INPUT_COLUMNS, OUTPUT_COLUMNS
+from sizing.batch import INPUT_COLUMNS, OUTPUT_COLUMNS, STEM_COLUMNS
 from sizing.domain.requirement import Units
 from sizing.output.content import SheetLine, quotation_fields, quotation_lines, quotation_options
 from sizing.output.xlsx_template import fill
 
 FORM_NAME = "quotation.xlsx"
-KINDS = {col.key: col.unit for col in (*INPUT_COLUMNS, *OUTPUT_COLUMNS) if col.key}  # 열 키 → 값의 종류 (Batch 단위로 바꿀 것)
+KINDS = {col.key: col.unit for col in (*INPUT_COLUMNS, *STEM_COLUMNS, *OUTPUT_COLUMNS) if col.key}  # 열 키 → 값의 종류 (Batch 단위로 바꿀 것)
 
 
 def quotation_bytes(items: list[SheetLine], units: Units, header: dict[str, Any], option_names: Mapping[str, str | None],

@@ -124,6 +124,29 @@ def test_missing_turns_is_clarify(catalog) -> None:
     assert any("Turns" in i for i in res.input_issues)
 
 
+def test_turns_come_from_the_stem_when_the_turns_cell_is_blank(catalog) -> None:
+    """Turns = Stroke length ÷ 리드, 리드 = Stem pitch × Stem starts (ISG p.70–71). 적은 Turns가 먼저다.
+    Starts가 비면 1로 짐작하지 않는다 — Turns가 없는 줄이고, 빠진 칸을 짚어 알린다."""
+    line = ValveLine("1", stroke_length_mm=405.0, stem_pitch_mm=7.0, stem_starts=1.0)
+    assert (line.stem_lead_mm, line.number_of_turns, line.turns) == (7.0, None, pytest.approx(405 / 7))
+    assert replace(line, stem_starts=2.0).turns == pytest.approx(405 / 14) and replace(line, number_of_turns=60.0).turns == 60.0
+    assert all(replace(line, **{name: None}).turns is None for name in ("stroke_length_mm", "stem_pitch_mm", "stem_starts"))
+    stem = dict(number_of_turns=None, stroke_length_mm=380.0, stem_pitch_mm=10.0, stem_starts=2.0)       # 19 turns
+    res = Matcher(catalog).match(req(**stem))
+    m = by_label(res, "MA02 0.75kW 19rpm")
+    assert res.input_issues == [] and m.performance.stroke_time == pytest.approx(60.0)                   # 19 ÷ 19 rpm × 60
+    trace = {t.label: (t.expr, t.result) for t in m.trace}
+    assert trace["스템 리드"] == ("Pitch 10 × Starts 2", "20 mm") and trace["Turns"] == ("Stroke length 380 ÷ 리드 20", "19")
+    assert trace["작동시간"] == ("19 turns ÷ 19 rpm × 60", "60.0 s")
+    typed = by_label(Matcher(catalog).match(req(**{**stem, "number_of_turns": 30.0})), "MA02 0.75kW 19rpm")
+    assert typed.performance.stroke_time == pytest.approx(30 / 19 * 60)                                   # 적은 Turns로 낸다
+    assert {t.label: t.result for t in typed.trace}["Turns"] == "19 (사이징에 쓴 값은 입력한 Turns 30)"
+    assert "Turns" not in {t.label for t in by_label(Matcher(catalog).match(req()), "MA02 0.75kW 19rpm").trace}
+    blank = Matcher(catalog).match(req(**{**stem, "stem_starts": None}))
+    assert by_label(blank, "MA02 0.75kW 19rpm").status is Status.CLARIFY
+    assert blank.input_issues == ["Turns가 없다 — Stem starts 값이 없어 Stroke length ÷ (Stem pitch × Stem starts)로 계산할 수 없다"]
+
+
 def test_thrust_and_resultant_thrust(catalog) -> None:
     res = Matcher(catalog).match(req(seating_thrust_kn=100.0))
     m = by_label(res, "MA02 0.75kW 19rpm")

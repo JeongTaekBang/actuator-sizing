@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from openpyxl import load_workbook
 
-from sizing.batch import INPUT_COLUMNS, LINE_COLUMNS
+from sizing.batch import INPUT_COLUMNS, LINE_COLUMNS, STEM_COLUMNS
 from sizing.domain.pricing import Bom
 from sizing.domain.requirement import LINE_INPUTS, TURN_TYPES, InputError, Units
 from sizing.output.content import match_row, output_values
@@ -612,11 +612,11 @@ def test_grid_columns_follow_the_three_views(ready: SizingSession) -> None:
 
 
 def test_the_grid_the_form_and_the_excel_file_have_the_same_cells() -> None:
-    """고칠 수 있는 격자 열 = 입력 폼의 칸 = 입력 엑셀의 칸(A–V 밸브 값 + BH–BW 줄 설정). 줄 설정은 엑셀과 같은 순서다."""
+    """고칠 수 있는 격자 열 = 입력 폼의 칸 = 입력 엑셀의 칸(A–V 밸브 값 + BH–BW 줄 설정 + BX–BY 스템). 줄 설정은 엑셀과 같은 순서다."""
     editable = [c.field for c in views.GRID_COLUMNS if c.editor]
     form = [name for _, fields in views.FORM for name in fields]
     assert sorted(form) == sorted(editable) and len(set(form)) == len(form)
-    excel = [c.key for c in INPUT_COLUMNS if c.key and c.key != "line_id"] + [c.key for c in LINE_COLUMNS]
+    excel = [c.key for c in INPUT_COLUMNS if c.key and c.key != "line_id"] + [c.key for c in LINE_COLUMNS + STEM_COLUMNS]
     assert sorted(editable) == sorted(excel)
     assert tuple(c.field for c in views.GRID_COLUMNS if c.kind == "input") == LINE_INPUTS
 
@@ -635,6 +635,30 @@ def test_input_form_has_the_grid_cells_and_tells_inherited_from_overridden(ready
     assert (duty["value"], duty["overridden"], duty["choices"]) == ("Isolating", False, ["Isolating", "Modulating"])
     assert cells["actuator_ranges"]["value"] == ["MA"] and cells["gearbox_ranges"]["value"] == []
     assert "PCU" in cells["option_cards"]["choices"] and cells["match_torque_only"]["value"] is False
+
+
+def test_the_turns_cell_shows_the_turns_computed_from_the_stem(ready: SizingSession) -> None:
+    """Turns를 적지 않고 Stroke length · Stem pitch · Stem starts를 넣으면 Turns 칸이 계산값을 보인다(_computed — 흐리게).
+    Turns를 적으면 그 값이 먼저다. 스템 칸은 사이징에 드는 값이라 고치면 그 줄의 결과가 지워진다."""
+    ready.import_batch(batch_bytes([{**GATE, "O": None, "P": 420}]), "gate.xlsx")
+    assert ready.batch_rows()[0]["_computed"] == [] and ready.batch_rows()[0]["number_of_turns"] is None
+    ready.edit_cell("1", "stem_pitch_mm", 7)
+    ready.edit_cell("1", "stem_starts", 2)
+    row = ready.batch_rows()[0]
+    assert (row["number_of_turns"], row["stem_pitch_mm"], row["stem_starts"], row["_computed"]) == (30.0, 7.0, 2.0, ["number_of_turns"])
+    cells = {f["field"]: f for g in ready.input_form("1") for f in g["fields"]}
+    assert (cells["number_of_turns"]["value"], cells["number_of_turns"]["computed"]) == (30.0, True)
+    assert (cells["stem_pitch_mm"]["label"], cells["stem_starts"]["label"]) == ("Stem pitch (mm)", "Stem starts")
+    assert not cells["stem_pitch_mm"]["computed"] and ready.project.lines[0].number_of_turns is None   # 계산값을 적은 값으로 바꾸지 않는다
+    ready.match()
+    assert ready.chosen("1").label == "MA03 2.2kW 43rpm" and ready.chosen("1").values["StrokeTimeResult"] == pytest.approx(30 / 43 * 60)
+    ws = load_workbook(BytesIO(ready.datasheet()))["Table"]
+    assert (ws["O7"].value, ws["P7"].value) == (30, 420)                    # 데이터시트: 사이징에 쓴 Turns와 Lift(Stroke length)
+    ready.edit_cell("1", "stem_starts", 1)                                  # 60 turns — 결과를 다시 내야 한다
+    assert ready.line_status("1") == "Not sized" and ready.batch_rows()[0]["number_of_turns"] == 60.0
+    ready.edit_cell("1", "number_of_turns", 45)
+    row = ready.batch_rows()[0]
+    assert (row["number_of_turns"], row["_computed"]) == (45.0, [])
 
 
 def test_duplicate_line_copies_values_and_overrides_but_not_results(ready: SizingSession) -> None:

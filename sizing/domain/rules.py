@@ -425,9 +425,23 @@ class StrokeTime(Rule):
 
     name = CheckName.STROKE_TIME
 
+    @staticmethod
+    def _explain_turns(ctx: Evaluating) -> None:
+        """Turns를 스템 값으로 계산할 수 있으면 그 식을 계산 근거에 적는다 — 리드 = Pitch × Starts, Turns = Stroke length ÷ 리드
+        (ISG p.70–71). Turns를 따로 적은 줄은 적은 값을 쓰고, 계산값은 견주어 보게 같이 적는다."""
+        line, d = ctx.req.line, ctx.length
+        computed = line.computed_turns
+        if computed is None:
+            return
+        lead = d.plain(line.stem_lead_mm)
+        ctx.explain("스템 리드", f"Pitch {d.plain(line.stem_pitch_mm)} × Starts {fmt(line.stem_starts)}", f"{lead} {d.name}")
+        typed = "" if line.number_of_turns is None else f" (사이징에 쓴 값은 입력한 Turns {shown(line.number_of_turns)})"
+        ctx.explain("Turns", f"Stroke length {d.plain(line.stroke_length_mm)} ÷ 리드 {lead}", f"{shown(computed)}{typed}")
+
     def apply(self, ctx: Evaluating) -> None:
         combo, req = ctx.combo, ctx.req
-        turns = req.line.number_of_turns
+        turns = req.line.turns
+        self._explain_turns(ctx)
         turns_in = combo.input_turns(turns)
         if turns_in is None:
             ctx.check(self.name, Status.CLARIFY, "Turns가 없어 작동시간을 계산할 수 없다")
@@ -462,7 +476,7 @@ class LimitedTurns(Rule):
 
     def apply(self, ctx: Evaluating) -> None:
         model = ctx.combo.model
-        limit, turns = num(model.max_turns), ctx.combo.input_turns(ctx.req.line.number_of_turns)
+        limit, turns = num(model.max_turns), ctx.combo.input_turns(ctx.req.line.turns)
         if limit is not None and turns is not None and not at_most(turns, limit):
             ctx.check(self.name, Status.CHECK, f"액추에이터 회전수 {fmt(turns)} > {model.range_name} 최대 {fmt(limit)} turns (확인필요)")
 

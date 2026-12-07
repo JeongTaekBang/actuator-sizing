@@ -306,3 +306,15 @@ def test_the_output_setting_torque_cells_take_the_torque_switch_setting(sized: S
     assert [book(sized)["Detail"][f"{c}15"].value for c in ("Z", "AA")] != [None, None]
     monkeypatch.delenv(ENV_TEMPLATES)
     assert [book(sized)["Detail"][f"{c}16"].value for c in ("Z", "AA")] == [None, None]   # 저장소의 양식에는 아직 이름이 없다 — 빈 칸
+
+
+def test_the_quotation_takes_the_turns_that_were_sized_and_the_stem_values(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """견적서의 `number_of_turns`는 사이징에 쓴 Turns다 — 적지 않았으면 Stroke length ÷ (Stem pitch × Stem starts).
+    스템 값도 이름이 있다(`stem_pitch`는 Batch 길이 단위 · `stem_starts`)."""
+    monkeypatch.setenv(ENV_TEMPLATES, str(tmp_path))
+    edited_form(tmp_path, **{"Detail!AN15": "{{line.number_of_turns}}", "Detail!AO15": "{{line.stem_pitch}}",
+                             "Detail!AP15": "{{line.stem_starts}}", "Detail!AQ15": "{{line.stroke_length}}"})
+    s = session([{**GATE, "O": None, "P": 420, "BX": 7, "BY": 2}, {**GATE, "A": 2, "B": "GV-102"}])
+    d = book(s)["Detail"]
+    assert [d[f"{c}15"].value for c in ("AN", "AO", "AP", "AQ")] == [30, 7, 2, 420]
+    assert [d[f"{c}16"].value for c in ("AN", "AO", "AP", "AQ")] == [30, None, None, None]     # Turns를 적은 줄

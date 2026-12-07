@@ -7,7 +7,9 @@ from pathlib import Path
 import pytest
 from openpyxl import load_workbook
 
-from sizing.batch import FIRST_ROW, LINE_COLUMNS, SETTINGS_ROWS, SETTINGS_SHEET, new_table_sheet, read_batch, template_bytes
+from sizing.batch import (
+    FIRST_ROW, LINE_COLUMNS, SETTINGS_ROWS, SETTINGS_SHEET, STEM_COLUMNS, new_table_sheet, read_batch, template_bytes,
+)
 from sizing.domain.requirement import InputError, number_of
 from sizing.service import LINE_INPUTS, SafetyFactor, SizingSession, Units
 from tests.conftest import GATE, batch_bytes
@@ -166,6 +168,61 @@ def test_a_plain_sst_file_without_line_settings_or_settings_sheet_still_reads(se
     assert (b.errors, b.inputs, b.settings, b.safety, len(b.lines)) == ([], {}, {}, {}, 1)
     before = session.settings
     assert session.import_batch(buf.getvalue(), "sst.xlsx") == [] and session.settings == before
+
+
+# ── 스템 열 (Table BX · BY) ──
+def test_stem_columns_give_the_turns_when_the_turns_cell_is_blank(session) -> None:
+    """BX Stem pitch · BY Stem starts는 밸브 값이다. Turns(O열)가 비면 Stroke length ÷ (pitch × starts), 적은 Turns가 먼저다."""
+    rows = [{**GATE, "O": None, "P": 405, "BX": 7, "BY": 1}, {**GATE, "A": 2, "P": 405, "BX": 7, "BY": 2}, {**GATE, "A": 3}]
+    assert session.import_batch(workbook(rows), "stem.xlsx") == []
+    one, two, three = session.project.lines
+    assert (one.stem_pitch_mm, one.stem_starts, one.number_of_turns, one.turns) == (7.0, 1.0, None, pytest.approx(405 / 7))
+    assert (two.number_of_turns, two.computed_turns, two.turns) == (30.0, pytest.approx(405 / 14), 30.0)
+    assert (three.stem_pitch_mm, three.stem_starts, three.turns) == (None, None, 30.0) and session.line_inputs("1") == {}
+    assert tuple(c.letter for c in STEM_COLUMNS) == ("BX", "BY")
+
+
+def test_stem_pitch_is_read_in_the_length_unit_of_the_file() -> None:
+    """Stem pitch는 길이 단위 칸으로 읽는다(inch면 1 ÷ TPI). 머리의 단위만 다르면 알리고 읽는다."""
+    wb = load_workbook(BytesIO(workbook([{**GATE, "O": None, "P": 16, "BX": 0.25, "BY": 2}])))
+    wb["Table"]["S2"] = "in"
+    buf = BytesIO()
+    wb.save(buf)
+    b = read_batch(buf.getvalue())
+    line = b.lines[0]
+    assert b.errors == [] and line.stem_pitch_mm == pytest.approx(6.35) and line.turns == pytest.approx(32)
+    assert any(i.startswith("BX6 머리는 'Stem pitch [mm]'인데 단위 칸 S2는 in다") for i in b.issues)
+
+
+def test_a_wrong_stem_value_is_reported_with_its_cell_and_blocks_match(session) -> None:
+    """Pitch 0 · Starts 1.5는 나누는 수가 못 된다 — 칸 자리와 함께 알리고 막는다. 격자 칸도 같은 검사를 지난다."""
+    out = session.import_batch(workbook([{**GATE, "BX": 0, "BY": 1.5}]), "bad.xlsx")
+    assert any(e.startswith("7행 BX열 Stem pitch: 0보다 커야 한다 (0)") for e in out)
+    assert any(e.startswith("7행 BY열 Stem starts: 1 이상의 정수여야 한다 (1.5)") for e in out)
+    assert len(out) == 2 and not valves_done(session)
+    session.import_batch(workbook([GATE]), "gate.xlsx")
+    for field, value in (("stem_pitch_mm", 0), ("stem_pitch_mm", -2), ("stem_starts", 0), ("stem_starts", "1.5")):
+        with pytest.raises(ValueError):
+            session.edit_cell("1", field, value)
+    assert (session.project.lines[0].stem_pitch_mm, session.project.lines[0].stem_starts) == (None, None)
+
+
+def test_stem_columns_are_read_only_under_their_headers() -> None:
+    """머리 없는 스템 열의 값은 말없이 버려지지 않는다. 스템 열이 없는 파일(SST 엑셀 · 옛 양식)은 그대로 읽힌다."""
+    wb = load_workbook(BytesIO(workbook([{**GATE, "BX": 7, "BY": 1}])))
+    wb["Table"]["BX6"], wb["Table"]["BY6"] = None, "Starts per turn"
+    buf = BytesIO()
+    wb.save(buf)
+    b = read_batch(buf.getvalue())
+    assert any(e.startswith("BX열: 6행 머리가 없는데 값이 있다 — 스템 열이면") for e in b.errors)
+    assert any(e.startswith("BY6: 머리가 'Starts per turn'다 — 스템 열은 'Stem starts'여야 한다") for e in b.errors)
+    plain, ws = new_table_sheet(Units())
+    for letter, value in GATE.items():
+        ws[f"{letter}{FIRST_ROW}"] = value
+    buf = BytesIO()
+    plain.save(buf)
+    b = read_batch(buf.getvalue())
+    assert b.errors == [] and (b.lines[0].stem_pitch_mm, b.lines[0].stem_starts, b.lines[0].turns) == (None, None, 30.0)
 
 
 def test_header_unit_that_differs_from_the_unit_cell_is_a_notice() -> None:

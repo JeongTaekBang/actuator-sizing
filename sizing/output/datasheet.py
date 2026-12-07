@@ -27,7 +27,7 @@ def datasheet_bytes(items: list[SheetLine], units: Units, header: dict[str, Any]
     wb, ws = new_table_sheet(units, header)
     for i, item in enumerate(items):
         r = FIRST_ROW + i
-        line = item.line.__dict__
+        line = item.line.__dict__ | {"number_of_turns": item.line.turns}   # O열 = 사이징에 쓴 Turns(적은 값 또는 계산한 값)
         for col in INPUT_COLUMNS:
             if col.key:
                 write_cell(ws[f"{col.letter}{r}"], to_unit(line.get(col.key), col.unit, units))

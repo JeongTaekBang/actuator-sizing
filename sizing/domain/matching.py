@@ -23,10 +23,20 @@ from sizing.domain.catalog import ActuatorModel, Catalog
 from sizing.domain.combination import Combination, DirectDrive, GearedDrive
 from sizing.domain.evaluation import Check, CheckName, Evaluation, LineResult, Performance, TraceLine
 from sizing.domain.ranking import Ranking
-from sizing.domain.requirement import Requirement
+from sizing.domain.requirement import Requirement, ValveLine
 from sizing.domain.rules import STEPS, Evaluating, Step
 
 PriceFn = Callable[[Any], float | None]
+
+
+def _missing_for_turns(line: ValveLine) -> str | None:
+    """스템 칸(Stem pitch · Stem starts)을 적었는데 Turns를 계산하지 못한 까닭 — 값이 없는 칸의 이름.
+    스템 칸을 하나도 적지 않은 줄은 None(Turns를 직접 적는 줄이다)."""
+    if line.stem_pitch_mm is None and line.stem_starts is None:
+        return None
+    blank = [name for name, v in (("Stroke length", line.stroke_length_mm), ("Stem pitch", line.stem_pitch_mm),
+                                  ("Stem starts", line.stem_starts)) if not v]
+    return f"{' · '.join(blank)} 값이 없어 Stroke length ÷ (Stem pitch × Stem starts)로 계산할 수 없다"
 
 
 class Matcher:
@@ -106,8 +116,8 @@ class Matcher:
                 out.append(f"{r}: 원본에 {s.phase}상 {s.frequency_hz} Hz 크기 · 속도 값이 없어 이 계열은 후보가 없다{why}")
         if req.line.seating_torque_nm is None:
             out.append("Valve required torque가 없다")
-        if req.required_turn_type == "Multi" and req.line.number_of_turns is None:
-            out.append("Turns가 없다 — 작동시간을 계산할 수 없다")
+        if req.required_turn_type == "Multi" and req.line.turns is None:
+            out.append("Turns가 없다 — " + (_missing_for_turns(req.line) or "작동시간을 계산할 수 없다"))
         if req.required_turn_type == "Part" and req.requires_gearbox == "No":
             out.append("Part-turn 밸브는 기어박스가 필요하다 — Requires gearbox가 No다")
         if req.required_turn_type == "Linear":

@@ -43,6 +43,11 @@ def test_unknown_fields_are_ignored_newer_version_is_refused() -> None:
     d["settings"]["units"]["future_unit"] = "x"
     d["lines"] = [{"line_id": "1", "seating_torque_nm": 100.0, "future_line_field": 2}]
     assert Project.from_json(d).lines[0].seating_torque_nm == 100.0
+    old = Project.from_json(d).lines[0]                                    # 스템 칸이 없던 때의 파일 — 빈 칸으로 열린다
+    assert (old.stem_pitch_mm, old.stem_starts, old.turns) == (None, None, None)
+    d["lines"] = [{"line_id": "1", "stroke_length_mm": 420.0, "stem_pitch_mm": 7.0, "stem_starts": 2.0}]
+    again = Project.from_json(Project.from_json(d).to_json()).lines[0]     # 스템 칸은 저장되고, 계산한 Turns는 저장하지 않는다
+    assert (again.stem_pitch_mm, again.stem_starts, again.number_of_turns, again.turns) == (7.0, 2.0, None, 30.0)
     with pytest.raises(ValueError, match="더 새 판"):
         Project.from_json({**d, "version": 99})
 

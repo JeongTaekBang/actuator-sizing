@@ -27,9 +27,9 @@ TYPED = "(e) => emit(e.target.value)"  # 칸을 떠날 때 그 칸에 적힌 글
 
 
 def _look(f: dict[str, Any]) -> str:
-    """줄 설정 칸의 모양 — 물려받은 값은 흐리게, 덮어쓴 값은 굵게. 밸브 값 칸은 그대로."""
+    """줄 설정 칸의 모양 — 물려받은 값은 흐리게, 덮어쓴 값은 굵게. 밸브 값 칸은 그대로 — 계산해 보인 값(Turns)만 흐리게."""
     if f["kind"] != "input":
-        return ""
+        return "inherited-field" if f["computed"] else ""
     return "override-field" if f["overridden"] else "inherited-field"
 
 

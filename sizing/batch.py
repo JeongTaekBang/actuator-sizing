@@ -6,6 +6,8 @@
 - 4–5행: 묶음 머리, 6행: 열 이름, 7행부터 줄.
 - BH–BW: 줄 설정(`LINE_COLUMNS` = 요구의 `LINE_INPUTS`) — 그 줄만 다른 조건. 빈 칸 = Batch settings를 물려받는다.
   SST 파일은 BF까지만 쓰므로 겹치지 않는다. 6행 머리 글이 맞는 열만 읽는다.
+- BX–BY: 밸브 스템(`STEM_COLUMNS` — Stem pitch · Stem starts). 밸브 값이다(물려받지 않는다). Turns(O열)가 비면
+  Stroke length(P열) ÷ (pitch × starts)로 Turns를 낸다. SST 표에는 없는 칸이라 A–V에 넣지 않았다. 머리 글이 맞을 때만 읽는다.
 시트 `Settings` — 배치 공통 조건(`Setting | Value`)과 안전율 표. Value가 빈 칸이면 건드리지 않는다.
 
 입력 엑셀은 읽기만 한다. 밸브 값은 단위 칸을 읽어 안쪽 단위(N·m · kN · mm)로 바꾼다. 줄 설정 · Settings 칸은 여기서
@@ -92,6 +94,9 @@ LINE_COLUMNS: tuple[Col, ...] = (
 )
 assert tuple(c.key for c in LINE_COLUMNS) == LINE_INPUTS
 LINE_GROUPS = ((4, "BH", "BW", "Line settings"), (5, "BH", "BW", "Only where this line differs — blank = Settings sheet"))
+# 밸브 스템 — 줄 설정 열 뒤. key = ValveLine 필드(밸브 값이다 — Batch settings를 물려받지 않는다)
+STEM_COLUMNS: tuple[Col, ...] = (Col("BX", "Stem pitch", "length", "stem_pitch_mm"), Col("BY", "Stem starts", key="stem_starts"))
+STEM_GROUPS = ((4, "BX", "BY", "Valve stem"), (5, "BX", "BY", "Turns = length ÷ (pitch × starts)"))
 PERCENT_KEYS = ("stroke_time_tolerance_min_pct", "stroke_time_tolerance_max_pct")
 YES_NO = ("Yes", "No")
 
@@ -120,6 +125,7 @@ INPUT_UNITS = ("torque", "force", "length")  # 밸브 값을 바꾸는 단위 �
 
 TEXT_KEYS = ("line_id", "valve_tag", "valve_type", "valve_size", "valve_class", "coupling_type")
 INPUT_KEYS = tuple(c.key for c in INPUT_COLUMNS if c.key)
+VALVE_KEYS = INPUT_KEYS + tuple(c.key for c in STEM_COLUMNS)   # 밸브 값 칸 전부 — SST 열(A–V) + 스템 열
 LAST_INPUT_COL = column_index_from_string("V")
 
 
@@ -177,13 +183,17 @@ def _percent(cell: Any) -> float | None:
 
 
 def _checked(key: str, n: float | None) -> float | None:
-    """밸브 숫자 칸의 범위 — SST 숫자 칸은 0 이상이다(docs/sst.md: Required torque 0 – 1 000 000 Nm). Quantity는 1 이상의 정수.
+    """밸브 숫자 칸의 범위 — SST 숫자 칸은 0 이상이다(docs/sst.md: Required torque 0 – 1 000 000 Nm). Quantity · Stem starts는
+    1 이상의 정수, Stem pitch는 0보다 크다(Turns = Stroke length ÷ (pitch × starts)의 나누는 수다).
     범위 밖이면 ValueError(이유) — 음수 토크 · 음수 수량이 견적 금액까지 그대로 가지 않게."""
     if n is None:
         return None
-    if key == "quantity":
+    if key in ("quantity", "stem_starts"):
         if n < 1 or not n.is_integer():
             raise ValueError("1 이상의 정수여야 한다")
+    elif key == "stem_pitch_mm":
+        if not n > 0:
+            raise ValueError("0보다 커야 한다")
     elif n < 0:
         raise ValueError("0 이상이어야 한다")
     return n
@@ -192,7 +202,7 @@ def _checked(key: str, n: float | None) -> float | None:
 def valve_value(key: str, value: Any) -> Any:
     """격자 칸 하나 → ValveLine 값 (안쪽 단위 N·m · kN · mm). 글자 열은 글자, 나머지는 숫자다.
     숫자 칸에 숫자가 아닌 글자 · 범위 밖의 값(_checked)은 ValueError — 값이 말없이 '요구 없음'이 되지 않게."""
-    if key not in INPUT_KEYS:
+    if key not in VALVE_KEYS:
         raise ValueError(f"{key}: 밸브 입력 열이 아니다")
     if key in TEXT_KEYS:
         return _text(value)
@@ -203,7 +213,7 @@ def valve_value(key: str, value: Any) -> Any:
 
 
 def _merged_inputs(ws: Any, line_cols: list[Col]) -> list[str]:
-    """줄 영역(7행부터, A–V열과 읽는 줄 설정 열)에 걸친 병합 칸. 병합된 칸은 첫 칸 말고는 빈 칸으로 읽힌다."""
+    """줄 영역(7행부터, A–V열과 읽는 줄 설정 · 스템 열)에 걸친 병합 칸. 병합된 칸은 첫 칸 말고는 빈 칸으로 읽힌다."""
     read = set(range(1, LAST_INPUT_COL + 1)) | {column_index_from_string(c.letter) for c in line_cols}
     return [str(rng) for rng in ws.merged_cells.ranges
             if rng.max_row >= FIRST_ROW and read & set(range(rng.min_col, rng.max_col + 1))]
@@ -227,19 +237,25 @@ def _raw(cell: Any, percent: bool = False) -> Any:
     return v
 
 
-def _line_columns(ws: Any, units: Units, errors: list[str]) -> list[Col]:
-    """읽을 줄 설정 열 — 6행 머리 글이 맞는 열. 머리가 다르거나, 머리 없는 열에 값이 있으면 오류(값이 말없이 버려지지 않게)."""
+def _headed_columns(ws: Any, units: Units, issues: list[str], errors: list[str], columns: tuple[Col, ...], what: str) -> list[Col]:
+    """읽을 줄 설정 열 · 스템 열 — 6행 머리 글이 맞는 열. 머리가 다르거나, 머리 없는 열에 값이 있으면 오류(값이 말없이 버려지지 않게).
+    그 열들이 아예 없는 파일(SST 엑셀 · 옛 양식)은 빈 목록이다. what = 오류 글에 적는 열의 이름.
+    Batch 단위로 받는 열(Stem pitch)은 머리의 단위만 단위 칸과 달라도 읽고 알린다 — 값은 단위 칸으로 읽는다(A–V 열과 같다)."""
     found = []
-    for col in LINE_COLUMNS:
+    for col in columns:
         head, want = _text(ws[f"{col.letter}{HEADER_ROW}"].value), unit_label(col, units)
         if head is None:
             at = column_index_from_string(col.letter)
             if any(_text(v) is not None for (v,) in ws.iter_rows(min_row=FIRST_ROW, min_col=at, max_col=at, values_only=True)):
-                errors.append(f"{col.letter}열: 6행 머리가 없는데 값이 있다 — 줄 설정 열이면 머리를 '{want}'로 적는다")
+                errors.append(f"{col.letter}열: 6행 머리가 없는데 값이 있다 — {what}이면 머리를 '{want}'로 적는다")
         elif _same(head, want) or _same(head, col.label):
             found.append(col)
+        elif col.unit in UNIT_CELLS and _same(head.partition("[")[0], col.label):
+            found.append(col)
+            issues.append(f"{col.letter}{HEADER_ROW} 머리는 '{head}'인데 단위 칸 {UNIT_CELLS[col.unit]}는 {getattr(units, col.unit)}다 — "
+                          f"값은 단위 칸({getattr(units, col.unit)})으로 읽었다")
         else:
-            errors.append(f"{col.letter}{HEADER_ROW}: 머리가 '{head}'다 — 줄 설정 열은 '{want}'여야 한다 (양식을 다시 받는다)")
+            errors.append(f"{col.letter}{HEADER_ROW}: 머리가 '{head}'다 — {what}은 '{want}'여야 한다 (양식을 다시 받는다)")
     return found
 
 
@@ -381,17 +397,18 @@ def read_batch(source: Path | bytes) -> BatchFile:
         raise ValueError("SST Batch 표가 아니다: 6행 A열 'Line ID', I열 'Valve required torque'가 있어야 한다")
     units = _units(ws, issues, errors)
     header = {key: _text(ws[ref].value) for key, ref in HEADER_CELLS.items()}
-    line_cols = _line_columns(ws, units, errors)
+    line_cols = _headed_columns(ws, units, issues, errors, LINE_COLUMNS, "줄 설정 열")
+    stem_cols = _headed_columns(ws, units, issues, errors, STEM_COLUMNS, "스템 열")
     settings_ws = _sheet(wb, SETTINGS_SHEET)
-    errors += _uncomputed(source, ws, settings_ws, line_cols)
+    errors += _uncomputed(source, ws, settings_ws, line_cols + stem_cols)
     errors += [f"{rng}: 병합된 칸이다 — 첫 칸 말고는 빈 칸으로 읽힌다. 병합을 풀고 줄마다 값을 채운다"
-               for rng in _merged_inputs(ws, line_cols)]
+               for rng in _merged_inputs(ws, line_cols + stem_cols)]
     _input_heads(ws, units, issues)
     lines: list[ValveLine] = []
     inputs: dict[str, dict[str, InputCell]] = {}
-    valve_at = [(c, column_index_from_string(c.letter) - 1) for c in INPUT_COLUMNS if c.key]
+    valve_at = [(c, column_index_from_string(c.letter) - 1) for c in (*INPUT_COLUMNS, *stem_cols) if c.key]
     line_at = [(c, column_index_from_string(c.letter) - 1) for c in line_cols]
-    width = max([LAST_INPUT_COL] + [at + 1 for _, at in line_at])
+    width = max(at + 1 for _, at in valve_at + line_at)
     for r in _used_rows(ws):
         row = next(ws.iter_rows(min_row=r, max_row=r, max_col=width))
         given = {c.key: InputCell(v, f"{r}행 {c.letter}열 {c.label}") for c, at in line_at
@@ -458,8 +475,8 @@ def write_cell(cell: Any, value: Any) -> None:
 
 
 def new_table_sheet(units: Units, header: dict[str, Any] | None = None, line_settings: bool = False) -> tuple[Workbook, Any]:
-    """SST Batch 표 머리(1–6행)를 그린다. 빈 양식과 데이터시트가 같이 쓴다. line_settings = 줄 설정 열(BH–BW) 머리도 그린다
-    (입력 양식만 — 데이터시트는 SST 양식 A–BC 그대로다)."""
+    """SST Batch 표 머리(1–6행)를 그린다. 빈 양식과 데이터시트가 같이 쓴다. line_settings = 줄 설정 열(BH–BW) · 스템 열(BX–BY)
+    머리도 그린다(입력 양식만 — 데이터시트는 SST 양식 A–BC 그대로다)."""
     header = header or {}
     wb = Workbook()
     ws = wb.active
@@ -476,20 +493,21 @@ def new_table_sheet(units: Units, header: dict[str, Any] | None = None, line_set
         ws[ref] = getattr(units, kind)
     for rng in ("D2:F2", "D3:F3", "I2:K2", "I3:K3", "N2:P2", "N3:P3", "R1:W1"):
         ws.merge_cells(rng)
-    for row, start, end, text in GROUPS + (LINE_GROUPS if line_settings else ()):
+    extra = LINE_COLUMNS + STEM_COLUMNS if line_settings else ()
+    for row, start, end, text in GROUPS + (LINE_GROUPS + STEM_GROUPS if line_settings else ()):
         ws[f"{start}{row}"] = text
         ws[f"{start}{row}"].font = WHITE
         ws[f"{start}{row}"].fill = HEAD_FILL
         ws[f"{start}{row}"].alignment = Alignment(horizontal="center")
         if start != end:
             ws.merge_cells(f"{start}{row}:{end}{row}")
-    for col in INPUT_COLUMNS + OUTPUT_COLUMNS + (LINE_COLUMNS if line_settings else ()):
+    for col in INPUT_COLUMNS + OUTPUT_COLUMNS + extra:
         cell = ws[f"{col.letter}{HEADER_ROW}"]
         cell.value = unit_label(col, units) or None
         cell.font = Font(bold=True)
         cell.fill = LINE_FILL if col in LINE_COLUMNS else SUB_FILL
         cell.alignment = Alignment(wrap_text=True, vertical="top")
-    for i in range(1, column_index_from_string("BW" if line_settings else "BC") + 1):
+    for i in range(1, column_index_from_string((extra or OUTPUT_COLUMNS)[-1].letter) + 1):
         ws.column_dimensions[get_column_letter(i)].width = 16.7
     ws.row_dimensions[HEADER_ROW].height = 32
     ws.freeze_panes = f"A{FIRST_ROW}"
@@ -560,7 +578,7 @@ def _settings_sheet(wb: Workbook, units: Units) -> None:
 
 
 def template_bytes(units: Units | None = None) -> bytes:
-    """빈 입력 양식 — 시트 `Table`(SST Batch 표 + 줄 설정 열 BH–BW) + 시트 `Settings`(배치 공통 · 안전율 표).
+    """빈 입력 양식 — 시트 `Table`(SST Batch 표 + 줄 설정 열 BH–BW + 스템 열 BX–BY) + 시트 `Settings`(배치 공통 · 안전율 표).
     결과 열(X–BF)은 접어 두어 줄 설정이 밸브 값 옆에 보인다. 고정 목록에만 드롭다운을 건다."""
     units = units or Units()
     wb, ws = new_table_sheet(units, line_settings=True)

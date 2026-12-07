@@ -224,7 +224,8 @@ def setting_input(name: str, value: Any) -> Any:
 
 @dataclass(frozen=True)
 class ValveLine:
-    """밸브 줄 하나 — SST Batch 표 Input 열(A–V). 단위는 이미 안쪽 단위로 바꿨다. 줄의 설정 덮어쓰기는 따로 든다(line_settings)."""
+    """밸브 줄 하나 — SST Batch 표 Input 열(A–V) + 스템 칸 둘(입력 양식 BX · BY — SST 표에는 없다). 단위는 이미 안쪽 단위로 바꿨다.
+    줄의 설정 덮어쓰기는 따로 든다(line_settings)."""
 
     line_id: str
     valve_tag: str | None = None
@@ -247,6 +248,29 @@ class ValveLine:
     sf_modulating_torque_pct: float | None = None
     sf_thrust_pct: float | None = None
     sf_modulating_thrust_pct: float | None = None
+    stem_pitch_mm: float | None = None
+    stem_starts: float | None = None
+
+    @property
+    def stem_lead_mm(self) -> float | None:
+        """스템 리드 = Pitch × Starts — 스템이 한 바퀴에 움직이는 거리 (Inside Sales Guide p.70–71).
+        둘 중 하나라도 비면 None이다. Starts를 1로 짐작하지 않는다(빈 칸 = 미확인)."""
+        if self.stem_pitch_mm is None or self.stem_starts is None:
+            return None
+        return self.stem_pitch_mm * self.stem_starts
+
+    @property
+    def computed_turns(self) -> float | None:
+        """Stroke length ÷ 스템 리드 (ISG p.70–71). Stroke length · Pitch · Starts 중 하나라도 없으면 None."""
+        lead = self.stem_lead_mm
+        if not self.stroke_length_mm or not lead:
+            return None
+        return self.stroke_length_mm / lead
+
+    @property
+    def turns(self) -> float | None:
+        """사이징에 쓰는 Turns — 적은 값(O열 number_of_turns)이 먼저다. 없으면 Stroke length ÷ 스템 리드."""
+        return self.number_of_turns if self.number_of_turns is not None else self.computed_turns
 
 
 def with_safety_factor(value: float | None, required_pct: float, included_pct: float = 0.0) -> float | None:

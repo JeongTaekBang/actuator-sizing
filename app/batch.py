@@ -35,6 +35,8 @@ def column_defs(columns: list[dict[str, Any]], hidden: set[str]) -> list[dict[st
             d["pinned"] = "left"
         if c["kind"] == "result":
             d["cellClass"] = "result-cell"
+        if c["kind"] == "valve":  # 적은 값이 아니라 계산해 보인 값(Turns)은 흐리게
+            d["cellClassRules"] = {"computed-cell": f"data && data._computed && data._computed.indexOf('{c['field']}') >= 0"}
         if c["kind"] == "input":  # 덮어쓴 칸은 굵게 — 물려받은 값은 보통 글씨
             d["cellClassRules"] = {"override-cell": f"data && data._overridden && data._overridden.indexOf('{c['field']}') >= 0"}
         if c["editor"]:

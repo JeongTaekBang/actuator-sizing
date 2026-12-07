@@ -177,7 +177,7 @@ def _line_no(line_id: str) -> int | str:
 
 def _quotation_line(item: SheetLine, units: Units, kinds: Mapping[str, str]) -> dict[str, Any]:
     line, req, m, quote = item.line, item.req, item.match, item.quote
-    inputs = vars(line)
+    inputs = vars(line) | {"number_of_turns": line.turns}   # 사이징에 쓴 Turns(적은 값 또는 스템 값으로 계산한 값)
 
     def shown(value: Any, kind: str = "") -> Any:
         return to_unit(value, kind, units)
@@ -210,7 +210,7 @@ def _quotation_line(item: SheetLine, units: Units, kinds: Mapping[str, str]) -> 
         "GearboxRatio": row["GearboxRatio"] if gear else None,  # 직결은 SST 값이 1이다 — 견적서의 기어박스 칸은 비운다
         "GearboxMechanicalAdvantage": shown(values.get("GearboxMechanicalAdvantage")),
         "gearbox_type": gear.gear_type.capitalize() if gear else None,
-        "gearbox_turns": shown(gear.input_turns(line.number_of_turns)) if gear else None,
+        "gearbox_turns": shown(gear.input_turns(line.turns)) if gear else None,
         "gearbox_max_input": shown(gear.input_limit, "torque") if gear else None,
         "gearbox_max_output": shown(gear.output_limit, "torque") if gear else None,
         "gearbox_stroke_time": row["StrokeTimeResult"] if gear else None,

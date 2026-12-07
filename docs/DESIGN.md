@@ -46,6 +46,7 @@
 | 2026-12-07 | 웜기어의 입력 회전은 기어비 ÷ 4로 계산한다(ISG p.80 · 86) — `Gearboxes`의 `turns_to_close` 열을 없앤다. 원본의 웜 29행 모두 그 열이 기어비 ÷ 4와 같았다(기어비 131.7인 두 기어만 32.9 ↔ 32.925). 값은 한 번 두고 계산은 코드로 한다. 견적서 상세의 "Turns to close" 칸은 그대로이고 계산한 값이 찍힌다 |
 | 2026-12-07 | Adaption 사유(액추에이터 ↔ 기어 입력)에 견준 값을 적는다 — 기어 입력 플랜지 · 입력축과 액추에이터 플랜지 · key 베이스 보어 최소–최대, 빈 칸이 있으면 원본에 없는 값의 이름. 맞으면 값이 실린 OK 줄을 낸다(전에는 줄이 없었다). 판정(`ActuatorModel.mates`)과 평가 전 거르기는 그대로다 |
 | 2026-12-07 | 토크 스위치 설정을 결과에 보인다(NOAH 견적 양식의 Output setting torque) — 필요 = 요구 토크 ÷ MA, 상한 = 밸브 쪽 정격 ÷ MA(직결은 ÷ MA 없이), % = ÷ 모터 최대 토크(토크표 값). 표시 값이고 판정 · 순위에 쓰지 않는다 — MA 토크 스위치의 눈금 기준과 설정 범위가 확인필요라서다. Output performance 카드 · Calculation · 견적서 이름(`setting_torque` …)에 나온다. 데이터시트(SST 표)에는 그 열이 없어 싣지 않는다. 올림 · 내림은 하지 않는다 |
+| 2026-12-07 | 입력 양식에 스템 칸 둘(BX `Stem pitch` · BY `Stem starts`)을 더한다 — Turns(O열)가 비면 Turns = Stroke length ÷ (Stem pitch × Stem starts)로 계산한다(ISG p.70–71). 적은 Turns가 먼저다. Starts가 비면 1로 보지 않는다(빈 칸 = 미확인 — 한 줄 나사면 1을 적는다). SST 표(A–V)에는 없는 칸이라 줄 설정 열 뒤에 두고, 머리 글이 맞을 때만 읽는다. 화면의 Turns 칸은 계산값을 흐리게 보이고, 데이터시트 O열 · 견적서의 `number_of_turns`는 사이징에 쓴 Turns다. 데이터시트는 SST 양식 A–BC 그대로라 스템 칸은 싣지 않는다. TPI 칸은 두지 않는다(Pitch = 25.4 ÷ TPI mm) |
 
 ## 3. 데이터 — 평범한 표 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
 **규칙**
@@ -132,6 +133,7 @@
   | Rim pull: Max rim pull을 받았는데 원본에 림풀을 낼 값이 없다 → Check | `docs/rqm.md` (RQM Warnings · Handwheel 탭) |
   | Coupling type: 아는 이름(`requirement.COUPLING_KINDS`)만 그 뜻대로, 모르는 글자는 추력 요구로 정하고 Check | `docs/sst.md` (고르는 목록) |
   | MAST는 stall과 비교 (stall = 모터 최대 토크 × 기어 MA × 계열 stall 배수). 배수가 비면 ISG 1.5–2배 띠로 본다 — 2배로도 MAST 안이면 OK, 아니면 Check. MAST 추력을 받고 밸브 추력 · 토크가 없으면 비교하지 못했다고 Check | ISG p.56–57 |
+  | Turns: 적은 값(O열)이 먼저다. 비면 Stroke length ÷ 리드, 리드 = Stem pitch × Stem starts. 셋 중 하나라도 없으면 Turns가 없는 줄이다 — Starts를 1로 보지 않는다 | ISG p.70–71 · 데이터 규칙 |
   | 웜기어 조합 최소 작동시간 5 s (베벨 조합에는 없다) | ISG p.61 |
   | 작동시간 구간 = 요구 × (1 − Tol−) … × (1 + Tol+), % of Seating, Resultant thrust | `docs/sst.md` (SST 확인) |
   | Requires gearbox Any → 직결 먼저 | ISG p.84 |
@@ -170,10 +172,13 @@
     **BH–BW = Line settings** 16칸: Turn type · Duty · Phase · Voltage · Frequency · Starts / hour · Enclosure type · Control type · Flange ·
     Time − % · Time + % · Actuator ranges · Gearbox ranges · Requires gearbox · Match torque only · Adaption allowed. 빈 칸 = Settings 값을 물려받는다.
     6행 머리 글이 맞을 때만 읽는다. 빈 양식에서는 출력 열 X–BF를 접어 줄 설정이 밸브 값 옆에 보인다.
+    **BX–BY = Valve stem** 2칸: Stem pitch(길이 단위 — inch면 1 ÷ TPI) · Stem starts(1 이상의 정수). 밸브 값이다(물려받지 않는다). Turns(O열)가 빈 줄은
+    Stroke length(P열) ÷ (pitch × starts)로 Turns를 낸다. 6행 머리 글이 맞을 때만 읽고, 머리의 단위만 단위 칸과 다르면 알리고 읽는다.
+    Pitch ≤ 0 · 정수가 아닌 Starts는 칸 주소와 함께 [Match]를 막는다.
   - 시트 `Settings`: 배치 공통 — `Setting | Value | Allowed values | Default` 줄(줄 설정과 같은 항목 + Coupling type)과 안전율 표.
     Value가 빈 칸이면 건드리지 않는다(명령줄에서는 기본값, 앱에서는 지금의 Batch defaults).
   - 드롭다운은 고정 목록에만 건다(원본에서 오는 계열 · 전압 · 옵션 목록은 걸지 않는다). 목록에 없는 값은 엑셀이 받지 않는다.
-- Settings 시트 · 줄 설정 열이 없는 SST 엑셀도 그대로 읽힌다.
+- Settings 시트 · 줄 설정 열 · 스템 열이 없는 SST 엑셀도 그대로 읽힌다.
 - 우선순위: 파일에 적힌 값(Settings · 줄 설정 · 단위)이 이긴다. 머리말(Quote Number …)은 배치에 이미 있으면 배치 값이고,
   파일 값과 다르면 알린다(고객이 다르면 고객 배수도 다르다).
 - 틀린 값은 말없이 기본값이 되지 않는다 — "7행 BK열 Voltage: …"로 `batch_errors`에 들어가 [Match] · `run`을 막는다.
@@ -332,6 +337,7 @@
   - 값이 들어갈 칸에 `{{이름}}`을 적는다. 칸 전체가 `{{이름}}` 하나면 값 그대로(숫자는 숫자), 글 안에 섞여 있으면 글자로 들어간다.
     배치 값: `date` · `quote_number` · `revision` · `customer` · `description` · `assignee` · `models` · `unit.torque` · `unit.force` · `unit.length` · `unit.mass`.
     줄 값 `line.…`: 입력 열 키(단위 꼬리 `_nm` · `_kn` · `_mm`는 뗀다 — `line.seating_torque`), 출력 열 키(`line.CbRatedTorque` …),
+    스템 칸(`line.stem_pitch` · `line.stem_starts`) — `line.number_of_turns`는 사이징에 쓴 Turns다(적은 값, 없으면 스템 값으로 계산한 값),
     견적서 전용(`duty` · `required_seating_torque` · `required_seating_thrust` · `item_name` · `motor_kw` · `actuator_torque` · `actuator_stroke_time` ·
     `GearboxName` · `GearboxMechanicalAdvantage` · `gearbox_type` · `gearbox_turns` · `gearbox_max_input` · `gearbox_max_output` · `gearbox_stroke_time` ·
     `gearbox_output_torque` · `setting_torque` · `setting_torque_pct` · `setting_torque_max` · `setting_torque_max_pct`(토크 스위치 설정 — 필요와 상한,
@@ -360,7 +366,7 @@
   - 처음 양식은 쓰던 견적 엑셀의 두 시트에서 틀만 떠 왔다(고객 · 태그 · 가격 · 담당자 값, 내부 가격 열, 문서 속성은 가져오지 않았다).
 
 ## 9. 검증
-- `python -m pytest` — 모두 통과해야 한다(2026-12-07: 411개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
+- `python -m pytest` — 모두 통과해야 한다(2026-12-07: 422개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
 - 실견적 대조(`tests/test_quote_lines.py`, 고정본 `tests/fixtures/master_backdata`): 실견적 한 건의 버터플라이 15줄(MA + 웜)을 그 견적의 조건으로 돌린다.
   실제 선정이 엔진의 Matched 안에 있다 15 / 15, 엔진 1순위 = 실제 선정 3 / 15 — 나머지는 엔진이 더 싼 조합(같은 기어에 한두 단계 작은 모터)을 먼저 고른다.
   잣대는 앞의 수다 — 실제 선정이 Matched 안에 있어 사용자가 고를 수 있는가(사용자 결정 2026-12-06: NOAH 관행은 Alternatives에서 고른다).

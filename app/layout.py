@@ -20,6 +20,7 @@ CSS = """
 .app-title { font-size: 1.2rem; font-weight: 500; letter-spacing: .02em; }
 .result-cell { background-color: rgba(243, 242, 241, 0.6); }
 .override-cell { font-weight: 700; color: #0b5563; }
+.computed-cell { color: #9e9e9e; }
 .current-line .ag-cell { background-color: #e0f2f1; }
 .crumb a { text-decoration: none; }
 .panel-title { font-size: .95rem; font-weight: 600; color: #263238; }

@@ -331,6 +331,23 @@ async def test_the_datasheet_and_quotation_buttons_tell_which_lines_were_not_mat
         await user.should_see("Match를 돌리지 않은 줄이 있다 (Line 2)")
 
 
+async def test_the_turns_cell_shows_the_turns_computed_from_the_stem_greyed() -> None:
+    """Turns를 적지 않고 Stroke length · Stem pitch · Stem starts를 넣은 줄 — 격자(_computed)와 폼의 Turns 칸이 계산값을 흐리게 보인다.
+    Turns를 적으면 그 값이 보통 글씨로 보인다."""
+    s = prepared([{**GATE, "O": None, "P": 420, "BX": 7, "BY": 2}])
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        row = user.find(marker="batch-grid").elements.pop().options["rowData"][0]
+        assert (row["number_of_turns"], row["_computed"]) == (30.0, ["number_of_turns"])
+        turns = user.find(marker="field number_of_turns").elements.pop()
+        assert "inherited-field" in turns.classes and turns.value == "30"
+        assert "inherited-field" not in user.find(marker="field stem_pitch_mm").elements.pop().classes
+        user.find(marker="batch-grid").trigger("cellValueChanged", {"data": {"line_id": "1"}, "colId": "number_of_turns", "newValue": 45})
+        await redrawn()
+        turns = user.find(marker="field number_of_turns").elements.pop()
+        assert s.project.lines[0].number_of_turns == 45.0 and "inherited-field" not in turns.classes and turns.value == "45"
+
+
 async def test_grid_cell_overrides_batch_defaults_and_bad_values_are_refused() -> None:
     s = prepared()
     async with user_simulation(root) as user:
@@ -344,7 +361,7 @@ async def test_grid_cell_overrides_batch_defaults_and_bad_values_are_refused() -
         assert "override-field" in user.find(marker="field voltage_v").elements.pop().classes   # 폼도 같이 바뀐다
         columns = {c.get("field"): c for d in grid.options["columnDefs"] for c in d.get("children", [d])}
         assert "override-cell" in columns["turn_type"]["cellClassRules"]                  # 줄 설정 열
-        assert "cellClassRules" not in columns["seating_torque_nm"]                        # 밸브 값 열은 물려받지 않는다
+        assert list(columns["seating_torque_nm"]["cellClassRules"]) == ["computed-cell"]   # 밸브 값 열은 물려받지 않는다 — 계산해 보인 값만 흐리게
         user.find(marker="batch-grid").trigger("cellValueChanged",
                                                {"data": {"line_id": "1"}, "colId": "requires_gearbox", "newValue": "Maybe"})
         assert user.notify.contains("requires_gearbox")                                     # 고를 수 없는 값은 받지 않고 알린다
