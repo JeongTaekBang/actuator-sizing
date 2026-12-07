@@ -45,6 +45,10 @@ class Combination(ABC):
     def rated_torque(self, actuator_torque: float) -> float:
         """밸브 쪽 정격 (CbRatedTorque) — 액추에이터 토크(베이스 한도로 깎은 값 또는 모터 최대)에서."""
 
+    @abstractmethod
+    def actuator_torque_for(self, valve_torque: float) -> float:
+        """밸브 쪽에서 그 토크를 내려면 액추에이터가 내야 하는 토크 — 직결은 그대로, 기어는 ÷ MA (토크 스위치 설정)."""
+
     def modulating_torque(self, actuator_torque: float) -> float | None:
         """모듈레이팅 정격 — 액추에이터 토크 × 계열의 모듈레이팅 비율(예: MA 50 %). 비율이 비면 None(미확인)."""
         f = self.model.modulating_factor
@@ -126,6 +130,9 @@ class DirectDrive(Combination):
     def rated_torque(self, actuator_torque: float) -> float:
         return actuator_torque
 
+    def actuator_torque_for(self, valve_torque: float) -> float:
+        return valve_torque
+
     @property
     def stall_ma(self) -> float | None:
         return 1.0
@@ -182,6 +189,9 @@ class GearedDrive(Combination):
 
     def rated_torque(self, actuator_torque: float) -> float:
         return min(self.usable_input(actuator_torque) * self.gearbox.ma, self.gearbox.output_limit)
+
+    def actuator_torque_for(self, valve_torque: float) -> float:
+        return valve_torque / self.gearbox.ma
 
     def modulating_torque(self, actuator_torque: float) -> float | None:
         """액추에이터 모듈레이팅 정격(토크 × 계열 비율)을 기어로 올린다. 비율이 비면 None."""

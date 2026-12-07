@@ -259,6 +259,32 @@ class GearboxInput(Rule):
                       "토크 스위치를 최대 입력 이하로 설정")
 
 
+class TorqueSetting(Step):
+    """토크 스위치 설정 — 판정이 아니라 표시 값이다(조합을 떨어뜨리지 않는다). NOAH 견적 양식의 Output setting torque다.
+
+    필요 설정 = 요구 토크를 내는 액추에이터 토크(기어 조합은 ÷ MA), 설정 상한 = 밸브 쪽 정격을 내는 액추에이터 토크 —
+    베이스 한도 · 기어 최대 입력 · 기어 최대 출력 ÷ MA 가운데 작은 값이다. % = 그 토크 ÷ 모터 최대 토크(토크표 값) × 100:
+    정격 토크는 토크 스위치를 100 %로 둔 값이다(ISG p.56, 기어 한도는 p.80–81). MA의 설정 눈금이 토크표의 최대 토크 기준인지와
+    설정 범위(IQ3는 40–100 %, ISG p.79)는 확인필요라, 이 값으로는 판정하지 않는다(docs/learn.md S5). 요구 토크가 없으면 상한만 낸다."""
+
+    def apply(self, ctx: Evaluating) -> None:
+        combo, motor, t = ctx.combo, ctx.motor_torque, ctx.torque
+        if not motor:
+            return
+        via = f" ÷ MA {fmt(combo.gearbox.ma)}" if combo.gearbox else ""
+
+        def put(name: str, label: str, valve_torque: float, source: str) -> None:
+            torque = combo.actuator_torque_for(valve_torque)
+            pct = torque / motor * 100
+            ctx.perf[name], ctx.perf[f"{name}_pct"] = torque, pct
+            ctx.explain(label, f"{source}{via} ÷ 모터 최대 {t.plain(motor)}", f"{t.fixed(torque, 1)} {t.name} ({pct:.1f}%)")
+
+        need = ctx.req.required_seating_torque_nm
+        if need is not None:
+            put("torque_setting", "토크 스위치 설정 (필요)", need, t.fixed(need, 1))
+        put("torque_setting_max", "토크 스위치 설정 (상한)", ctx.rated, f"정격 {t.fixed(ctx.rated, 0)}")
+
+
 class GearboxRpm(Rule):
     """Gearbox RPM (SST 경고 — docs/sst.md 사용 안내서 9쪽): 액추에이터 속도가 기어박스의 최대 입력 RPM을 넘으면 경고한다.
     SST처럼 그 조합을 떨어뜨리지 않는다. 기어의 최대 입력 RPM(Gearboxes.max_input_rpm)이 비면 비교하지 않는다 —
@@ -734,7 +760,7 @@ class RankPrice(Step):
 
 STEPS: tuple[Step, ...] = (
     ActuatorTorque(), GearData(), CombinationValues(),
-    SeatingTorque(), GearboxInput(), GearboxRpm(), ModulatingTorque(), Thrust(), ModulatingThrust(), StrokeTime(), LimitedTurns(),
+    SeatingTorque(), GearboxInput(), TorqueSetting(), GearboxRpm(), ModulatingTorque(), Thrust(), ModulatingThrust(), StrokeTime(), LimitedTurns(),
     Pairing(), CouplingType(), BaseDimension(), StemDimension(), OutputFlange(),
     PowerSupply(), Enclosure(), Starts(), Mast(), RimPull(),
     RankPrice(),

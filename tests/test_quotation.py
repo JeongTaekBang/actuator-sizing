@@ -290,3 +290,19 @@ def test_the_form_is_edited_in_excel_not_in_code(sized: SizingSession, tmp_path:
     wb = book(sized)
     assert wb["Quotation"]["G58"].value == "EXPORT PACKING"
     assert wb["Detail"]["AR15"].value == sized.final("1").name
+
+
+def test_the_output_setting_torque_cells_take_the_torque_switch_setting(sized: SizingSession, tmp_path: Path,
+                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    """양식의 OUTPUT SETTING TORQUE 두 칸(Z · AA)에 이름을 적으면 필요 설정(% · 토크)이 찍힌다. 상한도 이름이 있다.
+    직결 = 요구 600 ÷ 모터 최대 616, 웜 = 요구 540 ÷ MA 13.4 ÷ 모터 최대 75. 맞는 것이 없는 줄은 빈 칸이다."""
+    monkeypatch.setenv(ENV_TEMPLATES, str(tmp_path))
+    edited_form(tmp_path, **{"Detail!Z15": "{{line.setting_torque_pct}}", "Detail!AA15": "{{line.setting_torque}}",
+                             "Detail!AN15": "{{line.setting_torque_max_pct}}", "Detail!AO15": "{{line.setting_torque_max}}"})
+    d = book(sized)["Detail"]
+    assert [d[f"{c}15"].value for c in ("Z", "AA", "AN", "AO")] == [97.4, 600, 100, 616]
+    assert [d[f"{c}16"].value for c in ("Z", "AA", "AN", "AO")] == [53.7, 40.3, 77.5, 58.1]
+    assert [d[f"{c}17"].value for c in ("Z", "AA", "AN", "AO")] == [None] * 4
+    assert [book(sized)["Detail"][f"{c}15"].value for c in ("Z", "AA")] != [None, None]
+    monkeypatch.delenv(ENV_TEMPLATES)
+    assert [book(sized)["Detail"][f"{c}16"].value for c in ("Z", "AA")] == [None, None]   # 저장소의 양식에는 아직 이름이 없다 — 빈 칸

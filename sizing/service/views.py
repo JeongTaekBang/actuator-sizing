@@ -322,6 +322,10 @@ def performance(item: SheetLine) -> list[dict[str, Any]]:
         q = s.units.quantity(kind)
         return _shown(s.units.show(kind, value), q.name, q.places(1))
 
+    def setting(torque: Any, pct: Any) -> str:
+        """토크 스위치 설정 — 액추에이터 토크 · 모터 최대 토크에 대한 %."""
+        return UNKNOWN if torque is None else f"{qty('torque', torque)} · {_shown(pct, '%')}"
+
     panels = [
         {"title": "Output performance", "rows": [
             ("Matching result", m.label), ("Stroke time", _shown(v.get("StrokeTimeResult"), "s")),
@@ -330,6 +334,8 @@ def performance(item: SheetLine) -> list[dict[str, Any]]:
             ("% of Seating (torque)", _shown(v.get("RatedTorqueSafetyFactorResult"), "%", 0)),
             ("% of Modulating (torque)", _shown(v.get("ModulatingTorqueSafetyFactorResult"), "%", 0)),
             ("% of Seating (thrust)", _shown(v.get("RatedThrustSafetyFactorResult"), "%", 0)),
+            ("Torque switch setting (min)", setting(v.get("TorqueSwitchSetting"), v.get("TorqueSwitchSettingPercent"))),
+            ("Torque switch setting (max)", setting(v.get("TorqueSwitchSettingMax"), v.get("TorqueSwitchSettingMaxPercent"))),
             ("Flange", _shown(v.get("Flange"))), ("Weight", qty("mass", v.get("CbWeight")))]},
         {"title": "Coupling", "rows": [
             ("Coupling", _shown(out.get("CouplingType"))),

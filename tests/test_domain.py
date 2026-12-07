@@ -324,6 +324,25 @@ def test_worm_combination_values() -> None:
     assert m.status is Status.CHECK
 
 
+def test_torque_switch_setting_is_shown_not_judged(catalog: Catalog) -> None:
+    """토크 스위치 설정 — 필요 = 요구 ÷ MA, 상한 = 밸브 쪽 정격 ÷ MA, % = ÷ 모터 최대 토크(토크표 값). 판정은 내지 않는다."""
+    worm = by_label(Matcher(Catalog(WORM)).match(part()), "MA01 0.4kW 19rpm / SBWG-01-1SM")   # 요구 1000, MA 27.8, 모터 최대 150
+    p = worm.performance
+    assert (p.torque_setting, p.torque_setting_pct) == (pytest.approx(1000 / 27.8), pytest.approx(1000 / 27.8 / 150 * 100))
+    assert (p.torque_setting_max, p.torque_setting_max_pct) == (pytest.approx(71.8), pytest.approx(71.8 / 150 * 100))   # 기어 최대 입력이 상한
+    trace = {t.label: (t.expr, t.result) for t in worm.trace}
+    assert trace["토크 스위치 설정 (필요)"] == ("1000.0 ÷ MA 27.8 ÷ 모터 최대 150", "36.0 N·m (24.0%)")
+    assert trace["토크 스위치 설정 (상한)"] == ("정격 1996 ÷ MA 27.8 ÷ 모터 최대 150", "71.8 N·m (47.9%)")
+    assert [c.name for c in worm.checks] == ["Low torque", "Gearbox", "Stroke time", "Adaption", "Coupling dimension", "Power supply"]
+    direct = by_label(Matcher(catalog).match(req()), "MA01 0.4kW 19rpm")                 # 직결: 요구 120, 베이스 한도 138, 모터 최대 150
+    assert {t.label: (t.expr, t.result) for t in direct.trace if "설정" in t.label} == {
+        "토크 스위치 설정 (필요)": ("120.0 ÷ 모터 최대 150", "120.0 N·m (80.0%)"),
+        "토크 스위치 설정 (상한)": ("정격 138 ÷ 모터 최대 150", "138.0 N·m (92.0%)")}
+    blank = by_label(Matcher(catalog).match(req(seating_torque_nm=None)), "MA01 0.4kW 19rpm").performance
+    assert blank.torque_setting is None and blank.torque_setting_pct is None            # 요구가 없으면 상한만 낸다
+    assert (blank.torque_setting_max, blank.torque_setting_max_pct) == (138, pytest.approx(92.0))
+
+
 def test_worm_needs_input_within_limit() -> None:
     res = Matcher(Catalog(WORM)).match(part(seating_torque_nm=2100.0))
     assert not any(m.gearbox and m.gearbox.name == "SBWG-01-1SM" for m in res.matches)  # 2100 > 71.8 × 27.8 = 1996

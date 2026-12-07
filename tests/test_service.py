@@ -394,6 +394,7 @@ def test_a_kgfm_batch_is_shown_and_entered_in_kgfm(ready: SizingSession) -> None
     assert d["matched"][0]["torque"] == 62.86
     output = {r["label"]: r["value"] for r in d["performance"][0]["rows"]}
     assert (output["Rated torque"], output["Rated thrust"]) == ("62.86 kgf·m", "16,327 kgf")
+    assert output["Torque switch setting (min)"] == "61.22 kgf·m · 97.4 %"               # 600 N·m — 토크는 Batch 단위, %는 그대로
     said = [c["message"] for c in d["checks"]] + [t["result"] for t in d["trace"]]
     assert "62.9 ≥ 61.22 kgf·m" in said and "베이스 16326.5 ≥ 12245 kgf" in said
     assert not any("N·m" in text or "kN" in text for text in said)
@@ -701,6 +702,7 @@ def test_line_detail_has_the_sst_panels_and_ours(ready: SizingSession) -> None:
                                                       "Gearbox performance"]
     output = {r["label"]: r["value"] for r in d["performance"][0]["rows"]}
     assert output["Rated torque"] == "616 N·m" and output["Matching result"] == "MA03 2.2kW 43rpm"
+    assert (output["Torque switch setting (min)"], output["Torque switch setting (max)"]) == ("600 N·m · 97.4 %", "616 N·m · 100 %")
     o = d["options"]
     assert o["power_supply"] == "380-3-60" and o["coupling"] == "Thrust Base - Threaded" and "PCU" in [c["code"] for c in o["options"]]
     assert d["item"]["name"] == "MA03/2.2kW/43RPM/ON-OFF" and d["item"]["multiplier"] == 1.25

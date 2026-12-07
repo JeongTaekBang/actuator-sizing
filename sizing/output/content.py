@@ -182,6 +182,11 @@ def _quotation_line(item: SheetLine, units: Units, kinds: Mapping[str, str]) -> 
     def shown(value: Any, kind: str = "") -> Any:
         return to_unit(value, kind, units)
 
+    def setting(name: str) -> tuple[Any, Any]:
+        """토크 스위치 설정 한 쌍 — (액추에이터 토크, 모터 최대 토크에 대한 %). 화면과 같은 자리로 적는다."""
+        torque, pct = _float(values.get(name)), _float(values.get(f"{name}Percent"))
+        return (None if torque is None else units.rounded("torque", torque, 1)), (None if pct is None else round(pct, 1))
+
     row: dict[str, Any] = {}
     for key, value in inputs.items():
         tail = UNIT_TAILS.get(kinds.get(key, ""))
@@ -192,6 +197,7 @@ def _quotation_line(item: SheetLine, units: Units, kinds: Mapping[str, str]) -> 
 
     gear = m.gearbox if m else None
     values = m.values if m else {}
+    (setting_torque, setting_pct), (setting_max, setting_max_pct) = setting("TorqueSwitchSetting"), setting("TorqueSwitchSettingMax")
     row.update({
         "duty": req.settings.duty,
         "required_seating_torque": shown(req.required_seating_torque_nm, "torque"),
@@ -209,6 +215,8 @@ def _quotation_line(item: SheetLine, units: Units, kinds: Mapping[str, str]) -> 
         "gearbox_max_output": shown(gear.output_limit, "torque") if gear else None,
         "gearbox_stroke_time": row["StrokeTimeResult"] if gear else None,
         "gearbox_output_torque": row["CbRatedTorque"] if gear else None,
+        "setting_torque": setting_torque, "setting_torque_pct": setting_pct,          # 양식의 OUTPUT SETTING TORQUE — 필요 설정
+        "setting_torque_max": setting_max, "setting_torque_max_pct": setting_max_pct,  # 넘으면 안 되는 설정 상한
         "options": ", ".join(item.final.options) or None if item.final else None,
         "base_price": quote.base_price if quote else None,
         "unit_price": quote.unit_price if quote else None,

@@ -46,7 +46,7 @@ source:
 | [S2](#s2-왜-설정을-낮추나) | 왜 낮추나 | 100 %면 기어 최대 출력을 넘는다 |
 | [S3](#s3-sst--inside-sales-guide에는-왜-이-칸이-없나) | SST · ISG에는 왜 없나 | 정격(스위치 100 %)으로 사이징하고 설정은 시운전 몫이다 |
 | [S4](#s4-final-output-torque가-요구-토크보다-작다) | Final output이 요구보다 작다 | 65.8 %를 65 %로 내려 적은 결과다. 까닭은 모른다 |
-| [S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나) | 요구 토크를 채우는 설정 %를 계산할 수 있나 | 요구 ÷ MA ÷ 모터 최대 토크. 1순위(0.4 kW)는 78.9 % |
+| [S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나) | 요구 토크를 채우는 설정 %를 계산할 수 있나 | 요구 ÷ MA ÷ 모터 최대 토크. 1순위(0.4 kW)는 78.9 %. 2026-12-07부터 결과에 보인다 |
 | [G1](#g1-part-turn은-025바퀴인데-turns-to-close는-왜-329인가) | 0.25바퀴인데 Turns to close는 32.9 | 0.25는 밸브, 32.9는 액추에이터가 도는 바퀴다 |
 | [G2](#g2-기어비와-mechanical-advantage는-왜-따로-있나) | 기어비와 MA | 회전은 기어비만큼, 토크는 MA만큼 는다 |
 | [G3](#g3-max-input--max-output-torque는-무엇을-막나) | Max input · Max output | 기어가 견디는 한도. 입력 × MA ≈ 출력 |
@@ -230,9 +230,9 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - ISG: 카탈로그 정격 토크는 토크 스위치를 100 %로 둔 값이다. IQ3의 설정 범위는 정격의 40–100 %다.
 - SST 결과에는 Rated torque · % of Seating · Rated stall torque가 있고 설정 칸은 없다.
 - 이 양식이 설정을 적는 것은, 큰 모터를 고르고 설정으로 낮추는 방식이라 설정값까지 있어야 선정이 맞기 때문으로 읽힌다(해석). 같은 견적의 다른 줄도 설정이 50–80 %다.
-- 우리 도구는 설정값을 계산하지 않는다(계산해 본 것은 [S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나)). 견적서 상세의 Output setting torque 칸은 빈 칸이고 손으로 채운다. 액추에이터 최대가 기어 최대 입력보다 크면 Gearbox 경고("토크 스위치를 최대 입력 이하로 설정")를 낸다.
+- 우리 도구는 2026-12-07부터 설정값을 계산해 보인다([S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나)). 조합을 고르는 데는 쓰지 않는 표시 값이다. 견적서 상세의 Output setting torque 칸은 양식에 이름을 적으면 찍힌다. 액추에이터 최대가 기어 최대 입력보다 크면 Gearbox 경고("토크 스위치를 최대 입력 이하로 설정")를 낸다.
 - 공장이 이 값으로 설정해서 출고하는지는 확인하지 못했다(확인필요).
-- 근거: ISG p.56 · p.79 · [sst.md](sst.md) · [DESIGN.md](DESIGN.md) · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `GearboxInput` · [tests/test_quote_lines.py](../tests/test_quote_lines.py)
+- 근거: ISG p.56 · p.79 · [sst.md](sst.md) · [DESIGN.md](DESIGN.md) · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `GearboxInput` · `TorqueSetting` · [tests/test_quote_lines.py](../tests/test_quote_lines.py)
 
 ### S4. Final output torque가 요구 토크보다 작다
 > **짧은 답** — 4,750 < 4,808이다(98.8 %). 필요한 65.8 %를 65 %로 내려 적은 결과다. 왜 내리는지는 모른다(확인필요).
@@ -248,7 +248,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 근거: 원본 값으로 계산
 
 ### S5. 요구 토크를 채우는 설정 %를 계산할 수 있나
-> **짧은 답** — 할 수 있다. 필요 설정 = 요구 토크 ÷ MA ÷ 모터 최대 토크다. 이 줄의 1순위(0.4 kW)는 78.9 %다. 넘으면 안 되는 위쪽 한도도 같이 나온다.
+> **짧은 답** — 할 수 있다. 필요 설정 = 요구 토크 ÷ MA ÷ 모터 최대 토크다. 이 줄의 1순위(0.4 kW)는 78.9 %다. 넘으면 안 되는 위쪽 한도도 같이 나온다. 2026-12-07부터 결과에 두 값이 보인다.
 
 - **아래쪽(필요 설정)**: 기어 입력에 필요한 토크 = 요구 토크(안전율을 넣은 값) ÷ MA = 4,808 ÷ 40.6 = 118.4 N·m. 이 숫자는 지금도 계산 표의 "기어 입력 토크" 줄에 있다. 모터 최대 토크로 나누면 %다.
 - **위쪽(설정 상한)**: 조합이 낼 수 있는 한도 — 베이스 최대 토크 · 기어 최대 입력 · 기어 최대 출력 ÷ MA 가운데 작은 값. 밸브 쪽 정격 ÷ MA와 같다.
@@ -266,8 +266,18 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **큰 액추에이터일수록 필요 설정이 낮다**(10–30 %). IQ3의 설정 범위는 40–100 %인데 MA의 범위는 모른다(확인필요). 그래서 이 숫자로 조합을 떨어뜨릴 수는 없다.
 - **전제**: 스위치 100 % = 토크표의 최대 토크다(ISG의 "정격 = 스위치 100 %"). MA의 설정 눈금이 그렇게 매겨지는지는 확인필요다.
 - MA01 두 줄의 설정 상한은 베이스 최대 토크 138에서 온다. 그 값의 뜻은 확인필요다([A4](#a4-계산식의-138은-끼워-넣은-숫자인가)).
-- 이 값을 결과에 보일지는 [열어 둔 결정](#열어-둔-결정)이다.
-- 근거: 엔진 실행(2026-12-07, 원본 `master/`) · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `GearboxInput` · ISG p.56 · p.79
+- **정한 것 (2026-12-07)**: 결과에 보인다. 판정 · 순위는 바꾸지 않는 표시 값이다. 이 줄의 1순위에서 나오는 모습:
+
+| 보이는 곳 | 필요 설정 | 설정 상한 |
+|---|---|---|
+| Result 탭 Output performance 카드 | `Torque switch setting (min)` 118.4 N·m · 78.9 % | `Torque switch setting (max)` 138 N·m · 92 % |
+| Calculation | 토크 스위치 설정 (필요): 4808.0 ÷ MA 40.6 ÷ 모터 최대 150 → 118.4 N·m (78.9%) | 토크 스위치 설정 (상한): 정격 5603 ÷ MA 40.6 ÷ 모터 최대 150 → 138.0 N·m (92.0%) |
+| 견적서 `Detail` (양식에 적는 이름) | `{{line.setting_torque}}` · `{{line.setting_torque_pct}}` | `{{line.setting_torque_max}}` · `{{line.setting_torque_max_pct}}` |
+
+- 견적서 양식의 OUTPUT SETTING TORQUE 두 칸은 `Detail!Z15`(%) · `AA15`(토크)다. 엑셀에서 그 칸에 `{{line.setting_torque_pct}}` · `{{line.setting_torque}}`를 적어 저장하면 다음 견적서부터 찍힌다. 적기 전에는 지금처럼 빈 칸이다.
+- 직결은 ÷ MA가 없다: 필요 = 요구 토크, 상한 = 액추에이터 토크. 요구 토크가 없는 줄은 상한만 나온다.
+- 올림 · 내림은 하지 않는다(78.9 %를 79나 80으로 바꾸지 않는다). 데이터시트(SST 표)에는 그 열이 없어 싣지 않는다.
+- 근거: 엔진 실행(2026-12-07, 원본 `master/`) · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `GearboxInput` · `TorqueSetting` · [sizing/service/views.py](../sizing/service/views.py)의 `performance` · [sizing/output/content.py](../sizing/output/content.py)의 `_quotation_line` · ISG p.56 · p.79
 
 ---
 
@@ -470,7 +480,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | 가격 | 없다 (`Item & price` 시트에 따로) | Q'ty · Base Unit Price · Base Total Price. 1쪽의 수량 · 금액은 이 시트의 합계 칸을 가리키는 수식이다 |
 | 액추에이터 · 기어 이름 | "Matching result" 한 칸 | 칸을 나눠 적는다 (Model · kW · RPM · 기어 Type · Model · Ratio) |
 | 여기에만 있는 값 | MAST · Modulating 값 · Requested SF · Coupling type · Coupling max dimension · 무게 · 핸드휠 · Rated thrust · Resultant thrust · Output RPM · % of Seating · 전원 | Sizing Torque(안전율을 넣은 값) · MODE · Motor Power · 액추에이터만의 토크 · MA · Turns to close · 기어 Max input · Max output |
-| 손으로 채우는 칸 | 없다 | Diff. Press. · Temp · TPI · PITCH · Start · Rising/Rotating · Output setting torque · Wiring No. · Drawing No. · LOCATION · SPD |
+| 손으로 채우는 칸 | 없다 | Diff. Press. · Temp · TPI · PITCH · Start · Rising/Rotating · Output setting torque(양식에 이름을 적으면 찍힌다 — S5) · Wiring No. · Drawing No. · LOCATION · SPD |
 
 - **그대로 바꾸면 빠지는 것**은 셋이다. 가격표(SST 표에는 가격 열이 없고, 1쪽 합계가 가리킬 곳이 없어진다), NOAH 견적에서 보여 주던 칸(kW · MA · Turns to close · 기어 한도 — [따라가 본 줄](#따라가-본-줄--dn600-버터플라이--ma01--sbwg-35-1sm)의 칸들), 손으로 채우는 칸의 자리.
 - **할 수 있는 것**: Detail 양식의 줄 틀(15행)에 `{{line.열 키}}`를 적으면 SST 출력 열의 값이 그대로 실린다. 양식 사본으로 돌려 보니 `{{line.RatedTorqueSafetyFactorResult}}`(% of Seating) → 132.188, `{{line.Voltage}}` → 380, `{{line.CouplingMaxDimension}}` → 36, `{{line.SizingResultExternal}}` → "MA01 0.2kW 19rpm / SBWG-00M"이 나왔다. 열 키는 [sizing/batch.py](../sizing/batch.py)의 `OUTPUT_COLUMNS`에 있다. 양식은 엑셀에서 고쳐 저장하고, 코드는 고치지 않는다.
@@ -493,7 +503,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | SST가 권하는 adaption 부품을 어떻게 고르고 값에 넣는가 | 가이드에는 "권장 adaption 부품"이라고만 있다. SST에서 확인하지 않았다 | B1 |
 
 ## 열어 둔 결정
-- (제안 2026-12-07) 결과(Output performance 카드 · 계산 표)에 토크 스위치 설정 — 필요 설정 %와 상한 — 을 보일지. 판정 · 순위는 바꾸지 않는 표시 값이다 → [S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나).
+- (닫음 2026-12-07) 결과(Output performance 카드 · 계산 표 · 견적서 이름)에 토크 스위치 설정 — 필요 설정과 상한 — 을 보인다. 판정 · 순위는 바꾸지 않는 표시 값이다 → [S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나).
 - (닫음 2026-12-07) `turns_to_close` 열을 없애고 엔진이 기어비 ÷ 4로 계산한다 — [G5](#g5-turns-to-close는-왜-기어-표에-있나).
 
 ## 바뀐 기록
@@ -505,3 +515,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-07 — T3에 정한 것(Detail은 그대로 둔다)을 적었다.
 - 2026-12-07 — A4(138의 출처) · S5(설정 % 계산) · G6(Adaption 경고는 액추에이터와 기어 사이)을 적고, 설정 토크를 결과에 보일지를 열어 둔 결정에 올렸다. 물음 26개.
 - 2026-12-07 — Adaption 사유에 견준 값을 싣게 한 대로 G6 · T2를 고쳤다.
+- 2026-12-07 — 토크 스위치 설정을 결과에 보이게 한 대로 S3 · S5 · T3을 고치고, 열어 둔 결정을 닫았다.

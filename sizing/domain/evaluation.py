@@ -71,6 +71,10 @@ class Performance:
     actuator_weight: float | None = None
     stroke_time: float | None = None              # 작동시간 (s)
     seating_pct: float | None = None              # % of Seating = 정격 ÷ 밸브 토크 × 100
+    torque_setting: float | None = None           # 토크 스위치 설정 — 요구 토크를 내는 액추에이터 토크 (SST에 없는 값)
+    torque_setting_pct: float | None = None       # 그 토크 ÷ 모터 최대 토크 × 100
+    torque_setting_max: float | None = None       # 설정 상한 — 밸브 쪽 정격을 내는 액추에이터 토크
+    torque_setting_max_pct: float | None = None
     modulating_pct: float | None = None
     thrust_pct: float | None = None
     resultant_thrust: float | None = None         # 토크 스위치를 정격까지 쓸 때의 추력 (kN)
@@ -90,6 +94,8 @@ class Performance:
         "rated_thrust": "CbRatedThrust", "output_rpm": "CbOutputRPM", "weight": "CbWeight", "rank_price": "CbRankPrice",
         "actuator_rpm": "ActuatorSpeedRPM", "actuator_weight": "ActuatorWeight", "stroke_time": "StrokeTimeResult",
         "seating_pct": "RatedTorqueSafetyFactorResult", "modulating_pct": "ModulatingTorqueSafetyFactorResult",
+        "torque_setting": "TorqueSwitchSetting", "torque_setting_pct": "TorqueSwitchSettingPercent",
+        "torque_setting_max": "TorqueSwitchSettingMax", "torque_setting_max_pct": "TorqueSwitchSettingMaxPercent",
         "thrust_pct": "RatedThrustSafetyFactorResult", "resultant_thrust": "ResultantThrustResult",
         "gearbox_name": "GearboxName", "gearbox_ratio": "GearboxRatio", "gearbox_ma": "GearboxMechanicalAdvantage",
         "gearbox_rated_torque": "GearboxRatedTorque", "gearbox_rated_thrust": "GearboxRatedThrust",

@@ -45,6 +45,7 @@
 | 2026-12-06 | 판단 규칙은 Inside Sales Guide · SST 사용 안내서대로 둔다. NOAH 관행이 그와 다른 곳(속도 · 한 단계 큰 모터 · 기어의 크기와 형 · 직결과 기어 · 요구 시간 구간의 아래쪽 · 추력 한도)은 규칙에 넣지 않는다 — 엔진은 규칙대로 Matched를 내고, 사용자가 NOAH 관행을 보아 Alternatives에서 직접 고른다(Alt.). 그 관행을 NOAH · 삼보에 묻지 않는다(10절의 5 · 6 · 20 · 21 · 22) |
 | 2026-12-07 | 웜기어의 입력 회전은 기어비 ÷ 4로 계산한다(ISG p.80 · 86) — `Gearboxes`의 `turns_to_close` 열을 없앤다. 원본의 웜 29행 모두 그 열이 기어비 ÷ 4와 같았다(기어비 131.7인 두 기어만 32.9 ↔ 32.925). 값은 한 번 두고 계산은 코드로 한다. 견적서 상세의 "Turns to close" 칸은 그대로이고 계산한 값이 찍힌다 |
 | 2026-12-07 | Adaption 사유(액추에이터 ↔ 기어 입력)에 견준 값을 적는다 — 기어 입력 플랜지 · 입력축과 액추에이터 플랜지 · key 베이스 보어 최소–최대, 빈 칸이 있으면 원본에 없는 값의 이름. 맞으면 값이 실린 OK 줄을 낸다(전에는 줄이 없었다). 판정(`ActuatorModel.mates`)과 평가 전 거르기는 그대로다 |
+| 2026-12-07 | 토크 스위치 설정을 결과에 보인다(NOAH 견적 양식의 Output setting torque) — 필요 = 요구 토크 ÷ MA, 상한 = 밸브 쪽 정격 ÷ MA(직결은 ÷ MA 없이), % = ÷ 모터 최대 토크(토크표 값). 표시 값이고 판정 · 순위에 쓰지 않는다 — MA 토크 스위치의 눈금 기준과 설정 범위가 확인필요라서다. Output performance 카드 · Calculation · 견적서 이름(`setting_torque` …)에 나온다. 데이터시트(SST 표)에는 그 열이 없어 싣지 않는다. 올림 · 내림은 하지 않는다 |
 
 ## 3. 데이터 — 평범한 표 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
 **규칙**
@@ -139,6 +140,7 @@
   | 출력 플랜지: 조합의 플랜지가 빈 칸이면 Check(미확인), `N/A`거나 다르면 Fail (Adaption allowed · Match torque only면 Check) | RQM p.98 · 데이터 규칙 |
   | 직결 Coupling dimension: 베이스 최소 – 최대 안이면 OK. 최소가 빈 칸이면 최대 안이어도 Check(미확인) — 기어 짝(`mates`)과 같다 | `docs/sst.md` (Coupling Max/Min dimension) · 데이터 규칙 |
   | 기어 짝(Adaption): 기어 입력 플랜지 = 모델 플랜지이고 입력축이 key 베이스 보어 최소 – 최대 안이면 OK, 빈 칸이 있으면 Check, 어긋나면 평가 전에 걸러진다. 사유에 견준 값과 원본에 없는 값을 적는다 | 데이터 규칙 · 10절의 2 |
+  | 토크 스위치 설정(판정 없음 — 표시 값): 필요 = 요구 토크 ÷ MA, 상한 = 정격 ÷ MA(직결은 ÷ MA 없이), % = ÷ 모터 최대 토크 | ISG p.56 · 80–81. MA의 눈금 기준 · 설정 범위는 확인필요 — 그래서 판정하지 않는다 |
 - **견주기**: 요구와 한도는 `values.at_least` · `at_most`로 견준다 — 10억분의 1 안쪽은 같은 값이다(170 × 1.1 = 187.00000000000003이 정격 187에서 떨어지지 않게).
   평가 전 거르기(`GearedDrive.screen`)와 Product options의 모듈레이팅 점검도 같은 잣대다.
 - **제품 사실은 데이터다**: 모듈레이팅 % · stall 배수 · max starts/h · 기어 방폭 · 계열 외부 이름 · 기본 선택 계열 · 기본 제어 표기 ·
@@ -289,7 +291,7 @@
     값을 넣으면 굵게, 지우면(여러 개 고르기는 모두 지우면) 다시 물려받는다. 격자와 같은 `edit_cell`을 부른다(검증이 한 곳).
     숫자 칸도 글자 칸이다(`inputmode=decimal`) — 친 글자를 그대로 서비스에 넘긴다. 브라우저의 숫자 칸(type=number)은 읽지 못한 글자("2e")를
     빈 칸으로 넘겨 저장된 값이 알림 없이 지워진다. 읽을 수 없는 글자("1,5")는 알리고 값은 그대로다.
-  - **Result** — 성능 패널 넷(Output · Coupling · Actuator · Gearbox) + Warnings(Warning · Status · Reason) + 접힌 Calculation(What · Expression · Result).
+  - **Result** — 성능 패널 넷(Output · Coupling · Actuator · Gearbox — Output에 Torque switch setting (min) · (max) 두 줄) + Warnings(Warning · Status · Reason) + 접힌 Calculation(What · Expression · Result).
     Match를 누르면 이 탭으로 온다.
   - **Alternatives (n)** — Matched 격자(누르면 그 대안이 Matching result, Alt. 표시) + Rejected와 이유.
   - **Options & price** — Product options(Actuator handwheel · Coupling · Power supply · 옵션, 조건 글) + Item & price (internal).
@@ -322,7 +324,9 @@
     맞는 것이 없는 줄은 Remark "No match" — 줄 · 옵션을 빼지 않고, 화면 · 명령줄이 알린다. 사이징된 줄이 하나도 없거나,
     [Match]를 돌리지 않은 줄(Not sized) · Quantity가 빈 줄이 하나라도 있으면 만들지 않고 그 줄 번호를 알린다(사용자 결정 2026-12-05 —
     안 돌린 줄이 "No match"로, 빈 수량이 0원으로 나가지 않게). 수량이 빈 줄은 화면의 금액도 빈 칸이다(1로 계산하지 않는다).
-  - 엔진에 없는 칸(ATTN · TEL · DIR · CP · 압력 · 온도 · TPI · Output setting torque · Wiring/Drawing No. · LOCATION · SPD)은 빈 칸이다 — 손으로 채운다.
+  - 엔진에 없는 칸(ATTN · TEL · DIR · CP · 압력 · 온도 · TPI · Wiring/Drawing No. · LOCATION · SPD)은 빈 칸이다 — 손으로 채운다.
+  - Output setting torque 두 칸(상세 Z · AA열)은 토크 스위치 설정(필요)이다 — 줄 틀에 `{{line.setting_torque_pct}}` · `{{line.setting_torque}}`를 적으면 찍힌다.
+    양식에 그 이름을 적기 전에는 빈 칸이다(양식은 사람이 엑셀에서 고친다).
 - **양식 고치는 법** (`xlsx_template.py`의 규칙 — 견적을 모르는 일반 도구다):
   - 글자 · 테두리 · 색 · 로고 · 조건 문구 · 열 너비 · 숨긴 열 · 인쇄 설정은 엑셀에서 고쳐 저장하면 다음 견적서부터 그대로 나온다.
   - 값이 들어갈 칸에 `{{이름}}`을 적는다. 칸 전체가 `{{이름}}` 하나면 값 그대로(숫자는 숫자), 글 안에 섞여 있으면 글자로 들어간다.
@@ -330,7 +334,8 @@
     줄 값 `line.…`: 입력 열 키(단위 꼬리 `_nm` · `_kn` · `_mm`는 뗀다 — `line.seating_torque`), 출력 열 키(`line.CbRatedTorque` …),
     견적서 전용(`duty` · `required_seating_torque` · `required_seating_thrust` · `item_name` · `motor_kw` · `actuator_torque` · `actuator_stroke_time` ·
     `GearboxName` · `GearboxMechanicalAdvantage` · `gearbox_type` · `gearbox_turns` · `gearbox_max_input` · `gearbox_max_output` · `gearbox_stroke_time` ·
-    `gearbox_output_torque` · `options`(그 줄의 옵션 코드) · `base_price`(물건 값) · `unit_price` · `amount`(옵션까지 합친 제안가 · 금액 —
+    `gearbox_output_torque` · `setting_torque` · `setting_torque_pct` · `setting_torque_max` · `setting_torque_max_pct`(토크 스위치 설정 — 필요와 상한,
+    토크와 %) · `options`(그 줄의 옵션 코드) · `base_price`(물건 값) · `unit_price` · `amount`(옵션까지 합친 제안가 · 금액 —
     옵션 줄과 같이 쓰면 옵션이 두 번 든다) · `remark`). 값은 Batch 단위다.
     옵션 값 `option.…`: `no` · `code` · `name` · `description` · `lines`(그 옵션이 붙은 줄 번호) · `quantity` · `unit_price` · `remark`.
     모르는 이름은 칸 주소와 비슷한 이름을 알리고 멈춘다.
