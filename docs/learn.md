@@ -52,7 +52,7 @@ source:
 | [G3](#g3-max-input--max-output-torque는-무엇을-막나) | Max input · Max output | 기어가 견디는 한도. 입력 × MA ≈ 출력 |
 | [G4](#g4-final-operating-time은-어떻게-나오나) | Final operating time | Turns to close ÷ rpm × 60 |
 | [G5](#g5-turns-to-close는-왜-기어-표에-있나) | Turns to close는 왜 기어 표에 있나 | 기어비 ÷ 4와 겹쳐서 2026-12-07에 열을 없앴다. 엔진이 계산한다 |
-| [G6](#g6-adaption-경고의-입력-플랜지--축-미확인은-어디와-어디-사이인가) | Adaption 경고 "입력 플랜지·축 미확인" | 액추에이터와 기어박스 사이다. 원본의 그 칸이 비어 있다 |
+| [G6](#g6-adaption-경고의-입력-플랜지--축-미확인은-어디와-어디-사이인가) | Adaption 경고 "입력 플랜지·축 미확인" | 액추에이터와 기어박스 사이다. 원본의 그 칸이 비어 있다. 사유에 견준 값과 빈 값의 이름이 적힌다 |
 | [B1](#b1-batch-settings의-adaption-allowed는-무엇인가) | Batch settings의 Adaption allowed | 플랜지가 달라도 어댑터로 붙이는 조합을 결과에 남긴다. 기본 꺼짐 |
 | [X1](#x1-입력-양식-s열의-torque는-무엇이고-i열-valve-required-torque와-무슨-사이인가) | 입력 양식 S열의 Torque와 I열 | S열은 그 줄의 안전율(%)이다. 사이징 토크 = I열 × (1 + S %) |
 | [X2](#x2-입력-양식에-왜-output-열까지-들어-있나) | 입력 양식에 왜 Output 열이 있나 | SST Batch Table 그대로라서다. 입력 쪽만 읽고 Output은 비워 둔다 |
@@ -316,20 +316,26 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 근거: [DESIGN.md](DESIGN.md)(2026-12-07 결정) · [sizing/domain/catalog.py](../sizing/domain/catalog.py)의 `WormGearbox` · ISG p.80 · p.86
 
 ### G6. Adaption 경고의 입력 플랜지 · 축 미확인은 어디와 어디 사이인가
-> **짧은 답** — 액추에이터와 기어박스 사이다. 밸브 쪽이 아니다. 원본에 기어의 입력 플랜지 · 입력축 값이 비어 있어 "맞는지 모른다"는 뜻이다.
+> **짧은 답** — 액추에이터와 기어박스 사이다. 밸브 쪽이 아니다. 원본에 기어의 입력 플랜지 · 입력축 값이 비어 있어 "맞는지 모른다"는 뜻이다. 2026-12-07부터 사유에 견준 값과 빈 값의 이름이 적힌다.
 
 - 기어 조합은 붙는 곳이 둘이다: 액추에이터 → 기어 입력(이 경고), 기어 출력 → 밸브.
 - **보는 것**: 기어의 `input_flange`가 액추에이터 플랜지(MA01은 F10)와 같은가, 기어의 `input_shaft_mm`가 액추에이터 Key 베이스 보어의 최소–최대(MA01은 최대 30, 최소 빈 칸) 안인가.
 
-| 원본 값 | 판정 |
-|---|---|
-| 플랜지가 같고 축이 보어 안이다 | 경고 없음 |
-| 플랜지가 다르거나 축이 보어 밖이다 | Fail — "붙일 수 없다". Matched에서 빠진다 |
-| 하나라도 빈 칸이다 | Check — "입력 플랜지·축이 맞는지 미확인" |
+| 원본 값 | 판정 | 사유에 적히는 글 |
+|---|---|---|
+| 플랜지가 같고 축이 보어 안이다 | OK | SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 25 mm, MA01 F10 NON-THRUST 허용 20–30 mm |
+| 플랜지가 다르다 | Fail | SBWG-01-1SM 입력 플랜지 F14 ≠ MA01 F10 · 입력축 25 mm, MA01 F10 NON-THRUST 허용 20–30 mm — 붙일 수 없다 |
+| 축이 보어보다 크다 | Fail | SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 32 mm > MA01 F10 NON-THRUST 최대 30 mm — 붙일 수 없다 |
+| 축이 보어보다 작다 | Fail | SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 18 mm < MA01 F10 NON-THRUST 최소 20 mm — 붙일 수 없다 |
+| 한 값만 빈 칸이다 (보어 최소) | Check | SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 25 mm ≤ MA01 F10 NON-THRUST 최대 30 mm — 원본에 없는 값: 베이스 보어 최소 |
+| 지금 원본 (이 줄) | Check | SBWG-35-1SM 입력 플랜지 미확인(MA01 쪽은 F10) · 입력축 미확인(MA01 F10 NON-THRUST 최대 30 mm) — 원본에 없는 값: 기어 입력 플랜지 · 입력축, 베이스 보어 최소 |
 
-- **지금 원본**: 기어 52개 모두 `input_flange` · `input_shaft_mm`가 빈 칸이고, `Actuators` 세 행의 `key_bore_min_mm`도 빈 칸이다. 그래서 기어 조합에는 모두 이 Check가 붙는다. 그 칸들을 채우면 OK나 Fail로 갈린다.
+- 위 표의 앞 다섯 줄은 시험용으로 지은 값(SBWG-01-1SM 입력 F10 · 축 25 mm, MA01 보어 20–30 mm)으로 낸 글이다. 원본의 값이 아니다. 마지막 줄만 원본으로 돌린 결과다.
+- **글 읽는 법**: "기어 이름 + 플랜지 쪽 · 축 쪽 (— 맺음말)"이다. 플랜지 쪽은 `=`(같다) · `≠`(다르다), 축 쪽은 "허용 최소–최대"(안이다) · `>` 최대 · `<` 최소로 적는다. 치수는 그 줄의 Batch 단위다(in이면 in으로).
+- **Fail은 화면에 거의 나오지 않는다.** 붙일 수 없는 조합은 평가하기 전에 걸러져서 Matched · Rejected에 들지 않고 걸러진 수로만 센다. 값을 채운 뒤 조합이 줄면 이 거르기 때문이다.
+- **지금 원본**: 기어 52개 모두 `input_flange` · `input_shaft_mm`가 빈 칸이고, `Actuators` 세 행의 `key_bore_min_mm`도 빈 칸이다(`key_bore_max_mm`는 있다 — MA01은 30). 그래서 기어 조합에는 모두 이 Check가 붙는다. 그 칸들을 채우면 OK 줄에 값이 보이거나, 붙지 않는 조합이 걸러진다.
 - **밸브 쪽은 다른 판정이다.** Flange 요구가 있을 때의 출력 플랜지([B1](#b1-batch-settings의-adaption-allowed는-무엇인가) — 경고 이름이 같은 "Adaption"이다)와, Coupling dimension을 기어 보어 최대와 견주는 판정이다. SBWG-35-1SM은 `output_flanges` · `bore_max_mm`도 빈 칸이라 Coupling 카드의 Max dim이 —로 보인다.
-- 근거: [sizing/domain/rules.py](../sizing/domain/rules.py)의 `Pairing` · [sizing/domain/catalog.py](../sizing/domain/catalog.py)의 `ActuatorModel.mates` · 원본 `Gearboxes` · `Actuators`(2026-12-07 읽음)
+- 근거: [sizing/domain/rules.py](../sizing/domain/rules.py)의 `Pairing` · [sizing/domain/catalog.py](../sizing/domain/catalog.py)의 `ActuatorModel.mates` · [tests/test_domain.py](../tests/test_domain.py)의 `test_adaption_reason_carries_the_compared_values` · 원본 `Gearboxes` · `Actuators`(2026-12-07 읽음)
 
 볼트에서 더 읽기: [[기어박스]]
 
@@ -446,7 +452,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | 작동시간 | 103.9 s (32.9바퀴) | 104.0 s (131.7 ÷ 4 = 32.925바퀴) |
 | 토크 | Final output 4,750 N·m — **설정한 값** | Rated torque 5,603 N·m — **낼 수 있는 최대**, % of Seating 116.5 |
 | 액추에이터 토크 | 180 N·m | 138 N·m (Key 베이스 한도) |
-| 판정 | — | Check — 입력 플랜지 · 축이 맞는지 미확인(Adaption) |
+| 판정 | — | Check — 기어 입력 플랜지 · 입력축이 원본에 없다(Adaption, [G6](#g6-adaption-경고의-입력-플랜지--축-미확인은-어디와-어디-사이인가)) |
 
 - 엔진에서는 0.4 kW와 0.75 kW의 정격 토크가 같다. 둘 다 Key 베이스 한도 138에서 깎이기 때문이다(138 × 40.6 = 5,603). 그래서 더 싼 0.4 kW가 먼저 온다.
 - 큰 모터를 고르는 것은 규칙이 아니라 관행이다. 엔진은 규칙대로 Matched를 내고, 사용자가 Alternatives에서 고른다.
@@ -498,3 +504,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-07 — T3(데이터시트로 견적서 Detail을 대체할 수 있나)을 적었다. 물음 23개.
 - 2026-12-07 — T3에 정한 것(Detail은 그대로 둔다)을 적었다.
 - 2026-12-07 — A4(138의 출처) · S5(설정 % 계산) · G6(Adaption 경고는 액추에이터와 기어 사이)을 적고, 설정 토크를 결과에 보일지를 열어 둔 결정에 올렸다. 물음 26개.
+- 2026-12-07 — Adaption 사유에 견준 값을 싣게 한 대로 G6 · T2를 고쳤다.

@@ -7,10 +7,11 @@ import pytest
 from sizing.domain.catalog import (
     MATE_NO, MATE_OK, MATE_UNKNOWN, BevelGearbox, Catalog, SupplyRange, WormGearbox,
 )
+from sizing.domain.combination import GearedDrive
 from sizing.domain.configuration import Configurator, Option, OptionCatalog
 from sizing.domain.matching import Matcher
 from sizing.domain.pricing import PriceBook, won
-from sizing.domain.requirement import Requirement, SafetyFactor, Settings, ValveLine
+from sizing.domain.requirement import Requirement, SafetyFactor, Settings, Units, ValveLine
 from sizing.domain.status import Status
 from sizing.domain.units import Quantity, from_unit, to_unit, unit_name
 from sizing.domain.values import NA
@@ -52,6 +53,11 @@ def req(**line) -> Requirement:
 
 def by_label(result, label):
     return next(m for m in result.matches + result.rejected if m.label == label)
+
+
+def adaption(evaluation) -> list[tuple[Status, str]]:
+    """그 조합의 Adaption 판정 — (판정, 사유)."""
+    return [(c.status, c.message) for c in evaluation.checks if c.name == "Adaption"]
 
 
 def test_units_one_place() -> None:
@@ -331,14 +337,44 @@ def test_worm_five_second_minimum_and_screening() -> None:
 
 
 def test_gear_input_mates_the_key_base() -> None:
-    """짝(조합 표 대신 계산): 기어 입력 플랜지 = 모델 출력 플랜지이고 입력축이 key 보어 안이면 붙는다 (ActuatorModel.mates)."""
+    """짝(조합 표 대신 계산): 기어 입력 플랜지 = 모델 출력 플랜지이고 입력축이 key 보어 안이면 붙는다 (ActuatorModel.mates).
+    사유에는 견준 값이 실린다 — 맞으면 OK 줄, 값이 비면 원본에 없는 값을 알리는 Check."""
     res = Matcher(Catalog(WORM)).match(part(seating_torque_nm=500.0, stroke_time_s=40.0))   # 20–60 s
     labels = {m.label for m in res.matches + res.rejected}
     assert "MA02 0.75kW 19rpm / SBWG-01-1SM" not in labels and res.screened["붙일 수 없는 조합"] >= 1   # F14 ≠ F10 → 거른다
     fits = by_label(Matcher(Catalog(WORM)).match(part()), "MA01 0.4kW 19rpm / SBWG-01-1SM")   # 69.5 s ∈ 30–90 s
-    assert not [c for c in fits.checks if c.name == "Adaption"]                         # 맞으면 짝 경고가 없다
-    unknown = next(m for m in res.matches + res.rejected if m.gearbox and m.gearbox.name == "SBWG-0M")
-    assert any(c.message.endswith("입력 플랜지·축이 맞는지 미확인") for c in unknown.checks)                    # 입력 값이 비면 확인필요
+    assert adaption(fits) == [(Status.OK, "SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 25 mm, MA01 F10 NON-THRUST 허용 20–30 mm")]
+    assert not [c for c in fits.warnings if c.name == "Adaption"]                       # 맞으면 경고로 세지 않는다
+    assert adaption(by_label(res, "MA01 0.4kW 19rpm / SBWG-0M")) == [                   # 기어 입력 값이 비면 확인필요
+        (Status.CHECK, "SBWG-0M 입력 플랜지 미확인(MA01 쪽은 F10) · 입력축 미확인(MA01 F10 NON-THRUST 허용 20–30 mm)"
+                       " — 원본에 없는 값: 기어 입력 플랜지 · 입력축")]
+    assert adaption(by_label(res, "MA02 0.75kW 19rpm / SBWG-0M")) == [                  # 베이스 보어 최소도 비었다
+        (Status.CHECK, "SBWG-0M 입력 플랜지 미확인(MA02 쪽은 F14) · 입력축 미확인(MA02 F14 NON-THRUST 최대 46 mm)"
+                       " — 원본에 없는 값: 기어 입력 플랜지 · 입력축, 베이스 보어 최소")]
+
+
+def test_adaption_reason_carries_the_compared_values() -> None:
+    """붙지 않는 조합은 평가 전에 걸러지지만(screen), 평가하면 사유가 어긋난 값을 짚는다. 일부만 빈 값도 그 값만 알린다."""
+    cat = Catalog(WORM)
+    matcher, ma01, gear = Matcher(cat), cat.models_of("MA01")[0], cat.gearboxes["SBWG-01-1SM"]
+    speed_19 = next(s for s in cat.speeds_for("MA01", "3", "60") if s.rpm == 19 and s.motor_kw == 0.4)
+
+    def reason(model, gearbox) -> list[tuple[Status, str]]:
+        return adaption(matcher.evaluate(GearedDrive(model, speed_19, None, gearbox), part()))
+
+    base = "MA01 F10 NON-THRUST"
+    assert reason(ma01, replace(gear, input_flange="F14")) == [
+        (Status.FAIL, f"SBWG-01-1SM 입력 플랜지 F14 ≠ MA01 F10 · 입력축 25 mm, {base} 허용 20–30 mm — 붙일 수 없다")]
+    assert reason(ma01, replace(gear, input_shaft_mm=32)) == [
+        (Status.FAIL, f"SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 32 mm > {base} 최대 30 mm — 붙일 수 없다")]
+    assert reason(ma01, replace(gear, input_shaft_mm=18)) == [
+        (Status.FAIL, f"SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 18 mm < {base} 최소 20 mm — 붙일 수 없다")]
+    no_min = Catalog({**WORM, "Actuators": [{**WORM["Actuators"][0], "key_bore_min_mm": None}]}).models_of("MA01")[0]
+    assert reason(no_min, gear) == [
+        (Status.CHECK, f"SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 25 mm ≤ {base} 최대 30 mm — 원본에 없는 값: 베이스 보어 최소")]
+    inch = Requirement(part().line, Settings(turn_type="Part", voltage_v=380.0, units=Units(length="in")))
+    shown = adaption(matcher.evaluate(GearedDrive(ma01, speed_19, None, gear), inch))
+    assert shown == [(Status.OK, f"SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 0.984 in, {base} 허용 0.787–1.181 in")]   # Batch 단위
 
 
 def test_mating_rules() -> None:
@@ -558,7 +594,7 @@ def test_match_torque_only_turns_flange_and_bore_into_warnings() -> None:
     r = part(coupling_dimension_mm=70.0)
     r = Requirement(r.line, r.settings.with_(output_flange="F10", match_torque_only=True))
     m = by_label(Matcher(Catalog(WORM)).match(r), "MA01 0.4kW 19rpm / SBWG-01-1SM")
-    relaxed = [c for c in m.checks if c.name in ("Adaption", "Coupling dimension")]
+    relaxed = [c for c in m.warnings if c.name in ("Adaption", "Coupling dimension")]   # 짝이 맞는다는 OK 줄은 경고가 아니다
     assert len(relaxed) == 2 and all(c.status is Status.CHECK for c in relaxed) and m.status.selectable
 
 
@@ -718,7 +754,8 @@ def test_a_blank_gear_output_flange_is_unknown_not_a_mismatch() -> None:
         cat = Catalog({**WORM, "Gearboxes": [{**WORM["Gearboxes"][0], "output_flanges": flanges}]})
         r = Requirement(part().line, part().settings.with_(output_flange="F10"))
         m = by_label(Matcher(cat).match(r), "MA01 0.4kW 19rpm / SBWG-01-1SM")
-        return [(c.status, c.message) for c in m.checks if c.name == "Adaption"], m.values.get("Flange")
+        flange = [(c.status, c.message) for c in m.checks if c.name == "Adaption" and "입력축" not in c.message]   # 짝(입력 쪽) 줄은 뺀다
+        return flange, m.values.get("Flange")
     assert adaption(None) == ([(Status.CHECK, "SBWG-01-1SM 출력 플랜지 미확인")], None)
     assert adaption(NA) == ([(Status.FAIL, "F10 ≠ 없음")], None)
     assert adaption(("F14",)) == ([(Status.FAIL, "F10 ≠ F14")], "F14")

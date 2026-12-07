@@ -120,12 +120,14 @@ def test_a_range_value_holds_for_every_size_of_the_range(tmp_path: Path) -> None
 
 def test_new_bevel_series_with_mating_known(tmp_path: Path) -> None:
     """500 N·m, 10 turns, 60 s: XA10 30 rpm × XB-1 = min(250, 입력 300) × MA 2.8 = 700 N·m, 10 × 3 ÷ 30 × 60 = 60 s.
-    XA20(F14)은 XB-1 입력(F10)에 붙지 않아 평가 전에 거른다. 짝 값이 다 차 있어 Adaption 경고가 없다."""
+    XA20(F14)은 XB-1 입력(F10)에 붙지 않아 평가 전에 거른다. 짝 값이 다 차 있어 Adaption은 값을 적은 OK 줄이다."""
     s = session(tmp_path, {}, {"I": 500, "O": 10, "Q": 60, "S": 0}, requires_gearbox="Yes")
     best = s.chosen("1")
     assert (best.label, best.rank_price) == ("XA10 1kW 30rpm / XB-1", 1000 + 400 * 1.5)
     assert best.values["CbRatedTorque"] == pytest.approx(700) and best.values["StrokeTimeResult"] == pytest.approx(60)
-    assert best.status.name == "OK" and not [c for c in best.checks if c.name == "Adaption"]
+    assert best.status.name == "OK" and not [c for c in best.warnings if c.name == "Adaption"]
+    assert [(c.status.name, c.message.split(" · ")[0]) for c in best.checks if c.name == "Adaption"] == [
+        ("OK", "XB-1 입력 플랜지 F10 = XA10 F10")]
     assert s.results["1"].screened.get("붙일 수 없는 조합", 0) >= 1
     assert s.match_rows("1")[0]["range"] == "Xact XA / XB"
 
