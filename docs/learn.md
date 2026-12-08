@@ -5,11 +5,11 @@ tags:
   - 배움
   - 확인필요
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 source:
-  - "Inside Sales Guide PUB000-120-00 (ISG) p.11, 15–16, 56, 60, 70–72, 79–80, 86, 97–98, 102 — 볼트 3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md"
+  - "Inside Sales Guide PUB000-120-00 (ISG) p.11, 15–16, 56, 60, 69–72, 79–80, 84, 86, 97–98, 102 — 볼트 3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md"
   - "원본 master/sizing.xlsx — ActuatorRanges · Actuators · ActuatorSpeeds · Gearboxes (2026-12-07 읽음)"
-  - "엔진 실행 결과 (2026-12-07, 고정본 tests/fixtures/master_backdata · X1은 원본 master/)"
+  - "엔진 실행 결과 (2026-12-07 · 12-08, 고정본 tests/fixtures/master_backdata · X1은 원본 master/)"
   - "입력 양식 templates/valve_input.xlsx · example_batch.xlsx · 견적서 양식 templates/quotation.xlsx (2026-12-07 읽음)"
   - "볼트 3_Resources/제품/Noah MA.md · Noah MS.md · IQ3.md · 기어박스.md"
 ---
@@ -51,6 +51,7 @@ source:
 | [S4](#s4-final-output-torque가-요구-토크보다-작다) | Final output이 요구보다 작다 | 65.8 %를 65 %로 내려 적은 결과다. 까닭은 모른다 |
 | [S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나) | 요구 토크를 채우는 설정 %를 계산할 수 있나 | 요구 ÷ MA ÷ 모터 최대 토크. 1순위(0.4 kW)는 78.9 %. 2026-12-07부터 결과에 보인다 |
 | [S6](#s6-설정-상한-92-는-무슨-뜻이고-모터-최대-150은-어느-값인가) | 설정 상한 92 %의 뜻 · 모터 최대 150의 출처 | 92 % = 138 ÷ 150. 150은 토크표(`ActuatorSpeeds`)의 최대 토크 칸이다 |
+| [S7](#s7-resultant-thrust는-무슨-뜻인가) | Resultant thrust의 뜻 | 정격 토크까지 낼 때 스템에 걸리는 추력 = 요구 추력 × (정격 토크 ÷ 요구 토크). 추력 한도와 견준다 |
 | [G1](#g1-part-turn은-025바퀴인데-turns-to-close는-왜-329인가) | 0.25바퀴인데 Turns to close는 32.9 | 0.25는 밸브, 32.9는 액추에이터가 도는 바퀴다 |
 | [G2](#g2-기어비와-mechanical-advantage는-왜-따로-있나) | 기어비와 MA | 회전은 기어비만큼, 토크는 MA만큼 는다 |
 | [G3](#g3-max-input--max-output-torque는-무엇을-막나) | Max input · Max output | 기어가 견디는 한도. 입력 × MA ≈ 출력 |
@@ -65,6 +66,7 @@ source:
 | [T2](#t2-엔진은-이-줄에-무엇을-내나) | 엔진은 이 줄에 무엇을 내나 | 같은 조합이 Matched 안, 1순위는 한 단계 작은 모터 |
 | [T3](#t3-데이터시트의-sst-표로-견적서의-detail-시트를-대체할-수-있나) | 데이터시트로 견적서 Detail을 대체할 수 있나 | 그대로는 안 된다 — Detail은 가격표이기도 하다. SST 열은 `{{line.열 키}}`로 Detail에 실을 수 있다 |
 | [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가) | Lift · Pitch · TPI 칸이 없다 — 멀티턴에 맞지 않나 | 맞는다. Lift는 Stroke length 칸이고, 2026-12-07부터 Stem pitch · Stem starts 칸으로 Turns가 계산된다. 막히는 곳은 원본의 MA04–06 행이다 |
+| [T5](#t5-결과-카드에-완충형-베이스-정보가-왜-안-보였나) | 결과 카드에 완충형 베이스 정보가 왜 안 보였나 | 스템이 추천 속도보다 느린 줄이라서다. 2026-12-08부터 견준 값이 Coupling 카드와 Calculation에 늘 나온다 |
 
 ## 따라가 본 줄 — DN600 버터플라이 + MA01 + SBWG-35-1SM
 실견적 한 건의 첫 줄이다([tests/test_quote_lines.py](../tests/test_quote_lines.py)). 아래 물음은 모두 이 한 줄의 칸을 읽다가 나왔다.
@@ -262,7 +264,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 옆 칸 "인치당 5초"는 다른 것이다 → [V7](#v7-인치당-5초는-무엇인가).
 - **우리 도구** (2026-12-07부터):
   - Stroke length가 있는 Multi-turn 줄은 스템 속도를 낸다 — Linear speed = Stroke length ÷ 작동시간. SST 표에 원래 있던 AR열(mm/sec)이고, Output performance 카드 · Calculation · 데이터시트에 나온다.
-  - 직결 Thrust 베이스 조합의 스템 속도가 계열의 추천 속도 이상이면 Warnings에 `Thrust compensation base` Check 한 줄이 나온다. 추천 속도는 원본 `ActuatorRanges`의 `tcb_gate_mm_min`(600) · `tcb_globe_mm_min`(300)이다. 조합을 떨어뜨리지 않고 순위도 바꾸지 않는다. 느리면 줄이 없다.
+  - 직결 Thrust 베이스 조합의 스템 속도가 계열의 추천 속도 이상이면 Warnings에 `Thrust compensation base` Check 한 줄이 나온다. 추천 속도는 원본 `ActuatorRanges`의 `tcb_gate_mm_min`(600) · `tcb_globe_mm_min`(300)이다. 조합을 떨어뜨리지 않고 순위도 바꾸지 않는다. 느리면 판정 줄이 없다 — 견준 값은 Coupling 카드의 `Thrust compensation base` 칸과 Calculation에 늘 나온다([T5](#t5-결과-카드에-완충형-베이스-정보가-왜-안-보였나)).
   - 밸브 종류는 Type(D열) 글에서 읽는다(gate · globe, 대소문자 무시). 둘 다 아니면 낮은 쪽(300)과 견주고 그렇게 했다고 적는다. 기어 조합은 보지 않는다(추력을 기어박스가 받는다).
   - 옵션 · 가격으로는 넣지 않는다 — 원본 `Options`에 TCB 행이 없다(PCU · EXP · HV600 셋). Check를 보고 사람이 정한다.
   - Check는 화면의 Warnings 탭과 명령줄 출력에 나온다. 데이터시트의 SST 표에는 규칙 경고를 싣는 칸이 없어 Linear speed 값만 나온다.
@@ -374,6 +376,29 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **92가 두 번 나온다 — 서로 다른 값이다.** 같은 행의 `rated_torque_nm`(정격 토크) 칸이 92 N·m이다. 설정 상한 92 %(= 138 ÷ 150)와 숫자만 같다. 설정 %의 기준은 `max_torque_nm`이고, `rated_torque_nm`은 이 계산에 쓰지 않는다.
 - 두 전제는 확인필요다: MA 설정 눈금의 100 %가 토크표의 최대 토크인가([S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나)), 138이 무엇의 한도인가([A4](#a4-계산식의-138은-끼워-넣은-숫자인가)).
 - 근거: 원본 `ActuatorSpeeds` · `Actuators` · `Gearboxes`(2026-12-07 읽음) · 엔진 실행(2026-12-07, 원본 `master/`) · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `TorqueSetting` · `ActuatorTorque`
+
+### S7. Resultant thrust는 무슨 뜻인가
+> **짧은 답** — 고른 액추에이터가 정격 토크까지 낼 때 스템에 걸리는 추력이다. Resultant thrust = 밸브 요구 추력 × (정격 토크 ÷ 밸브 요구 토크). 밸브가 달라고 한 추력이 아니라 액추에이터가 실제로 낼 수 있는 추력이라서, 이 값을 베이스(기어 조합이면 기어)의 추력 한도와 견준다.
+
+- **왜 토크에서 추력이 나오나.** 나사 스템은 토크를 추력으로 바꾸고, 그 비는 스템(지름 · 리드)이 정한다 — ISG는 stem factor라고 부른다. 밸브메이커가 "토크 x로 추력 y"라고 했는데 액추에이터가 1.5x를 내면 추력도 1.5y가 된다. 사이징한 액추에이터는 늘 요구보다 큰 토크를 내므로(안전율을 넣으면 더 크다) 추력도 요구보다 커진다.
+- **돌려 본 줄** — 화면에서 본 게이트 줄([T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가)의 GATE 150# DN450: 요구 18.7 kgf·m · 4,354.4 kgf · 안전율 50 %), MA02 2.2kW 72.5rpm 직결, 원본 `master/`, 2026-12-08:
+
+| 값 | 식 | 결과 |
+|---|---|---|
+| 이 스템의 추력 ÷ 토크 | 4,354.4 ÷ 18.7 | 232.9 kgf / kgf·m |
+| 요구 추력 (안전율을 넣은 값) | 4,354.4 × (1 + 50 %) | 6,532 kgf |
+| Resultant thrust | 4,354.4 × 42.86 ÷ 18.7 | 9,980 kgf |
+| Rated thrust (Thrust 베이스의 추력 한도) | 원본 값 | 12,755 kgf |
+
+- **추력 판정은 둘이다.** Low thrust는 "추력 한도 ≥ 요구 추력"이다(12,755 ≥ 6,532 — 밸브에 필요한 만큼을 버티는가). Resultant thrust는 "정격 토크를 다 쓸 때의 추력 ≤ 추력 한도"다(9,980 ≤ 12,755 — 액추에이터가 낼 수 있는 만큼을 버티는가). 이 줄은 둘 다 맞아서 Warnings에 Resultant thrust 줄이 없다.
+- **넘으면** Warnings에 `Resultant thrust` Check가 나온다. 같은 줄의 추력만 6,000 kgf로 키워 돌리니 Resultant가 13,751 kgf가 되어 "토크 스위치를 정격까지 쓰면 추력 13751 kgf > 베이스 12755.1 kgf — 설정 토크를 낮춘다"가 나왔다. 우리 도구는 이 조합을 떨어뜨리지 않는다 — 토크 스위치를 낮추면 추력도 같이 낮아지기 때문이다.
+- **토크 스위치 설정과의 사이** ([S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나)): 설정을 필요 값(28.05 kgf·m · 65.5 %)에 맞추면 추력은 요구 추력 6,532 kgf이고, 100 %(42.86 kgf·m)까지 올리면 9,980 kgf다. Resultant thrust는 그 띠의 위쪽 끝이다. 이 스템에서 추력이 베이스 한도 12,755 kgf에 닿는 토크는 54.8 kgf·m라서, 이 조합의 정격으로는 닿지 않는다.
+- **% of Seating (torque) 229 %와 같은 비다.** 9,980 ÷ 4,354.4 = 2.29다. 정격 토크가 밸브 요구 토크의 2.29배라서 추력도 2.29배다. 여유가 큰 조합일수록 Resultant thrust도 크다.
+- **밸브 쪽에서 보면** 스템 · 볼트가 견뎌야 하는 추력이기도 하다(ISG는 볼트가 끊어지고 스템이 휜 사고를 예로 든다). 밸브가 견디는 한도(MAST)를 받았으면 MAST 칸에 적는다 — 그 판정은 stall 토크로 따로 본다.
+- **추력이 없는 줄에는 값이 없다.** 추력을 적지 않은 줄과 웜기어 조합(Part-turn)은 —다. 그래서 나사 스템 밸브는 토크와 추력을 같이 넣는다(ISG: 토크만으로 사이징하지 않는다).
+- **ISG · SST의 예**: 160 N·m · 60 kN 밸브에 정격 203 N·m → 203 ÷ 160 = 1.268, 60 × 1.268 = 76.1 kN ≤ 베이스 100 kN(ISG p.84). SST 화면에서도 100 N·m · 10 kN 밸브에 정격 108 N·m 조합의 resultant가 10.8 kN이었다([sst.md](sst.md)).
+- **확인하지 못한 것**: Resultant thrust가 한도를 넘는 조합을 SST가 결과에서 빼는지 경고만 하는지. ISG p.69는 도구가 그런 액추에이터를 돌려주지 않는다고 적고, RQM의 Warnings 표(p.102)에는 Resultant thrust 칸이 있다. 우리 도구는 Check로 남긴다.
+- 근거: ISG p.69(Resultant thrust의 뜻 · stem factor) · p.84(예) · p.102(RQM Warnings) · [sst.md](sst.md)(식 확인) · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `Thrust` · 엔진 실행(2026-12-08, 원본 `master/`)
 
 ---
 
@@ -662,6 +687,25 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 직결 멀티턴 한 줄과 베벨 멀티턴 한 줄은 시험이 NOAH 선정과 맞춰 본다([tests/test_examples.py](../tests/test_examples.py)의 E1 · E3).
 - 근거: 엔진 실행(2026-12-07, 원본 `master/`) · [sizing/batch.py](../sizing/batch.py)의 `INPUT_COLUMNS` · `STEM_COLUMNS` · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `StrokeTime` · ISG p.72 · [DESIGN.md](DESIGN.md) 열린 질문 11 · `python -m sizing check`
 
+### T5. 결과 카드에 완충형 베이스 정보가 왜 안 보였나
+> **짧은 답** — 그 줄의 스템 속도(508 mm/min)가 Gate 추천 속도 600 mm/min보다 느려서다. 도구는 추천 속도 이상일 때만 Warnings에 Check 한 줄을 냈고, 느리면 아무것도 내지 않았다. 2026-12-08부터는 견준 값이 Coupling 카드의 `Thrust compensation base` 칸과 Calculation에 늘 나온다.
+
+- **느린 줄에 "OK"를 내지 않는 까닭.** 카탈로그는 추천 속도만 적고 이상 · 이하를 적지 않는다([A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가)). "이상"으로 읽은 것이 확인필요라서, 미만이라고 "충족"으로 판정하지 않는다. 판정 줄(Warnings)은 지금도 이상일 때만 나온다.
+- **그런데 아무것도 없으면 구별이 안 된다** — 느려서 조용한 것인지, 견주지 못해서 조용한 것인지. 그래서 견준 값을 판정 없이 보이게 했다. 같은 스템(Lift 405 · Pitch 7 × 1)을 MA02 2.2kW 72.5rpm으로 돌린 결과(원본 `master/`, 2026-12-08):
+
+| 줄 | Coupling 카드의 `Thrust compensation base` | Warnings |
+|---|---|---|
+| 스템 속도가 추천 속도 미만 (Type Gate) | 508 < 600 mm/min | 줄이 없다 |
+| 추천 속도 이상 (같은 스템, Type Globe) | ⚠ Check — 508 ≥ 300 mm/min | 스템 속도 508 mm/min ≥ Globe 추천 300 mm/min — 완충 베이스(TCB) 적용을 확인한다 |
+| 견줄 값이 없다 (Stroke length 또는 원본의 추천 속도가 빈 칸) | — | 줄이 없다 |
+| 기어 조합 · non-thrust 베이스 (추력을 액추에이터 베이스가 받지 않는다) | N/A | 줄이 없다 |
+
+- Calculation에는 Linear speed 아래에 `Thrust compensation base | 스템 속도 508 mm/min · Gate 추천 600 mm/min | 508 < 600 mm/min` 한 줄이 나온다.
+- **시트와 견주면** 같은 판별이다. 시트는 "완충형 베이스 시간 확인"(Lift ÷ 10 = 40.5 s)을 작동시간(47.9 s)과 견주고, 도구는 속도로 견준다 — 405 ÷ 47.9 = 8.46 mm/s = 508 mm/min < 600. 시트의 적용 유무 TRUE(느려서 달지 않는다)와 같은 쪽이다([A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가)).
+- **고른 조합에 따라 달라진다.** 스템 속도 = Stroke length ÷ 작동시간이라 rpm이 다른 대안을 고르면 값이 바뀐다. 같은 줄의 1순위 MA02 1.5kW 56rpm은 392 mm/min이다.
+- 데이터시트(SST 표)에는 이 칸이 없다 — Linear speed(AR열)만 나간다.
+- 근거: [sizing/domain/rules.py](../sizing/domain/rules.py)의 `ThrustCompensationBase` · [sizing/service/views.py](../sizing/service/views.py)의 `_tcb` · 엔진 실행(2026-12-08, 원본 `master/`)
+
 ---
 
 ## 아직 모르는 것 (확인필요)
@@ -677,6 +721,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | SST가 권하는 adaption 부품을 어떻게 고르고 값에 넣는가 | 가이드에는 "권장 adaption 부품"이라고만 있다. SST에서 확인하지 않았다 | B1 |
 | 완충 베이스(TCB)의 추천 조건 — 300 · 600 mm/min 이상인가 이하인가 | 카탈로그는 화살표로만 적었다. "고속 작동 때"라는 글대로 이상으로 읽고, 도구는 Check만 낸다 | A5 |
 | 시트의 "적용 유무"에서 완충 베이스를 다는 쪽이 FALSE인가 | 식은 Operating time > Lift ÷ 10이다(스템이 600 mm/min보다 느리면 TRUE). 사용자는 FALSE를 적용으로 읽었고 카탈로그 글과 맞는다. 시트를 만든 쪽의 설명은 보지 못했다 | A5 |
+| Resultant thrust가 추력 한도를 넘는 조합을 SST가 빼는가, 경고만 하는가 | ISG p.69는 도구가 돌려주지 않는다고 적고, RQM Warnings 표(p.102)에는 칸이 있다. 우리 도구는 Check로 남긴다 | S7 |
 | SST가 Batch 표의 Linear speed 열에 넣는 값 | 6월 파일에서는 빈 칸이었다. 도구는 Stroke length ÷ 작동시간을 넣는다 | A5 |
 | MA04–06의 출력 플랜지 · 베이스 값 | 카탈로그 국문 · 영문 표가 다르다(DESIGN 열린 질문 11) | T4 |
 
@@ -684,6 +729,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - (닫음 2026-12-07) 결과(Output performance 카드 · 계산 표 · 견적서 이름)에 토크 스위치 설정 — 필요 설정과 상한 — 을 보인다. 판정 · 순위는 바꾸지 않는 표시 값이다 → [S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나).
 - (닫음 2026-12-07) 입력 양식에 Stem pitch · Stem starts 칸을 더했다. Turns가 빈 줄은 Stroke length ÷ (pitch × starts)로 계산한다 → [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가) · [V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가).
 - (닫음 2026-12-07) 스템 속도(Linear speed)를 결과에 보이고, 완충 베이스(TCB)는 떨어뜨리지 않는 Check로 넣었다 — 추천 조건의 방향이 확인필요라 판정(충족 · 탈락)으로는 넣지 않았다 → [A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가).
+- (닫음 2026-12-08) 완충 베이스를 견준 값은 느린 줄에도 보인다 — Coupling 카드의 `Thrust compensation base` 칸과 Calculation 한 줄. 판정(Warnings)은 그대로 이상일 때만이다 → [T5](#t5-결과-카드에-완충형-베이스-정보가-왜-안-보였나).
 - (열림 2026-12-07) 완충 베이스를 옵션 · 가격으로 넣을지 — 원본 `Options`에 TCB 행과 값이 있어야 한다 → [A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가).
 - (닫음 2026-12-07) 입력 양식을 밸브 값 14칸짜리 시트 `Valves`로 바꾸고 SST 꼴의 빈 양식을 없앴다. SST 꼴은 데이터시트로만 낸다 → [X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나).
 - (열림 2026-12-07) SST 표 꼴의 엑셀을 입력으로 읽는 기능은 남겨 두었다(이미 채운 파일 · SST에서 내보낸 파일). 걷어낼지는 정하지 않았다 → [X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나).
@@ -704,3 +750,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-07 — A5에 시트의 식(Lift ÷ 10, Operating time > 그 값)과 10의 까닭(600 mm/min = 10 mm/s)을 적었다.
 - 2026-12-07 — Stem pitch · Stem starts 칸, Linear speed, 완충 베이스(TCB) 확인을 넣은 대로 V6 · A5 · T4 · X2를 고치고, 열어 둔 결정 둘을 닫았다(FALSE = 적용).
 - 2026-12-07 — 입력 양식을 밸브 값 14칸(시트 `Valves`)으로 바꾼 대로 X3을 적고 V6 · B1 · X1 · X2 · T4를 고쳤다. 물음 32개.
+- 2026-12-08 — S7(Resultant thrust의 뜻) · T5(결과 카드의 완충 베이스 칸)를 적고 A5를 고쳤다. 물음 34개.
