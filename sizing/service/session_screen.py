@@ -26,7 +26,8 @@ class SessionScreen(SessionDocuments):
                 "actuator_ranges": c["ranges"], "gearbox_ranges": c["gearbox_ranges"], "option_cards": c["option_cards"]}
 
     def grid_columns(self, view: str) -> list[dict[str, Any]]:
-        """Batch 격자 열 — 그 열 보기(Input · Result · All)에 보이는 것. pinned = 어느 보기에서나 왼쪽에 고정해 보이는 열."""
+        """Batch 격자 열 — 그 열 보기(Input · Result · Warnings · All)에 보이는 것. pinned = 어느 보기에서나 왼쪽에 고정해 보이는 열.
+        Warnings 보기의 열(kind = warning)은 경고 이름마다 하나다 — 칸은 판정 아이콘, 사유 글은 줄의 `_why`에 있다."""
         if view not in views.VIEWS:
             raise ValueError(f"열 보기가 아니다: {view}")
         choices, units = self._choices(), self.settings.units
@@ -56,6 +57,10 @@ class SessionScreen(SessionDocuments):
     def status_counts(self) -> list[dict[str, Any]]:
         """줄 상태별 개수(상태 · 개수 · 색조) — 화면의 개수 칩."""
         return views.status_counts([self.line_status(ln.line_id) for ln in self.project.lines])
+
+    def warning_counts(self, rows: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+        """경고 이름마다 그 경고가 있는 줄 수(이름 · 개수) — 있는 것만. rows = 이미 받아 둔 batch_rows()(없으면 새로 만든다)."""
+        return views.warning_counts(self.batch_rows() if rows is None else rows)
 
     def defaults_summary(self) -> str:
         """Batch defaults 한 줄 요약 — 모든 줄이 물려받는 값과 Batch 단위."""

@@ -13,6 +13,8 @@ from pathlib import Path
 import pytest
 from openpyxl import load_workbook
 
+from sizing.domain.evaluation import WARNING_NAMES, CheckName
+
 ROOT = Path(__file__).resolve().parents[1]
 SLANG = ("깡통", "분칠")  # 사용자의 말버릇 — 화면 · 파일은 SST/RQM 용어만 쓴다
 # 실주문 · 실견적 예제의 이름 — tests/에만 있다 (뒤의 아홉은 tests/quote_extract.py가 뽑는 견적)
@@ -210,3 +212,9 @@ def test_screens_and_results_carry_no_sources() -> None:
         text = " ".join(str(v) for r in rows for v in r.values()) + " ".join(d["item"]["problems"])
         assert not re.search(r"\(NOAH\)|\(삼보|ISG|카탈로그|DESIGN", text), text
 
+
+def test_warning_names_list_every_check_name_once() -> None:
+    """화면의 Warnings 보기(줄 × 경고 이름)는 WARNING_NAMES로 열을 세운다 — 판정 이름(CheckName)이 모두 한 번씩 들어 있어야
+    새 규칙의 판정이 그 표에서 빠지지 않는다."""
+    names = [value for key, value in vars(CheckName).items() if key.isupper()]
+    assert sorted(WARNING_NAMES) == sorted(names) and len(set(WARNING_NAMES)) == len(WARNING_NAMES)

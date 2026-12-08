@@ -51,6 +51,7 @@
 | 2026-12-07 | 완충 베이스(TCB) 확인을 넣는다 — 직결 thrust 베이스 줄의 스템 속도가 계열의 추천 속도(`ActuatorRanges.tcb_gate_mm_min` · `tcb_globe_mm_min`, MA는 600 · 300 mm/min) 이상이면 `Thrust compensation base` Check를 낸다. 카탈로그는 이상 · 이하를 적지 않는다 — 고속 작동 때의 하중을 받는 옵션이라는 글대로 이상으로 읽는다(사용자 확인). 방향이 원문서에 없어 확인필요이므로 떨어뜨리지 않고, 미만이라고 OK 줄도 내지 않는다. 견준 값(스템 속도 · 추천 속도)은 이상이든 미만이든 판정 없이 Coupling 카드의 `Thrust compensation base` 칸과 Calculation 한 줄에 나온다(2026-12-08 — 판정 줄이 없는 것이 느려서인지 견주지 못해서인지 알 수 있게. 기어 조합 · non-thrust 베이스는 N/A, 견줄 값이 없으면 —). 밸브 종류는 Type 글(gate · globe)에서 읽고, 둘 다 아니면 낮은 쪽과 견준다 — 그래서 Type은 고치면 그 줄을 다시 Match하는 칸이 됐다. 옵션 · 가격으로 자동 추가하지 않는다(원본 `Options`에 TCB 행이 없다) |
 | 2026-12-07 | 입력 양식은 밸브 값 14칸만 있는 시트 `Valves` 하나(+ `Settings`)다 — SST 표 꼴의 양식은 칸이 많아 헷갈린다. 열은 자리가 아니라 머리 이름으로 읽는다(순서를 바꾸거나 안 쓰는 열을 지워도 된다). 그 줄만 다른 조건 · 드문 밸브 값은 이름을 적어 열을 더한다. 모르는 머리 · 머리 없는 열의 값은 오류다. SST 꼴의 빈 양식(`sst_batch_input.xlsx`)은 없앤다 — SST 꼴은 데이터시트로만 낸다(A–BC 전부: 밸브 값 A–V를 되적은 것 + 결과 W–BC — 입력 양식이 바뀌어도 그대로다). SST 꼴 엑셀을 읽는 코드는 그대로 둔다(이미 채운 파일 · SST에서 내보낸 파일 · 시험 입력 — 양식 · 화면 · 안내 글에는 나오지 않는다). 구현하며 정한 것: 단위는 머리 글의 `[ ]`, 견적 머리말은 `Settings` 시트 — 표 위에 머리말 · 단위 칸을 두면 열을 통째로 지우거나 옮길 때 그 칸이 깨진다 |
 | 2026-12-08 | 입력 양식에 `MAST torque` · `MAST thrust` 두 칸을 더한다(밸브 값 16칸 — 요구 토크 · 추력 바로 뒤). MAST 판정(`Mast` — stall과 견준다)은 이미 있었지만 값은 이름으로 열을 더해야 적을 수 있었다. 판정은 그대로다 — 떨어뜨리지 않고 순위를 바꾸지 않는다. stall 배수를 모르는 계열의 사유 글만 1.5배로도 넘는 것(`> MAST`)과 2배일 때만 넘는 것(`2배이면 MAST를 넘는다`)을 나눠 적는다. 같이 정한 것: 값이 없는 열의 머리 단위는 따지지 않는다 — 양식의 토크 · 힘 열이 둘씩이 되어, 요구 토크 단위만 kgf.m로 바꾸고 MAST를 비워 둔 파일이 [Match]에서 막히면 안 된다(잘못 읽을 값이 없다). 값이 든 열끼리는 전처럼 단위가 같아야 한다 |
+| 2026-12-08 | 격자에 열 보기 `Warnings`를 더한다(`Input · Result · Warnings · All`) — 전체 줄 × 경고 이름 표다(RQM Warnings 탭의 꼴, ISG p.102). 경고는 격자의 개수("⚠ 2")와 줄을 눌렀을 때의 Result 탭에만 보여서, 어느 줄에 무슨 경고가 있는지 보려면 줄마다 눌러야 했다. 열 = `Input`(입력에서 빠진 것) + 경고 이름 16개(`WARNING_NAMES` 차례 — Result 탭 Warnings 표의 이름 그대로). 칸 = 고른 조합의 판정 아이콘(✅ · ⚠ · ❓ — 같은 이름의 판정이 둘이면 나쁜 쪽), 빈 칸 = 그 줄에서 견주지 않았다. 충족이 아닌 칸은 노랗고, 마우스를 올리면 사유 글(Result 탭의 Reason 그대로)이 뜨고, 열 머리를 누르면 그 경고가 있는 줄이 위로 온다. 상태 칩 옆에 경고 이름별 줄 수를 보인다(경고 열이 보이는 Warnings · All 보기에서만). 판정 · 순위 · 데이터시트는 그대로다 — 이미 있는 판정을 보이는 방법만 더했다. 넣지 않은 것: 경고별로 줄을 묶은 목록 화면(열 하나를 정렬하면 같은 것을 본다) · 데이터시트와 견적서에 경고 싣기(SST 양식에 없는 칸이다) |
 
 ## 3. 데이터 — 평범한 표 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
 **규칙**
@@ -272,8 +273,8 @@
   배치에 저장된 Control type 카드가 원본 Options에서 사라졌으면 그것도 Problems에 적힌다(말없이 빠지지 않는다).
   Item name에는 표기(`item_name_token`)가 있는 옵션을 모두 적는다.
   대안을 바꾸면(`select`) 그 줄의 더한 것 · 뺀 것 · 핸들을 지운다(SST도 고른 제품을 바꾸면 Product options를 처음으로 돌린다).
-- 화면 내용(`views.py`): `grid_columns(view)`(보기 `Input` · `Result` · `All` — 열의 종류 valve · input · result가 정한다, 열 머리에 Batch 단위) ·
-  `batch_rows()` · `status_counts()` · `defaults_summary()` · `input_form(line)`(묶음별 칸: 지금 값 · 물려받았는가 · Batch 기본값) ·
+- 화면 내용(`views.py`): `grid_columns(view)`(보기 `Input` · `Result` · `Warnings` · `All` — 열의 종류 valve · input · result · warning이 정한다, 열 머리에 Batch 단위) ·
+  `batch_rows()`(경고 칸 `w_…` = 판정 아이콘, `_why` = 그 칸의 사유 글, `_warned` = 충족이 아닌 칸) · `status_counts()` · `warning_counts()`(경고 이름별 줄 수) · `defaults_summary()` · `input_form(line)`(묶음별 칸: 지금 값 · 물려받았는가 · Batch 기본값) ·
   `line_detail(line)`(Matched · Rejected · Product options · 성능 패널 넷 · Warnings · 계산 근거 · Item & price).
 - 프로젝트(배치) 파일 JSON v4(`%LOCALAPPDATA%\actuator-sizing\projects`): 바뀔 때마다 저장한다(내용이 같으면 쓰지 않는다, Windows가
   잠깐 잡으면 바꿔치기를 다시 한다). 임시 파일 이름은 쓸 때마다 다르고(서로 덮지 않는다), 바꿔치기가 끝내 막히면 임시 파일을 지운다.
@@ -311,8 +312,12 @@
      [Match]는 도는 중에 또 눌러도 한 번만 돈다. 도는 중에 다른 화면으로 가면 조용히 끝나고(결과는 세션에 남는다), 아직 도는 중에
      돌아오면 단추가 도는 모양으로 기다렸다가 끝나면 결과를 그린다. 막힌 까닭 띠와 앱바의 Data 칩은 늘 같이 다시 그린다(같은 원본 상태다).
   3. Batch defaults 한 줄 요약(조건 · 단위) + [Edit] → Batch settings 창.
-  4. 상태 칩(Lines · OK · Check · No match · Not sized) + 열 보기 셋(Input · Result · All) + [Columns].
+  4. 상태 칩(Lines · OK · Check · No match · Not sized) + 열 보기 넷(Input · Result · Warnings · All) + [Columns].
+     경고 열이 보이는 보기(Warnings · All)에서는 칩 옆에 경고 이름별 줄 수가 붙는다("Lines with  Low torque 6 · MAST 2" — 경고가 없으면 없다).
   5. 줄 격자: 칸에서 바로 고친다. 덮어쓴 칸은 굵게, 결과 열은 회색. Matching result와 Valve tag는 어느 보기에서나 왼쪽에 고정이다.
+     Warnings 보기 = 줄 × 경고 이름(`Input` + 16개, 좁은 열 · 머리 글은 줄을 바꾼다): 칸은 판정 아이콘(가운데), 충족이 아닌 칸은 노랗다, 빈 칸 = 견주지 않았다.
+     칸에 마우스를 올리면 사유 글(같은 이름의 판정이 둘이면 줄을 바꿔 둘 다), 열 머리를 누르면 그 경고가 있는 줄이 위로(다시 누르면 반대, 한 번 더 누르면 원래 차례).
+     화면은 서비스가 준 아이콘 · `_why` · `_warned`를 그리기만 한다 — 어느 칸이 경고인지는 화면이 정하지 않는다.
   6. 고른 줄의 탭(`line_panel.py`) — 격자에서 줄을 누르면 바뀐다.
   - 빈 배치: 카드 둘 — "Import Excel"(올리기 + 양식 받기) · "Enter lines here"([+ Line] → 첫 줄의 Input 탭).
 - `line_panel.py` 탭 넷:
@@ -390,7 +395,7 @@
   - 처음 양식은 쓰던 견적 엑셀의 두 시트에서 틀만 떠 왔다(고객 · 태그 · 가격 · 담당자 값, 내부 가격 열, 문서 속성은 가져오지 않았다).
 
 ## 9. 검증
-- `python -m pytest` — 모두 통과해야 한다(2026-12-08: 435개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
+- `python -m pytest` — 모두 통과해야 한다(2026-12-08: 438개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
 - 실견적 대조(`tests/test_quote_lines.py`, 고정본 `tests/fixtures/master_backdata`): 실견적 한 건의 버터플라이 15줄(MA + 웜)을 그 견적의 조건으로 돌린다.
   실제 선정이 엔진의 Matched 안에 있다 15 / 15, 엔진 1순위 = 실제 선정 3 / 15 — 나머지는 엔진이 더 싼 조합(같은 기어에 한두 단계 작은 모터)을 먼저 고른다.
   잣대는 앞의 수다 — 실제 선정이 Matched 안에 있어 사용자가 고를 수 있는가(사용자 결정 2026-12-06: NOAH 관행은 Alternatives에서 고른다).
@@ -459,7 +464,7 @@
 7. (NOAH 영업) 가격 BACK DATA가 원가인가 판매가인가(`Meta`의 basis가 빈 칸이다). EXP · HV600 등 가격이 없는 옵션(그 옵션이 붙는 줄은 원가 · 견적이 미확인이다).
 8. (삼보) 베벨 출력 플랜지 F20의 한도(Flanges 행이 없다), 최대 출력에 들어 있는 안전율, M · O · V 입력의 무게 · IP · 방폭.
 9. (NOAH 기술) MS 최신 토크표(MS01–04 × 상 × kW × 50/60 Hz → 최대 · 정격 토크, BLDC 포함)와 베이스 · 핸들 · 무게 · 가격.
-10. (SST) 묶음 아래 열의 머리 글, 드롭다운 목록 전체 — HAR에 없었다(`docs/sst.md` 확인필요). 열 보기는 SST의 여섯이 아니라 우리 셋(Input · Result · All)이다.
+10. (SST) 묶음 아래 열의 머리 글, 드롭다운 목록 전체 — HAR에 없었다(`docs/sst.md` 확인필요). 열 보기는 SST의 여섯이 아니라 우리 넷(Input · Result · Warnings · All)이다.
 11. (NOAH 기술) MA04–06의 출력 플랜지 — 카탈로그 국문 base 표(MA04 F25 · MA05 F30 · MA06 F35)와 영문(MA011–014 F25 · F30, MA015–018 F35, MA019–022 F40)이 다르다.
     정해지면 `Actuators` 행(플랜지 · Thrust/Key 베이스)을 넣는다. F40은 `Flanges` 행도 없다.
 12. (NOAH 기술) BACK DATA의 MA03 7.5 kW 46/56 rpm(1,175 N·m)은 카탈로그 토크표에 없는 칸이다 — 그 속도가 있는가.

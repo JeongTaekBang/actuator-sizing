@@ -1,8 +1,9 @@
 """Batch — 한 화면에서 입력 → Match → 검토 → 내보내기 (사용자 결정 2026-12-04 "줄 목록 + 탭").
 
 배치 머리 → 도구 줄 하나(왼쪽 = 입력: Import Excel · + Line · Duplicate · Delete · Reset, 오른쪽 = 결과: Match · Datasheet) →
-Batch defaults 한 줄 요약 + [Edit] → 상태 개수 칩 · 열 보기(Input · Result · All) · [Columns] → 줄 격자(칸에서 바로 고친다) →
+Batch defaults 한 줄 요약 + [Edit] → 상태 개수 칩 · 열 보기(Input · Result · Warnings · All) · [Columns] → 줄 격자(칸에서 바로 고친다) →
 고른 줄의 탭 넷(app/line_panel.py). 줄이 없으면 시작하는 길 둘(엑셀 가져오기 · 여기서 입력)을 카드로 보인다.
+Warnings 보기 = 줄 × 경고 이름 표(RQM Warnings 탭의 꼴): 칸은 판정 아이콘, 마우스를 올리면 사유 글, 머리를 누르면 그 경고가 있는 줄이 위로 온다.
 
 줄 설정은 Batch defaults를 물려받고 덮어쓴 칸은 굵게 보인다(비우면 다시 물려받는다). [Match] · [Reset]은 체크한 줄에(없으면
 모든 줄에), [Duplicate] · [Delete]는 체크한 줄에(없으면 보고 있는 줄에) 한다. 열 이름 · 묶음 머리 · 용어는 SST 배치 화면
@@ -23,6 +24,11 @@ from sizing.service import VIEWS, SizingSession
 EDITORS = {"number": "agNumberCellEditor", "choice": "agSelectCellEditor", "text": "agTextCellEditor", "list": "agTextCellEditor"}
 DATA_TYPES = {"number": "number", "choice": "text", "text": "text", "list": "text", "flag": "boolean"}
 PRIMARY = "no-caps unelevated color=teal-9"
+# 경고 열 — 그 칸이 충족이 아닌 줄(서비스가 준 `_warned`)인가, 사유 글(`_why`), 정렬(경고가 있는 줄 > 견줘서 맞은 줄 > 견주지 않은 빈 칸)
+WARNED = "data && data._warned && data._warned.indexOf('FIELD') >= 0"
+WARNING_TOOLTIP = "(p) => p.data && p.data._why ? p.data._why[p.colDef.field] : null"
+WARNED_ORDER = ("(a, b, x, y) => { const rank = (v, n) => n && n.data && n.data._warned && n.data._warned.indexOf('FIELD') >= 0 "
+                "? 2 : (v ? 1 : 0); return rank(a, x) - rank(b, y); }")
 
 
 def column_defs(columns: list[dict[str, Any]], hidden: set[str]) -> list[dict[str, Any]]:
@@ -39,6 +45,10 @@ def column_defs(columns: list[dict[str, Any]], hidden: set[str]) -> list[dict[st
             d["cellClassRules"] = {"computed-cell": f"data && data._computed && data._computed.indexOf('{c['field']}') >= 0"}
         if c["kind"] == "input":  # 덮어쓴 칸은 굵게 — 물려받은 값은 보통 글씨
             d["cellClassRules"] = {"override-cell": f"data && data._overridden && data._overridden.indexOf('{c['field']}') >= 0"}
+        if c["kind"] == "warning":  # 좁은 열에 아이콘만 — 머리 글은 줄을 바꾼다. 첫 누름에 경고가 있는 줄이 위로 온다
+            d.update({"cellClass": "warning-cell", "cellClassRules": {"warning-found": WARNED.replace("FIELD", c["field"])},
+                      ":tooltipValueGetter": WARNING_TOOLTIP, "width": 104, "suppressAutoSize": True, "sortable": True,
+                      "sortingOrder": ["desc", "asc", None], ":comparator": WARNED_ORDER.replace("FIELD", c["field"])})
         if c["editor"]:
             d["editable"] = True
             if c["editor"] in EDITORS:
@@ -123,6 +133,18 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
             for c in session.status_counts():
                 chip(f"{c['status']} {c['count']}", c["tone"])
 
+    @ui.refreshable
+    def warning_chips() -> None:
+        """경고 이름마다 그 경고가 있는 줄 수 — 경고 열이 보이는 보기(Warnings · All)에서만."""
+        if not any(c["kind"] == "warning" for c in session.grid_columns(state["view"])):
+            return
+        counts = session.warning_counts(state["rows"])
+        if counts:
+            with ui.row().classes("items-center q-gutter-x-xs q-ml-md").mark("warning-counts"):
+                ui.label("Lines with").classes("text-caption text-grey-7")
+                for w in counts:
+                    chip(f"{w['name']} {w['count']}", "warning")
+
     # ── 다시 그리기 (NiceGUI의 refresh는 바로 그리지 않고 이벤트 루프의 다음 차례에 그린다) ──
     def refresh_notes() -> None:
         """Match가 막힌 까닭 띠와 앱바의 Data 칩 — 둘 다 원본 상태를 보이므로 늘 같이 그린다."""
@@ -150,6 +172,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         else:
             grid.run_grid_method("setGridOption", "rowData", rows)
         chips.refresh()
+        warning_chips.refresh()
         refresh_notes()
         return False
 
@@ -377,6 +400,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
     def set_view(e: events.ValueChangeEventArguments) -> None:
         state["view"] = e.value
         rebuild_grid()
+        warning_chips.refresh()
 
     # ── 빈 화면 — 시작하는 길 둘 ──
     def empty() -> None:
@@ -404,6 +428,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
             return
         with ui.row().classes("items-center w-full q-gutter-sm q-mt-xs"):
             chips()
+            warning_chips()
             ui.space()
             ui.toggle(list(VIEWS), value=state["view"], on_change=set_view).props("no-caps unelevated dense padding='3px 14px' toggle-color=teal-9")\
                 .mark("views")
@@ -417,6 +442,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
             "selectionColumnDef": {"pinned": "left", "width": 36, "maxWidth": 36, "resizable": False},
             "defaultColDef": {"sortable": False, "suppressHeaderMenuButton": True, "wrapHeaderText": True, "autoHeaderHeight": True},
             "rowClassRules": {"current-line": "data && data._current"},
+            "tooltipShowDelay": 300,
             "autoSizeStrategy": {"type": "fitCellContents"},
             "stopEditingWhenCellsLoseFocus": True,
             "rowHeight": 30,

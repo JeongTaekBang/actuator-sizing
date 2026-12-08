@@ -41,6 +41,14 @@ class CheckName:
     TCB = "Thrust compensation base"
 
 
+# 판정 이름을 보이는 차례로 한 번 — 화면의 Warnings 보기(줄 × 경고 이름 표, RQM Warnings 탭의 꼴 — docs/rqm.md)가 이 차례로 열을 세운다.
+# CheckName의 이름이 모두 한 번씩 든다(시험이 지킨다 — 새 규칙의 이름이 표에서 빠지지 않게).
+WARNING_NAMES: tuple[str, ...] = (
+    CheckName.LOW_TORQUE, CheckName.LOW_THRUST, CheckName.RESULTANT_THRUST, CheckName.STROKE_TIME, CheckName.LIMITED_TURNS,
+    CheckName.COUPLING_TYPE, CheckName.COUPLING_DIMENSION, CheckName.ADAPTION, CheckName.GEARBOX, CheckName.GEARBOX_RPM,
+    CheckName.POWER_SUPPLY, CheckName.ENCLOSURE, CheckName.STARTS, CheckName.MAST, CheckName.RIM_PULL, CheckName.TCB)
+
+
 @dataclass(frozen=True)
 class Check:
     """점검 하나의 결과. name은 RQM Warnings 이름을 쓴다(Low torque, Stroke time …)."""

@@ -25,6 +25,8 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 - Home → New batch → [Import Excel](위 양식) 또는 [+ Line]으로 줄을 더해 격자 · Input 탭에 바로 넣는다.
   Home의 [Delete]는 배치를 목록에서 빼고 파일을 배치 폴더의 `_deleted`로 옮긴다(없애지 않는다).
 - [Match] → 줄을 누르면 탭 넷: Input · Result · Alternatives · Options & price → [Datasheet] · [Quotation](견적서: 1쪽 견적서 + 상세).
+- 격자 위의 열 보기(Input · Result · Warnings · All)에서 `Warnings`를 고르면 전체 줄의 경고를 한 표로 본다 — 줄마다 한 행, 경고 이름마다 한 열.
+  노란 칸에 마우스를 올리면 사유 글이 뜨고, 열 머리를 누르면 그 경고가 있는 줄이 위로 온다.
 - 숫자는 Batch 단위(예: kgf·m · kgf · mm)로 넣고 본다. 단위 · 기본값은 Batch defaults의 [Edit]에서 바꾼다.
 
 ## 명령줄

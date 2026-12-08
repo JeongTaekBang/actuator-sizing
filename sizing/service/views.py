@@ -1,7 +1,8 @@
 """배치 화면의 내용 — Batch 격자 열 · 줄, 고른 줄의 입력 폼, Matched(대안) 줄, 성능 패널, 판정 · 계산 근거 (화면은 보이기만 한다).
 
-열 이름 · 묶음 머리는 SST 배치 화면(docs/sst.md "화면 구조")을 따른다. 열 보기는 셋이다(Input · Result · All — 사용자 결정
-2026-12-04): 열의 종류(kind)가 보기를 정한다. 라벨은 영어(SST/RQM)이고 판정 사유 · 계산 근거 문장만 한국어다(사용자 결정 2026-12-02).
+열 이름 · 묶음 머리는 SST 배치 화면(docs/sst.md "화면 구조")을 따른다. 열 보기는 넷이다(Input · Result · All — 사용자 결정
+2026-12-04, Warnings — 2026-12-08): 열의 종류(kind)가 보기를 정한다. Warnings 보기는 줄 × 경고 이름 표다(RQM Warnings 탭의 꼴 —
+docs/rqm.md): 줄마다 눌러 보지 않고 전체 줄의 판정을 한 번에 본다. 라벨은 영어(SST/RQM)이고 판정 사유 · 계산 근거 문장만 한국어다(사용자 결정 2026-12-02).
 토크 · 힘 · 길이 · 무게는 Batch 단위(Batch settings의 Units — 예: kgf·m · kgf)로 보인다(사용자 결정 2026-12-04). 단위는 열 머리에 적는다.
 저장과 계산은 안쪽 단위(N·m · kN · mm · kg)다 — 여기서 보일 때만 바꾼다.
 """
@@ -14,10 +15,10 @@ from typing import Any
 
 from sizing.domain.catalog import fmt
 from sizing.domain.configuration import FinalModel
-from sizing.domain.evaluation import CheckName, Evaluation, LineResult
+from sizing.domain.evaluation import WARNING_NAMES, CheckName, Evaluation, LineResult
 from sizing.domain.pricing import Quote
 from sizing.domain.requirement import Settings, Units, ValveLine
-from sizing.domain.status import Status
+from sizing.domain.status import Status, worst
 from sizing.domain.values import NA
 from sizing.output.content import SheetLine, match_row, output_values, range_name
 
@@ -26,8 +27,10 @@ NO_MATCH = "No match"
 UNKNOWN = "—"  # 빈 칸 = 미확인
 
 # 열 보기 — 보기마다 보이는 열의 종류. 줄 열(line)과 늘 보이는 열(key)은 모든 보기에 있다
-VIEWS = ("Input", "Result", "All")
-VIEW_KINDS = {"Input": ("valve", "input"), "Result": ("result",), "All": ("valve", "input", "result")}
+VIEWS = ("Input", "Result", "Warnings", "All")
+VIEW_KINDS = {"Input": ("valve", "input"), "Result": ("result",), "Warnings": ("warning",),
+              "All": ("valve", "input", "result", "warning")}
+INPUT_WARNING = "Input"  # Warnings 보기의 첫 열 — 입력에서 빠진 것(LineResult.input_issues). 판정 이름이 아니다
 
 # 줄 상태 — 보이는 순서와 색조 (화면이 개수 칩의 색으로 쓴다)
 LINE_STATUSES = ((Status.OK.text, "positive"), (Status.CHECK.text, "warning"), (Status.CLARIFY.text, "warning"),
@@ -50,7 +53,7 @@ def status_counts(statuses: list[str]) -> list[dict[str, Any]]:
 @dataclass(frozen=True)
 class GridColumn:
     """Batch 격자 열 하나. kind: line · valve(밸브 값 — Batch 표 A–V) · input(줄 설정 — Batch defaults를 물려받는다) ·
-    result(결과 — SST처럼 회색). editor: None(읽기만) · text · number · choice · list(여럿) · flag.
+    result(결과 — SST처럼 회색) · warning(경고 이름 하나 — 칸은 판정 아이콘). editor: None(읽기만) · text · number · choice · list(여럿) · flag.
     quantity: 값의 종류(torque · force · length · mass) — 있으면 Batch 단위로 보이고 받으며, 머리에 그 단위를 적는다.
     key: 어느 보기에서나 왼쪽에 고정해 보인다. name: 묶음 머리 없이 쓰는 이름(입력 폼 · Columns 창) — 없으면 header."""
 
@@ -93,6 +96,15 @@ def _input(field: str, header: str, group: str | None = None, editor: str = "cho
 
 def _result(field: str, header: str, group: str | None = None, q: str | None = None, key: bool = False) -> GridColumn:
     return GridColumn(field, header, group, "result", None, q, key)
+
+
+def warning_field(name: str) -> str:
+    """경고 열의 칸 이름 — 경고 이름을 소문자 · 밑줄로 (Low torque → w_low_torque)."""
+    return "w_" + name.lower().replace(" ", "_")
+
+
+# Warnings 보기의 열 — Input(입력에서 빠진 것) + 판정 이름마다 하나(WARNING_NAMES 차례)
+WARNING_COLUMNS = tuple(GridColumn(warning_field(name), name, kind="warning") for name in (INPUT_WARNING, *WARNING_NAMES))
 
 
 GRID_COLUMNS: tuple[GridColumn, ...] = (
@@ -169,6 +181,7 @@ GRID_COLUMNS: tuple[GridColumn, ...] = (
     _result("handwheel_ratio", "Ratio", "Actuator handwheels"),
     _result("item_name", "Item name"),
     _result("price", "Price (KRW)"),
+    *WARNING_COLUMNS,
 )
 COLUMNS = {c.field: c for c in GRID_COLUMNS}
 
@@ -251,10 +264,34 @@ def input_form(row: dict[str, Any], settings: Settings, units: Units, choices: d
     return groups
 
 
+def line_warnings(res: LineResult | None, m: Evaluation | None) -> dict[str, tuple[Status, str]]:
+    """한 줄의 경고 칸 — {칸 이름: (판정, 사유 글)}. 입력에서 빠진 것(Input 열)과 고른 조합의 판정을 이름으로 묶은 것이다.
+    같은 이름의 판정이 여럿이면(MAST 토크 · 추력) 나쁜 쪽의 판정을 보이고 사유는 줄마다 모두 적는다. 그 줄에서 견주지 않은 이름은
+    없다(빈 칸 = 견주지 않았다). Match 전의 줄은 비어 있고, 맞는 조합이 없는 줄은 입력에서 빠진 것만 있다."""
+    if res is None:
+        return {}
+    found: dict[str, tuple[Status, str]] = {}
+    if res.input_issues:
+        found[warning_field(INPUT_WARNING)] = (Status.CHECK, "\n".join(res.input_issues))
+    named: dict[str, list] = {}
+    for c in (m.checks if m else ()):
+        named.setdefault(c.name, []).append(c)
+    for name, checks in named.items():
+        found[warning_field(name)] = (worst([c.status for c in checks]), "\n".join(c.message for c in checks))
+    return found
+
+
+def warning_counts(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """경고 열마다 그 경고가 있는 줄 수 — 있는 것만, 열 차례로 (화면의 개수 칩). rows = batch_row가 만든 줄."""
+    counts = Counter(field for r in rows for field in r.get("_warned", ()))
+    return [{"name": c.header, "count": counts[c.field]} for c in WARNING_COLUMNS if counts[c.field]]
+
+
 def batch_row(line: ValveLine, settings: Settings, inputs: dict[str, Any], res: LineResult | None, item: SheetLine | None,
               quote: Quote | None, status: str, alternative: bool, default_ranges: tuple[str, ...]) -> dict[str, Any]:
-    """Batch 격자 한 줄 — 밸브 값 + 그 줄의 설정(물려받은 값 또는 덮어쓴 값) + 결과. `_overridden` = 덮어쓴 칸(굵게).
-    `_computed` = 적은 값이 없어 계산한 값을 보이는 칸(흐리게) — Turns가 비고 Stroke length · Stem pitch · Stem starts가 있을 때."""
+    """Batch 격자 한 줄 — 밸브 값 + 그 줄의 설정(물려받은 값 또는 덮어쓴 값) + 결과 + 경고 칸. `_overridden` = 덮어쓴 칸(굵게).
+    `_computed` = 적은 값이 없어 계산한 값을 보이는 칸(흐리게) — Turns가 비고 Stroke length · Stem pitch · Stem starts가 있을 때.
+    경고 칸(`w_…`) = 판정 아이콘, `_why` = 그 칸의 사유 글(툴팁), `_warned` = 충족이 아닌 경고 칸(색 · 정렬 · 개수)."""
     s, u = settings, settings.units
     row: dict[str, Any] = {k: _in(u, QUANTITY[k], v, 3) if k in QUANTITY else _round(v, 3) for k, v in line.__dict__.items()}
     computed = line.number_of_turns is None and line.turns is not None
@@ -274,6 +311,10 @@ def batch_row(line: ValveLine, settings: Settings, inputs: dict[str, Any], res: 
         m = item.match if item else None
         issues = len(res.input_issues) + (len(m.warnings) if m else 0)
         row.update({"warnings": f"⚠ {issues}" if issues else "", "alternatives": len(res.matches)})
+        found = line_warnings(res, m)
+        row.update({field: found_status.icon for field, (found_status, _) in found.items()})
+        row.update({"_why": {field: why for field, (_, why) in found.items()},
+                    "_warned": [field for field, (found_status, _) in found.items() if found_status is not Status.OK]})
     if item is None or item.match is None:
         return row
     m, out, v = item.match, output_values(item), item.match.values

@@ -1,5 +1,5 @@
 """화면 시험 — 브라우저 없이 NiceGUI user_simulation으로 돈다. Batch 화면(줄 목록 + 탭)을 본다:
-앱바 · 경로, 배치 머리, 도구 줄 하나, Batch defaults 요약, 개수 칩 · 열 보기 셋, Batch 격자(겹친 머리 · 덮어쓴 칸 굵게),
+앱바 · 경로, 배치 머리, 도구 줄 하나, Batch defaults 요약, 개수 칩 · 열 보기 넷(Warnings 보기 = 줄 × 경고 이름), Batch 격자(겹친 머리 · 덮어쓴 칸 굵게),
 고른 줄의 탭 넷(Input 폼 · Result · Alternatives · Options & price), 빈 화면 카드, 그리고 Batch settings · Data Admin."""
 
 import asyncio
@@ -444,7 +444,34 @@ async def test_column_views_switch_the_grid_columns() -> None:
         assert {"Valve tag", "Matching result", "Item name", "Price (KRW)", "Weight", "Calculated safety factors"} <= set(heads)
         assert "Seating" not in heads
         user.find(marker="views").elements.pop().value = "All"
-        assert {"Seating", "Rated"} <= set(headers(grid.options["columnDefs"]))
+        assert {"Seating", "Rated", "Low torque"} <= set(headers(grid.options["columnDefs"]))
+
+
+async def test_the_warnings_view_lists_the_warning_names_and_counts_the_lines() -> None:
+    """Warnings 보기 — 고정 열 옆에 경고 이름마다 한 열(좁은 열 · 사유 글 툴팁 · 정렬)이 서고, Match 뒤에는 경고 이름별 줄 수 칩이 보인다.
+    경고 열이 없는 보기(Input)에서는 그 칩이 없다."""
+    prepared()
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        grid = user.find(marker="batch-grid").elements.pop()
+        user.find(marker="views").elements.pop().value = "Warnings"
+        defs = {d["headerName"]: d for d in grid.options["columnDefs"]}
+        assert {"Valve tag", "Matching result", "Input", "Low torque", "MAST", "Thrust compensation base"} <= set(defs)
+        assert "Seating" not in defs and "Rated" not in defs
+        mast = defs["MAST"]
+        assert (mast["field"], mast["sortable"], mast["cellClass"]) == ("w_mast", True, "warning-cell")
+        assert "w_mast" in mast["cellClassRules"]["warning-found"] and "_why" in mast[":tooltipValueGetter"]
+        await user.should_not_see("Lines with")                                           # Match 전 — 셀 것이 없다
+        user.find(marker="match").click()
+        await user.should_see("Output performance", retries=100)
+        await redrawn()
+        row = grid.options["rowData"][0]
+        assert (row["w_low_thrust"], row["w_coupling_dimension"]) == ("✅", "⚠") and "w_coupling_dimension" in row["_warned"]
+        for text in ("Lines with", "Coupling dimension 1"):
+            await user.should_see(text)
+        user.find(marker="views").elements.pop().value = "Input"
+        await redrawn()
+        await user.should_not_see("Lines with")
 
 
 async def test_add_duplicate_reset_and_delete_lines() -> None:

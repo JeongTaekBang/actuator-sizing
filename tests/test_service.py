@@ -9,6 +9,7 @@ import pytest
 from openpyxl import load_workbook
 
 from sizing.batch import INPUT_COLUMNS, LINE_COLUMNS, NAMED_COLUMNS, STEM_COLUMNS
+from sizing.domain.evaluation import WARNING_NAMES
 from sizing.domain.pricing import Bom
 from sizing.domain.requirement import LINE_INPUTS, TURN_TYPES, InputError, Units
 from sizing.output.content import match_row, output_values
@@ -591,17 +592,21 @@ def test_a_real_zero_in_a_result_row_is_not_shown_as_blank() -> None:
     assert [row[k] for k in ("pct_seating", "resultant_thrust", "stroke_time", "output_rpm", "torque", "thrust")] == [0, 0, 0, 0, 0, None]
 
 
-def test_grid_columns_follow_the_three_views(ready: SizingSession) -> None:
-    """열 보기 셋: Input(밸브 값 + 줄 설정) · Result(결과) · All. 줄 열(Line ID · Status · Warnings · Alternatives)과
-    Valve tag · Matching result는 모든 보기에서 왼쪽에 고정된다. 묶음 머리는 SST HeaderText 이름이다."""
-    assert VIEWS == ("Input", "Result", "All")
+def test_grid_columns_follow_the_four_views(ready: SizingSession) -> None:
+    """열 보기 넷: Input(밸브 값 + 줄 설정) · Result(결과) · Warnings(경고 이름마다 한 열) · All. 줄 열(Line ID · Status · Warnings ·
+    Alternatives)과 Valve tag · Matching result는 모든 보기에서 왼쪽에 고정된다. 묶음 머리는 SST HeaderText 이름이다."""
+    assert VIEWS == ("Input", "Result", "Warnings", "All")
     kinds = {}
     for view in VIEWS:
         cols = ready.grid_columns(view)
         assert [c["field"] for c in cols if c["pinned"]] == ["line_id", "status", "warnings", "alternatives", "valve_tag",
                                                               "matching_result"]
         kinds[view] = {c["kind"] for c in cols if not c["pinned"]}
-    assert kinds == {"Input": {"valve", "input"}, "Result": {"result"}, "All": {"valve", "input", "result"}}
+    assert kinds == {"Input": {"valve", "input"}, "Result": {"result"}, "Warnings": {"warning"},
+                     "All": {"valve", "input", "result", "warning"}}
+    warnings = [c for c in ready.grid_columns("Warnings") if not c["pinned"]]
+    assert [c["header"] for c in warnings] == ["Input", *WARNING_NAMES] and not any(c["editor"] or c["group"] for c in warnings)
+    assert [c["field"] for c in warnings][:2] == ["w_input", "w_low_torque"] and warnings[-1]["field"] == "w_thrust_compensation_base"
     cols = {c["field"]: c for c in ready.grid_columns("Input")}
     assert (cols["seating_torque_nm"]["group"], cols["seating_torque_nm"]["header"], cols["seating_torque_nm"]["name"]) == \
         ("Seating", "Torque (N·m)", "Seating torque (N·m)")
@@ -722,6 +727,40 @@ def test_mast_from_the_input_form_reaches_the_warnings_the_calculation_and_the_d
     ws = load_workbook(BytesIO(ready.datasheet()))["Table"]
     assert (ws["G6"].value, ws["H6"].value) == ("MAST torque [Nm]", "MAST thrust [kN]")
     assert [(ws[f"G{r}"].value, ws[f"H{r}"].value) for r in (7, 8, 9)] == [(2000, 400), (900, 150), (None, None)]
+
+
+def test_the_warnings_view_shows_every_line_against_every_warning_name(ready: SizingSession) -> None:
+    """Warnings 보기 — 줄 × 경고 이름. 칸 = 고른 조합의 판정 아이콘(같은 이름이 둘이면 나쁜 쪽), 그 줄에서 견주지 않은 이름은 칸이 없다.
+    `_why` = 사유 글(Result 탭 Warnings 표의 Reason 그대로 — 이름이 같은 판정은 줄을 바꿔 모두), `_warned` = 충족이 아닌 칸.
+    입력에서 빠진 것은 Input 열이다. 맞는 조합이 없는 줄 · Match 전의 줄은 경고 칸이 없다. 경고 이름마다 그 경고가 있는 줄 수를 센다."""
+    row = {"Valve tag": "GV-101", "Quantity": 2, "Type": "Gate", "Size": "8in", "Valve required torque": 500,
+           "Valve required thrust": 100, "Coupling dimension": 40, "Turns": 30, "Stroke time": 60}
+    rows = [{**row, "MAST torque": 2000, "MAST thrust": 400}, {**row, "Valve tag": "GV-102", "MAST torque": 900, "MAST thrust": 150},
+            {**row, "Valve tag": "GV-103", "Turns": None}, {**row, "Valve tag": "GV-104", "Valve required torque": 900000},
+            {**row, "Valve tag": "GV-105"}]
+    assert ready.import_batch(valves_bytes(rows), "warnings.xlsx") == []
+    ready.match(["1", "2", "3", "4"])
+    within, over, no_turns, no_match, not_sized = ready.batch_rows()
+
+    def cells(r: dict) -> dict:
+        return {k: v for k, v in r.items() if k.startswith("w_")}
+
+    assert cells(within) == {"w_low_torque": "⚠", "w_low_thrust": "✅", "w_stroke_time": "✅", "w_coupling_dimension": "⚠",
+                             "w_power_supply": "✅", "w_mast": "✅"}
+    assert within["_warned"] == ["w_low_torque", "w_coupling_dimension"]
+    assert within["_why"]["w_mast"] == "stall 최대 1080.0 ≤ MAST 2000 N·m\nstall 최대 216.0 ≤ MAST 400 kN"   # 토크 · 추력 두 줄
+    assert cells(over)["w_mast"] == "⚠" and over["_warned"] == ["w_low_torque", "w_coupling_dimension", "w_mast"]
+    assert over["_why"]["w_mast"].split("\n") == [c["message"] for c in ready.line_detail("2")["checks"] if c["name"] == "MAST"]
+    assert (cells(no_turns)["w_input"], cells(no_turns)["w_stroke_time"]) == ("⚠", "❓") and "w_mast" not in cells(no_turns)
+    assert no_turns["_why"]["w_input"] == "Turns가 없다 — 작동시간을 계산할 수 없다"
+    assert (no_match["status"], cells(no_match), no_match["_warned"]) == ("No match", {}, [])
+    assert (not_sized["status"], cells(not_sized)) == ("Not sized", {}) and "_warned" not in not_sized
+    fields = {c["field"] for c in ready.grid_columns("Warnings")}
+    assert all(set(cells(r)) <= fields and bool(r.get("warnings")) == bool(r.get("_warned")) for r in ready.batch_rows())
+    assert ready.warning_counts() == [{"name": "Input", "count": 1}, {"name": "Low torque", "count": 3},
+                                      {"name": "Stroke time", "count": 1}, {"name": "Coupling dimension", "count": 3},
+                                      {"name": "MAST", "count": 1}]
+    assert ready.warning_counts([]) == []
 
 
 def test_duplicate_line_copies_values_and_overrides_but_not_results(ready: SizingSession) -> None:

@@ -22,6 +22,9 @@ CSS = """
 .override-cell { font-weight: 700; color: #0b5563; }
 .computed-cell { color: #9e9e9e; }
 .current-line .ag-cell { background-color: #e0f2f1; }
+.warning-cell { text-align: center; }
+.ag-cell.warning-found, .current-line .ag-cell.warning-found { background-color: #ffecb3; }
+.ag-tooltip { white-space: pre-line; max-width: 560px; }
 .crumb a { text-decoration: none; }
 .panel-title { font-size: .95rem; font-weight: 600; color: #263238; }
 .band { background-color: #fff; border: 1px solid #e0e0e0; border-radius: 4px; }
