@@ -161,7 +161,7 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
                     ui.label(panel["title"]).classes("panel-title")
                     with ui.grid(columns=2).classes("w-full gap-x-3 gap-y-0 text-body2"):
                         for r in panel["rows"]:
-                            ui.label(r["label"]).classes("text-grey-7")
+                            ui.label(r["label"]).classes("text-grey-7 break-words")   # 좁은 창에서 긴 낱말이 값 칸을 덮지 않게
                             ui.label(str(r["value"]))
         ui.label("Warnings").classes("panel-title q-mt-md")
         table((("name", "Warning"), ("status", "Status"), ("message", "Reason")), d.get("checks", []))

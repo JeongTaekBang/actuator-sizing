@@ -618,7 +618,9 @@ class ThrustCompensationBase(Rule):
     근거: NOAH MA 카탈로그 p.4 · MS 카탈로그 p.4 · p.9 — 베이스에 스프링을 넣어 "고속 작동 때"의 축방향 동하중 · 스템 하중을 받는
     옵션이고, 추천 동작 속도는 globe 300 mm/min · gate 600 mm/min이다(원본 ActuatorRanges.tcb_*_mm_min).
     카탈로그는 그 속도 "이상"인지 적지 않는다 — 고속 작동용이므로 이상으로 읽는다(사용자 확인 2026-12-07). 방향이 원문서에 없으므로
-    확인필요다: 이상이면 ⚠만 내고, 미만이라고 "충족"을 내지 않는다(줄이 없다).
+    확인필요다: 이상이면 ⚠만 내고, 미만이라고 "충족"을 내지 않는다(판정 줄이 없다).
+    견준 값은 이상이든 미만이든 계산 근거에 한 줄로 남긴다(판정이 아니다) — 판정 줄이 없는 것이 느려서인지 보지 않아서인지 알 수 있게.
+    결과 카드 Coupling의 Thrust compensation base 칸이 그 줄을 보인다.
 
     직결 thrust 베이스 줄만 본다 — 추력을 받는 것이 액추에이터 베이스일 때다(기어 조합은 기어가 받는다).
     밸브 종류는 Type 글에서 읽는다(requirement.valve_kind). gate · globe가 아니면 두 추천 속도 중 낮은 쪽과 견주고 그렇다고 적는다.
@@ -637,13 +639,16 @@ class ThrustCompensationBase(Rule):
         limits = {kind: num(getattr(model, f"tcb_{kind}_mm_min")) for kind in VALVE_KINDS}
         kind = valve_kind(ctx.req.line.valve_type)
         limit = limits[kind] if kind else min((v for v in limits.values() if v is not None), default=None)
-        mm_min = speed * 60
-        if limit is None or not at_least(mm_min, limit):
+        if limit is None:
             return
+        mm_min = speed * 60
+        fast = at_least(mm_min, limit)
         d = _more_digits(_seconds, (mm_min, 0, limit, EXACT))
         against = (f"{kind.capitalize()} 추천 {fmt(limit)} mm/min" if kind
                    else f"{fmt(limit)} mm/min (Type이 Gate · Globe가 아니어서 낮은 쪽 추천 속도와 견주었다)")
-        ctx.check(self.name, Status.CHECK, f"스템 속도 {mm_min:.{d}f} mm/min ≥ {against} — 완충 베이스(TCB) 적용을 확인한다")
+        ctx.explain(self.name, f"스템 속도 {mm_min:.{d}f} mm/min · {against}", f"{mm_min:.{d}f} {'≥' if fast else '<'} {fmt(limit)} mm/min")
+        if fast:
+            ctx.check(self.name, Status.CHECK, f"스템 속도 {mm_min:.{d}f} mm/min ≥ {against} — 완충 베이스(TCB) 적용을 확인한다")
 
 
 class StemDimension(Rule):

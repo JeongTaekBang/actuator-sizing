@@ -664,17 +664,25 @@ def test_the_turns_cell_shows_the_turns_computed_from_the_stem(ready: SizingSess
 def test_linear_speed_and_the_thrust_compensation_base_reach_the_card_the_warnings_and_the_datasheet(ready: SizingSession) -> None:
     """Stroke length(Lift)가 있으면 Linear speed가 카드 · 데이터시트 AR열에 나온다. 스템 속도가 gate 추천 600 mm/min 이상이면
     Thrust compensation base ⚠가 Warnings에 든다(데이터시트 Table은 SST 양식이라 판정 줄을 싣지 않는다).
+    Coupling 카드의 Thrust compensation base 칸은 견준 값을 늘 보인다 — 느린 줄도(판정 줄은 없다), 견줄 값이 없으면 —, 기어 조합은 N/A.
     Type은 그 판정에 드는 칸이라 고치면 결과가 지워진다(Valve tag는 아니다)."""
-    ready.import_batch(batch_bytes([{**GATE, "P": 500}, {**GATE, "A": 2, "B": "GV-102", "P": 400}, {**GATE, "A": 3, "B": "GV-103"}]),
-                       "lift.xlsx")
+    ready.import_batch(batch_bytes([{**GATE, "P": 500}, {**GATE, "A": 2, "B": "GV-102", "P": 400}, {**GATE, "A": 3, "B": "GV-103"},
+                                    {**GATE, "A": 4, "B": "GV-104", "P": 500, "BU": "Yes"}]), "lift.xlsx")
     ready.match()
     d = ready.line_detail("1")                                                           # MA03 2.2kW 43rpm · 30 turns → 41.9 s
     output = {r["label"]: r["value"] for r in d["performance"][0]["rows"]}
     assert output["Linear speed"] == "11.94 mm/sec"                                      # 500 ÷ 41.86 → 717 mm/min
     assert ({c["name"]: c["message"] for c in d["checks"]}["Thrust compensation base"]
             == "스템 속도 717 mm/min ≥ Gate 추천 600 mm/min — 완충 베이스(TCB) 적용을 확인한다")
-    slow, none = ready.line_detail("2"), ready.line_detail("3")
+    slow, none, geared = ready.line_detail("2"), ready.line_detail("3"), ready.line_detail("4")
     assert "Thrust compensation base" not in {c["name"] for c in slow["checks"]}         # 573 mm/min < 600
+
+    def card(detail: dict) -> str:
+        return {r["label"]: r["value"] for r in detail["performance"][1]["rows"]}["Thrust compensation base"]
+
+    assert (card(d), card(slow), card(none)) == ("⚠ Check — 717 ≥ 600 mm/min", "573 < 600 mm/min", "—")
+    assert {t["label"]: t["result"] for t in slow["trace"]}["Thrust compensation base"] == "573 < 600 mm/min"
+    assert " / " in geared["matched"][0]["matching_result"] and card(geared) == "N/A"   # 추력을 기어박스가 받는다
     assert {r["label"]: r["value"] for r in none["performance"][0]["rows"]}["Linear speed"] == "—"   # Stroke length가 없다
     ws = load_workbook(BytesIO(ready.datasheet()))["Table"]
     assert ((ws["AR6"].value, ws["P7"].value, ws["AR7"].value, ws["AR8"].value, ws["AR9"].value)

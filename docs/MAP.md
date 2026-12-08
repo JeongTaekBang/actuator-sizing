@@ -120,7 +120,7 @@ flowchart TB
   화면의 Turns 칸은 계산값을 흐리게 보이고, Calculation · 데이터시트 O열 · 견적서에는 사이징에 쓴 Turns가 나온다.
 - **Linear speed** (SST Batch 표 AR열, mm/sec) = Stroke length ÷ 작동시간 — Stroke length가 있는 Multi-turn 줄만. 카드 · Calculation · 데이터시트에 나온다.
 - **완충 베이스(TCB)**: 직결 thrust 베이스 줄의 스템 속도(Linear speed × 60)가 계열의 추천 속도(`ActuatorRanges.tcb_gate_mm_min` · `tcb_globe_mm_min` — MA 600 · 300 mm/min)
-  이상이면 `Thrust compensation base` Check. 떨어뜨리지 않고, 미만이면 줄이 없다. 밸브 종류는 Type 글(gate · globe)에서 읽는다(방향은 확인필요 — DESIGN 정한 것 2026-12-07).
+  이상이면 `Thrust compensation base` Check. 떨어뜨리지 않고, 미만이면 판정 줄이 없다. 견준 값(스템 속도 · 추천 속도)은 이상이든 미만이든 판정 없이 Coupling 카드의 `Thrust compensation base` 칸과 Calculation 한 줄에 나온다. 밸브 종류는 Type 글(gate · globe)에서 읽는다(방향은 확인필요 — DESIGN 정한 것 2026-12-07).
 - **토크 스위치 설정** (표시 값 — 판정 · 순위에 쓰지 않는다): 필요 = 요구 토크 ÷ MA, 상한 = 정격 토크 ÷ MA(직결은 ÷ MA 없이), % = ÷ 모터 최대 토크.
   Output performance 카드 · Calculation · 견적서 이름 `setting_torque…`에 나온다 (ISG p.56 · 80–81 — MA의 눈금 기준 · 설정 범위는 확인필요).
 - **Warnings (RQM · SST 이름):** Low torque · Low thrust · Resultant thrust · Stroke time · Limited turns · Coupling type · Coupling dimension · Adaption · Gearbox · Gearbox RPM · Power supply · Enclosure · Starts · MAST · Rim pull · Thrust compensation base(NOAH 옵션 이름 — RQM · SST에는 없다).

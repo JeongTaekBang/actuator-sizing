@@ -371,6 +371,11 @@ def tcb(evaluation) -> list[tuple[Status, str]]:
     return [(c.status, c.message) for c in evaluation.checks if c.name == "Thrust compensation base"]
 
 
+def tcb_compared(evaluation) -> tuple[str, str] | None:
+    """계산 근거의 완충 베이스 줄 — (견준 값, 결과). 견주지 않은 조합은 None."""
+    return next(((t.expr, t.result) for t in evaluation.trace if t.label == "Thrust compensation base"), None)
+
+
 def test_linear_speed_is_the_stroke_length_over_the_stroke_time(catalog: Catalog) -> None:
     """Linear speed(SST Batch 표 AR열) = Stroke length ÷ 작동시간, mm/sec. Stroke length가 없는 줄 · Part-turn 줄은 내지 않는다."""
     m = by_label(Matcher(catalog).match(req(stroke_length_mm=300.0)), "MA02 0.75kW 19rpm")     # 30 turns ÷ 19 rpm × 60 = 94.7 s
@@ -383,8 +388,9 @@ def test_linear_speed_is_the_stroke_length_over_the_stroke_time(catalog: Catalog
 
 
 def test_a_fast_stem_asks_to_check_the_thrust_compensation_base() -> None:
-    """완충 베이스(TCB) — 스템 속도가 계열의 추천 속도(gate 600 · globe 300 mm/min) 이상이면 ⚠, 미만이면 줄이 없다("충족"도 없다).
-    직결 thrust 베이스 줄만 본다. Type이 Gate · Globe가 아니면 낮은 쪽과 견준다. 추천 속도가 원본에 없으면 보지 않는다."""
+    """완충 베이스(TCB) — 스템 속도가 계열의 추천 속도(gate 600 · globe 300 mm/min) 이상이면 ⚠, 미만이면 판정 줄이 없다("충족"도 없다).
+    직결 thrust 베이스 줄만 본다. Type이 Gate · Globe가 아니면 낮은 쪽과 견준다. 추천 속도가 원본에 없으면 보지 않는다.
+    견준 값은 이상이든 미만이든 계산 근거에 남는다 — 판정 줄이 없는 것이 느려서인지 보지 않아서인지 알 수 있다."""
     def fast(ranges: list[dict] | None = None, **line):
         """MA01 0.4kW 43rpm · 30 turns → 41.9 s. Stroke length 500 mm = 717 mm/min, 400 mm = 573 mm/min, 200 mm = 287 mm/min."""
         data = {**SIZING, "ActuatorRanges": ranges or [actuator_range(tcb_gate_mm_min=600.0, tcb_globe_mm_min=300.0)]}
@@ -394,22 +400,32 @@ def test_a_fast_stem_asks_to_check_the_thrust_compensation_base() -> None:
     gate = fast(valve_type="GATE", stroke_length_mm=500.0)
     assert tcb(gate) == [(Status.CHECK, "스템 속도 717 mm/min ≥ Gate 추천 600 mm/min — 완충 베이스(TCB) 적용을 확인한다")]
     assert gate.status is Status.CHECK and gate.performance.linear_speed * 60 == pytest.approx(500 / (30 / 43 * 60) * 60)
-    assert tcb(fast(valve_type="Gate", stroke_length_mm=400.0)) == []                    # 573 < 600 — 줄이 없다
+    assert tcb_compared(gate) == ("스템 속도 717 mm/min · Gate 추천 600 mm/min", "717 ≥ 600 mm/min")
+    slow = fast(valve_type="Gate", stroke_length_mm=400.0)
+    assert tcb(slow) == []                                                               # 573 < 600 — 판정 줄이 없다
+    assert tcb_compared(slow) == ("스템 속도 573 mm/min · Gate 추천 600 mm/min", "573 < 600 mm/min")   # 견준 값은 남는다
+    near = fast(valve_type="Gate", stroke_length_mm=599.6 * (30 / 43))                   # 반올림하면 600 — 자리를 늘려 적는다
+    assert tcb(near) == [] and tcb_compared(near)[1] == "599.6 < 600 mm/min"
+    sluice = fast(valve_type="Sluice", stroke_length_mm=400.0)
+    assert tcb_compared(sluice) == ("스템 속도 573 mm/min · 300 mm/min (Type이 Gate · Globe가 아니어서 낮은 쪽 추천 속도와 견주었다)",
+                                    "573 ≥ 300 mm/min")
     assert tcb(fast(valve_type="Globe", stroke_length_mm=400.0)) == [
         (Status.CHECK, "스템 속도 573 mm/min ≥ Globe 추천 300 mm/min — 완충 베이스(TCB) 적용을 확인한다")]
     assert tcb(fast(valve_type="Sluice", stroke_length_mm=400.0)) == [
         (Status.CHECK, "스템 속도 573 mm/min ≥ 300 mm/min (Type이 Gate · Globe가 아니어서 낮은 쪽 추천 속도와 견주었다) — "
                        "완충 베이스(TCB) 적용을 확인한다")]
     assert tcb(fast(valve_type=None, stroke_length_mm=200.0)) == []                      # 287 < 300
-    assert tcb(fast(valve_type="Gate", stroke_length_mm=None)) == []                     # 스템 속도를 모른다
-    assert tcb(fast(valve_type="Gate", stroke_length_mm=500.0, seating_thrust_kn=None)) == []   # non-thrust 베이스 — 추력을 받지 않는다
-    assert tcb(fast([actuator_range()], valve_type="Gate", stroke_length_mm=500.0)) == []        # 원본에 추천 속도가 없다
+    for unseen in (fast(valve_type="Gate", stroke_length_mm=None),                       # 스템 속도를 모른다
+                   fast(valve_type="Gate", stroke_length_mm=500.0, seating_thrust_kn=None),   # non-thrust 베이스 — 추력을 받지 않는다
+                   fast([actuator_range()], valve_type="Gate", stroke_length_mm=500.0)):      # 원본에 추천 속도가 없다
+        assert tcb(unseen) == [] and tcb_compared(unseen) is None
     assert tcb(fast([actuator_range(tcb_gate_mm_min=NA, tcb_globe_mm_min=300.0)], valve_type="Gate", stroke_length_mm=500.0)) == []
     exact = fast(valve_type="Gate", stroke_length_mm=600 * (30 / 43))                    # 꼭 600 mm/min — 이상이다
     assert tcb(exact) == [(Status.CHECK, "스템 속도 600 mm/min ≥ Gate 추천 600 mm/min — 완충 베이스(TCB) 적용을 확인한다")]
     bevel = Matcher(Catalog(BEVEL)).match(req(seating_torque_nm=900.0, seating_thrust_kn=100.0, valve_type="Gate", stroke_length_mm=5000.0,
                                              stroke_time_s=None))
-    assert bevel.matches and all(tcb(m) == [] for m in bevel.matches + bevel.rejected if m.gearbox)   # 기어가 추력을 받는다
+    geared = [m for m in bevel.matches + bevel.rejected if m.gearbox]
+    assert bevel.matches and all(tcb(m) == [] and tcb_compared(m) is None for m in geared)   # 기어가 추력을 받는다
 
 
 def test_valve_kind_reads_gate_and_globe_from_the_type_text() -> None:

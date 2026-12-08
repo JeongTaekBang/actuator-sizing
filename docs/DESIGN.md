@@ -48,7 +48,7 @@
 | 2026-12-07 | 토크 스위치 설정을 결과에 보인다(NOAH 견적 양식의 Output setting torque) — 필요 = 요구 토크 ÷ MA, 상한 = 밸브 쪽 정격 ÷ MA(직결은 ÷ MA 없이), % = ÷ 모터 최대 토크(토크표 값). 표시 값이고 판정 · 순위에 쓰지 않는다 — MA 토크 스위치의 눈금 기준과 설정 범위가 확인필요라서다. Output performance 카드 · Calculation · 견적서 이름(`setting_torque` …)에 나온다. 데이터시트(SST 표)에는 그 열이 없어 싣지 않는다. 올림 · 내림은 하지 않는다 |
 | 2026-12-07 | 입력 양식에 스템 칸 둘(`Stem pitch` · `Stem starts`)을 더한다 — Turns가 비면 Turns = Stroke length ÷ (Stem pitch × Stem starts)로 계산한다(ISG p.70–71). 적은 Turns가 먼저다. Starts가 비면 1로 보지 않는다(빈 칸 = 미확인 — 한 줄 나사면 1을 적는다). SST 표(A–V)에는 없는 칸이다(SST 표 꼴의 파일에서는 줄 설정 열 뒤 BX · BY — 머리 글이 맞을 때만 읽는다). 화면의 Turns 칸은 계산값을 흐리게 보이고, 데이터시트 O열 · 견적서의 `number_of_turns`는 사이징에 쓴 Turns다. 데이터시트는 SST 양식 A–BC 그대로라 스템 칸은 싣지 않는다. TPI 칸은 두지 않는다(Pitch = 25.4 ÷ TPI mm) |
 | 2026-12-07 | SST Batch 표의 Linear speed(AR열, mm/sec)를 채운다 — Stroke length ÷ 작동시간(스템 속도). Stroke length가 없는 줄 · Part-turn 줄은 빈 칸이다. SST가 이 열에 넣는 값은 확인하지 못했다(`docs/sst.md` 확인필요). Output performance 카드 · Calculation · 데이터시트에 나온다 |
-| 2026-12-07 | 완충 베이스(TCB) 확인을 넣는다 — 직결 thrust 베이스 줄의 스템 속도가 계열의 추천 속도(`ActuatorRanges.tcb_gate_mm_min` · `tcb_globe_mm_min`, MA는 600 · 300 mm/min) 이상이면 `Thrust compensation base` Check를 낸다. 카탈로그는 이상 · 이하를 적지 않는다 — 고속 작동 때의 하중을 받는 옵션이라는 글대로 이상으로 읽는다(사용자 확인). 방향이 원문서에 없어 확인필요이므로 떨어뜨리지 않고, 미만이라고 OK 줄도 내지 않는다. 밸브 종류는 Type 글(gate · globe)에서 읽고, 둘 다 아니면 낮은 쪽과 견준다 — 그래서 Type은 고치면 그 줄을 다시 Match하는 칸이 됐다. 옵션 · 가격으로 자동 추가하지 않는다(원본 `Options`에 TCB 행이 없다) |
+| 2026-12-07 | 완충 베이스(TCB) 확인을 넣는다 — 직결 thrust 베이스 줄의 스템 속도가 계열의 추천 속도(`ActuatorRanges.tcb_gate_mm_min` · `tcb_globe_mm_min`, MA는 600 · 300 mm/min) 이상이면 `Thrust compensation base` Check를 낸다. 카탈로그는 이상 · 이하를 적지 않는다 — 고속 작동 때의 하중을 받는 옵션이라는 글대로 이상으로 읽는다(사용자 확인). 방향이 원문서에 없어 확인필요이므로 떨어뜨리지 않고, 미만이라고 OK 줄도 내지 않는다. 견준 값(스템 속도 · 추천 속도)은 이상이든 미만이든 판정 없이 Coupling 카드의 `Thrust compensation base` 칸과 Calculation 한 줄에 나온다(2026-12-08 — 판정 줄이 없는 것이 느려서인지 견주지 못해서인지 알 수 있게. 기어 조합 · non-thrust 베이스는 N/A, 견줄 값이 없으면 —). 밸브 종류는 Type 글(gate · globe)에서 읽고, 둘 다 아니면 낮은 쪽과 견준다 — 그래서 Type은 고치면 그 줄을 다시 Match하는 칸이 됐다. 옵션 · 가격으로 자동 추가하지 않는다(원본 `Options`에 TCB 행이 없다) |
 | 2026-12-07 | 입력 양식은 밸브 값 14칸만 있는 시트 `Valves` 하나(+ `Settings`)다 — SST 표 꼴의 양식은 칸이 많아 헷갈린다. 열은 자리가 아니라 머리 이름으로 읽는다(순서를 바꾸거나 안 쓰는 열을 지워도 된다). 그 줄만 다른 조건 · 드문 밸브 값은 이름을 적어 열을 더한다. 모르는 머리 · 머리 없는 열의 값은 오류다. SST 꼴의 빈 양식(`sst_batch_input.xlsx`)은 없앤다 — SST 꼴은 데이터시트로만 낸다(A–BC 전부: 밸브 값 A–V를 되적은 것 + 결과 W–BC — 입력 양식이 바뀌어도 그대로다). SST 꼴 엑셀을 읽는 코드는 그대로 둔다(이미 채운 파일 · SST에서 내보낸 파일 · 시험 입력 — 양식 · 화면 · 안내 글에는 나오지 않는다). 구현하며 정한 것: 단위는 머리 글의 `[ ]`, 견적 머리말은 `Settings` 시트 — 표 위에 머리말 · 단위 칸을 두면 열을 통째로 지우거나 옮길 때 그 칸이 깨진다 |
 
 ## 3. 데이터 — 평범한 표 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
@@ -134,7 +134,7 @@
   | Gearbox RPM: 액추에이터 rpm > 기어 최대 입력 RPM이면 Check — 떨어뜨리지 않는다. 값이 있을 때만 | `docs/sst.md` (SST 사용 안내서 9쪽) |
   | Limited turns: 액추에이터 회전수 > 계열 `max_turns`이면 Check. 값이 있을 때만 | `docs/rqm.md` (RQM Warnings) |
   | Linear speed = Stroke length ÷ 작동시간 (mm/sec) — Stroke length가 있는 Multi-turn 줄만. 표시 값이다 | `docs/sst.md` (Batch 표 AR열 — 넣는 값은 확인필요) |
-  | Thrust compensation base: 직결 thrust 베이스 줄의 스템 속도 ≥ 계열의 추천 속도(gate · globe)이면 Check — 떨어뜨리지 않고, 미만이면 줄이 없다. Type이 gate · globe가 아니면 낮은 쪽과 견준다. 값이 있을 때만 | NOAH MA 카탈로그 p.4 · MS p.4 · p.9. 이상 · 이하는 원문서에 없다(확인필요) |
+  | Thrust compensation base: 직결 thrust 베이스 줄의 스템 속도 ≥ 계열의 추천 속도(gate · globe)이면 Check — 떨어뜨리지 않고, 미만이면 판정 줄이 없다(견준 값은 계산 근거에 남는다). Type이 gate · globe가 아니면 낮은 쪽과 견준다. 값이 있을 때만 | NOAH MA 카탈로그 p.4 · MS p.4 · p.9. 이상 · 이하는 원문서에 없다(확인필요) |
   | Rim pull: Max rim pull을 받았는데 원본에 림풀을 낼 값이 없다 → Check | `docs/rqm.md` (RQM Warnings · Handwheel 탭) |
   | Coupling type: 아는 이름(`requirement.COUPLING_KINDS`)만 그 뜻대로, 모르는 글자는 추력 요구로 정하고 Check | `docs/sst.md` (고르는 목록) |
   | MAST는 stall과 비교 (stall = 모터 최대 토크 × 기어 MA × 계열 stall 배수). 배수가 비면 ISG 1.5–2배 띠로 본다 — 2배로도 MAST 안이면 OK, 아니면 Check. MAST 추력을 받고 밸브 추력 · 토크가 없으면 비교하지 못했다고 Check | ISG p.56–57 |
@@ -315,7 +315,7 @@
     값을 넣으면 굵게, 지우면(여러 개 고르기는 모두 지우면) 다시 물려받는다. 격자와 같은 `edit_cell`을 부른다(검증이 한 곳).
     숫자 칸도 글자 칸이다(`inputmode=decimal`) — 친 글자를 그대로 서비스에 넘긴다. 브라우저의 숫자 칸(type=number)은 읽지 못한 글자("2e")를
     빈 칸으로 넘겨 저장된 값이 알림 없이 지워진다. 읽을 수 없는 글자("1,5")는 알리고 값은 그대로다.
-  - **Result** — 성능 패널 넷(Output · Coupling · Actuator · Gearbox — Output에 Torque switch setting (min) · (max) 두 줄) + Warnings(Warning · Status · Reason) + 접힌 Calculation(What · Expression · Result).
+  - **Result** — 성능 패널 넷(Output · Coupling · Actuator · Gearbox — Output에 Torque switch setting (min) · (max) 두 줄, Coupling에 Thrust compensation base 한 줄: `508 < 600 mm/min` · `⚠ Check — 717 ≥ 600 mm/min` · N/A · —) + Warnings(Warning · Status · Reason) + 접힌 Calculation(What · Expression · Result).
     Match를 누르면 이 탭으로 온다.
   - **Alternatives (n)** — Matched 격자(누르면 그 대안이 Matching result, Alt. 표시) + Rejected와 이유.
   - **Options & price** — Product options(Actuator handwheel · Coupling · Power supply · 옵션, 조건 글) + Item & price (internal).

@@ -14,7 +14,7 @@ from typing import Any
 
 from sizing.domain.catalog import fmt
 from sizing.domain.configuration import FinalModel
-from sizing.domain.evaluation import Evaluation, LineResult
+from sizing.domain.evaluation import CheckName, Evaluation, LineResult
 from sizing.domain.pricing import Quote
 from sizing.domain.requirement import Settings, Units, ValveLine
 from sizing.domain.status import Status
@@ -316,9 +316,22 @@ def _shown(v: Any, unit: str = "", digits: int = 1) -> str:
     return f"{v} {unit}".strip()
 
 
+def _tcb(m: Evaluation) -> str:
+    """Coupling 카드의 Thrust compensation base 칸 — 스템 속도와 완충 베이스 추천 속도를 견준 값(계산 근거의 그 줄, mm/min).
+    추천 속도 이상이라 확인을 알린 줄은 ⚠ Check를 앞에 붙인다. 밸브 추력을 액추에이터 베이스가 받지 않는 조합(기어 · non-thrust 베이스)은
+    N/A(해당 없음), 견줄 값이 없는 줄(Stroke length · 원본의 추천 속도가 빈 칸)은 —(미확인)."""
+    if m.gearbox or m.base.kind != "thrust":
+        return str(NA)
+    compared = next((t.result for t in m.trace if t.label == CheckName.TCB), None)
+    if compared is None:
+        return UNKNOWN
+    asked = any(c.name == CheckName.TCB for c in m.checks)
+    return f"{Status.CHECK.text} — {compared}" if asked else compared
+
+
 def performance(item: SheetLine) -> list[dict[str, Any]]:
     """SST 성능 패널 넷 — Output performance · Coupling · Actuator performance · Gearbox performance. 빈 값은 — (미확인).
-    토크 · 추력 · 치수 · 무게는 Batch 단위로 적는다."""
+    토크 · 추력 · 치수 · 무게는 Batch 단위로 적는다. Thrust compensation base 칸은 SST에 없는 칸이다(NOAH 옵션 — `_tcb`)."""
     m, req, final = item.match, item.req, item.final
     if m is None:
         return []
@@ -350,7 +363,8 @@ def performance(item: SheetLine) -> list[dict[str, Any]]:
             ("Coupling", _shown(out.get("CouplingType"))),
             ("Type", _shown(v.get("CouplingType") if m.gearbox else base.kind)),
             ("Max dim", qty("length", out.get("CouplingMaxDimension"))),
-            ("Min dim", qty("length", None if m.gearbox else base.dim_min))]},
+            ("Min dim", qty("length", None if m.gearbox else base.dim_min)),
+            ("Thrust compensation base", _tcb(m))]},
         {"title": "Actuator performance", "rows": [
             ("Voltage", _shown(s.voltage_v, "V", 0)), ("Phase", _shown(s.phase)), ("Frequency", _shown(s.frequency_hz, "Hz")),
             ("Motor", _shown(m.speed.motor_kw, "kW", 2)), ("Actuator RPM", _shown(v.get("ActuatorSpeedRPM"))),
