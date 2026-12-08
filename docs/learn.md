@@ -7,10 +7,10 @@ tags:
 created: 2026-12-07
 updated: 2026-12-08
 source:
-  - "Inside Sales Guide PUB000-120-00 (ISG) p.11, 15–16, 56, 60, 69–72, 79–80, 84, 86, 97–98, 102 — 볼트 3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md"
+  - "Inside Sales Guide PUB000-120-00 (ISG) p.11, 15–16, 56–57, 60, 69–72, 79–80, 84, 86, 97–98, 102 — 볼트 3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md"
   - "원본 master/sizing.xlsx — ActuatorRanges · Actuators · ActuatorSpeeds · Gearboxes (2026-12-07 읽음)"
   - "엔진 실행 결과 (2026-12-07 · 12-08, 고정본 tests/fixtures/master_backdata · X1은 원본 master/)"
-  - "입력 양식 templates/valve_input.xlsx · example_batch.xlsx · 견적서 양식 templates/quotation.xlsx (2026-12-07 읽음)"
+  - "입력 양식 templates/valve_input.xlsx · example_batch.xlsx · 견적서 양식 templates/quotation.xlsx (2026-12-07 · 12-08 읽음)"
   - "볼트 3_Resources/제품/Noah MA.md · Noah MS.md · IQ3.md · 기어박스.md"
 ---
 
@@ -61,7 +61,8 @@ source:
 | [B1](#b1-batch-settings의-adaption-allowed는-무엇인가) | Batch settings의 Adaption allowed | 플랜지가 달라도 어댑터로 붙이는 조합을 결과에 남긴다. 기본 꺼짐 |
 | [X1](#x1-입력-양식-s열의-torque는-무엇이고-i열-valve-required-torque와-무슨-사이인가) | 입력 양식 S열의 Torque와 I열 | S열은 그 줄의 안전율(%)이다. 사이징 토크 = I열 × (1 + S %). 새 양식에서는 `Safety factor torque` 열을 더해 적는다 |
 | [X2](#x2-입력-양식에-왜-output-열까지-들어-있나) | 입력 양식에 왜 Output 열이 있나 | SST Batch Table 그대로였기 때문이다. 2026-12-07부터 입력 양식에는 없다 — SST 표는 데이터시트로만 낸다 |
-| [X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나) | 밸브 값만 적게 할 수 없나 · 데이터시트에는 SST 값이 다 나가나 | 된다 — 입력 양식은 밸브 값 14칸짜리 시트 `Valves`다. 데이터시트는 그대로 SST 표 A–BC 전부다 |
+| [X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나) | 밸브 값만 적게 할 수 없나 · 데이터시트에는 SST 값이 다 나가나 | 된다 — 입력 양식은 밸브 값 16칸짜리 시트 `Valves`다. 데이터시트는 그대로 SST 표 A–BC 전부다 |
+| [X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나) | 양식에 MAST 칸이 없다 · 적으면 어떻게 쓰이나 | 2026-12-08부터 `MAST torque` · `MAST thrust` 두 칸이 있다. 적은 줄은 stall(정격의 1.5–2배)을 MAST와 견줘 Warnings에 `MAST` 줄을 낸다 — 떨어뜨리지 않는다 |
 | [T1](#t1-우리-기어-표에-이-값들이-있나) | 우리 기어 표에 이 값들이 있나 | 네 값은 `Gearboxes` 시트에 있고, Turns to close는 엔진이 계산한다 |
 | [T2](#t2-엔진은-이-줄에-무엇을-내나) | 엔진은 이 줄에 무엇을 내나 | 같은 조합이 Matched 안, 1순위는 한 단계 작은 모터 |
 | [T3](#t3-데이터시트의-sst-표로-견적서의-detail-시트를-대체할-수-있나) | 데이터시트로 견적서 Detail을 대체할 수 있나 | 그대로는 안 된다 — Detail은 가격표이기도 하다. SST 열은 `{{line.열 키}}`로 Detail에 실을 수 있다 |
@@ -403,7 +404,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **넘으면** Warnings에 `Resultant thrust` Check가 나온다. 같은 줄의 추력만 6,000 kgf로 키워 돌리니 Resultant가 13,751 kgf가 되어 "토크 스위치를 정격까지 쓰면 추력 13751 kgf > 베이스 12755.1 kgf — 설정 토크를 낮춘다"가 나왔다. 우리 도구는 이 조합을 떨어뜨리지 않는다 — 토크 스위치를 낮추면 추력도 같이 낮아지기 때문이다.
 - **토크 스위치 설정과의 사이** ([S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나)): 설정을 필요 값(28.05 kgf·m · 65.5 %)에 맞추면 추력은 요구 추력 6,532 kgf이고, 100 %(42.86 kgf·m)까지 올리면 9,980 kgf다. Resultant thrust는 그 띠의 위쪽 끝이다. 이 스템에서 추력이 베이스 한도 12,755 kgf에 닿는 토크는 54.8 kgf·m라서, 이 조합의 정격으로는 닿지 않는다.
 - **42.86 ÷ 18.7 = 2.29를 실제 안전율로 보면 된다** (사용자의 읽기, 2026-12-08). 요구 추력 = 밸브 추력 × 요청한 안전율(1.5) = 6,532 kgf이고, Resultant thrust = 밸브 추력 × 실제 안전율(2.29) = 9,980 kgf다. 화면의 % of Seating (torque) 229 %가 그 실제 안전율이다. ISG도 같은 말을 쓴다 — 정격 203 ÷ 요구 160을 "safety factor 1.27"이라고 부른다(p.84). 여유가 큰 조합일수록 Resultant thrust도 크다.
-- **밸브 쪽에서 보면** 스템 · 볼트가 견뎌야 하는 추력이기도 하다(ISG는 볼트가 끊어지고 스템이 휜 사고를 예로 든다). 밸브가 견디는 한도(MAST)를 받았으면 MAST 칸에 적는다 — 그 판정은 stall 토크로 따로 본다.
+- **밸브 쪽에서 보면** 스템 · 볼트가 견뎌야 하는 추력이기도 하다(ISG는 볼트가 끊어지고 스템이 휜 사고를 예로 든다). 밸브가 견디는 한도(MAST)를 받았으면 MAST 칸에 적는다 — 그 판정은 stall 토크로 따로 본다([X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나)).
 - **추력이 없는 줄에는 값이 없다.** 추력을 적지 않은 줄과 웜기어 조합(Part-turn)은 —다. 그래서 나사 스템 밸브는 토크와 추력을 같이 넣는다(ISG: 토크만으로 사이징하지 않는다).
 - **ISG · SST의 예**: 160 N·m · 60 kN 밸브에 정격 203 N·m → 203 ÷ 160 = 1.268, 60 × 1.268 = 76.1 kN ≤ 베이스 100 kN(ISG p.84). SST 화면에서도 100 N·m · 10 kN 밸브에 정격 108 N·m 조합의 resultant가 10.8 kN이었다([sst.md](sst.md)).
 - **확인하지 못한 것**: Resultant thrust가 한도를 넘는 조합을 SST가 결과에서 빼는지 경고만 하는지. ISG p.69는 도구가 그런 액추에이터를 돌려주지 않는다고 적고, RQM의 Warnings 표(p.102)에는 Resultant thrust 칸이 있다. 우리 도구는 Check로 남긴다.
@@ -508,7 +509,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
 ## X. 입력 양식 (엑셀)
 입력 양식은 [templates/valve_input.xlsx](../templates/valve_input.xlsx)이고, 지어낸 세 줄(직결 · 웜 · 베벨)을 채워 둔 것이 [templates/example_batch.xlsx](../templates/example_batch.xlsx)다.
-2026-12-07에 양식이 SST Batch 표 꼴에서 밸브 값 14칸짜리 시트 `Valves`로 바뀌었다([X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나)). X1 · X2는 바뀌기 전의 양식을 보고 물은 것이다.
+2026-12-07에 양식이 SST Batch 표 꼴에서 밸브 값만 적는 시트 `Valves`로 바뀌었고([X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나)), 2026-12-08에 MAST 두 칸이 더해져 16칸이다([X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나)). X1 · X2는 바뀌기 전의 양식을 보고 물은 것이다.
 
 ### X1. 입력 양식 S열의 Torque는 무엇이고 I열 Valve required torque와 무슨 사이인가
 > **짧은 답** — S열은 토크 값이 아니라 그 줄의 안전율(%)이다. 사이징에 쓰는 토크 = I열 × (1 + S열 %)다.
@@ -551,7 +552,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 > **짧은 답** — 양식이 SST Batch Table 그대로였기 때문이다. SST는 입력(A–V)과 결과(W–BC)를 한 표에 둔다. 우리 도구는 입력 쪽만 읽으므로 Output 칸은 비워 두면 됐다.
 
 > [!note] 2026-12-07부터 입력 양식에는 Output 열이 없다 ([X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나))
-> 이 물음이 양식을 바꾼 까닭이 됐다. 지금 입력 양식은 밸브 값 14칸짜리 시트 `Valves`이고, SST 표는 데이터시트로만 나온다.
+> 이 물음이 양식을 바꾼 까닭이 됐다. 지금 입력 양식은 밸브 값 16칸짜리 시트 `Valves`이고, SST 표는 데이터시트로만 나온다.
 > 아래는 SST 표 꼴의 파일(SST에서 내보낸 엑셀 · 옛 양식으로 채워 둔 파일)을 가져올 때의 이야기로 남긴다 — 그 파일들은 여전히 읽힌다.
 
 - **SST의 표가 그렇게 생겼다.** Batch 격자의 한 줄 = 입력 열 + 결과 열이고, 엑셀로 내보내면 시트 `Table` 하나에 Input A–V와 Output W–BC가 같이 나온다. [Match] 전의 줄은 Output이 빈 채로 나온다 — 그 모양이 곧 입력 파일이다.
@@ -574,16 +575,17 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 근거: [sst.md](sst.md)(Batch Table 양식 · Match 전의 줄은 출력이 없다) · [DESIGN.md](DESIGN.md) · [sizing/batch.py](../sizing/batch.py)의 `read_batch` · `_table_layout` · 엔진 실행(2026-12-07)
 
 ### X3. 입력 양식에 밸브 값만 적게 할 수 없나 — 데이터시트에는 SST 값이 다 나가나
-> **짧은 답** — 된다. 2026-12-07부터 입력 양식은 밸브 값 14칸만 있는 시트 `Valves` 하나다(+ `Settings` 시트). 데이터시트는 그대로 SST Batch 표 A–BC 전부다 — 밸브 값(A–V)을 되적은 것과 결과(W–BC). 입력 양식이 바뀌어도 데이터시트는 달라지지 않는다.
+> **짧은 답** — 된다. 2026-12-07부터 입력 양식은 밸브 값만 있는 시트 `Valves` 하나다(+ `Settings` 시트). 처음에는 14칸이었고 2026-12-08에 MAST 두 칸을 더해 16칸이다([X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나)). 데이터시트는 그대로 SST Batch 표 A–BC 전부다 — 밸브 값(A–V)을 되적은 것과 결과(W–BC). 입력 양식이 바뀌어도 데이터시트는 달라지지 않는다.
 
 - **왜 바꿨나.** 옛 양식은 SST Batch 표 꼴이라 열면 41칸이 보였다(A–V 22칸 + W + 줄 설정 16칸 + 스템 2칸). 실제로 적는 칸은 열 남짓이었다([X2](#x2-입력-양식에-왜-output-열까지-들어-있나)).
-- **양식의 14칸** — 시트 `Valves`, 1행 도움말 · 2행 머리 · 3행부터 줄:
+- **양식의 16칸** — 시트 `Valves`, 1행 도움말 · 2행 머리 · 3행부터 줄:
 
 | 칸 | 적는 것 |
 |---|---|
 | Valve tag · Quantity · Type · Size · Class | 밸브 이름 · 수량 · 종류 · 크기 · 등급. Type · Size · Class는 적어 두기만 한다([V2](#v2-class-150--dn600은-계산에-들어가나)) |
 | Turn type | Multi · Part · Linear. 빈 칸 = `Settings` 시트 값 |
 | Valve required torque · Valve required thrust | 요구 토크 · 추력. 단위는 머리 칸에서 고른다 |
+| MAST torque · MAST thrust | 밸브 스템이 견디는 토크 · 추력(밸브메이커 값). 비우면 견주지 않는다([X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나)) |
 | Coupling dimension | 스템 지름 |
 | Stroke length | Lift |
 | Stem pitch · Stem starts | 나사 피치(Stroke length와 같은 길이 단위) · 줄 수(한 줄 나사 = 1) |
@@ -591,15 +593,41 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | Stroke time | 요구 작동시간(초) |
 
 - **열은 자리가 아니라 머리 이름으로 읽는다.** 순서를 바꿔도, 안 쓰는 열을 지워도 된다. `Valve required torque` 열만 꼭 있어야 한다.
-- **단위는 머리 글의 `[ ]` 안이다.** 머리 칸을 누르면 목록이 나온다(`Valve required torque [Nm]` · `[kgf.m]` · `[lbf.ft]`). 같은 종류의 열(길이: Coupling dimension · Stroke length · Stem pitch)은 단위가 같아야 한다 — 다르면 [Match]를 막는다.
-- **더 필요한 열은 이름을 적어 더한다.** 그 줄만 다른 조건(`Voltage [V]` · `Duty` · `Requires gearbox` · `Flange` · `Time −` · `Time +` …)과 드문 밸브 값(`Line ID` · `Coupling type` · `MAST torque` · `Modulating torque` · `Safety factor torque` …)이다. 줄 설정 칸을 비우면 `Settings` 시트를 따른다. 적을 수 있는 이름은 `Settings` 시트의 설정 이름과 그 시트 위의 안내 글에 있다.
+- **단위는 머리 글의 `[ ]` 안이다.** 머리 칸을 누르면 목록이 나온다(`Valve required torque [Nm]` · `[kgf.m]` · `[lbf.ft]`). 값을 적은 같은 종류의 열(길이: Coupling dimension · Stroke length · Stem pitch, 토크: 요구 토크 · MAST torque, 힘: 요구 추력 · MAST thrust)은 단위가 같아야 한다 — 다르면 [Match]를 막는다. 값이 없는 열의 단위는 따지지 않는다.
+- **더 필요한 열은 이름을 적어 더한다.** 그 줄만 다른 조건(`Voltage [V]` · `Duty` · `Requires gearbox` · `Flange` · `Time −` · `Time +` …)과 드문 밸브 값(`Line ID` · `Coupling type` · `Modulating torque` · `Safety factor torque` …)이다. 줄 설정 칸을 비우면 `Settings` 시트를 따른다. 적을 수 있는 이름은 `Settings` 시트의 설정 이름과 그 시트 위의 안내 글에 있다.
 - **Line ID 열은 없다.** 줄 차례대로 1 · 2 · 3이 붙는다. 번호를 직접 정하려면 `Line ID` 열을 더한다.
 - **견적 머리말(Quote Number · Customer …)과 배치 공통 조건 · 안전율 표는 `Settings` 시트에 적는다.** 비워 두면 기본값이다.
-- **잘못 적으면 알린다** — 돌려 본 것(지어낸 줄, 2026-12-07). 머리를 `Voltagee [V]`로 잘못 적으니 "O2: 머리 'Voltagee [V]'는 아는 열 이름이 아니다 — 그 열의 값을 읽지 못한다"와 적을 수 있는 열 이름이 나왔고, 토크 칸에 글자를 적으니 "4행 G열 Valve required torque: 숫자로 읽을 수 없다"가 나왔다. 둘 다 [Match]를 막는다 — 값이 말없이 버려지거나 기본값이 되지 않는다.
-- **데이터시트는 SST Batch 표 A–BC 전부다.** 입력에 적은 밸브 값은 A–V에 되적히고(적지 않은 칸은 빈 칸), W–BC에 결과가 찬다. 양식 예제 세 줄을 옛 양식과 새 양식으로 돌려 견주니 Matched 수(156 · 870 · 127)와 순위 · 조합 · 판정 줄이 모두 같았다. 데이터시트에서 다른 칸은 넷뿐이다 — 새 예제는 첫 줄의 Turns를 비우고 Lift 240 · Pitch 6 · Starts 1을 적어서 P7(Stroke length 240)과 AR7(Linear speed 3.4)이 찼고, Coupling type을 적지 않아서 M7 · M9가 비었다.
+- **잘못 적으면 알린다** — 돌려 본 것(지어낸 줄, 2026-12-07 · 16칸 양식으로 12-08에 다시). 머리를 `Voltagee [V]`로 잘못 적으니 "Q2: 머리 'Voltagee [V]'는 아는 열 이름이 아니다 — 그 열의 값을 읽지 못한다"와 적을 수 있는 열 이름이 나왔고, 토크 칸에 글자를 적으니 "4행 G열 Valve required torque: 숫자로 읽을 수 없다"가 나왔다. 둘 다 [Match]를 막는다 — 값이 말없이 버려지거나 기본값이 되지 않는다.
+- **데이터시트는 SST Batch 표 A–BC 전부다.** 입력에 적은 밸브 값은 A–V에 되적히고(적지 않은 칸은 빈 칸), W–BC에 결과가 찬다. 양식 예제 세 줄을 옛 양식과 새 양식(14칸 때)으로 돌려 견주니 Matched 수(156 · 870 · 127)와 순위 · 조합 · 판정 줄이 모두 같았다. 데이터시트에서 다른 칸은 넷뿐이다 — 새 예제는 첫 줄의 Turns를 비우고 Lift 240 · Pitch 6 · Starts 1을 적어서 P7(Stroke length 240)과 AR7(Linear speed 3.4)이 찼고, Coupling type을 적지 않아서 M7 · M9가 비었다.
 - **돌려 본 줄** (지어낸 값, 원본 `master/`, 2026-12-07): 빈 양식에 게이트 한 줄(400 N·m · 90 kN · 스템 36 mm · Lift 300 · Pitch 6 · Starts 2 · 75 s)과 버터플라이 한 줄(Part · 600 N·m · 20 s)을 적어 돌렸다. 게이트는 Turns 25(= 300 ÷ 12)로 MA02 1.5kW 19rpm · 78.9 s · Linear speed 3.8 mm/sec, 버터플라이는 MA01 0.2kW 24.5rpm / SBWG-0M · 22.0 s가 나왔다.
 - **SST 표 꼴의 엑셀도 여전히 읽는다** — SST에서 내보낸 파일과 옛 양식으로 채워 둔 파일이다. 양식 · 화면 · 안내 글에는 더 나오지 않는다. 이 읽기를 걷어낼지는 정하지 않았다([열어 둔 결정](#열어-둔-결정)).
 - 근거: [sizing/batch.py](../sizing/batch.py)의 `TEMPLATE_COLUMNS` · `NAMED_COLUMNS` · `_valves_layout` · `read_batch` · [tests/test_batch.py](../tests/test_batch.py) · [DESIGN.md](DESIGN.md) 5절 · 엔진 실행(2026-12-07, 원본 `master/`)
+
+### X4. 입력 양식에 MAST 값을 적을 칸이 없다 — 적으면 사이징에 어떻게 쓰이나
+> **짧은 답** — 2026-12-08부터 양식에 `MAST torque` · `MAST thrust` 두 칸이 있다(요구 토크 · 추력 바로 뒤 — 밸브 값 16칸). 사이징 쪽 판정은 전부터 있었다: MAST를 적은 줄은 그 조합의 stall 토크(정격의 1.5–2배)를 MAST와 견줘 Warnings에 `MAST` 줄을 낸다. 조합을 떨어뜨리거나 순위를 바꾸지는 않는다 — 넘으면 밸브메이커와 확인할 일이다.
+
+- **MAST가 무엇인가.** Maximum Allowable Stem Torque(추력이면 Thrust)다. 밸브 스템이 부러지거나 휘지 않고 견디는 토크 · 추력이고, 스템이 아니라 시트 · 마운팅 쪽이 더 약하면 그쪽이 견디는 값이다. 밸브메이커가 준다(ISG p.56).
+- **왜 정격이 아니라 stall과 견주나.** 평소에는 토크 스위치가 설정 토크에서 모터를 끊는다. 스위치가 듣지 않는 고장이 나면 모터는 멈출 때까지 민다 — 그때의 토크가 stall이고, multi-turn은 정격의 140 % 이상이다. 그래서 ISG는 MAST와 견줄 값을 따로 정한다(p.56–57): intelligent(IQ · CKc)는 정격의 1.5배, non-intelligent는 2배, part-turn 액추에이터는 정격 그대로.
+- **도구가 하는 것** ([sizing/domain/rules.py](../sizing/domain/rules.py)의 `Mast`):
+  - stall = 모터 최대 토크(토크표 값) × 계열의 stall 배수. 기어 조합은 여기에 MA를 곱해 밸브 쪽 토크로 옮긴다.
+  - MA는 그 배수가 원본에 없다(`ActuatorRanges.stall_factor` 빈 칸). 그래서 1.5–2배의 띠로 본다 — 2배로도 MAST 안이면 ✅, 아니면 ⚠ 확인필요다.
+  - `MAST thrust`는 stall 토크가 낼 추력과 견준다 = 밸브 추력 × stall ÷ 밸브 토크([S7](#s7-resultant-thrust는-무슨-뜻인가)의 Resultant thrust와 같은 비례다).
+  - 비워 둔 줄은 견주지 않는다 — `MAST` 줄도 stall 줄도 없다(빈 칸 = 미확인).
+- **돌려 본 줄** (지어낸 값, 원본 `master/`, 2026-12-08): 게이트 20 kgf·m · 4,500 kgf · Lift 300 · Pitch 6 · 60 s를 MAST만 바꿔 네 줄로 돌렸다. 넷 다 MA02 0.75kW 43rpm(정격 20.51 kgf·m)이고, stall은 30.8–41.0 kgf·m(20.51 × 1.5–2), stall 추력은 6,922–9,230 kgf다.
+
+| MAST 칸에 적은 값 | Warnings의 `MAST` 줄 |
+|---|---|
+| 비움 | 줄이 없다 |
+| 120 kgf·m · 25,000 kgf | ✅ stall 최대 41.02 ≤ MAST 120 kgf·m · ✅ stall 최대 9230 ≤ MAST 25000 kgf |
+| 35 kgf·m · 8,000 kgf (MAST가 띠 안) | ⚠ stall 30.77–41.02 kgf·m (1.5–2배, Noah MA 배수 미확인) — 2배이면 MAST 35 kgf·m를 넘는다 — 토크 스위치 설정과 밸브메이커 확인 (확인필요). 추력 줄도 같은 꼴이다(6922–9230 kgf, MAST 8000 kgf) |
+| 25 kgf·m · 6,000 kgf (1.5배로도 넘는다) | ⚠ stall 30.77–41.02 kgf·m (1.5–2배, Noah MA 배수 미확인) > MAST 25 kgf·m — 토크 스위치 설정과 밸브메이커 확인 (확인필요). 추력 줄은 6922–9230 kgf > MAST 6000 kgf |
+
+- **MAST는 고르는 데 끼지 않는다.** 네 줄의 Matching result와 대안 수(99)가 같다. 넘는 조합도 Matched에 남고, Alternatives에서 다른 조합을 골라 견줄 수 있다.
+- **넘으면 무엇을 하나.** ISG의 답은 밸브메이커에 알리는 것이다(p.56) — 스템을 바꿔 MAST를 올리거나, 요구 토크에서 설계 안전율을 빼거나, class 압력이 아니라 운전 압력 기준으로 요구 토크를 다시 낸다([V2](#v2-class-150--dn600은-계산에-들어가나)). 안전율을 크게 걸수록 액추에이터가 커져 stall이 MAST에 가까워진다 — "요구 토크 × 안전율"과 MAST 사이가 사이징이 들어갈 자리다.
+- **어디에 보이나.** Result 탭의 Warnings(✅ 줄도 보인다) · Calculation의 `Stall (MAST 비교)` 줄 · 명령줄(⚠ 줄만) · 데이터시트 G · H열(적은 값이 되적힌다). 데이터시트의 `Rated stall torque`(AK열)는 빈 칸이다 — MA의 배수를 몰라 한 값으로 적을 수 없다. 화면에서는 격자의 MAST 묶음(Torque · Thrust)과 Input 탭의 Torque & thrust 묶음에 같은 칸이 전부터 있었다.
+- **단위.** MAST 칸에 값을 적으면 머리 단위를 요구 토크 · 추력과 같게 고른다. 다르면 "I2: 머리 'MAST torque [Nm]'의 단위가 G2(kgf.m)와 다르다 — Torque 단위는 한 가지로 적는다"로 [Match]를 막는다. 비워 둔 칸의 단위는 따지지 않는다(2026-12-08에 같이 고쳤다) — 요구 토크만 kgf.m로 바꾸고 MAST를 비워 둔 파일은 그대로 읽힌다.
+- **확인하지 못한 것**: MA의 stall 배수(ISG의 1.5배 · 2배는 Rotork 제품의 이름으로 적혀 있다 — MA가 어느 쪽인지는 적혀 있지 않다) · SST가 MAST로 무엇을 하는지(입력 열과 `Rated stall torque` 결과 열이 있다는 것까지만 봤다).
+- 근거: ISG p.56–57 · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `Mast` · [sizing/batch.py](../sizing/batch.py)의 `TEMPLATE_COLUMNS` · `_head_unit` · [tests/test_service.py](../tests/test_service.py) · [tests/test_batch.py](../tests/test_batch.py) · 엔진 실행(2026-12-08, 원본 `master/`)
 
 ---
 
@@ -732,6 +760,8 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | 시트의 "적용 유무"에서 완충 베이스를 다는 쪽이 FALSE인가 | 식은 Operating time > Lift ÷ 10이다(스템이 600 mm/min보다 느리면 TRUE). 사용자는 FALSE를 적용으로 읽었고 카탈로그 글과 맞는다. 시트를 만든 쪽의 설명은 보지 못했다 | A5 |
 | Resultant thrust가 추력 한도를 넘는 조합을 SST가 빼는가, 경고만 하는가 | ISG p.69는 도구가 돌려주지 않는다고 적고, RQM Warnings 표(p.102)에는 칸이 있다. 우리 도구는 Check로 남긴다 | S7 |
 | SST가 Batch 표의 Linear speed 열에 넣는 값 | 6월 파일에서는 빈 칸이었다. 도구는 Stroke length ÷ 작동시간을 넣는다 | A5 |
+| MA의 stall 배수 — MAST와 견줄 때 정격의 몇 배로 보나 | ISG는 intelligent 1.5배 · non-intelligent 2배(p.56–57, Rotork 제품 이름으로 적혀 있다). 원본 `stall_factor`가 빈 칸이라 도구는 1.5–2배 띠로 본다 | X4 |
+| SST가 MAST 값으로 무엇을 하는가 | 입력 열(MAST torque · thrust)과 결과 열 `Rated stall torque`가 있다는 것까지만 봤다 | X4 |
 | MA04–06의 출력 플랜지 · 베이스 값 | 카탈로그 국문 · 영문 표가 다르다(DESIGN 열린 질문 11) | T4 |
 
 ## 열어 둔 결정
@@ -741,6 +771,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - (닫음 2026-12-08) 완충 베이스를 견준 값은 느린 줄에도 보인다 — Coupling 카드의 `Thrust compensation base` 칸과 Calculation 한 줄. 판정(Warnings)은 그대로 이상일 때만이다 → [T5](#t5-결과-카드에-완충형-베이스-정보가-왜-안-보였나).
 - (열림 2026-12-07) 완충 베이스를 옵션 · 가격으로 넣을지 — 원본 `Options`에 TCB 행과 값이 있어야 한다 → [A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가).
 - (닫음 2026-12-07) 입력 양식을 밸브 값 14칸짜리 시트 `Valves`로 바꾸고 SST 꼴의 빈 양식을 없앴다. SST 꼴은 데이터시트로만 낸다 → [X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나).
+- (닫음 2026-12-08) 입력 양식에 MAST 두 칸을 더했다(16칸). MAST 판정은 그대로다 — stall과 견줘 Check로 알리고 떨어뜨리지 않는다. 값이 없는 열의 머리 단위는 따지지 않는다 → [X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나).
 - (열림 2026-12-07) SST 표 꼴의 엑셀을 입력으로 읽는 기능은 남겨 두었다(이미 채운 파일 · SST에서 내보낸 파일). 걷어낼지는 정하지 않았다 → [X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나).
 - (닫음 2026-12-07) `turns_to_close` 열을 없애고 엔진이 기어비 ÷ 4로 계산한다 — [G5](#g5-turns-to-close는-왜-기어-표에-있나).
 
@@ -761,3 +792,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-07 — 입력 양식을 밸브 값 14칸(시트 `Valves`)으로 바꾼 대로 X3을 적고 V6 · B1 · X1 · X2 · T4를 고쳤다. 물음 32개.
 - 2026-12-08 — S7(Resultant thrust의 뜻) · T5(결과 카드의 완충 베이스 칸)를 적고 A5를 고쳤다. 물음 34개.
 - 2026-12-08 — S7에 쉬운 풀이(힘 셋: 필요한 힘 · 걸릴 수 있는 힘 · 견디는 힘)와 실제 안전율(정격 ÷ 요구 토크)로 읽는 법을 더했다.
+- 2026-12-08 — X4(입력 양식의 MAST 칸 · MAST가 사이징에 쓰이는 법)를 적고, 양식이 16칸이 된 대로 X3 · S7을 고쳤다. 물음 35개.
