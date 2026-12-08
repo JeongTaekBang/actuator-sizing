@@ -68,6 +68,7 @@ source:
 | [T3](#t3-데이터시트의-sst-표로-견적서의-detail-시트를-대체할-수-있나) | 데이터시트로 견적서 Detail을 대체할 수 있나 | 그대로는 안 된다 — Detail은 가격표이기도 하다. SST 열은 `{{line.열 키}}`로 Detail에 실을 수 있다 |
 | [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가) | Lift · Pitch · TPI 칸이 없다 — 멀티턴에 맞지 않나 | 맞는다. Lift는 Stroke length 칸이고, 2026-12-07부터 Stem pitch · Stem starts 칸으로 Turns가 계산된다. 막히는 곳은 원본의 MA04–06 행이다 |
 | [T5](#t5-결과-카드에-완충형-베이스-정보가-왜-안-보였나) | 결과 카드에 완충형 베이스 정보가 왜 안 보였나 | 스템이 추천 속도보다 느린 줄이라서다. 2026-12-08부터 견준 값이 Coupling 카드와 Calculation에 늘 나온다 |
+| [T6](#t6-경고를-보려면-줄마다-눌러야-하나--전체-줄을-경고-이름별로-보는-화면) | 경고를 보려면 줄마다 눌러야 하나 | 2026-12-08부터 격자의 열 보기 `Warnings`가 전체 줄 × 경고 이름을 한 표로 보인다(RQM Warnings 탭의 꼴). 노란 칸에 마우스를 올리면 사유 글이 뜬다 |
 
 ## 따라가 본 줄 — DN600 버터플라이 + MA01 + SBWG-35-1SM
 실견적 한 건의 첫 줄이다([tests/test_quote_lines.py](../tests/test_quote_lines.py)). 아래 물음은 모두 이 한 줄의 칸을 읽다가 나왔다.
@@ -743,6 +744,44 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 데이터시트(SST 표)에는 이 칸이 없다 — Linear speed(AR열)만 나간다.
 - 근거: [sizing/domain/rules.py](../sizing/domain/rules.py)의 `ThrustCompensationBase` · [sizing/service/views.py](../sizing/service/views.py)의 `_tcb` · 엔진 실행(2026-12-08, 원본 `master/`)
 
+### T6. 경고를 보려면 줄마다 눌러야 하나 — 전체 줄을 경고 이름별로 보는 화면
+> **짧은 답** — 2026-12-08부터 누르지 않아도 된다. 격자 위의 열 보기에 `Warnings`가 생겼다(`Input · Result · Warnings · All`). 줄마다 한 행, 경고 이름마다 한 열인 표다 — RQM의 Warnings 탭과 같은 꼴이다. 판정은 그대로이고 보이는 방법만 더했다.
+
+- **전에는** 경고가 두 곳에만 보였다 — 격자의 `Warnings` 열(개수 "⚠ 2")과, 줄을 눌렀을 때 Result 탭의 Warnings 표. 개수만으로는 무슨 경고인지 몰라 줄마다 눌러야 했다.
+- **열**: 왼쪽 고정 열(Line ID · Status · Warnings · Alternatives · Valve tag · Matching result)은 다른 보기와 같다. 그 오른쪽에 `Input`(입력에서 빠진 것 — Turns가 없다 따위)과 경고 이름 16개가 선다. 이름은 Result 탭 Warnings 표의 이름 그대로다.
+- **칸을 읽는 법**:
+
+| 칸 | 뜻 |
+|---|---|
+| ✅ | 견줘서 맞다 |
+| ⚠ (노란 칸) | 확인할 것이 있다 — 넘는다, 또는 견줄 값이 원본에 없다 |
+| ❓ (노란 칸) | 입력이 빠져서 견주지 못했다 |
+| 빈 칸 | 그 줄에서는 견주지 않았다 — MAST를 적지 않은 줄의 `MAST`, 추력이 없는 줄의 `Low thrust`, 직결 줄의 `Adaption` |
+
+- **빈 칸은 "문제없다"가 아니다.** 견줄 일이 없었다는 뜻이다. MAST를 적은 줄만 `MAST` 칸에 ✅ · ⚠가 생긴다([X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나)).
+- **마우스를 올리면 사유 글이 뜬다** — Result 탭 Warnings 표의 Reason 그대로다. 같은 이름의 판정이 둘이면(MAST 토크 · 추력) 칸에는 나쁜 쪽 아이콘이 서고 사유는 두 줄 다 나온다. 줄을 누르면 전처럼 아래 탭에 그 줄의 전부가 나온다.
+- **열 머리를 누르면 그 경고가 있는 줄이 위로 모인다.** 다시 누르면 반대, 한 번 더 누르면 원래 차례다.
+- **경고 이름별 줄 수**가 상태 칩 옆에 붙는다("Lines with  Low torque 6 · MAST 2") — 경고 열이 보이는 `Warnings` · `All` 보기에서만. 이 배치에 어떤 경고가 있는지 먼저 보고, 그 열을 눌러 줄을 모으면 된다.
+- **보이는 것은 고른 조합의 판정이다.** Alternatives에서 다른 조합을 고르면 그 줄의 칸이 바뀐다. 맞는 조합이 없는 줄(No match) · 아직 Match하지 않은 줄은 경고 칸이 모두 비어 있다 — 떨어진 까닭은 전처럼 Alternatives 탭의 Rejected에 있다.
+- **`Warnings` 열의 "⚠ n"과 노란 칸 수가 다를 수 있다.** n은 판정 줄의 수다. MAST 토크 · 추력이 둘 다 ⚠이면 n에는 2로 세고 표에서는 `MAST` 한 칸이다(아래 3 · 4번 줄: ⚠ 4, 노란 칸 셋).
+- **돌려 본 줄** (지어낸 값, 원본 `master/`, 2026-12-08): 게이트 20 kgf·m · 4,500 kgf · 스템 30 mm · Lift 300 · Pitch 6 · 60 s를 바탕으로 일곱 줄. 값이 있는 열만 적었다 — `Power supply`는 일곱 줄 다 ✅이고 나머지 열은 일곱 줄 다 빈 칸이다.
+
+| 줄 | 바꾼 것 | Matching result | Warnings | Input | Low torque | Low thrust | Stroke time | Coupling dimension | Adaption | MAST |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | MAST 비움 | MA02 0.75kW 43rpm | ⚠ 2 | | ⚠ | ✅ | ✅ | ⚠ | | |
+| 2 | MAST 120 kgf·m · 25,000 kgf | MA02 0.75kW 43rpm | ⚠ 2 | | ⚠ | ✅ | ✅ | ⚠ | | ✅ |
+| 3 | MAST 35 kgf·m · 8,000 kgf | MA02 0.75kW 43rpm | ⚠ 4 | | ⚠ | ✅ | ✅ | ⚠ | | ⚠ |
+| 4 | MAST 25 kgf·m · 6,000 kgf | MA02 0.75kW 43rpm | ⚠ 4 | | ⚠ | ✅ | ✅ | ⚠ | | ⚠ |
+| 5 | 버터플라이(Part) 80 kgf·m · 30 s | MA01 0.2kW 19rpm / SBWG-00M | ⚠ 1 | | ✅ | | ✅ | | ⚠ | |
+| 6 | Lift 500 · Pitch 12 · 40 s | MA02 0.75kW 43rpm | ⚠ 2 | | ⚠ | ✅ | ✅ | ⚠ | | |
+| 7 | Lift · Pitch · Starts 비움(Turns 없음) | MA02 0.75kW 19rpm | ⚠ 4 | ⚠ | ⚠ | ✅ | ❓ | ⚠ | | |
+
+  칩은 "Lines with  Input 1 · Low torque 6 · Stroke time 1 · Coupling dimension 6 · Adaption 1 · MAST 2"였다.
+- **표로 보니 보이는 것.** `Low torque`와 `Coupling dimension`이 MA02 직결 여섯 줄에서 통째로 노랗다. 사유가 여섯 줄 다 같다 — "MA02 F14 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다" · "최소 치수 미확인". 줄 여섯의 문제가 아니라 원본의 빈 칸 둘(베이스의 최대 토크 · 최소 치수)이다. 한 열이 통째로 노라면 밸브 값보다 원본을 먼저 본다. 줄마다 다른 것은 `MAST`(3 · 4번 줄)와 `Input` · `Stroke time`(7번 줄)이다.
+- **RQM과 견주면.** RQM의 Warnings 탭은 줄마다 Limited turns · Low torque · Low thrust · Stroke time · Resultant thrust · Coupling dimension · Stroke length · Output speed · Rim pull · Adaption을 체크한다(ISG p.102). 우리 열은 도구가 내는 판정 이름 16개다. 여덟은 RQM과 이름이 같고, Stroke length · Output speed는 우리 판정 이름에 없다. 우리에만 있는 것은 Coupling type · Gearbox · Gearbox RPM · Power supply · Enclosure · Starts · MAST · Thrust compensation base다.
+- **넣지 않은 것**: 경고별로 줄을 묶어 적는 목록 화면(열 하나를 눌러 정렬하면 같은 것을 본다) · 데이터시트와 견적서에 경고 싣기(SST 양식에 없는 칸이다).
+- 근거: ISG p.102 · [rqm.md](rqm.md)의 Warnings 탭 · [sizing/domain/evaluation.py](../sizing/domain/evaluation.py)의 `WARNING_NAMES` · [sizing/service/views.py](../sizing/service/views.py)의 `WARNING_COLUMNS` · `line_warnings` · `warning_counts` · [app/batch.py](../app/batch.py) · [tests/test_service.py](../tests/test_service.py) · 엔진 실행과 데모 화면(2026-12-08, 원본 `master/`)
+
 ---
 
 ## 아직 모르는 것 (확인필요)
@@ -772,6 +811,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - (열림 2026-12-07) 완충 베이스를 옵션 · 가격으로 넣을지 — 원본 `Options`에 TCB 행과 값이 있어야 한다 → [A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가).
 - (닫음 2026-12-07) 입력 양식을 밸브 값 14칸짜리 시트 `Valves`로 바꾸고 SST 꼴의 빈 양식을 없앴다. SST 꼴은 데이터시트로만 낸다 → [X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나).
 - (닫음 2026-12-08) 입력 양식에 MAST 두 칸을 더했다(16칸). MAST 판정은 그대로다 — stall과 견줘 Check로 알리고 떨어뜨리지 않는다. 값이 없는 열의 머리 단위는 따지지 않는다 → [X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나).
+- (닫음 2026-12-08) 격자에 열 보기 `Warnings`를 더했다 — 전체 줄 × 경고 이름 표. 판정 · 순위 · 데이터시트는 그대로다. 경고별 목록 화면과 데이터시트 · 견적서에 경고 싣기는 넣지 않았다 → [T6](#t6-경고를-보려면-줄마다-눌러야-하나--전체-줄을-경고-이름별로-보는-화면).
 - (열림 2026-12-07) SST 표 꼴의 엑셀을 입력으로 읽는 기능은 남겨 두었다(이미 채운 파일 · SST에서 내보낸 파일). 걷어낼지는 정하지 않았다 → [X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나).
 - (닫음 2026-12-07) `turns_to_close` 열을 없애고 엔진이 기어비 ÷ 4로 계산한다 — [G5](#g5-turns-to-close는-왜-기어-표에-있나).
 
@@ -793,3 +833,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-08 — S7(Resultant thrust의 뜻) · T5(결과 카드의 완충 베이스 칸)를 적고 A5를 고쳤다. 물음 34개.
 - 2026-12-08 — S7에 쉬운 풀이(힘 셋: 필요한 힘 · 걸릴 수 있는 힘 · 견디는 힘)와 실제 안전율(정격 ÷ 요구 토크)로 읽는 법을 더했다.
 - 2026-12-08 — X4(입력 양식의 MAST 칸 · MAST가 사이징에 쓰이는 법)를 적고, 양식이 16칸이 된 대로 X3 · S7을 고쳤다. 물음 35개.
+- 2026-12-08 — T6(전체 줄의 경고를 한 표로 보는 Warnings 보기)을 적었다. 물음 36개.
