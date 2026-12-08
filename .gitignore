@@ -17,6 +17,9 @@ master/.*.tmp.xlsx
 /output/
 master/_backup/
 
+# Distribution zips (tools/make_dist.py) carry master/prices.xlsx - never commit. dist/cache holds the Python zip from python.org
+/dist/
+
 # NiceGUI local storage
 .nicegui/
 

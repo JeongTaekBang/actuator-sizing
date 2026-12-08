@@ -212,14 +212,16 @@ actuatorSizing/
 │  │                              · grid_sheet.py(화면의 격자를 엑셀로 — [Export])
 │  └─ cli.py · __main__.py        ⑥ 명령줄 (run · template · check)
 ├─ app/                           ⑥ layout · home · batch(격자) · line_panel(탭 넷) · settings_dialog · admin · parts
-├─ tools/                         make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시)
-└─ tests/                         시험 442개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
+├─ tools/                         make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시) ·
+│                                 make_dist.py(배포판 zip — 다른 PC용, Python 내장) · dist_readme.txt(받는 사람 안내)
+├─ dist/                          배포판 zip · 받은 Python zip(cache) — 커밋하지 않는다(가격표가 들어 있다)
+└─ tests/                         시험 445개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
                                   fixtures/master_backdata(BACK DATA를 넣은 고정본) · fixtures/quotes/lines.csv(실견적에서 뽑은 줄)
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 442개 · 실견적 전부 세기는 `-m quotes` 4개)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 445개 · 실견적 전부 세기는 `-m quotes` 4개)
 
 | 시험 | 지키는 것 |
 |---|---|
@@ -235,6 +237,7 @@ actuatorSizing/
 | `test_batch.py` · `test_project.py` | 입력 엑셀(% 서식 SF · % 칸의 글자 · 계산값이 없는 수식 · 못 읽는 숫자 · 병합 칸 · Line ID 중복 · 줄 설정 열 · 스템 열(BX · BY — 길이 단위 · 틀린 값 · 머리 없는 열) · Settings 시트 · SST 원래 양식 · 커밋된 양식 = `template_bytes()` · 입력 양식(시트 Valves): 빈 양식 16칸(MAST 두 칸 포함) · SST 표와 같은 값은 같게 읽힌다 · 열을 옮기고 지워도 읽힌다 · 더한 열 · 모르는 머리/머리 없는 값/같은 머리 둘은 오류 · 머리 글의 단위(값이 없는 열의 단위는 따지지 않는다) · 틀린 값의 칸 주소 · 병합 칸 · 수식 · Settings 시트의 견적 머리말) · 배치 파일(덮어쓰지 않음 · 깨진 파일 건너뜀 · 바꿔치기 재시도 · 제 임시 파일 · 목록은 전부 + 읽을 수 없는 파일의 까닭 · 고객은 머리말 한 곳(v3 파일의 `customer`는 옮긴다) · 지운 배치는 `_deleted`로 · 줄에 딸린 저장 비우기는 한 곳 · 모르는 단위가 적힌 파일은 읽을 수 없음) |
 | `test_service.py` | 배치 · 줄: 입력 양식의 MAST 칸 → Warnings · Calculation · 데이터시트 G · H열 · 줄 입력 상속 · Match/Reset 고른 줄 · 줄 더하기/베끼기/지우기/고치기 · 대안 고르기 · Match 막힘(오류 · 파일 바뀜) · Batch 단위 · 격자 열/줄/폼/패널 · 열 보기 넷 · Warnings 보기(줄 × 경고 이름: 아이콘 · 사유 글 · 빈 칸 = 견주지 않음 · 경고 이름별 줄 수) · 격자 내보내기(보이는 열 × 모든 줄 · 숨긴 열 · 머리 행과 묶음 합침 · 틀 고정 · 필터 · 노란 칸 · 사유 시트 · "="로 시작하는 태그는 글 · 덮어쓴 칸 굵게) · 견적 · 자동 저장 · 저장된 핸들은 다른 모델에 실리지 않는다 · 사라진 Control type 카드 · 바뀐 것이 없는 [Apply] · 다시 계산이 깨져도 열린다 · Match는 한 번에 하나 · 림풀 단위 |
 | `test_app.py` | 화면(user_simulation): Home 배치 전부 + 읽을 수 없는 파일 · 배치 지우기 · Match 두 번 눌러도 한 번 · 처리기가 잡지 못한 오류 알림 · 대화창 하나 · 빈 화면 카드 · 도구 줄 · Match → 탭 넷 · Input 폼에서 고치기 · 물려받은 칸 · Duplicate · 열 보기 · Warnings 보기(경고 이름 열 · 노란 칸 규칙 · 사유 글 툴팁 · Match 뒤의 개수 칩) · Export 내려받기(파일 이름 · 지금 보기 · 숨긴 열) · Expand · Collapse(격자는 그대로 · Esc · 다시 그려도 펼친 채) · Batch settings(목록에 없는 저장 값 · 림풀 단위) · Data Admin · Datasheet · Quotation 내려받기 · 숫자 칸은 친 글자를 넘긴다 · Match 도는 중에 떠나기 · 돌아오기 · 열자마자 세션 알림 · 알림 묶기 · 막힌 띠와 Data 칩 |
+| `test_dist.py` | 배포판에 담는 패키지: `requirements.txt`의 `# dev` 아래(시험용)는 빠진다 · extra로 오는 의존(`uvicorn[standard]`의 httptools · websockets)은 든다 · `app` · `sizing` · `main.py`가 import하는 바깥 패키지는 모두 담긴다. 배포판 자체는 `make_dist.py`가 만들 때마다 담은 Python으로 돌려 본다 |
 | `test_structure.py` | 층 규칙(domain 순수 · app/cli는 service만 · batch는 domain만) · 세션 조각은 아래 조각만 부르고 아래 조각 파일만 import한다(상태는 맨 아래 한 곳 · 이름은 한 조각에) · kgf 상수 한 곳 · 경고 이름 차례(`WARNING_NAMES`)가 판정 이름 전부를 한 번씩 담는다 · 상대 import 없음 · 실주문 자료를 읽지 않음 · tests/ 밖(양식 포함) · 데이터시트 · 견적서에 속어 · 실주문 이름 · 견적 번호 없음 · 화면 · 결과에 출처 없음 |
 
 실주문은 `tests/`의 예제로만 쓴다 — 원본 값 · 규칙 근거로 쓰지 않고, 시험과 맞추려고 규칙을 고르지 않는다.
@@ -252,6 +255,7 @@ actuatorSizing/
 | 원본 | MA04–06 모델 행(플랜지 · 베이스) · MS · 옵션 · 새 행의 빈 칸 | ⏳ | 사람이 채운다 (DESIGN "열린 질문" 9 · 11–14) |
 | 입력 | 입력 엑셀 한 파일(밸브 값 16칸의 `Valves` 시트 · 더한 열 · Settings 시트) · SST Batch 표 꼴 · 화면 직접 입력(격자 · Input 폼 · Duplicate) | ✅ | |
 | 입력 | 명령줄 `run` · `template` · `check`, `run_sizing.bat` | ✅ | |
+| 배포 | 배포판 zip(`tools/make_dist.py`) — 다른 PC에서 풀고 `run_app.bat`만 누른다(Python · 패키지 내장, 설치 없음) | ✅ | 2026-12-08. 커밋 하나를 담는다 · 만들 때 스스로 점검. 다른 PC에서의 첫 실행은 받는 사람이 본다 |
 | 판단 | 직결 · 웜 · 베벨, 거르기 · 규칙 · 계산 근거 · 순위 · 직결 우선 | ✅ | |
 | 판단 | 기어 짝(입력 플랜지 · 축) · Thrust 베이스 최대 토크 · MA starts · stall | ⏳ | 빈 칸이라 Check — 채우면 풀린다 |
 | 판단 | 핸들 회전수 · 림풀 · stall torque 칸 | ⏳ | 핸들 지름 등 값이 없다 |

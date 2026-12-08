@@ -40,7 +40,18 @@ $py = "$env:LOCALAPPDATA\miniconda3\envs\actuator-sizing\python.exe"
 & $py -X utf8 -m sizing check                                                               # 원본 오류 · 경고 · 빈 칸
 & $py -X utf8 -m pytest                                                                     # 시험
 & $py -X utf8 main.py                                                                       # 화면
+& $py -X utf8 tools\make_dist.py                                                            # 배포판 zip (다른 PC용)
 ```
+
+## 다른 PC에서 쓰게 할 때 — 배포판
+`python -X utf8 tools/make_dist.py` → `dist/actuator-sizing-<커밋 날짜>-<커밋>.zip`. 받는 사람은 zip을 풀고 `run_app.bat`을 누르면 된다 —
+설치할 것이 없다(Python과 패키지가 `runtime/`에 들어 있다). 받는 사람이 읽는 안내는 zip 안의 `README.txt`다(원문 `tools/dist_readme.txt`).
+- 배포판은 **커밋 하나**다. 도구 파일은 작업 폴더가 아니라 HEAD에서 뽑는다 — 커밋하지 않은 변경은 담기지 않고, 있으면 이름을 알린다.
+- 담는 것: `app/` · `sizing/` · `main.py` · `master/`(가격표 포함 — 내부 자료) · `templates/` · bat 둘 · `README.txt` · `VERSION.txt`. 시험 · 문서는 담지 않는다.
+- 만들면서 담은 Python으로 스스로 점검한다(`check` · `run_sizing.bat`으로 예시 · 화면 모듈). 실패하면 zip을 쓰지 않는다.
+- 코드를 고치면 다시 만들어 보낸다. 원본 엑셀(`master/`) · 견적서 양식만 바뀌었으면 그 파일만 보내 덮어쓰게 해도 된다(Data Admin의 [Reload]).
+  받는 사람의 배치는 폴더 밖(`%LOCALAPPDATA%\actuator-sizing\projects`)에 있어 새 판으로 갈아도 남는다.
+- `dist/`는 커밋하지 않는다(가격표가 든 zip). Python 판이 바뀌면 `tools/make_dist.py`의 `EMBED_SHA256`에 python.org가 적은 값을 더한다.
 
 ## 원본을 채울 때
 `master/sizing.xlsx`(시트 8) · `master/prices.xlsx`(시트 5)에 행을 더한다 — 1행 열 키 · 2행 설명 · 단위 · 3행부터 값.
@@ -75,7 +86,8 @@ sizing/service/  SizingSession — 화면과 명령줄이 부르는 한 곳 (동
 sizing/output/   데이터시트 · 견적서(양식 채우기)
 sizing/cli.py    명령줄 (python -m sizing run · template · check)
 app/             화면 (NiceGUI) — main.py가 진입점
-tools/           make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시)
+tools/           make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시) · make_dist.py(배포판 zip)
+dist/            배포판 zip (커밋하지 않는다)
 tests/           시험 (예제 원본은 tests/fixtures/master)
 ```
 
