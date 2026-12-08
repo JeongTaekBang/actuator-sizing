@@ -763,6 +763,57 @@ def test_the_warnings_view_shows_every_line_against_every_warning_name(ready: Si
     assert ready.warning_counts([]) == []
 
 
+def test_grid_export_writes_the_view_on_screen_to_excel(ready: SizingSession) -> None:
+    """[Export] — 격자를 엑셀로. 시트 = 보기 이름, 열 = 그 보기의 열에서 숨긴 열을 뺀 것(왼쪽 고정 열은 늘 실린다), 줄 = 모든 줄(Match 전의
+    줄도). 칸 값은 화면의 칸 그대로이고 글은 글로 실린다("="로 시작하는 태그). 열 머리에 자동 필터, 고정 열 · 머리는 틀 고정.
+    경고 칸은 아이콘 — 충족이 아니면 노란 바탕. 사유 글(화면의 툴팁)은 둘째 시트에 (줄, 경고 이름)마다 한 행이다."""
+    row = {"Valve tag": "GV-101", "Quantity": 2, "Type": "Gate", "Size": "8in", "Valve required torque": 500,
+           "Valve required thrust": 100, "Coupling dimension": 40, "Turns": 30, "Stroke time": 60}
+    assert ready.import_batch(valves_bytes([{**row, "MAST torque": 900, "MAST thrust": 150}, {**row, "Valve tag": "GV-102"}]), "e.xlsx") == []
+    ready.edit_cell("1", "valve_tag", "=GV-101")
+    ready.match(["1"])
+    wb = load_workbook(BytesIO(ready.grid_export("Warnings", {"w_gearbox", "valve_tag"})))
+    assert wb.sheetnames == ["Warnings", "Warning reasons"]
+    ws, columns, (sized, unsized) = wb["Warnings"], ready.grid_columns("Warnings"), ready.batch_rows()
+    shown = [c for c in columns if c["field"] != "w_gearbox"]                       # Valve tag는 고정 열이라 숨겨지지 않는다
+    at = {c["field"]: j for j, c in enumerate(shown, start=1)}
+    assert [c.value for c in ws[1]] == [c["header"] for c in shown] and "Gearbox" not in [c.value for c in ws[1]]
+    assert [c.value for c in ws[2]] == [sized.get(c["field"]) for c in shown]      # 묶음이 없는 보기 — 머리가 한 행
+    tag = ws.cell(row=2, column=at["valve_tag"])
+    assert (tag.value, tag.data_type) == ("=GV-101", "s")
+    last = ws.cell(row=3, column=len(shown)).coordinate
+    assert (ws.freeze_panes, ws.auto_filter.ref) == ("G2", f"A1:{last}")
+    mast, thrust = ws.cell(row=2, column=at["w_mast"]), ws.cell(row=2, column=at["w_low_thrust"])
+    assert (mast.value, mast.fill.fgColor.rgb, mast.alignment.horizontal) == ("⚠", "00FFECB3", "center")
+    assert (thrust.value, thrust.fill.fill_type) == ("✅", None)
+    assert ws.cell(row=3, column=at["status"]).value == "Not sized"                # Match 전의 줄 — 경고 칸은 비어 있다
+    assert [ws.cell(row=3, column=at[c["field"]]).value for c in shown if c["kind"] == "warning"] == [None] * 16
+
+    reasons = [[c.value for c in r] for r in wb["Warning reasons"]]
+    assert reasons[0] == ["Line ID", "Valve tag", "Matching result", "Warning", "Status", "Reason"]
+    assert {r[0] for r in reasons[1:]} == {"1"} and [r[3] for r in reasons[1:]] == [
+        c["header"] for c in shown if c["kind"] == "warning" and c["field"] in sized["_why"]]
+    assert reasons[1][:3] == ["1", "=GV-101", sized["matching_result"]]
+    said = next(r for r in reasons if r[3] == "MAST")
+    assert said[4] == "⚠" and said[5].split("\n") == [c["message"] for c in ready.line_detail("1")["checks"] if c["name"] == "MAST"]
+
+    ready.reset(["1"])
+    ready.edit_cell("1", "voltage_v", 415)                                           # 덮어쓴 칸은 굵게 (화면과 같다)
+    wb = load_workbook(BytesIO(ready.grid_export("Input")))
+    ws, shown = wb["Input"], ready.grid_columns("Input")
+    at = {c["field"]: j for j, c in enumerate(shown, start=1)}
+    assert wb.sheetnames == ["Input"]                                                # 경고 열이 없는 보기 — 사유 시트가 없다
+    assert [c.value for c in ws[2]] == [c["header"] for c in shown] and "Torque (N·m)" in [c.value for c in ws[2]]
+    valve = ws.cell(row=1, column=at["valve_type"])                                  # 묶음 머리는 1행 — 같은 묶음은 합친 칸
+    assert valve.value == "Valve" and f"{valve.coordinate}:{ws.cell(row=1, column=at['valve_class']).coordinate}" in [
+        str(m) for m in ws.merged_cells.ranges]
+    assert ws.cell(row=1, column=at["line_id"]).value is None and ws.freeze_panes == "G3" and ws.auto_filter.ref.startswith("A2:")
+    assert (ws.cell(row=3, column=at["voltage_v"]).value, ws.cell(row=3, column=at["voltage_v"]).font.b) == (415, True)
+    assert not ws.cell(row=4, column=at["voltage_v"]).font.b
+    with pytest.raises(ValueError, match="열 보기가 아니다"):
+        ready.grid_export("Everything")
+
+
 def test_duplicate_line_copies_values_and_overrides_but_not_results(ready: SizingSession) -> None:
     ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
     ready.edit_cell("1", "voltage_v", 415)

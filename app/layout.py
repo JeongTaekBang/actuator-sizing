@@ -25,6 +25,9 @@ CSS = """
 .warning-cell { text-align: center; }
 .ag-cell.warning-found, .current-line .ag-cell.warning-found { background-color: #ffecb3; }
 .ag-tooltip { white-space: pre-line; max-width: 560px; }
+.grid-area:focus { outline: none; }
+.grid-area.grid-expanded { position: fixed; inset: 0; z-index: 3000; background-color: #f5f6f7; padding: 4px 16px 12px; }
+.grid-area.grid-expanded > .batch-grid { flex: 1 1 0; min-height: 0; height: auto !important; }
 .crumb a { text-decoration: none; }
 .panel-title { font-size: .95rem; font-weight: 600; color: #263238; }
 .band { background-color: #fff; border: 1px solid #e0e0e0; border-radius: 4px; }

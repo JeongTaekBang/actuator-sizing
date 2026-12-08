@@ -52,6 +52,7 @@
 | 2026-12-07 | 입력 양식은 밸브 값 14칸만 있는 시트 `Valves` 하나(+ `Settings`)다 — SST 표 꼴의 양식은 칸이 많아 헷갈린다. 열은 자리가 아니라 머리 이름으로 읽는다(순서를 바꾸거나 안 쓰는 열을 지워도 된다). 그 줄만 다른 조건 · 드문 밸브 값은 이름을 적어 열을 더한다. 모르는 머리 · 머리 없는 열의 값은 오류다. SST 꼴의 빈 양식(`sst_batch_input.xlsx`)은 없앤다 — SST 꼴은 데이터시트로만 낸다(A–BC 전부: 밸브 값 A–V를 되적은 것 + 결과 W–BC — 입력 양식이 바뀌어도 그대로다). SST 꼴 엑셀을 읽는 코드는 그대로 둔다(이미 채운 파일 · SST에서 내보낸 파일 · 시험 입력 — 양식 · 화면 · 안내 글에는 나오지 않는다). 구현하며 정한 것: 단위는 머리 글의 `[ ]`, 견적 머리말은 `Settings` 시트 — 표 위에 머리말 · 단위 칸을 두면 열을 통째로 지우거나 옮길 때 그 칸이 깨진다 |
 | 2026-12-08 | 입력 양식에 `MAST torque` · `MAST thrust` 두 칸을 더한다(밸브 값 16칸 — 요구 토크 · 추력 바로 뒤). MAST 판정(`Mast` — stall과 견준다)은 이미 있었지만 값은 이름으로 열을 더해야 적을 수 있었다. 판정은 그대로다 — 떨어뜨리지 않고 순위를 바꾸지 않는다. stall 배수를 모르는 계열의 사유 글만 1.5배로도 넘는 것(`> MAST`)과 2배일 때만 넘는 것(`2배이면 MAST를 넘는다`)을 나눠 적는다. 같이 정한 것: 값이 없는 열의 머리 단위는 따지지 않는다 — 양식의 토크 · 힘 열이 둘씩이 되어, 요구 토크 단위만 kgf.m로 바꾸고 MAST를 비워 둔 파일이 [Match]에서 막히면 안 된다(잘못 읽을 값이 없다). 값이 든 열끼리는 전처럼 단위가 같아야 한다 |
 | 2026-12-08 | 격자에 열 보기 `Warnings`를 더한다(`Input · Result · Warnings · All`) — 전체 줄 × 경고 이름 표다(RQM Warnings 탭의 꼴, ISG p.102). 경고는 격자의 개수("⚠ 2")와 줄을 눌렀을 때의 Result 탭에만 보여서, 어느 줄에 무슨 경고가 있는지 보려면 줄마다 눌러야 했다. 열 = `Input`(입력에서 빠진 것) + 경고 이름 16개(`WARNING_NAMES` 차례 — Result 탭 Warnings 표의 이름 그대로). 칸 = 고른 조합의 판정 아이콘(✅ · ⚠ · ❓ — 같은 이름의 판정이 둘이면 나쁜 쪽), 빈 칸 = 그 줄에서 견주지 않았다. 충족이 아닌 칸은 노랗고, 마우스를 올리면 사유 글(Result 탭의 Reason 그대로)이 뜨고, 열 머리를 누르면 그 경고가 있는 줄이 위로 온다. 상태 칩 옆에 경고 이름별 줄 수를 보인다(경고 열이 보이는 Warnings · All 보기에서만). 판정 · 순위 · 데이터시트는 그대로다 — 이미 있는 판정을 보이는 방법만 더했다. 넣지 않은 것: 경고별로 줄을 묶은 목록 화면(열 하나를 정렬하면 같은 것을 본다) · 데이터시트와 견적서에 경고 싣기(SST 양식에 없는 칸이다) |
+| 2026-12-08 | 격자를 창 전체로 펼치고(`[Expand]`) 지금 보는 표를 엑셀로 받는다(`[Export]`) — 접힌 격자는 높이가 420px에서 멈춰(아래에 고른 줄의 탭이 보여야 한다) 줄이 많은 배치를 훑기에 모자란다. Expand = 격자 묶음(칩 줄 + 격자)이 브라우저 창을 덮는다(앱바 · 도구 줄 · 아래 탭은 가려진다). 단추는 `[Collapse]`가 되고 Esc로도 접힌다(칸을 고치는 중의 Esc는 전처럼 고치기 취소다). 격자를 새로 만들지 않는다 — 스크롤 · 체크한 줄 · 정렬이 남는다. 접힌 높이는 그대로다. Export = 그 열 보기의 보이는 열([Columns]에서 숨긴 열은 뺀다) × 모든 줄(Line ID 차례), 파일 `<배치>_<보기>.xlsx`. 경고 열이 실리면 사유 글을 둘째 시트 `Warning reasons`에 적는다(엑셀에는 툴팁이 없다). SST 양식이 아니다 — 판정 · 순위 · 데이터시트 · 견적서는 그대로다. 넣지 않은 것: 명령줄의 격자 내보내기 · 화면에서 눌러 둔 정렬과 체크한 줄만 내보내기 · 펼친 화면 안의 줄 탭 · 브라우저 전체 화면 API(요소만 띄우면 [Columns] 창 · 알림이 그 밑에 가려진다 — 더 넓게 보려면 F11을 같이 누른다) |
 
 ## 3. 데이터 — 평범한 표 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
 **규칙**
@@ -274,7 +275,8 @@
   Item name에는 표기(`item_name_token`)가 있는 옵션을 모두 적는다.
   대안을 바꾸면(`select`) 그 줄의 더한 것 · 뺀 것 · 핸들을 지운다(SST도 고른 제품을 바꾸면 Product options를 처음으로 돌린다).
 - 화면 내용(`views.py`): `grid_columns(view)`(보기 `Input` · `Result` · `Warnings` · `All` — 열의 종류 valve · input · result · warning이 정한다, 열 머리에 Batch 단위) ·
-  `batch_rows()`(경고 칸 `w_…` = 판정 아이콘, `_why` = 그 칸의 사유 글, `_warned` = 충족이 아닌 칸) · `status_counts()` · `warning_counts()`(경고 이름별 줄 수) · `defaults_summary()` · `input_form(line)`(묶음별 칸: 지금 값 · 물려받았는가 · Batch 기본값) ·
+  `batch_rows()`(경고 칸 `w_…` = 판정 아이콘, `_why` = 그 칸의 사유 글, `_warned` = 충족이 아닌 칸) ·
+  `grid_export(view, hidden)`(지금 보는 격자를 엑셀로 — 보이는 열 × 모든 줄, 경고 열이 실리면 사유 줄 `warning_reasons`. 쓰는 것은 `output/grid_sheet.py`) · `status_counts()` · `warning_counts()`(경고 이름별 줄 수) · `defaults_summary()` · `input_form(line)`(묶음별 칸: 지금 값 · 물려받았는가 · Batch 기본값) ·
   `line_detail(line)`(Matched · Rejected · Product options · 성능 패널 넷 · Warnings · 계산 근거 · Item & price).
 - 프로젝트(배치) 파일 JSON v4(`%LOCALAPPDATA%\actuator-sizing\projects`): 바뀔 때마다 저장한다(내용이 같으면 쓰지 않는다, Windows가
   잠깐 잡으면 바꿔치기를 다시 한다). 임시 파일 이름은 쓸 때마다 다르고(서로 덮지 않는다), 바꿔치기가 끝내 막히면 임시 파일을 지운다.
@@ -312,7 +314,11 @@
      [Match]는 도는 중에 또 눌러도 한 번만 돈다. 도는 중에 다른 화면으로 가면 조용히 끝나고(결과는 세션에 남는다), 아직 도는 중에
      돌아오면 단추가 도는 모양으로 기다렸다가 끝나면 결과를 그린다. 막힌 까닭 띠와 앱바의 Data 칩은 늘 같이 다시 그린다(같은 원본 상태다).
   3. Batch defaults 한 줄 요약(조건 · 단위) + [Edit] → Batch settings 창.
-  4. 상태 칩(Lines · OK · Check · No match · Not sized) + 열 보기 넷(Input · Result · Warnings · All) + [Columns].
+  4. 상태 칩(Lines · OK · Check · No match · Not sized) + 열 보기 넷(Input · Result · Warnings · All) + [Columns] [Export] [Expand].
+     [Export] = 지금 보는 표를 엑셀로 받는다(`<배치>_<보기>.xlsx` — 보이는 열 × 모든 줄, 8절). [Expand] = 이 줄과 격자(묶음 `.grid-area`)가 창 전체를 덮는다 —
+     [Collapse] 또는 Esc로 접는다(칸 안 편집기 · 고르는 목록에서 누른 Esc는 격자의 고치기 취소라 넘기지 않는다). 펼쳐도 격자는 그대로다:
+     묶음에 클래스 `grid-expanded`만 붙였다 뗀다(`layout.py`의 CSS — 앱바 위 · 대화창 아래에 뜨고, 격자가 남는 높이를 다 쓴다).
+     격자 요소의 style을 바꾸면 격자가 새로 만들어져 스크롤 · 체크한 줄 · 정렬이 사라진다. 펼친 상태는 페이지 상태라 가져오기 · 설정 변경으로 다시 그려도 남는다.
      경고 열이 보이는 보기(Warnings · All)에서는 칩 옆에 경고 이름별 줄 수가 붙는다("Lines with  Low torque 6 · MAST 2" — 경고가 없으면 없다).
   5. 줄 격자: 칸에서 바로 고친다. 덮어쓴 칸은 굵게, 결과 열은 회색. Matching result와 Valve tag는 어느 보기에서나 왼쪽에 고정이다.
      Warnings 보기 = 줄 × 경고 이름(`Input` + 16개, 좁은 열 · 머리 글은 줄을 바꾼다): 칸은 판정 아이콘(가운데), 충족이 아닌 칸은 노랗다, 빈 칸 = 견주지 않았다.
@@ -343,7 +349,13 @@
   (SST의 Capture 상태 — `docs/sst.md`) 내부 시트의 Status는 Not sized다. "No match"는 돌렸는데 맞는 것이 없는 줄에만 적는다.
 - 글 값은 글로 쓴다(`batch.write_cell` 한 곳 — 데이터시트 · 견적서 · 머리말): "="로 시작하는 태그가 수식이 되지 않고,
   엑셀이 받지 못하는 제어 문자는 뺀다. 견적서의 줄 번호는 숫자 그대로인 Line ID만 숫자로 싣는다("007"은 글 그대로).
-- 내용 객체(`content.py`)와 엑셀 렌더러(`datasheet.py` · `quotation.py` · `xlsx_template.py`)를 나눈다.
+- 내용 객체(`content.py`)와 엑셀 렌더러(`datasheet.py` · `quotation.py` · `xlsx_template.py` · `grid_sheet.py`)를 나눈다.
+- **격자 내보내기**(`grid_sheet.py`) = 화면의 줄 격자를 그대로 옮긴 엑셀(`<배치>_<보기>.xlsx`, 화면의 [Export]). SST 양식이 아니다 — 안에서 줄을 훑고 거르는 표다.
+  시트 1 = 보기 이름: 묶음 머리 행(같은 묶음은 칸을 합친다 — 묶음이 없는 Warnings 보기는 머리가 한 행이다) + 열 머리(단위 포함, 자동 필터) + 줄마다 한 행.
+  왼쪽 고정 열과 머리는 틀 고정이다. 화면의 표시를 따른다 — 충족이 아닌 경고 칸은 노란 바탕, 덮어쓴 칸은 굵게, 계산해 보인 Turns는 흐리게.
+  경고 열이 실린 보기(Warnings · All)에는 시트 `Warning reasons`(Line ID · Valve tag · Matching result · Warning · Status · Reason — 줄 × 경고 이름마다 한 행,
+  ✅ 줄도 실린다)가 붙는다. 줄은 Line ID 차례이고 Match하지 않은 줄 · No match 줄도 실린다. 격자에 없는 것(원가 · 고객 배수)은 실리지 않는다.
+  렌더러는 열 · 줄(dict)을 받아 쓰기만 한다 — 무엇을 실을지는 서비스(`grid_export`)가 정한다.
 - **견적서** = 양식 `templates/quotation.xlsx`에 값을 채운 파일(`<배치>_quotation.xlsx`). 시트 `Quotation`(1쪽 견적서, A4 세로) · `Detail`(상세, 가로).
   고객에게 보내는 파일이다 — 원가 · 고객 배수 · 내부 시트가 없다.
   - 1쪽은 요약 한 줄이다: Model : 실린 액추에이터 크기, 수량 · 금액은 `Detail`의 합계 칸을 가리키는 수식. 줄이 많아도 1쪽이다.
@@ -395,7 +407,7 @@
   - 처음 양식은 쓰던 견적 엑셀의 두 시트에서 틀만 떠 왔다(고객 · 태그 · 가격 · 담당자 값, 내부 가격 열, 문서 속성은 가져오지 않았다).
 
 ## 9. 검증
-- `python -m pytest` — 모두 통과해야 한다(2026-12-08: 438개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
+- `python -m pytest` — 모두 통과해야 한다(2026-12-08: 442개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
 - 실견적 대조(`tests/test_quote_lines.py`, 고정본 `tests/fixtures/master_backdata`): 실견적 한 건의 버터플라이 15줄(MA + 웜)을 그 견적의 조건으로 돌린다.
   실제 선정이 엔진의 Matched 안에 있다 15 / 15, 엔진 1순위 = 실제 선정 3 / 15 — 나머지는 엔진이 더 싼 조합(같은 기어에 한두 단계 작은 모터)을 먼저 고른다.
   잣대는 앞의 수다 — 실제 선정이 Matched 안에 있어 사용자가 고를 수 있는가(사용자 결정 2026-12-06: NOAH 관행은 Alternatives에서 고른다).

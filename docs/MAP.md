@@ -42,7 +42,7 @@ flowchart LR
 | ② 사이징 · 구성 원본 | `master/sizing.xlsx` | 계열 → 크기 → 모델 · 토크표, 기어 계열 → 기어, 플랜지, 옵션 | 값은 그 값이 달린 대상의 표에 한 번. 예외 표 · 출처 열 없음. 빈 칸 = 미확인, N/A = 해당 없음, 0 = 실제 0 |
 | ③ 가격 | `master/prices.xlsx` | 액추에이터(크기 × kW) · 옵션 · 기어 원가 × 배율 · 고객 배수 | 가격표 이름 · 날짜 · 통화는 `Meta`에 한 번 |
 | ④ 판단 | `sizing/domain/` | 나무 → 요구 → 후보 조합 → 규칙 → 순위 → 구성 · 원가 | 순수 코드. 제품 이름 · 상수를 모른다(일반성 시험) |
-| ⑤ 출력 | `sizing/output/`, `templates/quotation.xlsx` | 내용 객체(content)와 엑셀 렌더러(datasheet · quotation · xlsx_template). 견적서는 양식에 값을 채운다 | SST Table A–BC. 견적서 양식은 사람이 엑셀로 고친다 — 값 칸은 `{{이름}}`, 코드로 다시 만들지 않는다 |
+| ⑤ 출력 | `sizing/output/`, `templates/quotation.xlsx` | 내용 객체(content)와 엑셀 렌더러(datasheet · quotation · xlsx_template · grid_sheet). 견적서는 양식에 값을 채운다 | SST Table A–BC. 견적서 양식은 사람이 엑셀로 고친다 — 값 칸은 `{{이름}}`, 코드로 다시 만들지 않는다 |
 | ⑥ 화면 · 명령줄 | `app/`, `main.py`, `sizing/cli.py` | 줄 격자 + 탭 한 화면, `python -m sizing` | `sizing.service`만 부른다(시험이 막는다) |
 
 ---
@@ -77,9 +77,11 @@ flowchart LR
 | Home | 배치 목록 · New batch · Open · Delete(확인 뒤 파일을 `_deleted`로 옮긴다) | `home.py` | `batches` · `new_project` · `open_project` · `delete_batch` |
 | 도구 줄 | 왼쪽 [Import Excel] [+ Line] [Duplicate] [Delete] [Reset] · 오른쪽 [Match] [Datasheet] [Quotation]. 막힌 이유는 한 줄 띠(앱바 Data 칩과 같이 바뀐다). 세션 알림은 열자마자 보인다 | `batch.py` | `import_batch(_path)` · `add_line` · `duplicate_line` · `delete_lines` · `reset` · `match`(스레드, 한 번에 하나) · `matching` · `match_blocked` · `datasheet` · `quotation_blocked` · `quotation` · `quotation_notes` |
 | Batch defaults | 한 줄 요약 + [Edit] → Batch settings(RQM General 기본값 · 안전율 표 · 단위 · 머리말) | `batch.py` · `settings_dialog.py` | `defaults_summary` · `settings_choices` · `settings_form` · `apply_settings_form` |
-| 상태 칩 · 열 보기 | Lines · OK · Check · No match · Not sized, 보기 Input · Result · Warnings · All, [Columns]. Warnings · All 보기에서는 경고 이름별 줄 수("Lines with  MAST 2") | `batch.py` | `status_counts` · `grid_columns` · `warning_counts` |
+| 상태 칩 · 열 보기 | Lines · OK · Check · No match · Not sized, 보기 Input · Result · Warnings · All, [Columns] [Export] [Expand]. Warnings · All 보기에서는 경고 이름별 줄 수("Lines with  MAST 2") | `batch.py` | `status_counts` · `grid_columns` · `warning_counts` |
 | 줄 격자 | 칸에서 바로 고친다(밸브 값 · 줄 입력, Batch 단위). 덮어쓴 칸 굵게 | `batch.py` | `batch_rows` · `edit_cell` |
 | 줄 격자 — Warnings 보기 | 전체 줄 × 경고 이름(`Input` + 16개)을 한 표로 본다 — 줄마다 누르지 않는다. 칸 = ✅ · ⚠ · ❓(충족이 아니면 노란 칸) · 빈 칸 = 견주지 않았다. 마우스를 올리면 사유 글, 열 머리를 누르면 그 경고가 있는 줄이 위로 | `batch.py` | `grid_columns("Warnings")` · `batch_rows`(`w_…` · `_why` · `_warned`) |
+| 줄 격자 — Expand | 줄이 많을 때 [Expand] → 칩 줄 + 격자가 창 전체를 덮는다. [Collapse] · Esc로 접는다. 스크롤 · 체크한 줄 · 정렬은 그대로(격자를 새로 만들지 않는다) | `batch.py` · `layout.py`(CSS `.grid-expanded`) | — (화면만) |
+| 줄 격자 — Export | [Export] → 지금 보는 표를 엑셀로 받는다(`<배치>_<보기>.xlsx`): 보이는 열 × 모든 줄. 경고 열이 실리면 사유 글이 시트 `Warning reasons`에 | `batch.py` | `grid_export(view, hidden)` → `output/grid_sheet.py` |
 | 고른 줄 — Input | 묶음별 입력 폼. 물려받은 값은 흐리게, 지우면 다시 물려받는다. 숫자 칸도 글자 칸(친 글자를 서비스가 읽는다) | `line_panel.py` | `input_form` · `edit_cell` |
 | 고른 줄 — Result | 성능 패널 넷 · Warnings · 접힌 Calculation | `line_panel.py` | `line_detail` |
 | 고른 줄 — Alternatives | Matched(누르면 Alt.) · Rejected와 이유 | `line_panel.py` | `line_detail` · `select` |
@@ -207,16 +209,17 @@ actuatorSizing/
 │  │  └─ session_*.py             SizingSession의 조각 — 아래에서 위로: state(상태 · 원본) → inputs(Batch settings · 줄) → import(입력 엑셀)
 │  │                              → match(Match · 대안) → product(옵션 · 가격) → documents(데이터시트 · 견적서) → screen(화면 내용)
 │  ├─ output/                     ⑤ content.py(값) · datasheet.py(데이터시트) · quotation.py(견적서) · xlsx_template.py(양식 채우기)
+│  │                              · grid_sheet.py(화면의 격자를 엑셀로 — [Export])
 │  └─ cli.py · __main__.py        ⑥ 명령줄 (run · template · check)
 ├─ app/                           ⑥ layout · home · batch(격자) · line_panel(탭 넷) · settings_dialog · admin · parts
 ├─ tools/                         make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시)
-└─ tests/                         시험 438개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
+└─ tests/                         시험 442개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
                                   fixtures/master_backdata(BACK DATA를 넣은 고정본) · fixtures/quotes/lines.csv(실견적에서 뽑은 줄)
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 438개 · 실견적 전부 세기는 `-m quotes` 4개)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 442개 · 실견적 전부 세기는 `-m quotes` 4개)
 
 | 시험 | 지키는 것 |
 |---|---|
@@ -230,8 +233,8 @@ actuatorSizing/
 | `test_domain.py` | 규칙마다 작은 예(빌더): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원 · 웜(입력 회전 = 비 ÷ 4) · 베벨 · 직결 우선 · 줄 입력 · MAST(stall) · 베이스 한도 · Included %(SST 식) · 모듈레이팅 추력 · Gearbox RPM · Limited turns · Rim pull · Coupling type · 떨어진 조합의 차례 · 나무 · 옵션 조건 · 단위 · 빈 칸은 Check(기어 출력 플랜지 · 베이스 최소 치수) · 딱 맞는 값은 맞는 값 · 사유 글의 자릿수 · 기어 짝 사유의 견준 값 · 토크 스위치 설정(표시 값) · 스템 값으로 낸 Turns · Linear speed · 완충 베이스(TCB) 확인 |
 | `test_schema.py` · `test_master_io.py` · `test_master_checks.py` | 파일 2 · 시트 13 · 출처 열 없음 · 관계가 키 열을 가리킨다 · 값은 한 표에 · 열 ↔ 엔진 객체의 칸(한쪽만 더하면 어느 열 · 어느 클래스인지 알린다, 빈 목록도 잡는다) · 부모 행에서 넘겨받는 이름을 제 칸이 가리지 않는다 · 빈 칸/N/A/0 · 열 머리 · 파일 바뀜 · 오류/경고 · 시트 · 열별 빈 칸 |
 | `test_batch.py` · `test_project.py` | 입력 엑셀(% 서식 SF · % 칸의 글자 · 계산값이 없는 수식 · 못 읽는 숫자 · 병합 칸 · Line ID 중복 · 줄 설정 열 · 스템 열(BX · BY — 길이 단위 · 틀린 값 · 머리 없는 열) · Settings 시트 · SST 원래 양식 · 커밋된 양식 = `template_bytes()` · 입력 양식(시트 Valves): 빈 양식 16칸(MAST 두 칸 포함) · SST 표와 같은 값은 같게 읽힌다 · 열을 옮기고 지워도 읽힌다 · 더한 열 · 모르는 머리/머리 없는 값/같은 머리 둘은 오류 · 머리 글의 단위(값이 없는 열의 단위는 따지지 않는다) · 틀린 값의 칸 주소 · 병합 칸 · 수식 · Settings 시트의 견적 머리말) · 배치 파일(덮어쓰지 않음 · 깨진 파일 건너뜀 · 바꿔치기 재시도 · 제 임시 파일 · 목록은 전부 + 읽을 수 없는 파일의 까닭 · 고객은 머리말 한 곳(v3 파일의 `customer`는 옮긴다) · 지운 배치는 `_deleted`로 · 줄에 딸린 저장 비우기는 한 곳 · 모르는 단위가 적힌 파일은 읽을 수 없음) |
-| `test_service.py` | 배치 · 줄: 입력 양식의 MAST 칸 → Warnings · Calculation · 데이터시트 G · H열 · 줄 입력 상속 · Match/Reset 고른 줄 · 줄 더하기/베끼기/지우기/고치기 · 대안 고르기 · Match 막힘(오류 · 파일 바뀜) · Batch 단위 · 격자 열/줄/폼/패널 · 열 보기 넷 · Warnings 보기(줄 × 경고 이름: 아이콘 · 사유 글 · 빈 칸 = 견주지 않음 · 경고 이름별 줄 수) · 견적 · 자동 저장 · 저장된 핸들은 다른 모델에 실리지 않는다 · 사라진 Control type 카드 · 바뀐 것이 없는 [Apply] · 다시 계산이 깨져도 열린다 · Match는 한 번에 하나 · 림풀 단위 |
-| `test_app.py` | 화면(user_simulation): Home 배치 전부 + 읽을 수 없는 파일 · 배치 지우기 · Match 두 번 눌러도 한 번 · 처리기가 잡지 못한 오류 알림 · 대화창 하나 · 빈 화면 카드 · 도구 줄 · Match → 탭 넷 · Input 폼에서 고치기 · 물려받은 칸 · Duplicate · 열 보기 · Warnings 보기(경고 이름 열 · 노란 칸 규칙 · 사유 글 툴팁 · Match 뒤의 개수 칩) · Batch settings(목록에 없는 저장 값 · 림풀 단위) · Data Admin · Datasheet · Quotation 내려받기 · 숫자 칸은 친 글자를 넘긴다 · Match 도는 중에 떠나기 · 돌아오기 · 열자마자 세션 알림 · 알림 묶기 · 막힌 띠와 Data 칩 |
+| `test_service.py` | 배치 · 줄: 입력 양식의 MAST 칸 → Warnings · Calculation · 데이터시트 G · H열 · 줄 입력 상속 · Match/Reset 고른 줄 · 줄 더하기/베끼기/지우기/고치기 · 대안 고르기 · Match 막힘(오류 · 파일 바뀜) · Batch 단위 · 격자 열/줄/폼/패널 · 열 보기 넷 · Warnings 보기(줄 × 경고 이름: 아이콘 · 사유 글 · 빈 칸 = 견주지 않음 · 경고 이름별 줄 수) · 격자 내보내기(보이는 열 × 모든 줄 · 숨긴 열 · 머리 행과 묶음 합침 · 틀 고정 · 필터 · 노란 칸 · 사유 시트 · "="로 시작하는 태그는 글 · 덮어쓴 칸 굵게) · 견적 · 자동 저장 · 저장된 핸들은 다른 모델에 실리지 않는다 · 사라진 Control type 카드 · 바뀐 것이 없는 [Apply] · 다시 계산이 깨져도 열린다 · Match는 한 번에 하나 · 림풀 단위 |
+| `test_app.py` | 화면(user_simulation): Home 배치 전부 + 읽을 수 없는 파일 · 배치 지우기 · Match 두 번 눌러도 한 번 · 처리기가 잡지 못한 오류 알림 · 대화창 하나 · 빈 화면 카드 · 도구 줄 · Match → 탭 넷 · Input 폼에서 고치기 · 물려받은 칸 · Duplicate · 열 보기 · Warnings 보기(경고 이름 열 · 노란 칸 규칙 · 사유 글 툴팁 · Match 뒤의 개수 칩) · Export 내려받기(파일 이름 · 지금 보기 · 숨긴 열) · Expand · Collapse(격자는 그대로 · Esc · 다시 그려도 펼친 채) · Batch settings(목록에 없는 저장 값 · 림풀 단위) · Data Admin · Datasheet · Quotation 내려받기 · 숫자 칸은 친 글자를 넘긴다 · Match 도는 중에 떠나기 · 돌아오기 · 열자마자 세션 알림 · 알림 묶기 · 막힌 띠와 Data 칩 |
 | `test_structure.py` | 층 규칙(domain 순수 · app/cli는 service만 · batch는 domain만) · 세션 조각은 아래 조각만 부르고 아래 조각 파일만 import한다(상태는 맨 아래 한 곳 · 이름은 한 조각에) · kgf 상수 한 곳 · 경고 이름 차례(`WARNING_NAMES`)가 판정 이름 전부를 한 번씩 담는다 · 상대 import 없음 · 실주문 자료를 읽지 않음 · tests/ 밖(양식 포함) · 데이터시트 · 견적서에 속어 · 실주문 이름 · 견적 번호 없음 · 화면 · 결과에 출처 없음 |
 
 실주문은 `tests/`의 예제로만 쓴다 — 원본 값 · 규칙 근거로 쓰지 않고, 시험과 맞추려고 규칙을 고르지 않는다.

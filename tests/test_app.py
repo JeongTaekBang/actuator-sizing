@@ -474,6 +474,52 @@ async def test_the_warnings_view_lists_the_warning_names_and_counts_the_lines() 
         await user.should_not_see("Lines with")
 
 
+async def test_export_downloads_the_view_on_screen(monkeypatch: pytest.MonkeyPatch) -> None:
+    """[Export] — 지금 보는 열 보기의 표를 엑셀로 내려받는다: 파일 이름에 보기 이름, [Columns]에서 숨긴 열은 빠진다."""
+    s = prepared()
+    s.match()
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="views").elements.pop().value = "Warnings"
+        user.find(marker="columns").click()
+        user.find("Gearbox RPM").click()                                                  # 그 열을 숨긴다
+        got: list[tuple[bytes, str]] = []
+        monkeypatch.setattr(ui.download, "content", lambda content, filename: got.append((content, filename)))
+        user.find(marker="export").click()
+        await redrawn()
+        (content, filename), = got
+        assert filename == f"{s.project.slug}_warnings.xlsx"
+        wb = load_workbook(BytesIO(content))
+        heads = [c.value for c in wb["Warnings"][1]]
+        assert wb.sheetnames == ["Warnings", "Warning reasons"] and "Gearbox" in heads and "Gearbox RPM" not in heads
+        assert wb["Warnings"]["F2"].value == "MA03 2.2kW 43rpm"
+
+
+async def test_expand_covers_the_window_with_the_grid_and_collapse_brings_it_back() -> None:
+    """[Expand] — 격자 묶음(칩 줄 + 격자)에 `grid-expanded`가 붙어 창 전체를 덮는다(높이는 CSS). 단추는 [Collapse]가 되고, 누르거나
+    Esc를 누르면 돌아온다. 격자 요소는 그대로다 — 새로 만들지 않아 스크롤 · 체크한 줄 · 정렬이 남는다. 다시 그려져도 펼친 채다."""
+    s = prepared()
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        area, grid = user.find(marker="grid-area").elements.pop(), user.find(marker="batch-grid").elements.pop()
+        assert "grid-expanded" not in area.classes and grid.parent_slot.parent is area
+        user.find(marker="expand").click()
+        await user.should_see("Collapse")
+        assert "grid-expanded" in area.classes and user.find(marker="batch-grid").elements.pop() is grid
+        user.find(marker="expand").click()
+        await user.should_see("Expand")
+        assert "grid-expanded" not in area.classes
+        user.find(marker="expand").click()
+        user.find(marker="grid-area").trigger("keydown.escape")                           # Esc
+        await user.should_see("Expand")
+        assert "grid-expanded" not in area.classes
+        user.find(marker="expand").click()
+        s.import_batch(batch_bytes([GATE, {**GATE, "A": 2, "B": "GV-102"}]), "two.xlsx")  # 배치가 통째로 바뀌어 다시 그린다
+        user.find(marker="match").click()
+        await user.should_see("Output performance", retries=100)
+        await user.should_see("Collapse")
+
+
 async def test_add_duplicate_reset_and_delete_lines() -> None:
     s = prepared()
     async with user_simulation(root) as user:

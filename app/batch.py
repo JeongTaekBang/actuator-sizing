@@ -4,6 +4,7 @@
 Batch defaults 한 줄 요약 + [Edit] → 상태 개수 칩 · 열 보기(Input · Result · Warnings · All) · [Columns] → 줄 격자(칸에서 바로 고친다) →
 고른 줄의 탭 넷(app/line_panel.py). 줄이 없으면 시작하는 길 둘(엑셀 가져오기 · 여기서 입력)을 카드로 보인다.
 Warnings 보기 = 줄 × 경고 이름 표(RQM Warnings 탭의 꼴): 칸은 판정 아이콘, 마우스를 올리면 사유 글, 머리를 누르면 그 경고가 있는 줄이 위로 온다.
+[Expand] = 격자 묶음(칩 줄 + 격자)이 창 전체를 덮는다 — 줄이 많을 때 크게 본다([Collapse] · Esc로 돌아온다). [Export] = 지금 보는 표를 엑셀로 받는다.
 
 줄 설정은 Batch defaults를 물려받고 덮어쓴 칸은 굵게 보인다(비우면 다시 물려받는다). [Match] · [Reset]은 체크한 줄에(없으면
 모든 줄에), [Duplicate] · [Delete]는 체크한 줄에(없으면 보고 있는 줄에) 한다. 열 이름 · 묶음 머리 · 용어는 SST 배치 화면
@@ -29,6 +30,9 @@ WARNED = "data && data._warned && data._warned.indexOf('FIELD') >= 0"
 WARNING_TOOLTIP = "(p) => p.data && p.data._why ? p.data._why[p.colDef.field] : null"
 WARNED_ORDER = ("(a, b, x, y) => { const rank = (v, n) => n && n.data && n.data._warned && n.data._warned.indexOf('FIELD') >= 0 "
                 "? 2 : (v ? 1 : 0); return rank(a, x) - rank(b, y); }")
+# 펼친 격자에서 Esc = 접기 — 칸을 고치는 중(칸 안 편집기 · 고르는 목록)의 Esc는 격자의 것이다(고치기 취소)
+ESCAPE = "(e) => { if (!e.target.closest('.ag-cell-inline-editing, .ag-popup')) emit(); }"
+EXPAND = {False: ("Expand", "open_in_full"), True: ("Collapse", "close_fullscreen")}   # 펼쳤는가 → 단추의 글 · 아이콘
 
 
 def column_defs(columns: list[dict[str, Any]], hidden: set[str]) -> list[dict[str, Any]]:
@@ -73,7 +77,8 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
     """data_changed = 앱바의 Data 칩을 다시 그리는 함수 — "Match is blocked" 띠와 같은 것(원본 상태)을 보이므로 같이 그린다."""
     ids = [ln.line_id for ln in session.project.lines]
     state: dict[str, Any] = {"view": VIEWS[0], "line": ids[0] if ids else None, "tab": line_panel.TABS[0], "selected": set(),
-                             "hidden": set(), "rows": [], "height": 0, "grid": None, "panel": None, "matching": False}
+                             "hidden": set(), "rows": [], "height": 0, "grid": None, "panel": None, "matching": False,
+                             "expanded": False, "area": None, "expand": None}
     crumbs("Home", "Batch")
     popup = ui.dialog()  # 이 페이지의 대화창 하나 — 열 때마다 내용을 새로 채운다(가져오기 · 설정 · 열 · 확인)
 
@@ -275,6 +280,11 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         notify_all(session.datasheet_notes())
         ui.download.content(session.datasheet(), f"{session.project.slug}_datasheet.xlsx")
 
+    def export() -> None:
+        """지금 보는 격자를 엑셀로 내려받는다 — 그 열 보기의 보이는 열([Columns]에서 숨긴 열은 빼고) × 모든 줄."""
+        ui.download.content(session.grid_export(state["view"], state["hidden"]),
+                            f"{session.project.slug}_{state['view'].lower()}.xlsx")
+
     def quotation() -> None:
         """견적서(1쪽 견적서 + 상세)를 내려받는다 — 만들 수 없으면 까닭을, 단가 없이 실리는 줄이 있으면 그 줄을 알린다."""
         blocked = session.quotation_blocked()
@@ -402,6 +412,17 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         rebuild_grid()
         warning_chips.refresh()
 
+    def set_expanded(expanded: bool) -> None:
+        """격자 묶음을 창 전체로 펼치거나 접는다. 묶음의 클래스만 바꾼다 — 격자 요소를 건드리면 NiceGUI가 격자를 새로 만들어
+        스크롤 · 체크한 줄 · 정렬을 잃는다(refresh_rows). 펼친 높이는 CSS가 정한다(app/layout.py)."""
+        if state["area"] is None or expanded == state["expanded"]:
+            return
+        state["expanded"] = expanded
+        state["area"].classes(add="grid-expanded") if expanded else state["area"].classes(remove="grid-expanded")
+        text, icon = EXPAND[expanded]
+        state["expand"].set_text(text)
+        state["expand"].set_icon(icon)
+
     # ── 빈 화면 — 시작하는 길 둘 ──
     def empty() -> None:
         with ui.row().classes("w-full items-stretch no-wrap q-gutter-md q-mt-md"):
@@ -421,32 +442,43 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
     @ui.refreshable
     def work() -> None:
         state["rows"] = current_rows()
-        state["grid"] = state["panel"] = None
+        state["grid"] = state["panel"] = state["area"] = state["expand"] = None
         state["selected"].clear()
         if not state["rows"]:
+            state["expanded"] = False  # 펼칠 격자가 없다
             empty()
             return
-        with ui.row().classes("items-center w-full q-gutter-sm q-mt-xs"):
-            chips()
-            warning_chips()
-            ui.space()
-            ui.toggle(list(VIEWS), value=state["view"], on_change=set_view).props("no-caps unelevated dense padding='3px 14px' toggle-color=teal-9")\
-                .mark("views")
-            ui.button("Columns", icon="view_column", on_click=columns_dialog).props("flat dense no-caps").mark("columns")
-        state["height"] = grid_height(len(state["rows"]))
-        grid = ui.aggrid({
-            "columnDefs": column_defs(session.grid_columns(state["view"]), state["hidden"]),
-            "rowData": state["rows"],
-            ":getRowId": "(params) => params.data.line_id",
-            "rowSelection": {"mode": "multiRow", "checkboxes": True, "headerCheckbox": True, "enableClickSelection": False},
-            "selectionColumnDef": {"pinned": "left", "width": 36, "maxWidth": 36, "resizable": False},
-            "defaultColDef": {"sortable": False, "suppressHeaderMenuButton": True, "wrapHeaderText": True, "autoHeaderHeight": True},
-            "rowClassRules": {"current-line": "data && data._current"},
-            "tooltipShowDelay": 300,
-            "autoSizeStrategy": {"type": "fitCellContents"},
-            "stopEditingWhenCellsLoseFocus": True,
-            "rowHeight": 30,
-        }, theme="balham", auto_size_columns=False).classes("w-full").style(f"height: {state['height']}px").mark("batch-grid")
+        # 격자 묶음(칩 줄 + 격자) — [Expand]는 이 묶음에 클래스를 붙여 창 전체를 덮게 한다. tabindex: 묶음 안을 누르면 Esc가 여기로 온다
+        with ui.column().classes("w-full grid-area" + (" grid-expanded" if state["expanded"] else "")).props("tabindex=-1")\
+                .mark("grid-area") as area:
+            with ui.row().classes("items-center w-full q-gutter-sm q-mt-xs"):
+                chips()
+                warning_chips()
+                ui.space()
+                ui.toggle(list(VIEWS), value=state["view"], on_change=set_view)\
+                    .props("no-caps unelevated dense padding='3px 14px' toggle-color=teal-9").mark("views")
+                ui.button("Columns", icon="view_column", on_click=columns_dialog).props("flat dense no-caps").mark("columns")
+                ui.button("Export", icon="table_view", on_click=export).props("flat dense no-caps").mark("export")\
+                    .tooltip("Download this view as an Excel file — the columns shown, all lines")
+                text, icon = EXPAND[state["expanded"]]
+                state["expand"] = ui.button(text, icon=icon, on_click=lambda: set_expanded(not state["expanded"]))\
+                    .props("flat dense no-caps").mark("expand")
+            state["height"] = grid_height(len(state["rows"]))
+            grid = ui.aggrid({
+                "columnDefs": column_defs(session.grid_columns(state["view"]), state["hidden"]),
+                "rowData": state["rows"],
+                ":getRowId": "(params) => params.data.line_id",
+                "rowSelection": {"mode": "multiRow", "checkboxes": True, "headerCheckbox": True, "enableClickSelection": False},
+                "selectionColumnDef": {"pinned": "left", "width": 36, "maxWidth": 36, "resizable": False},
+                "defaultColDef": {"sortable": False, "suppressHeaderMenuButton": True, "wrapHeaderText": True, "autoHeaderHeight": True},
+                "rowClassRules": {"current-line": "data && data._current"},
+                "tooltipShowDelay": 300,
+                "autoSizeStrategy": {"type": "fitCellContents"},
+                "stopEditingWhenCellsLoseFocus": True,
+                "rowHeight": 30,
+            }, theme="balham", auto_size_columns=False).classes("w-full batch-grid").style(f"height: {state['height']}px").mark("batch-grid")
+        area.on("keydown.escape", lambda: set_expanded(False), js_handler=ESCAPE)
+        state["area"] = area
         grid.on("cellValueChanged", on_edit)
         grid.on("rowSelected", on_row_selected)
         grid.on("cellClicked", on_cell_clicked)

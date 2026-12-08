@@ -287,6 +287,17 @@ def warning_counts(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [{"name": c.header, "count": counts[c.field]} for c in WARNING_COLUMNS if counts[c.field]]
 
 
+def warning_reasons(columns: list[dict[str, Any]], rows: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
+    """내보내는 격자의 경고 칸마다 한 줄 — 줄 · 경고 이름 · 판정 아이콘 · 사유 글(화면에서는 그 칸의 툴팁이다). 엑셀에는 툴팁이 없어
+    둘째 시트에 적는다. columns = 내보내는 열(grid_columns), rows = batch_row가 만든 줄. 경고 열이 없으면(Input · Result 보기) None이다."""
+    shown = [c for c in columns if c["kind"] == "warning"]
+    if not shown:
+        return None
+    return [{"line_id": r["line_id"], "valve_tag": r.get("valve_tag"), "matching_result": r.get("matching_result"),
+             "warning": c["header"], "status": r[c["field"]], "reason": r["_why"][c["field"]]}
+            for r in rows for c in shown if c["field"] in r.get("_why", {})]
+
+
 def batch_row(line: ValveLine, settings: Settings, inputs: dict[str, Any], res: LineResult | None, item: SheetLine | None,
               quote: Quote | None, status: str, alternative: bool, default_ranges: tuple[str, ...]) -> dict[str, Any]:
     """Batch 격자 한 줄 — 밸브 값 + 그 줄의 설정(물려받은 값 또는 덮어쓴 값) + 결과 + 경고 칸. `_overridden` = 덮어쓴 칸(굵게).

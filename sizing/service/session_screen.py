@@ -1,15 +1,17 @@
 """세션 조각 7 — 화면이 그리는 내용 (Batch 격자 · 고른 줄의 아래 패널).
 
 화면(app/batch.py · app/line_panel.py)은 격자 열(grid_columns) · 줄(batch_rows) · 고른 줄의 입력 폼(input_form) · 탭 내용(line_detail)을
-받아 그리기만 한다. 내용의 꼴은 `views.py`가 정한다.
+받아 그리기만 한다. 내용의 꼴은 `views.py`가 정한다. 격자를 엑셀로 내보내는 것(grid_export)도 여기다 — 화면이 그리는 것과 같은 열 · 줄을 쓴다.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from sizing.domain.requirement import DUTIES, ENCLOSURES, FREQUENCIES, PHASES, REQUIRES_GEARBOX, TURN_TYPES, ValveLine
 from sizing.output.content import output_values
+from sizing.output.grid_sheet import grid_sheet_bytes
 from sizing.service import views
 from sizing.service.session_documents import SessionDocuments
 
@@ -61,6 +63,15 @@ class SessionScreen(SessionDocuments):
     def warning_counts(self, rows: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
         """경고 이름마다 그 경고가 있는 줄 수(이름 · 개수) — 있는 것만. rows = 이미 받아 둔 batch_rows()(없으면 새로 만든다)."""
         return views.warning_counts(self.batch_rows() if rows is None else rows)
+
+    def grid_export(self, view: str, hidden: Iterable[str] = ()) -> bytes:
+        """Batch 격자를 엑셀로 — 그 열 보기의 열에서 hidden(화면의 [Columns]에서 숨긴 열)을 뺀 것 × 모든 줄. 왼쪽 고정 열은 늘 실린다.
+        값 · 표시는 화면의 격자 그대로다(grid_columns · batch_rows) — Match하지 않은 줄 · No match 줄도 그대로 실린다.
+        경고 열이 실리면 칸의 사유 글을 둘째 시트에 적는다. SST 양식이 아니다(SST Batch 표는 datasheet)."""
+        hidden = set(hidden)
+        columns = [c for c in self.grid_columns(view) if c["pinned"] or c["field"] not in hidden]
+        rows = self.batch_rows()
+        return grid_sheet_bytes(view, columns, rows, views.warning_reasons(columns, rows))
 
     def defaults_summary(self) -> str:
         """Batch defaults 한 줄 요약 — 모든 줄이 물려받는 값과 Batch 단위."""
