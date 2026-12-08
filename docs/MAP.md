@@ -24,7 +24,7 @@ flowchart LR
         S["service/ SizingSession (배치 · 줄)"]
         O["output/ 데이터시트 · 견적서"]
     end
-    IN["입력 엑셀<br/>Valves 시트(밸브 값 14칸 · 머리 이름으로 읽는다)<br/>Settings 시트"] --> B["batch.py"] --> S
+    IN["입력 엑셀<br/>Valves 시트(밸브 값 16칸 · 머리 이름으로 읽는다)<br/>Settings 시트"] --> B["batch.py"] --> S
     MASTER --> R --> D --> S
     ISG["Inside Sales Guide · docs/sst.md"] -.->|"규칙의 근거 (docstring 쪽수)"| D
     S --> APP["app/ 화면: 줄 격자 + 탭"]
@@ -188,7 +188,7 @@ actuatorSizing/
 ├─ main.py · run_app.bat          화면 진입점 (http://localhost:8510)
 ├─ run_sizing.bat                 입력 엑셀(여러 파일도)을 끌어다 놓으면 파일마다 데이터시트 (python -m sizing run)
 ├─ docs/  MAP.md(이 지도) · DESIGN.md(지금 설계 · 정한 것 · 열린 질문) · sst.md · rqm.md · learn.md(배움 노트 — 묻고 답한 것)
-├─ templates/                     ① valve_input.xlsx(빈 입력 양식 — 밸브 값 14칸) · example_batch.xlsx(지어낸 예시 세 줄) · ⑤ quotation.xlsx(견적서 양식)
+├─ templates/                     ① valve_input.xlsx(빈 입력 양식 — 밸브 값 16칸) · example_batch.xlsx(지어낸 예시 세 줄) · ⑤ quotation.xlsx(견적서 양식)
 ├─ master/                        ②③ 원본 엑셀 둘 (sizing · prices)
 ├─ sizing/
 │  ├─ domain/                     ④ 판단 (순수)
@@ -208,13 +208,13 @@ actuatorSizing/
 │  └─ cli.py · __main__.py        ⑥ 명령줄 (run · template · check)
 ├─ app/                           ⑥ layout · home · batch(격자) · line_panel(탭 넷) · settings_dialog · admin · parts
 ├─ tools/                         make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시)
-└─ tests/                         시험 434개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
+└─ tests/                         시험 435개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
                                   fixtures/master_backdata(BACK DATA를 넣은 고정본) · fixtures/quotes/lines.csv(실견적에서 뽑은 줄)
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 434개 · 실견적 전부 세기는 `-m quotes` 4개)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 435개 · 실견적 전부 세기는 `-m quotes` 4개)
 
 | 시험 | 지키는 것 |
 |---|---|
@@ -227,8 +227,8 @@ actuatorSizing/
 | `test_generality.py` | 가상 계열 · 웜 · 베벨이 코드 수정 없이 끝까지 돈다. 계열 값은 모든 크기에 통한다. 사유 글에 박힌 이름 · 꼬리표가 없다 |
 | `test_domain.py` | 규칙마다 작은 예(빌더): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원 · 웜(입력 회전 = 비 ÷ 4) · 베벨 · 직결 우선 · 줄 입력 · MAST(stall) · 베이스 한도 · Included %(SST 식) · 모듈레이팅 추력 · Gearbox RPM · Limited turns · Rim pull · Coupling type · 떨어진 조합의 차례 · 나무 · 옵션 조건 · 단위 · 빈 칸은 Check(기어 출력 플랜지 · 베이스 최소 치수) · 딱 맞는 값은 맞는 값 · 사유 글의 자릿수 · 기어 짝 사유의 견준 값 · 토크 스위치 설정(표시 값) · 스템 값으로 낸 Turns · Linear speed · 완충 베이스(TCB) 확인 |
 | `test_schema.py` · `test_master_io.py` · `test_master_checks.py` | 파일 2 · 시트 13 · 출처 열 없음 · 관계가 키 열을 가리킨다 · 값은 한 표에 · 열 ↔ 엔진 객체의 칸(한쪽만 더하면 어느 열 · 어느 클래스인지 알린다, 빈 목록도 잡는다) · 부모 행에서 넘겨받는 이름을 제 칸이 가리지 않는다 · 빈 칸/N/A/0 · 열 머리 · 파일 바뀜 · 오류/경고 · 시트 · 열별 빈 칸 |
-| `test_batch.py` · `test_project.py` | 입력 엑셀(% 서식 SF · % 칸의 글자 · 계산값이 없는 수식 · 못 읽는 숫자 · 병합 칸 · Line ID 중복 · 줄 설정 열 · 스템 열(BX · BY — 길이 단위 · 틀린 값 · 머리 없는 열) · Settings 시트 · SST 원래 양식 · 커밋된 양식 = `template_bytes()` · 입력 양식(시트 Valves): 빈 양식 14칸 · SST 표와 같은 값은 같게 읽힌다 · 열을 옮기고 지워도 읽힌다 · 더한 열 · 모르는 머리/머리 없는 값/같은 머리 둘은 오류 · 머리 글의 단위 · 틀린 값의 칸 주소 · 병합 칸 · 수식 · Settings 시트의 견적 머리말) · 배치 파일(덮어쓰지 않음 · 깨진 파일 건너뜀 · 바꿔치기 재시도 · 제 임시 파일 · 목록은 전부 + 읽을 수 없는 파일의 까닭 · 고객은 머리말 한 곳(v3 파일의 `customer`는 옮긴다) · 지운 배치는 `_deleted`로 · 줄에 딸린 저장 비우기는 한 곳 · 모르는 단위가 적힌 파일은 읽을 수 없음) |
-| `test_service.py` | 배치 · 줄: 줄 입력 상속 · Match/Reset 고른 줄 · 줄 더하기/베끼기/지우기/고치기 · 대안 고르기 · Match 막힘(오류 · 파일 바뀜) · Batch 단위 · 격자 열/줄/폼/패널 · 견적 · 자동 저장 · 저장된 핸들은 다른 모델에 실리지 않는다 · 사라진 Control type 카드 · 바뀐 것이 없는 [Apply] · 다시 계산이 깨져도 열린다 · Match는 한 번에 하나 · 림풀 단위 |
+| `test_batch.py` · `test_project.py` | 입력 엑셀(% 서식 SF · % 칸의 글자 · 계산값이 없는 수식 · 못 읽는 숫자 · 병합 칸 · Line ID 중복 · 줄 설정 열 · 스템 열(BX · BY — 길이 단위 · 틀린 값 · 머리 없는 열) · Settings 시트 · SST 원래 양식 · 커밋된 양식 = `template_bytes()` · 입력 양식(시트 Valves): 빈 양식 16칸(MAST 두 칸 포함) · SST 표와 같은 값은 같게 읽힌다 · 열을 옮기고 지워도 읽힌다 · 더한 열 · 모르는 머리/머리 없는 값/같은 머리 둘은 오류 · 머리 글의 단위(값이 없는 열의 단위는 따지지 않는다) · 틀린 값의 칸 주소 · 병합 칸 · 수식 · Settings 시트의 견적 머리말) · 배치 파일(덮어쓰지 않음 · 깨진 파일 건너뜀 · 바꿔치기 재시도 · 제 임시 파일 · 목록은 전부 + 읽을 수 없는 파일의 까닭 · 고객은 머리말 한 곳(v3 파일의 `customer`는 옮긴다) · 지운 배치는 `_deleted`로 · 줄에 딸린 저장 비우기는 한 곳 · 모르는 단위가 적힌 파일은 읽을 수 없음) |
+| `test_service.py` | 배치 · 줄: 입력 양식의 MAST 칸 → Warnings · Calculation · 데이터시트 G · H열 · 줄 입력 상속 · Match/Reset 고른 줄 · 줄 더하기/베끼기/지우기/고치기 · 대안 고르기 · Match 막힘(오류 · 파일 바뀜) · Batch 단위 · 격자 열/줄/폼/패널 · 견적 · 자동 저장 · 저장된 핸들은 다른 모델에 실리지 않는다 · 사라진 Control type 카드 · 바뀐 것이 없는 [Apply] · 다시 계산이 깨져도 열린다 · Match는 한 번에 하나 · 림풀 단위 |
 | `test_app.py` | 화면(user_simulation): Home 배치 전부 + 읽을 수 없는 파일 · 배치 지우기 · Match 두 번 눌러도 한 번 · 처리기가 잡지 못한 오류 알림 · 대화창 하나 · 빈 화면 카드 · 도구 줄 · Match → 탭 넷 · Input 폼에서 고치기 · 물려받은 칸 · Duplicate · 열 보기 · Batch settings(목록에 없는 저장 값 · 림풀 단위) · Data Admin · Datasheet · Quotation 내려받기 · 숫자 칸은 친 글자를 넘긴다 · Match 도는 중에 떠나기 · 돌아오기 · 열자마자 세션 알림 · 알림 묶기 · 막힌 띠와 Data 칩 |
 | `test_structure.py` | 층 규칙(domain 순수 · app/cli는 service만 · batch는 domain만) · 세션 조각은 아래 조각만 부르고 아래 조각 파일만 import한다(상태는 맨 아래 한 곳 · 이름은 한 조각에) · kgf 상수 한 곳 · 상대 import 없음 · 실주문 자료를 읽지 않음 · tests/ 밖(양식 포함) · 데이터시트 · 견적서에 속어 · 실주문 이름 · 견적 번호 없음 · 화면 · 결과에 출처 없음 |
 
@@ -245,7 +245,7 @@ actuatorSizing/
 | 원본 | 평범한 표(파일 2 · 시트 13) · 읽을 때마다 점검 · 시트 · 열별 빈 칸 | ✅ | 사람이 행을 더하며 채운다 |
 | 원본 | BACK DATA(MA01–06 토크표 · 기어 52종 · 가격) | ✅ | 2026-12-05. 카탈로그 토크표와 칸마다 대조 |
 | 원본 | MA04–06 모델 행(플랜지 · 베이스) · MS · 옵션 · 새 행의 빈 칸 | ⏳ | 사람이 채운다 (DESIGN "열린 질문" 9 · 11–14) |
-| 입력 | 입력 엑셀 한 파일(밸브 값 14칸의 `Valves` 시트 · 더한 열 · Settings 시트) · SST Batch 표 꼴 · 화면 직접 입력(격자 · Input 폼 · Duplicate) | ✅ | |
+| 입력 | 입력 엑셀 한 파일(밸브 값 16칸의 `Valves` 시트 · 더한 열 · Settings 시트) · SST Batch 표 꼴 · 화면 직접 입력(격자 · Input 폼 · Duplicate) | ✅ | |
 | 입력 | 명령줄 `run` · `template` · `check`, `run_sizing.bat` | ✅ | |
 | 판단 | 직결 · 웜 · 베벨, 거르기 · 규칙 · 계산 근거 · 순위 · 직결 우선 | ✅ | |
 | 판단 | 기어 짝(입력 플랜지 · 축) · Thrust 베이스 최대 토크 · MA starts · stall | ⏳ | 빈 칸이라 Check — 채우면 풀린다 |

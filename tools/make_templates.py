@@ -28,10 +28,12 @@ BLANK, EXAMPLE = "valve_input.xlsx", "example_batch.xlsx"
 EXAMPLE_SETTINGS = {"Quote Number": "EXAMPLE", "Customer": "Example customer", "Description": "Invented lines — direct, worm, bevel",
                     "Voltage [V]": 380, "Frequency [Hz]": 60, "Time − [%]": 50, "Time + [%]": 50}
 # 머리 이름 → 값. 첫 줄은 Turns를 비우고 Stroke length ÷ (Stem pitch × Stem starts)로 내게 했다(240 ÷ 6 = 40).
+# MAST는 첫 줄에만 적었다 — 비워 둔 줄은 견주지 않는다.
 # Requires gearbox는 양식에 없는 열이다 — 그 줄만 다른 조건은 설정 이름으로 열을 더해 적는다.
 EXAMPLE_LINES = (
     {"Valve tag": "EXAMPLE-1", "Quantity": 2, "Type": "Gate", "Size": "DN100", "Class": "150", "Valve required torque": 250,
-     "Valve required thrust": 60, "Coupling dimension": 30, "Stroke length": 240, "Stem pitch": 6, "Stem starts": 1, "Stroke time": 60},
+     "Valve required thrust": 60, "MAST torque": 600, "MAST thrust": 150, "Coupling dimension": 30, "Stroke length": 240,
+     "Stem pitch": 6, "Stem starts": 1, "Stroke time": 60},
     {"Valve tag": "EXAMPLE-2", "Quantity": 1, "Type": "Butterfly", "Size": "DN300", "Class": "150", "Turn type": "Part",
      "Valve required torque": 800, "Stroke time": 30},
     {"Valve tag": "EXAMPLE-3", "Quantity": 1, "Type": "Gate", "Size": "DN400", "Class": "600", "Valve required torque": 2500,

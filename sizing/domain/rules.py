@@ -770,7 +770,8 @@ class Starts(Rule):
 class Mast(Rule):
     """MAST (ISG p.56–57): multi-turn은 오작동 때 정격의 140% 이상에서 stall할 수 있어 MAST와는 stall을 비교한다.
     stall 배수는 계열 값(stall_factor)이다. 비면 ISG의 띠(IQ·CKc 1.5배, 비지능형 2배)로 보고, 2배로도 MAST 안이면 ✅,
-    아니면 ⚠ 확인필요. 배수를 알면 그 배수로 보고, 넘으면 ⚠(토크 스위치 설정 · 밸브메이커 확인).
+    아니면 ⚠ 확인필요 — 사유 글은 1.5배로도 넘는지(띠 > MAST), 2배일 때만 넘는지(MAST가 띠 안)를 나눠 적는다.
+    배수를 알면 그 배수로 보고, 넘으면 ⚠(토크 스위치 설정 · 밸브메이커 확인).
 
     stall = 모터 최대 토크(× 기어 MA). 베이스 · 기어 출력 한도는 stall을 막지 못하므로 깎지 않는다.
     MAST 추력은 stall 토크가 낼 추력(밸브 추력 × stall ÷ 밸브 토크)과 비교한다 — 밸브 추력 · 토크가 없어 비교하지 못하면
@@ -805,9 +806,11 @@ class Mast(Rule):
             if at_most(s_hi, mast):
                 ctx.check(self.name, Status.OK, f"stall 최대 {q.fixed(s_hi, 1)} ≤ MAST {q.plain(mast)} {q.name}")
             elif factor is None:
+                over = (f"— 2배이면 MAST {q.plain(mast)} {q.name}를 넘는다" if at_most(s_lo, mast)   # MAST가 띠 안에 있다
+                        else f"> MAST {q.plain(mast)} {q.name}")
                 ctx.check(self.name, Status.CHECK,
-                          f"stall {q.fixed(s_lo, 1)}–{q.fixed(s_hi, 1)} {q.name} (1.5–2배, {model.range_name} 배수 미확인) > "
-                          f"MAST {q.plain(mast)} {q.name} — 토크 스위치 설정과 밸브메이커 확인 (확인필요)")
+                          f"stall {q.fixed(s_lo, 1)}–{q.fixed(s_hi, 1)} {q.name} (1.5–2배, {model.range_name} 배수 미확인) {over} "
+                          "— 토크 스위치 설정과 밸브메이커 확인 (확인필요)")
             else:
                 ctx.check(self.name, Status.CHECK,
                           f"stall {q.fixed(s_hi, 1)} {q.name} > MAST {q.plain(mast)} {q.name} — 토크 스위치 설정과 밸브메이커 확인")

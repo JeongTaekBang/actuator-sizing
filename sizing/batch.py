@@ -4,10 +4,11 @@
 시트 `Valves` — 입력 양식. 열은 자리가 아니라 머리 이름으로 읽는다(순서를 바꾸거나 안 쓰는 열을 지워도 된다).
 - 머리 줄 = 'Valve required torque' 머리가 있는 첫 행, 그 아래가 밸브 줄이다. 시트에는 머리 줄(과 그 위의 도움말 줄)과 값뿐이다 —
   열을 통째로 지우거나 옮겨도 다른 칸이 깨지지 않는다.
-- 단위는 머리 글에 적는다("Valve required torque [kgf.m]"). 토크 · 힘 · 길이 열의 머리에 단위가 없거나, 같은 종류의 열끼리
-  단위가 다르면 오류다. 결과에만 쓰는 단위(무게 · rim pull)와 머리에 없는 종류는 지금의 Batch 단위를 그대로 둔다.
+- 단위는 머리 글에 적는다("Valve required torque [kgf.m]"). 값이 든 토크 · 힘 · 길이 열의 머리에 단위가 없거나, 같은 종류의 열끼리
+  단위가 다르면 오류다. 값이 없는 열의 머리 단위는 따지지 않는다(잘못 읽을 값이 없다 — 비워 둔 MAST 칸이 [Match]를 막지 않는다).
+  결과에만 쓰는 단위(무게 · rim pull)와 머리에 없는 종류는 지금의 Batch 단위를 그대로 둔다.
 - 견적 머리말(Quote Number · Customer …)은 `Settings` 시트에 적는다.
-- 양식에는 밸브 값 14칸(`TEMPLATE_COLUMNS`)만 있다. 다른 열(`NAMED_COLUMNS` — 드문 밸브 값 · 그 줄만 다른 조건)은 머리 이름을 적어
+- 양식에는 밸브 값 16칸(`TEMPLATE_COLUMNS`)만 있다. 다른 열(`NAMED_COLUMNS` — 드문 밸브 값 · 그 줄만 다른 조건)은 머리 이름을 적어
   더한다. 모르는 머리 · 머리 없는 열에 값이 있으면 오류다(오타 난 열의 값이 말없이 버려지지 않게).
 - Line ID 열이 없으면 줄 차례대로 번호를 붙인다. 줄 설정 열(Turn type …)의 빈 칸 = Batch settings를 물려받는다.
 
@@ -153,11 +154,12 @@ def _named(col: Col) -> Col:
 VALVE_NAMED = tuple(_named(c) for c in INPUT_COLUMNS + STEM_COLUMNS if c.key)      # 밸브 값
 NAMED_COLUMNS = VALVE_NAMED + tuple(_named(c) for c in LINE_COLUMNS)               # 양식에 적을 수 있는 열 전부(밸브 값 + 줄 설정)
 TEMPLATE_KEYS = ("valve_tag", "quantity", "valve_type", "valve_size", "valve_class", "turn_type", "seating_torque_nm",
-                 "seating_thrust_kn", "coupling_dimension_mm", "stroke_length_mm", "stem_pitch_mm", "stem_starts",
-                 "number_of_turns", "stroke_time_s")
-TEMPLATE_COLUMNS = tuple(next(c for c in NAMED_COLUMNS if c.key == key) for key in TEMPLATE_KEYS)   # 빈 양식의 14칸
+                 "seating_thrust_kn", "mast_torque_nm", "mast_thrust_kn", "coupling_dimension_mm", "stroke_length_mm",
+                 "stem_pitch_mm", "stem_starts", "number_of_turns", "stroke_time_s")
+TEMPLATE_COLUMNS = tuple(next(c for c in NAMED_COLUMNS if c.key == key) for key in TEMPLATE_KEYS)   # 빈 양식의 16칸
 TEMPLATE_HINTS = {"valve_type": "Gate · Globe · Butterfly …", "turn_type": "Multi · Part — blank = Settings",
                   "seating_torque_nm": "unit: pick in the header", "seating_thrust_kn": "unit: pick in the header",
+                  "mast_torque_nm": "stem limit — blank = not checked", "mast_thrust_kn": "stem limit — blank = not checked",
                   "coupling_dimension_mm": "stem diameter", "stroke_length_mm": "lift", "stem_pitch_mm": "same length unit as lift",
                   "stem_starts": "1 = single start", "number_of_turns": "blank = length ÷ (pitch × starts)"}
 TEMPLATE_HEAD_ROW = 2                      # 빈 양식의 머리 줄(1행은 도움말) — 읽을 때는 이 숫자를 쓰지 않고 머리 글로 찾는다
@@ -471,33 +473,40 @@ def _header_row(ws: Any) -> int | None:
     return None
 
 
-def _head_unit(col: Col, head: str, where: str, units: dict[str, tuple[str, str]], errors: list[str]) -> None:
-    """머리 글의 단위([ ] 안)를 본다. 토크 · 힘 · 길이 열은 단위가 있어야 하고(units에 모은다: 종류 → (단위, 칸)), 같은 종류의 열끼리
-    같아야 한다. 단위가 정해진 열(Stroke time [sec] · Voltage [V] …)에 다른 단위가 적혀 있으면 오류다 — 분으로 적은 값을 초로 읽지 않게."""
+def _head_unit(col: Col, head: str, where: str, has_values: bool, units: dict[str, tuple[str, str, bool]], errors: list[str]) -> None:
+    """머리 글의 단위([ ] 안)를 본다. 값이 든 토크 · 힘 · 길이 열은 단위가 있어야 하고(units에 모은다: 종류 → (단위, 칸, 값이 있나)),
+    같은 종류의 열끼리 같아야 한다. 값이 없는 열은 잘못 읽을 값이 없어 따지지 않는다 — 그 종류에 값이 든 열이 없을 때만 그 단위를 쓴다
+    (양식의 MAST 칸을 비워 두고 Valve required torque의 단위만 바꿔도 막히지 않는다).
+    단위가 정해진 열(Stroke time [sec] · Voltage [V] …)에 다른 단위가 적혀 있으면 오류다 — 분으로 적은 값을 초로 읽지 않게."""
     unit = head.partition("[")[2].rstrip("] ").strip()
     if col.unit not in INPUT_UNITS:
         if unit and col.unit and not _same(unit, col.unit):
             errors.append(f"{where}: 머리 '{head}' — {col.label}은 {col.unit}로 적는다")
         return
     choices = " · ".join(UNIT_CHOICES[col.unit])
-    if not unit:
-        errors.append(f"{where}: 머리 '{head}'에 단위가 없다 — 값을 어떤 단위로 읽을지 모른다 "
-                      f"('{col.label} [{UNIT_CHOICES[col.unit][0]}]'처럼 {choices} 중 하나를 적는다)")
-        return
     try:
-        factor(col.unit, unit)
+        known = bool(unit) and factor(col.unit, unit) is not None
     except ValueError:
-        errors.append(f"{where}: 머리 '{head}'의 단위 '{unit}'는 아는 단위가 아니다 ({choices} 중 하나를 적는다)")
+        known = False
+    if not known:
+        if has_values and not unit:
+            errors.append(f"{where}: 머리 '{head}'에 단위가 없다 — 값을 어떤 단위로 읽을지 모른다 "
+                          f"('{col.label} [{UNIT_CHOICES[col.unit][0]}]'처럼 {choices} 중 하나를 적는다)")
+        elif has_values:
+            errors.append(f"{where}: 머리 '{head}'의 단위 '{unit}'는 아는 단위가 아니다 ({choices} 중 하나를 적는다)")
         return
-    first = units.setdefault(col.unit, (unit, where))
-    if factor(col.unit, first[0]) != factor(col.unit, unit):
+    first = units.get(col.unit)
+    if first is None or (has_values and not first[2]):       # 값이 든 열의 단위가 그 종류의 단위다
+        units[col.unit] = (unit, where, has_values)
+    elif has_values and factor(col.unit, first[0]) != factor(col.unit, unit):
         errors.append(f"{where}: 머리 '{head}'의 단위가 {first[1]}({first[0]})와 다르다 — {UNIT_LABELS[col.unit]} 단위는 한 가지로 적는다")
 
 
 def _valves_layout(ws: Any, base: Units, issues: list[str], errors: list[str]) -> _Layout:
     """입력 양식(시트 Valves) — 머리 이름으로 열을 찾는다. 아는 이름(NAMED_COLUMNS)의 열만 읽고, 모르는 머리 · 머리 없는 열에
     값이 있으면 오류다(그 값이 말없이 버려지지 않게). 같은 머리가 둘이면 뒤의 것은 읽지 않고 오류로 알린다.
-    단위는 머리 글에서 읽는다(_head_unit). 머리에 없는 종류와 결과 단위(무게 · rim pull)는 base — 지금의 Batch 단위 — 그대로다."""
+    단위는 머리 글에서 읽는다(_head_unit — 값이 든 열의 단위가 먼저다). 머리에 없는 종류와 결과 단위(무게 · rim pull)는 base —
+    지금의 Batch 단위 — 그대로다."""
     head_row = _header_row(ws)
     if head_row is None:
         raise ValueError(f"입력 양식이 아니다: 시트 '{VALVES_SHEET}'의 머리 줄에 '{REQUIRED_HEAD}' 열이 있어야 한다 (양식을 다시 받는다)")
@@ -508,7 +517,7 @@ def _valves_layout(ws: Any, base: Units, issues: list[str], errors: list[str]) -
     valve_at: list[tuple[Col, int]] = []
     line_at: list[tuple[Col, int]] = []
     seen: dict[str, str] = {}
-    head_units: dict[str, tuple[str, str]] = {}
+    head_units: dict[str, tuple[str, str, bool]] = {}
     unknown = False
     for cell in ws[head_row]:
         head = _text(cell.value)
@@ -524,11 +533,11 @@ def _valves_layout(ws: Any, base: Units, issues: list[str], errors: list[str]) -
             errors.append(f"{cell.coordinate}: 머리 '{head}'가 {seen[col.key]}에도 있다 — 한 열만 둔다")
             continue
         seen[col.key] = cell.coordinate
-        _head_unit(col, head, cell.coordinate, head_units, errors)
+        _head_unit(col, head, cell.coordinate, cell.column in filled, head_units, errors)
         (valve_at if col.key in valve_keys else line_at).append((replace(col, letter=get_column_letter(cell.column)), cell.column - 1))
     if unknown:
         errors.append("적을 수 있는 열 이름: " + " · ".join(c.label for c in NAMED_COLUMNS))
-    units = replace(base, **{kind: unit for kind, (unit, _) in head_units.items()})
+    units = replace(base, **{kind: unit for kind, (unit, *_) in head_units.items()})
     read = {at + 1 for _, at in valve_at + line_at}
     return _Layout(ws, units, first, valve_at, line_at, read, number_lines="line_id" not in seen)
 
@@ -741,7 +750,7 @@ def add_settings_sheet(wb: Workbook, units: Units) -> None:
 
 
 def template_bytes(units: Units | None = None) -> bytes:
-    """빈 입력 양식 — 시트 `Valves`(밸브 값 14칸, `TEMPLATE_COLUMNS`) + 시트 `Settings`(견적 머리말 · 배치 공통 · 안전율 표).
+    """빈 입력 양식 — 시트 `Valves`(밸브 값 16칸, `TEMPLATE_COLUMNS`) + 시트 `Settings`(견적 머리말 · 배치 공통 · 안전율 표).
     시트 Valves는 1행 도움말, 2행 머리, 3행부터 줄이 전부다. 단위는 머리 글에 있고 머리 칸에서 고른다. 읽을 때는 이 자리가 아니라
     머리 이름으로 찾는다(_valves_layout). 고정 목록(Turn type · 단위)에만 드롭다운을 건다."""
     units = units or Units()
@@ -751,7 +760,8 @@ def template_bytes(units: Units | None = None) -> bytes:
     last = TEMPLATE_HEAD_ROW + TEMPLATE_ROWS
     for j, col in enumerate(TEMPLATE_COLUMNS, start=1):
         letter = get_column_letter(j)
-        ws.cell(row=TEMPLATE_HEAD_ROW - 1, column=j, value=TEMPLATE_HINTS.get(col.key)).font = NOTE
+        hint = ws.cell(row=TEMPLATE_HEAD_ROW - 1, column=j, value=TEMPLATE_HINTS.get(col.key))
+        hint.font, hint.alignment = NOTE, Alignment(wrap_text=True, vertical="bottom")   # 옆 칸에도 글이 있어 줄을 바꿔 다 보이게 한다
         head = ws.cell(row=TEMPLATE_HEAD_ROW, column=j, value=unit_label(col, units))
         head.font = Font(bold=True)
         head.fill = LINE_FILL if col.key in LINE_INPUTS else SUB_FILL      # 줄 설정 열은 빈 칸 = Settings
@@ -761,6 +771,7 @@ def template_bytes(units: Units | None = None) -> bytes:
             _dropdown(ws, head.coordinate, tuple(f"{col.label} [{unit}]" for unit in UNIT_CHOICES[col.unit]))
         if _choices(col.key):
             _dropdown(ws, f"{letter}{TEMPLATE_HEAD_ROW + 1}:{letter}{last}", _choices(col.key))
+    ws.row_dimensions[TEMPLATE_HEAD_ROW - 1].height = 26
     ws.row_dimensions[TEMPLATE_HEAD_ROW].height = 32
     ws.freeze_panes = f"A{TEMPLATE_HEAD_ROW + 1}"
     add_settings_sheet(wb, units)

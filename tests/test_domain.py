@@ -689,6 +689,12 @@ def test_mast_compares_stall_not_rated(catalog) -> None:
     assert mast(800.0, 100.0, thrust=10.0) == [Status.OK, Status.OK]                    # 추력 10 kN × 780 ÷ 100 = 78 ≤ 100
     assert mast(800.0, 50.0, thrust=10.0) == [Status.OK, Status.CHECK]                  # 58.5–78 > 50 kN
 
+    def reason(t):
+        m = by_label(Matcher(catalog).match(req(mast_torque_nm=t)), "MA02 0.75kW 19rpm")
+        return next(c.message for c in m.checks if c.name == "MAST")
+    assert reason(500.0).startswith("stall 585.0–780.0 N·m (1.5–2배, Noah MA 배수 미확인) > MAST 500 N·m —")      # 1.5배로도 넘는다
+    assert reason(700.0).startswith("stall 585.0–780.0 N·m (1.5–2배, Noah MA 배수 미확인) — 2배이면 MAST 700 N·m를 넘는다 —")
+
 
 def test_pcu_check_uses_engine_modulating_rating() -> None:
     """PCU 점검은 엔진의 모듈레이팅 정격(액추에이터 50%를 기어로 올린 값)을 쓴다 — 기어 조합 정격의 절반이 아니다."""

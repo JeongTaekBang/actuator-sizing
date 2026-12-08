@@ -442,17 +442,18 @@ def saved(wb) -> bytes:
     return buf.getvalue()
 
 
-def test_the_blank_form_has_fourteen_valve_columns_and_nothing_else() -> None:
-    """빈 양식의 시트 Valves — 도움말 한 줄 + 머리 한 줄(밸브 값 14칸)이 전부다. 채우지 않은 양식은 줄도 오류도 없다.
-    단위는 머리 글에 있고 머리 칸에서 고른다."""
+def test_the_blank_form_has_sixteen_valve_columns_and_nothing_else() -> None:
+    """빈 양식의 시트 Valves — 도움말 한 줄 + 머리 한 줄(밸브 값 16칸)이 전부다. 채우지 않은 양식은 줄도 오류도 없다.
+    단위는 머리 글에 있고 머리 칸에서 고른다. MAST 두 칸은 밸브 요구 토크 · 추력 바로 뒤다."""
     ws = load_workbook(BytesIO(template_bytes()))[VALVES_SHEET]
     assert [str(c.value).partition(" [")[0] for c in ws[TEMPLATE_HEAD_ROW]] == [
         "Valve tag", "Quantity", "Type", "Size", "Class", "Turn type", "Valve required torque", "Valve required thrust",
-        "Coupling dimension", "Stroke length", "Stem pitch", "Stem starts", "Turns", "Stroke time"]
-    assert len(TEMPLATE_COLUMNS) == 14 and (ws.max_row, ws.max_column, TEMPLATE_HEAD_ROW) == (2, 14, 2) and not ws.merged_cells.ranges
+        "MAST torque", "MAST thrust", "Coupling dimension", "Stroke length", "Stem pitch", "Stem starts", "Turns", "Stroke time"]
+    assert len(TEMPLATE_COLUMNS) == 16 and (ws.max_row, ws.max_column, TEMPLATE_HEAD_ROW) == (2, 16, 2) and not ws.merged_cells.ranges
     picks = {str(dv.sqref): dv.formula1 for dv in ws.data_validations.dataValidation}
     assert picks["G2"] == '"Valve required torque [Nm],Valve required torque [kgf.m],Valve required torque [lbf.ft]"'
-    assert picks["F3:F502"] == '"Multi,Part,Linear"' and sorted(picks) == ["F3:F502", "G2", "H2", "I2", "J2", "K2"]
+    assert picks["I2"] == '"MAST torque [Nm],MAST torque [kgf.m],MAST torque [lbf.ft]"'
+    assert picks["F3:F502"] == '"Multi,Part,Linear"' and sorted(picks) == ["F3:F502", "G2", "H2", "I2", "J2", "K2", "L2", "M2"]
     b = read_batch(template_bytes())
     assert (b.lines, b.errors, b.issues, b.inputs, b.settings) == ([], [], [], {}, {})
     assert len({c.label for c in NAMED_COLUMNS}) == len(NAMED_COLUMNS), "열 이름은 겹치지 않는다"
@@ -510,7 +511,7 @@ def test_a_column_added_by_name_is_read_and_a_wrong_value_is_reported_with_its_c
     assert any(e.startswith("3행 G열 Valve required torque: 숫자로 읽을 수 없다") for e in out)
     assert any(e.startswith("3행 B열 Quantity: 1 이상의 정수여야 한다 (1.5)") for e in out)
     assert any(e.startswith("3행 F열 Turn type: Half은 고를 수 있는 값이 아니다") for e in out)
-    assert any(e.startswith("3행 O열 Voltage: 숫자로 읽을 수 없다") for e in out)
+    assert any(e.startswith("3행 Q열 Voltage: 숫자로 읽을 수 없다") for e in out)
     assert len(out) == 4 and not valves_done(session)
 
 
@@ -518,12 +519,12 @@ def test_a_header_that_is_not_a_column_name_is_an_error_when_the_column_has_valu
     """오타 난 머리 · 머리 없는 열 · 같은 머리 둘 — 그 열의 값이 말없이 버려지지 않는다. 값이 없는 열의 모르는 머리는 넘어간다."""
     wb = load_workbook(BytesIO(valves_bytes([VALVE])))
     ws = wb[VALVES_SHEET]
-    ws["H2"], ws["O2"], ws["O3"], ws["P3"], ws["Q2"], ws["R2"], ws["R3"] = "Thrust [kN]", "Turns", 12, "note", "Remarks", "Size", "DN50"
+    ws["H2"], ws["Q2"], ws["Q3"], ws["R3"], ws["S2"], ws["T2"], ws["T3"] = "Thrust [kN]", "Turns", 12, "note", "Remarks", "Size", "DN50"
     b = read_batch(saved(wb))
     assert b.errors == ["H2: 머리 'Thrust [kN]'는 아는 열 이름이 아니다 — 그 열의 값을 읽지 못한다",
-                        "O2: 머리 'Turns'가 M2에도 있다 — 한 열만 둔다",
-                        "P열: 2행 머리가 없는데 값이 있다 — 열 이름을 적거나 값을 지운다",
-                        "R2: 머리 'Size'가 D2에도 있다 — 한 열만 둔다",
+                        "Q2: 머리 'Turns'가 O2에도 있다 — 한 열만 둔다",
+                        "R열: 2행 머리가 없는데 값이 있다 — 열 이름을 적거나 값을 지운다",
+                        "T2: 머리 'Size'가 D2에도 있다 — 한 열만 둔다",
                         "적을 수 있는 열 이름: " + " · ".join(c.label for c in NAMED_COLUMNS)]
     assert b.lines[0].seating_thrust_kn is None and b.lines[0].number_of_turns == 30.0 and b.lines[0].valve_size == "8in"
     ws = load_workbook(BytesIO(valves_bytes([VALVE])))
@@ -533,7 +534,8 @@ def test_a_header_that_is_not_a_column_name_is_an_error_when_the_column_has_valu
 
 
 def test_units_are_read_from_the_headers(session) -> None:
-    """단위는 머리 글의 [ ] 안이다 — 열을 옮기면 같이 간다. 단위가 없거나, 모르는 단위거나, 같은 종류의 열끼리 다르면 오류다.
+    """단위는 머리 글의 [ ] 안이다 — 열을 옮기면 같이 간다. 값이 든 열의 단위가 없거나, 모르는 단위거나, 같은 종류의 열끼리 다르면
+    오류다. 값이 없는 열(비워 둔 MAST 칸 — 양식의 머리는 Nm · kN이다)의 단위는 따지지 않는다: 잘못 읽을 값이 없다.
     결과에만 쓰는 단위(무게 · rim pull)는 그 배치의 것이 남는다. 단위가 정해진 열에 다른 단위를 적으면 오류다."""
     session.apply_settings(session.settings.with_(units=Units(mass="lb", rim_pull="lbf")))
     row = {"Valve tag": "GV-1", "Quantity": 1, "Valve required torque [kgf.m]": 50, "Valve required thrust [kgf]": 1000,
@@ -543,6 +545,13 @@ def test_units_are_read_from_the_headers(session) -> None:
     assert (line.seating_torque_nm, line.seating_thrust_kn) == (pytest.approx(490), pytest.approx(9.8))
     assert (line.coupling_dimension_mm, line.stem_pitch_mm, line.turns) == (pytest.approx(50.8), pytest.approx(6.35), pytest.approx(32))
     assert session.settings.units == Units(length="in", mass="lb", force="kgf", rim_pull="lbf", torque="kgf.m")
+    mast = read_batch(valves_bytes([{**row, "MAST torque": 90, "MAST thrust [kgf]": 2000}]))    # 값을 적은 MAST 칸은 단위가 같아야 한다
+    assert mast.errors == ["I2: 머리 'MAST torque [Nm]'의 단위가 G2(kgf.m)와 다르다 — Torque 단위는 한 가지로 적는다"]
+    assert mast.lines[0].mast_thrust_kn == pytest.approx(19.6)
+    empty = load_workbook(BytesIO(valves_bytes([{"Valve tag": "BV-1", "Valve required torque [kgf.m]": 50, "Stroke time": 30}])))
+    empty[VALVES_SHEET]["I2"] = "MAST torque"                    # 값이 없는 열 — 단위가 없어도, 다른 단위(H2 kN · J2 kN)여도 막지 않는다
+    b = read_batch(saved(empty))
+    assert b.errors == [] and (b.units.torque, b.units.force) == ("kgf.m", "kN")
     bad = {**row, "Valve required torque": 50, "Valve required thrust [ton]": 1, "Stroke length [mm]": 400, "Stroke time [min]": 1}
     wb = load_workbook(BytesIO(valves_bytes([bad])))
     wb[VALVES_SHEET]["G2"] = "Valve required torque"
@@ -551,8 +560,8 @@ def test_units_are_read_from_the_headers(session) -> None:
         "G2: 머리 'Valve required torque'에 단위가 없다 — 값을 어떤 단위로 읽을지 모른다 "
         "('Valve required torque [Nm]'처럼 Nm · kgf.m · lbf.ft 중 하나를 적는다)",
         "H2: 머리 'Valve required thrust [ton]'의 단위 'ton'는 아는 단위가 아니다 (kN · kgf · lbf 중 하나를 적는다)",
-        "J2: 머리 'Stroke length [mm]'의 단위가 I2(in)와 다르다 — Length 단위는 한 가지로 적는다",
-        "N2: 머리 'Stroke time [min]' — Stroke time은 sec로 적는다"]
+        "L2: 머리 'Stroke length [mm]'의 단위가 K2(in)와 다르다 — Length 단위는 한 가지로 적는다",
+        "P2: 머리 'Stroke time [min]' — Stroke time은 sec로 적는다"]
 
 
 def test_merged_cells_and_uncomputed_formulas_are_found_in_the_valves_form() -> None:
@@ -561,10 +570,10 @@ def test_merged_cells_and_uncomputed_formulas_are_found_in_the_valves_form() -> 
     wb = load_workbook(BytesIO(valves_bytes(rows)))
     ws = wb[VALVES_SHEET]
     ws.merge_cells("H3:H4")
-    ws["M3"] = "=10*3"
+    ws["O3"] = "=10*3"
     b = read_batch(saved(wb))
     assert any(e.startswith("H3:H4: 병합된 칸이다") for e in b.errors)
-    assert any(e.startswith("3행 M열: 수식의 계산값이 파일에 없다") for e in b.errors) and len(b.errors) == 2
+    assert any(e.startswith("3행 O열: 수식의 계산값이 파일에 없다") for e in b.errors) and len(b.errors) == 2
 
 
 def test_the_quote_header_is_on_the_settings_sheet(session) -> None:

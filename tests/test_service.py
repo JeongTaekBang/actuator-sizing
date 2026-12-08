@@ -14,7 +14,7 @@ from sizing.domain.requirement import LINE_INPUTS, TURN_TYPES, InputError, Units
 from sizing.output.content import match_row, output_values
 from sizing.project import VERSION, Project
 from sizing.service import TURNS, VIEWS, SizingSession, views
-from tests.conftest import GATE, batch_bytes
+from tests.conftest import GATE, batch_bytes, valves_bytes
 
 
 def test_master_is_ready_as_soon_as_it_reads_without_errors() -> None:
@@ -693,6 +693,35 @@ def test_linear_speed_and_the_thrust_compensation_base_reach_the_card_the_warnin
     assert ready.line_status("2") == "Not sized"
     ready.match(["2"])
     assert "Thrust compensation base" in {c["name"] for c in ready.line_detail("2")["checks"]}
+
+
+def test_mast_from_the_input_form_reaches_the_warnings_the_calculation_and_the_datasheet(ready: SizingSession) -> None:
+    """입력 양식의 MAST torque · MAST thrust 칸 — 적으면 stall과 견준 MAST 줄이 Warnings에 든다(stall이 MAST 안이면 ✅, 넘으면 ⚠).
+    MAST는 조합을 떨어뜨리지도 순위를 바꾸지도 않는다 — 세 줄의 Matching result가 같다. 계산 근거에 stall 줄이 남는다.
+    비워 둔 줄은 견주지 않는다(판정 줄도 stall 줄도 없다). 데이터시트 G · H열에는 적은 값이 되적힌다."""
+    row = {"Valve tag": "GV-101", "Quantity": 2, "Type": "Gate", "Size": "8in", "Valve required torque": 500,
+           "Valve required thrust": 100, "Coupling dimension": 40, "Turns": 30, "Stroke time": 60}
+    rows = [{**row, "MAST torque": 2000, "MAST thrust": 400}, {**row, "Valve tag": "GV-102", "MAST torque": 900, "MAST thrust": 150},
+            {**row, "Valve tag": "GV-103"}]
+    assert ready.import_batch(valves_bytes(rows), "mast.xlsx") == []
+    ready.match()
+    within, over, blank = (ready.line_detail(i) for i in "123")
+
+    def mast(detail: dict) -> list[tuple[str, str]]:
+        return [(c["status"], c["message"]) for c in detail["checks"] if c["name"] == "MAST"]
+
+    assert mast(within) == [("✅ OK", "stall 최대 1080.0 ≤ MAST 2000 N·m"), ("✅ OK", "stall 최대 216.0 ≤ MAST 400 kN")]
+    assert mast(over) == [                                # 토크: MAST가 1.5–2배 띠 안이다 · 추력: 1.5배로도 넘는다
+        ("⚠ Check", "stall 810.0–1080.0 N·m (1.5–2배, Noah MA 배수 미확인) — 2배이면 MAST 900 N·m를 넘는다 "
+                    "— 토크 스위치 설정과 밸브메이커 확인 (확인필요)"),
+        ("⚠ Check", "stall 162.0–216.0 kN (1.5–2배, Noah MA 배수 미확인) > MAST 150 kN — 토크 스위치 설정과 밸브메이커 확인 (확인필요)")]
+    assert mast(blank) == []
+    assert {d["matching_result"] for d in (within, over, blank)} == {"MA02 2.2kW 43rpm"}
+    stall = [{t["label"]: t["result"] for t in d["trace"]}.get("Stall (MAST 비교)") for d in (within, over, blank)]
+    assert stall == ["810–1080 N·m", "810–1080 N·m", None]
+    ws = load_workbook(BytesIO(ready.datasheet()))["Table"]
+    assert (ws["G6"].value, ws["H6"].value) == ("MAST torque [Nm]", "MAST thrust [kN]")
+    assert [(ws[f"G{r}"].value, ws[f"H{r}"].value) for r in (7, 8, 9)] == [(2000, 400), (900, 150), (None, None)]
 
 
 def test_duplicate_line_copies_values_and_overrides_but_not_results(ready: SizingSession) -> None:
