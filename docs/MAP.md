@@ -218,13 +218,13 @@ actuatorSizing/
 │                                 make_dist.py(배포판 zip — 다른 PC용, Python 내장 · 원본 안내 페이지) ·
 │                                 make_guide.py(원본 안내를 그림으로 → docs/MASTER_GUIDE.html · 틀은 guide_page.html) · dist_readme.txt(받는 사람 안내)
 ├─ dist/                          배포판 zip · 받은 Python zip(cache) — 커밋하지 않는다(가격표가 들어 있다)
-└─ tests/                         시험 452개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
+└─ tests/                         시험 453개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
                                   fixtures/master_backdata(BACK DATA를 넣은 고정본) · fixtures/quotes/lines.csv(실견적에서 뽑은 줄)
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 452개 · 실견적 전부 세기는 `-m quotes` 4개)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 453개 · 실견적 전부 세기는 `-m quotes` 4개)
 
 | 시험 | 지키는 것 |
 |---|---|
@@ -241,7 +241,7 @@ actuatorSizing/
 | `test_service.py` | 배치 · 줄: 입력 양식의 MAST 칸 → Warnings · Calculation · 데이터시트 G · H열 · 줄 입력 상속 · Match/Reset 고른 줄 · 줄 더하기/베끼기/지우기/고치기 · 대안 고르기 · Match 막힘(오류 · 파일 바뀜) · Batch 단위 · 격자 열/줄/폼/패널 · 열 보기 넷 · Warnings 보기(줄 × 경고 이름: 아이콘 · 사유 글 · 빈 칸 = 견주지 않음 · 경고 이름별 줄 수) · 격자 내보내기(보이는 열 × 모든 줄 · 숨긴 열 · 머리 행과 묶음 합침 · 틀 고정 · 필터 · 노란 칸 · 사유 시트 · "="로 시작하는 태그는 글 · 덮어쓴 칸 굵게) · 견적 · 자동 저장 · 저장된 핸들은 다른 모델에 실리지 않는다 · 사라진 Control type 카드 · 바뀐 것이 없는 [Apply] · 다시 계산이 깨져도 열린다 · Match는 한 번에 하나 · 림풀 단위 |
 | `test_app.py` | 화면(user_simulation): Home 배치 전부 + 읽을 수 없는 파일 · 배치 지우기 · Match 두 번 눌러도 한 번 · 처리기가 잡지 못한 오류 알림 · 대화창 하나 · 빈 화면 카드 · 도구 줄 · Match → 탭 넷 · Input 폼에서 고치기 · 물려받은 칸 · Duplicate · 열 보기 · Warnings 보기(경고 이름 열 · 노란 칸 규칙 · 사유 글 툴팁 · Match 뒤의 개수 칩) · Export 내려받기(파일 이름 · 지금 보기 · 숨긴 열) · Expand · Collapse(격자는 그대로 · Esc · 다시 그려도 펼친 채) · Batch settings(목록에 없는 저장 값 · 림풀 단위) · Data Admin · Datasheet · Quotation 내려받기 · 숫자 칸은 친 글자를 넘긴다 · Match 도는 중에 떠나기 · 돌아오기 · 열자마자 세션 알림 · 알림 묶기 · 막힌 띠와 Data 칩 |
 | `test_dist.py` | 배포판에 담는 패키지: `requirements.txt`의 `# dev` 아래(시험용)는 빠진다 · extra로 오는 의존(`uvicorn[standard]`의 httptools · websockets)은 든다 · `app` · `sizing` · `main.py`가 import하는 바깥 패키지는 모두 담긴다. 배포판 자체는 `make_dist.py`가 만들 때마다 담은 Python으로 돌려 본다 |
-| `test_master_guide.py` | 원본 안내(`docs/MASTER_GUIDE.md`)가 정의와 어긋나지 않는다: 4절의 시트 · 열 = `schema.py`(차례 · 키까지) · 3.3절에 경고 이름 16개가 화면 차례로 · 글 속의 `시트.열` · 열 이름이 모두 있는 이름. 그림으로 만든 페이지(`docs/MASTER_GUIDE.html`): 지도의 결과가 가리키는 열이 정의에 있다 · 지금의 안내 글로 만든 것과 같다(고치고 다시 만들지 않으면 걸린다) · 바깥 파일을 부르지 않는다 · 배포판의 페이지는 끝에 점검 결과가 붙는다(임시 폴더 경로는 싣지 않는다) |
+| `test_master_guide.py` | 원본 안내(`docs/MASTER_GUIDE.md`)가 정의와 어긋나지 않는다: 4절의 시트 · 열 = `schema.py`(차례 · 키까지) · 3.3절에 경고 이름 16개가 화면 차례로 · 글 속의 `시트.열` · 열 이름이 모두 있는 이름. 그림으로 만든 페이지(`docs/MASTER_GUIDE.html`): 지도의 결과가 가리키는 열이 정의에 있다 · 지금의 안내 글로 만든 것과 같다(고치고 다시 만들지 않으면 걸린다) · 1절의 글 나무가 정의의 "없으면 오류"인 관계와 같고 페이지에서는 상자와 선으로 나온다 · 바깥 파일을 부르지 않는다 · 배포판의 페이지는 끝에 점검 결과가 붙는다(임시 폴더 경로는 싣지 않는다) |
 | `test_structure.py` | 층 규칙(domain 순수 · app/cli는 service만 · batch는 domain만) · 세션 조각은 아래 조각만 부르고 아래 조각 파일만 import한다(상태는 맨 아래 한 곳 · 이름은 한 조각에) · kgf 상수 한 곳 · 경고 이름 차례(`WARNING_NAMES`)가 판정 이름 전부를 한 번씩 담는다 · 상대 import 없음 · 실주문 자료를 읽지 않음 · tests/ 밖(양식 포함) · 데이터시트 · 견적서에 속어 · 실주문 이름 · 견적 번호 없음 · 화면 · 결과에 출처 없음 |
 
 실주문은 `tests/`의 예제로만 쓴다 — 원본 값 · 규칙 근거로 쓰지 않고, 시험과 맞추려고 규칙을 고르지 않는다.

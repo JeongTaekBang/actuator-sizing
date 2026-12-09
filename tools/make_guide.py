@@ -3,7 +3,7 @@
     python -X utf8 tools/make_guide.py            # docs/MASTER_GUIDE.html
 
 재료는 셋이고 같은 내용을 두 번 적지 않는다.
-- 글: `docs/MASTER_GUIDE.md`의 표 (뜻 · 쓰이는 곳 · 비어 있으면 · 결과가 읽는 열 · 채울 차례)
+- 글: `docs/MASTER_GUIDE.md`의 표 (뜻 · 쓰이는 곳 · 비어 있으면 · 결과가 읽는 열 · 채울 차례)와 1절의 글 나무 (위 시트 └ 아래 시트 — 글 자리에 그림으로 그린다)
 - 구조: `sizing/master/schema.py` (시트 · 열 · 키 · 시트 사이 관계)
 - 숫자: 원본 폴더를 읽어 센다 (행 수 · 빈 칸 · 점검 오류 · 경고) — `master_state`
 
@@ -40,6 +40,7 @@ TEMPLATE = Path(__file__).with_name("guide_page.html")
 SHEETS = {s.name: s for book in WORKBOOKS for s in book.sheets}
 BOOK_OF = {s.name: book.filename for book in WORKBOOKS for s in book.sheets}
 MARKDOWN = {"tables": None, "fenced-code-blocks": None, "header-ids": None, "toc": {"depth": 3}}
+TREE_MARK = "tree-of-the-sheets"  # 안내 1절의 글 나무가 있던 자리 — 글을 HTML로 바꾼 뒤 그림을 끼운다
 STATUS = {"OK": "✅", "Check": "⚠", "Input missing": "❓", "Not evaluable": "⬜", "Fail": "❌"}  # 판정 이름 → 기호 (안내 3절)
 _STATUS = re.compile(r"(?<![A-Za-z])(" + "|".join(sorted(STATUS, key=len, reverse=True)) + r")(?![A-Za-z])")
 # 3절의 표 — 제목 줄의 머리와 칸의 자리 (이름 · 설명 · 원본 열 · 비면). 없는 칸은 None
@@ -107,11 +108,20 @@ def refs(cell: str) -> list[tuple[str, str | None]]:
 def read_guide(text: str) -> dict[str, Any]:
     """안내 글 → 그림의 재료. 글은 Markdown 그대로 둔다(HTML로 바꾸는 것은 조립할 때)."""
     tree = re.search(r"```\n(.*?)```", _part(text, "## 1."), re.S)
-    roles = {}
-    for line in tree.group(1).splitlines() if tree else ():
+    if not tree:
+        raise SystemExit("안내 1절에 시트의 나무(``` 로 묶은 글)가 없다")
+    roles: dict[str, list[str]] = {}
+    parents: dict[str, str | None] = {}  # 시트 → 나무에서 바로 위의 시트 (맨 위면 None). 들여쓴 깊이로 안다
+    above: list[tuple[int, str]] = []
+    for line in tree.group(1).splitlines():
         name, *rest = re.split(r"\s{2,}", line.strip(" └├│"))
         if name in SHEETS:
             roles[name] = (rest + ["", ""])[:2]  # 한 줄 설명 · 그 시트에 적는 값
+            indent = line.index(name)
+            while above and above[-1][0] >= indent:
+                above.pop()
+            parents[name] = above[-1][1] if above else None
+            above.append((indent, name))
     groups = []
     for heading, (name_at, how_at, refs_at, effect_at) in GROUPS:
         part = _part(text, heading)
@@ -136,7 +146,8 @@ def read_guide(text: str) -> dict[str, Any]:
     fill = [{"n": n, "what": what, "now": now, "then": then, "who_text": who, "refs": refs(what),
              "who": list(dict.fromkeys(re.sub(r"\s*\(.*?\)", "", one).strip() for one in who.split("·")))}
             for n, what, now, then, who in fill_rows]
-    return {"roles": roles, "groups": groups, "sheets": sheets, "flow": flow, "fill": fill, "fill_head": fill_head}
+    return {"roles": roles, "parents": parents, "tree": tree.group(0), "groups": groups, "sheets": sheets, "flow": flow,
+            "fill": fill, "fill_head": fill_head}
 
 
 # ── 원본의 지금 상태 ─────────────────────────────────────────────
@@ -304,6 +315,40 @@ def relations_html(guide: dict[str, Any], counts: Counts) -> str:
     return "\n".join(out)
 
 
+def tree_html(guide: dict[str, Any]) -> str:
+    """안내 1절의 글 나무를 그림으로 — 상자는 시트(한 행이 무엇인가 · 거기에 적는 값)이고, 위아래로 이은 선은 '아래 시트의 행이 위 시트의 행을
+    이름으로 가리킨다'이다. 나무의 위아래는 정의의 '없으면 오류'인 관계와 같아야 한다. 그 밖의 관계(없으면 경고)는 상자 안에 `→ 시트`로 적는다."""
+    parents, edges = guide["parents"], _edges()
+    if {(name, above) for name, above in parents.items() if above} != {pair for pair, edge in edges.items() if edge["must"]}:
+        raise SystemExit("안내 1절의 나무(위 시트 └ 아래 시트)가 원본 정의의 '없으면 오류'인 관계와 다르다")
+
+    def below(name: str) -> list[str]:
+        return [sheet for sheet, above in parents.items() if above == name]
+
+    def leaves(name: str) -> int:
+        return sum(map(leaves, below(name))) or 1
+
+    def branch(name: str) -> str:
+        row, values = guide["roles"][name]
+        also = {target: edge["columns"] for (source, target), edge in edges.items() if source == name and not edge["must"]}
+        tip = "\n".join([f"{key} → {to}" for columns in also.values() for key, to in columns] + ["그 이름이 없으면 경고입니다"])
+        card = (f'<div class="tr-card"><a class="tr-sheet" href="#{name.lower()}">{name}</a><span class="tr-row">{inline(row)}</span>'
+                + (f'<span class="tr-values">{inline(values)}</span>' if values else "")
+                + (f'<span class="tr-also" data-tip="{esc(tip)}">→ {" · ".join(also)}</span>' if also else "") + "</div>")
+        return (f'<li style="--leaves:{leaves(name)}">{card}'
+                + ("<ul>" + "".join(map(branch, below(name))) + "</ul>" if below(name) else "") + "</li>")
+
+    out = [f'<figure class="tree" aria-label="원본 시트 {len(SHEETS)}개 — 위 시트와 그 아래 시트">']
+    for book in WORKBOOKS:
+        roots = [name for name, above in parents.items() if above is None and BOOK_OF[name] == book.filename]
+        out.append(f'<div class="tr-book"><div class="tr-file">{esc(book.filename)}</div><ul class="tr">'
+                   + "".join(map(branch, roots)) + "</ul></div>")
+    out.append('<figcaption class="legend"><span class="lg"><span class="key-line"></span> 아래 시트의 행이 위 시트의 행을 이름으로 가리킵니다 — '
+               '그 이름이 없으면 오류</span> <span class="lg"><span class="key-line dashed"></span> <b>→ 시트</b> 그 시트의 이름을 쓰는 열이 있습니다 — '
+               '없으면 경고</span> <span class="lg">화살표를 모두 그린 그림은 <a href="#v-relations">표 사이의 관계</a>에 있습니다</span></figcaption></figure>')
+    return "\n".join(out)
+
+
 def flow_html(guide: dict[str, Any]) -> str:
     steps = [f'<div class="step"><h3>{esc(step["step"])}</h3><p>{inline(step["does"])}</p><p class="reads">'
              + " ".join(f'<a class="sheet-link" href="#fill-{name}">{name}</a>' for name in step["sheets"]) + "</p></div>"
@@ -418,13 +463,16 @@ def build(text: str, state: dict[str, Any], report: str = "") -> str:
     guide, counts = read_guide(text), Counts(state)
     title, _, rest = text.partition("\n")
     intro, _, rest = rest.partition("\n## ")
-    rest = "## " + rest
+    rest = ("## " + rest).replace(guide["tree"], TREE_MARK, 1)
     if report:
         report = re.sub(r"\([^()]*[\\/](master[\\/][^()\\/]+)\)", r"(\1)", report.strip())
         rest += ("\n\n## 이 배포판의 원본 점검 결과\n\n"
                  f"{state['stamp']}에 담긴 원본을 점검한 결과입니다. 화면의 Data Admin이 보이는 것과 같은 목록이고, 원본을 고치면 달라집니다.\n\n"
                  f"```\n{report}\n```\n")
     body = markdown2.markdown(rest, extras=MARKDOWN)
+    words = str(body).replace(f"<p>{TREE_MARK}</p>", tree_html(guide))
+    if TREE_MARK in words:
+        raise SystemExit("안내 1절의 나무 자리에 그림을 끼우지 못했다")
     made = {"v-state": state_html(state, counts), "v-relations": relations_html(guide, counts), "v-flow": flow_html(guide),
             "v-map": map_html(guide, counts), "v-fill": fill_html(guide, counts)}
     visual = "\n".join(f'<section class="v" id="{key}"><h2>{esc(name)}</h2><p class="sub">{sub}</p>\n{made[key]}\n</section>'
@@ -433,7 +481,7 @@ def build(text: str, state: dict[str, Any], report: str = "") -> str:
     page = TEMPLATE.read_text(encoding="utf-8")
     for mark, value in (("{{title}}", esc(title.lstrip("# "))), ("{{stamp}}", esc(state["stamp"])),
                         ("{{intro}}", markdown2.markdown(intro)), ("{{visual}}", visual), ("{{toc-visual}}", toc),
-                        ("{{toc-text}}", body.toc_html or ""), ("{{body}}", str(body)),
+                        ("{{toc-text}}", body.toc_html or ""), ("{{body}}", words),
                         ("{{state}}", json.dumps(state, ensure_ascii=False).replace("</", "<\\/"))):
         if mark not in page:
             raise SystemExit(f"{TEMPLATE.name}에 {mark} 자리가 없다")

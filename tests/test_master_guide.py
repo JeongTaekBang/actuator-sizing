@@ -90,6 +90,22 @@ def test_the_page_opens_alone_and_has_a_box_for_every_sheet_and_column() -> None
     assert PAGE.count('class="item"') == sum(len(group["items"]) for group in make_guide.read_guide(GUIDE)["groups"])
 
 
+def test_the_tree_of_section_1_is_drawn_as_boxes_and_agrees_with_the_schema() -> None:
+    """안내 1절의 글 나무(위 시트 └ 아래 시트)는 정의의 '없으면 오류'인 관계와 같다. 페이지에서는 그 글 대신 그림이 나온다 —
+    시트마다 상자 하나, 아래 시트는 위 시트의 상자 아래에. 나무가 정의와 다르면 페이지를 만들지 못한다."""
+    parents = make_guide.read_guide(GUIDE)["parents"]
+    must = {(s.name, target.partition(".")[0]) for s in SHEETS.values() for c in s.columns if c.ref and c.ref.must for target in c.ref.targets}
+    assert set(parents) == set(SHEETS) and parents["Actuators"] == "ActuatorSizes" and parents["ActuatorRanges"] is None
+    assert must and {(name, above) for name, above in parents.items() if above} == must
+    text = PAGE.partition('<article class="text">')[2]
+    figure = text[text.index('<figure class="tree"'):text.index("</figure>")]
+    assert "<pre>" not in text.partition('id="2-')[0] and figure.count('class="tr-card"') == len(SHEETS)
+    assert all(f'<a class="tr-sheet" href="#{name.lower()}">{name}</a>' in figure for name in SHEETS)
+    assert re.search(r'ActuatorSizes</a>.*?<ul><li style="--leaves:1"><div class="tr-card"><a class="tr-sheet" href="#actuators">', figure, re.S)
+    with pytest.raises(SystemExit):
+        make_guide.build(GUIDE.replace("    └ Gearboxes", "  Gearboxes  "), make_guide.state_of(PAGE))
+
+
 def test_a_distribution_page_ends_with_the_check_report_of_that_build() -> None:
     """배포판의 페이지는 끝에 그 배포판의 원본 점검 결과가 붙는다 — 임시 폴더의 경로는 싣지 않는다."""
     state = dict(make_guide.state_of(PAGE), stamp="actuator-sizing 20261209-abc1234")

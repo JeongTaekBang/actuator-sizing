@@ -162,6 +162,31 @@ article.text th, article.text td { padding: 5px 9px; border: 1px solid var(--gri
 article.text th { background: var(--plane); white-space: nowrap; }
 article.text pre { padding: 12px; background: var(--plane); line-height: 1.35; overflow-x: auto; }
 article.text pre code { padding: 0; background: none; white-space: pre-wrap; }
+/* 1절의 나무 — 위 시트 아래에 그 아래 시트. 상자의 너비는 모두 한 칸이다(--leaves = 그 시트 아래의 끝 상자 수) */
+figure.tree { margin: 14px 0 10px; }
+.tr-book { margin: 0 0 12px; padding: 10px 14px 16px; border: 1px solid var(--hair); border-radius: 10px; background: var(--plane); overflow-x: auto; }
+.tree .lg { display: inline-block; margin-right: 16px; }
+.tr-file { margin: 0 0 10px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+ul.tr, ul.tr ul { margin: 0; padding: 0; list-style: none; }
+ul.tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, calc(50% - 6px)), 1fr)); align-items: start; gap: 16px 12px; }
+ul.tr li { display: flex; flex: var(--leaves, 1) 1 0; flex-direction: column; align-items: center; min-width: 0; }
+ul.tr > li { grid-column: span var(--leaves, 1); }
+.tr-card { display: flex; flex-direction: column; gap: 2px; width: calc((100% - (var(--leaves, 1) - 1) * 12px) / var(--leaves, 1)); padding: 7px 10px 8px; border: 1px solid var(--axis); border-radius: 7px; background: var(--surface); font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.tr-sheet { color: var(--ink); font-size: 13.5px; font-weight: 700; text-decoration: none; }
+.tr-sheet:hover, .tr-sheet:focus { color: var(--link); text-decoration: underline; }
+.tr-values, .tr-also { color: var(--ink-2); font-size: 12px; }
+.tr-also { margin-top: 4px; padding-top: 3px; border-top: 1.5px dashed var(--axis); }
+ul.tr ul { --drop: 20px; position: relative; display: flex; align-items: flex-start; align-self: stretch; margin: 0 -6px; padding-top: var(--drop); }
+ul.tr ul::before { content: ""; position: absolute; top: 0; left: 50%; height: var(--drop); border-left: 1.5px solid var(--axis); }
+ul.tr ul::after { content: ""; position: absolute; top: 0; left: calc(50% + 0.75px); border: solid transparent; border-width: 0 5px 9px; border-bottom-color: var(--axis); transform: translateX(-50%); }
+ul.tr ul > li { position: relative; padding: var(--drop) 6px 0; }
+ul.tr ul > li::before, ul.tr ul > li::after { content: ""; position: absolute; top: 0; width: 50%; height: var(--drop); border-top: 1.5px solid var(--axis); }
+ul.tr ul > li::before { right: 50%; }
+ul.tr ul > li::after { left: 50%; border-left: 1.5px solid var(--axis); }
+ul.tr ul > li:first-child::before, ul.tr ul > li:last-child::after { border: 0; }
+ul.tr ul > li:last-child::before { border-right: 1.5px solid var(--axis); }
+ul.tr ul > li:only-child { padding-top: 0; }
+ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: none; }
 
 #tip { position: fixed; z-index: 10; max-width: 380px; padding: 6px 9px; border-radius: 6px; background: var(--ink); color: var(--surface); font-size: 12.5px; line-height: 1.45; white-space: pre-line; pointer-events: none; }
 #tip[hidden] { display: none; }

@@ -162,6 +162,31 @@ article.text th, article.text td { padding: 5px 9px; border: 1px solid var(--gri
 article.text th { background: var(--plane); white-space: nowrap; }
 article.text pre { padding: 12px; background: var(--plane); line-height: 1.35; overflow-x: auto; }
 article.text pre code { padding: 0; background: none; white-space: pre-wrap; }
+/* 1절의 나무 — 위 시트 아래에 그 아래 시트. 상자의 너비는 모두 한 칸이다(--leaves = 그 시트 아래의 끝 상자 수) */
+figure.tree { margin: 14px 0 10px; }
+.tr-book { margin: 0 0 12px; padding: 10px 14px 16px; border: 1px solid var(--hair); border-radius: 10px; background: var(--plane); overflow-x: auto; }
+.tree .lg { display: inline-block; margin-right: 16px; }
+.tr-file { margin: 0 0 10px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+ul.tr, ul.tr ul { margin: 0; padding: 0; list-style: none; }
+ul.tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, calc(50% - 6px)), 1fr)); align-items: start; gap: 16px 12px; }
+ul.tr li { display: flex; flex: var(--leaves, 1) 1 0; flex-direction: column; align-items: center; min-width: 0; }
+ul.tr > li { grid-column: span var(--leaves, 1); }
+.tr-card { display: flex; flex-direction: column; gap: 2px; width: calc((100% - (var(--leaves, 1) - 1) * 12px) / var(--leaves, 1)); padding: 7px 10px 8px; border: 1px solid var(--axis); border-radius: 7px; background: var(--surface); font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.tr-sheet { color: var(--ink); font-size: 13.5px; font-weight: 700; text-decoration: none; }
+.tr-sheet:hover, .tr-sheet:focus { color: var(--link); text-decoration: underline; }
+.tr-values, .tr-also { color: var(--ink-2); font-size: 12px; }
+.tr-also { margin-top: 4px; padding-top: 3px; border-top: 1.5px dashed var(--axis); }
+ul.tr ul { --drop: 20px; position: relative; display: flex; align-items: flex-start; align-self: stretch; margin: 0 -6px; padding-top: var(--drop); }
+ul.tr ul::before { content: ""; position: absolute; top: 0; left: 50%; height: var(--drop); border-left: 1.5px solid var(--axis); }
+ul.tr ul::after { content: ""; position: absolute; top: 0; left: calc(50% + 0.75px); border: solid transparent; border-width: 0 5px 9px; border-bottom-color: var(--axis); transform: translateX(-50%); }
+ul.tr ul > li { position: relative; padding: var(--drop) 6px 0; }
+ul.tr ul > li::before, ul.tr ul > li::after { content: ""; position: absolute; top: 0; width: 50%; height: var(--drop); border-top: 1.5px solid var(--axis); }
+ul.tr ul > li::before { right: 50%; }
+ul.tr ul > li::after { left: 50%; border-left: 1.5px solid var(--axis); }
+ul.tr ul > li:first-child::before, ul.tr ul > li:last-child::after { border: 0; }
+ul.tr ul > li:last-child::before { border-right: 1.5px solid var(--axis); }
+ul.tr ul > li:only-child { padding-top: 0; }
+ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: none; }
 
 #tip { position: fixed; z-index: 10; max-width: 380px; padding: 6px 9px; border-radius: 6px; background: var(--ink); color: var(--surface); font-size: 12.5px; line-height: 1.45; white-space: pre-line; pointer-events: none; }
 #tip[hidden] { display: none; }
@@ -445,23 +470,21 @@ Check(확인필요)로 남습니다. 이 문서는 세 가지를 적습니다.</
 
 <h3 id="표-사이의-관계">표 사이의 관계</h3>
 
-<pre><code>sizing.xlsx
-  ActuatorRanges   계열 (MA)                      그 계열의 모든 크기에 같은 값: 전원 · 방폭 · starts …
-    └ ActuatorSizes    크기 (MA01 …)              크기마다 다른 값: 무게 · 핸들
-        ├ Actuators        모델 = 크기 + 출력 플랜지   베이스 값: 추력 · 스템 · 보어 · 최대 토크
-        └ ActuatorSpeeds   토크표 한 칸               크기 × 상 × kW × Hz × rpm → 최대 토크
-  GearboxRanges    기어 계열 (SBWG · SB-V · SB-VH)   종류(웜 · 베벨) · 방폭
-    └ Gearboxes        기어 한 종                    비 · MA · 입력/출력 한도 · 추력 · 플랜지 · 보어 · 스템
-  Flanges          플랜지 이름의 기준표 (ISO 5210)
-  Options          옵션 (PCU · EXP · HV600 …)       어느 계열 · 크기에 쓰는가, 언제 기본으로 붙는가
-
-prices.xlsx
-  Meta             가격표 이름 · 통화 · 날짜 · 기준
-  ActuatorPrices   크기 × kW → 가격
-  OptionPrices     옵션 × (크기 · 계열 · 모두) → 가격
-  GearboxPrices    기어 → 원가 × 배율
-  Customers        고객 → 배수 (* = 기본)
-</code></pre>
+<figure class="tree" aria-label="원본 시트 13개 — 위 시트와 그 아래 시트">
+<div class="tr-book"><div class="tr-file">sizing.xlsx</div><ul class="tr"><li style="--leaves:2"><div class="tr-card"><a class="tr-sheet" href="#actuatorranges">ActuatorRanges</a><span class="tr-row">계열 (MA)</span><span class="tr-values">그 계열의 모든 크기에 같은 값: 전원 · 방폭 · starts …</span></div><ul><li style="--leaves:2"><div class="tr-card"><a class="tr-sheet" href="#actuatorsizes">ActuatorSizes</a><span class="tr-row">크기 (MA01 …)</span><span class="tr-values">크기마다 다른 값: 무게 · 핸들</span></div><ul><li style="--leaves:1"><div class="tr-card"><a class="tr-sheet" href="#actuators">Actuators</a><span class="tr-row">모델 = 크기 + 출력 플랜지</span><span class="tr-values">베이스 값: 추력 · 스템 · 보어 · 최대 토크</span><span class="tr-also" data-tip="flange → Flanges.flange
+그 이름이 없으면 경고입니다">→ Flanges</span></div></li><li style="--leaves:1"><div class="tr-card"><a class="tr-sheet" href="#actuatorspeeds">ActuatorSpeeds</a><span class="tr-row">토크표 한 칸</span><span class="tr-values">크기 × 상 × kW × Hz × rpm → 최대 토크</span></div></li></ul></li></ul></li><li style="--leaves:1"><div class="tr-card"><a class="tr-sheet" href="#gearboxranges">GearboxRanges</a><span class="tr-row">기어 계열 (SBWG · SB-V · SB-VH)</span><span class="tr-values">종류(웜 · 베벨) · 방폭</span></div><ul><li style="--leaves:1"><div class="tr-card"><a class="tr-sheet" href="#gearboxes">Gearboxes</a><span class="tr-row">기어 한 종</span><span class="tr-values">비 · MA · 입력/출력 한도 · 추력 · 플랜지 · 보어 · 스템</span><span class="tr-also" data-tip="input_flange → Flanges.flange
+output_flanges → Flanges.flange
+그 이름이 없으면 경고입니다">→ Flanges</span></div></li></ul></li><li style="--leaves:1"><div class="tr-card"><a class="tr-sheet" href="#flanges">Flanges</a><span class="tr-row">플랜지 이름의 기준표 (ISO 5210)</span></div></li><li style="--leaves:1"><div class="tr-card"><a class="tr-sheet" href="#options">Options</a><span class="tr-row">옵션 (PCU · EXP · HV600 …)</span><span class="tr-values">어느 계열 · 크기에 쓰는가, 언제 기본으로 붙는가</span><span class="tr-also" data-tip="available_for → ActuatorRanges.range
+available_for → ActuatorSizes.size
+not_for → ActuatorSizes.size
+그 이름이 없으면 경고입니다">→ ActuatorRanges · ActuatorSizes</span></div></li></ul></div>
+<div class="tr-book"><div class="tr-file">prices.xlsx</div><ul class="tr"><li style="--leaves:1"><div class="tr-card"><a class="tr-sheet" href="#meta">Meta</a><span class="tr-row">가격표 이름 · 통화 · 날짜 · 기준</span></div></li><li style="--leaves:1"><div class="tr-card"><a class="tr-sheet" href="#actuatorprices">ActuatorPrices</a><span class="tr-row">크기 × kW → 가격</span><span class="tr-also" data-tip="size → ActuatorSizes.size
+그 이름이 없으면 경고입니다">→ ActuatorSizes</span></div></li><li style="--leaves:1"><div class="tr-card"><a class="tr-sheet" href="#optionprices">OptionPrices</a><span class="tr-row">옵션 × (크기 · 계열 · 모두) → 가격</span><span class="tr-also" data-tip="option → Options.option
+applies_to → ActuatorRanges.range
+applies_to → ActuatorSizes.size
+그 이름이 없으면 경고입니다">→ Options · ActuatorRanges · ActuatorSizes</span></div></li><li style="--leaves:1"><div class="tr-card"><a class="tr-sheet" href="#gearboxprices">GearboxPrices</a><span class="tr-row">기어 → 원가 × 배율</span><span class="tr-also" data-tip="gearbox → Gearboxes.gearbox
+그 이름이 없으면 경고입니다">→ Gearboxes</span></div></li><li style="--leaves:1"><div class="tr-card"><a class="tr-sheet" href="#customers">Customers</a><span class="tr-row">고객 → 배수 (* = 기본)</span></div></li></ul></div>
+<figcaption class="legend"><span class="lg"><span class="key-line"></span> 아래 시트의 행이 위 시트의 행을 이름으로 가리킵니다 — 그 이름이 없으면 오류</span> <span class="lg"><span class="key-line dashed"></span> <b>→ 시트</b> 그 시트의 이름을 쓰는 열이 있습니다 — 없으면 경고</span> <span class="lg">화살표를 모두 그린 그림은 <a href="#v-relations">표 사이의 관계</a>에 있습니다</span></figcaption></figure>
 
 <ul>
 <li>값은 그 값이 달린 대상의 시트에 <strong>한 번만</strong> 적습니다. 계열 전체에 같은 값(전원 · 방폭 …)은 계열 행에, 크기마다 다른 값(무게 · 핸들)은
