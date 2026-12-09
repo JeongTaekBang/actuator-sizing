@@ -5,6 +5,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 
 - 설계 지도 (숲 보기 — 구조 · 흐름 · 구현된 것 · 앞으로): [docs/MAP.md](docs/MAP.md)
 - 지금 설계 · 정한 것 · 열린 질문: [docs/DESIGN.md](docs/DESIGN.md)
+- 원본 안내 (master 엑셀의 값이 어디에 쓰이고 무엇을 채우면 되나 — 원본을 채우는 사람이 읽는다): [docs/MASTER_GUIDE.md](docs/MASTER_GUIDE.md)
 - 작업 규칙: [CLAUDE.md](CLAUDE.md)
 
 ## 쓰는 법 — 두 길, 같은 엔진
@@ -47,7 +48,8 @@ $py = "$env:LOCALAPPDATA\miniconda3\envs\actuator-sizing\python.exe"
 `python -X utf8 tools/make_dist.py` → `dist/actuator-sizing-<커밋 날짜>-<커밋>.zip`. 받는 사람은 zip을 풀고 `run_app.bat`을 누르면 된다 —
 설치할 것이 없다(Python과 패키지가 `runtime/`에 들어 있다). 받는 사람이 읽는 안내는 zip 안의 `README.txt`다(원문 `tools/dist_readme.txt`).
 - 배포판은 **커밋 하나**다. 도구 파일은 작업 폴더가 아니라 HEAD에서 뽑는다 — 커밋하지 않은 변경은 담기지 않고, 있으면 이름을 알린다.
-- 담는 것: `app/` · `sizing/` · `main.py` · `master/`(가격표 포함 — 내부 자료) · `templates/` · bat 둘 · `README.txt` · `VERSION.txt`. 시험 · 문서는 담지 않는다.
+- 담는 것: `app/` · `sizing/` · `main.py` · `master/`(가격표 포함 — 내부 자료) · `templates/` · bat 둘 · `README.txt` · `VERSION.txt` ·
+  `MASTER_GUIDE.html`(원본 안내 `docs/MASTER_GUIDE.md`를 브라우저로 여는 한 파일로 — 끝에 그 배포판의 원본 점검 결과가 붙는다). 시험 · 그 밖의 문서는 담지 않는다.
 - 만들면서 담은 Python으로 스스로 점검한다(`check` · `run_sizing.bat`으로 예시 · 화면 모듈). 실패하면 zip을 쓰지 않는다.
 - 코드를 고치면 다시 만들어 보낸다. 원본 엑셀(`master/`) · 견적서 양식만 바뀌었으면 그 파일만 보내 덮어쓰게 해도 된다(Data Admin의 [Reload]).
   받는 사람의 배치는 폴더 밖(`%LOCALAPPDATA%\actuator-sizing\projects`)에 있어 새 판으로 갈아도 남는다.
@@ -59,6 +61,8 @@ $py = "$env:LOCALAPPDATA\miniconda3\envs\actuator-sizing\python.exe"
 오류 · 경고 · 빈 칸을 본다. 오류가 있으면 [Match]가 막히고, 빈 칸은 Check(미확인)로 남았다가 채우면 풀린다.
 
 한 크기를 더할 때 고치는 곳: `ActuatorSizes` 1행 · `Actuators`(베이스) · `ActuatorSpeeds`(토크표) · `ActuatorPrices`(가격).
+
+열마다 어느 결과 · 경고에 쓰이는지, 비어 있으면 어떻게 되는지, 지금 무엇을 채우면 되는지는 [docs/MASTER_GUIDE.md](docs/MASTER_GUIDE.md)에 있다.
 
 ## 견적서 양식을 고칠 때
 견적서는 `templates/quotation.xlsx`(시트 `Quotation` 1쪽 · `Detail` 상세)에 값을 채워 만든다. 양식은 엑셀에서 고친다 —

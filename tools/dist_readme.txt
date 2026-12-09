@@ -25,6 +25,7 @@ master\prices.xlsx에 가격(내부 자료)이 들어 있습니다. 이 폴더�
    - master\sizing.xlsx(액추에이터 · 기어박스 · 플랜지 · 옵션)와 master\prices.xlsx(가격)를 엑셀에서 고치고 저장합니다.
    - 화면의 Data Admin → [Reload]를 누르면 오류 · 경고 · 빈 칸이 보입니다.
    - 빈 칸 = 미확인, N/A = 해당 없음, 0 = 실제 0 입니다.
+   - 어느 값이 어느 결과에 쓰이는지, 무엇을 채우면 되는지는 MASTER_GUIDE.html에 있습니다 (두 번 누르면 브라우저로 열립니다).
 
 5. 다른 점을 찾았을 때 보내 주실 것
    - VERSION.txt의 첫 줄

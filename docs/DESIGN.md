@@ -54,6 +54,7 @@
 | 2026-12-08 | 격자에 열 보기 `Warnings`를 더한다(`Input · Result · Warnings · All`) — 전체 줄 × 경고 이름 표다(RQM Warnings 탭의 꼴, ISG p.102). 경고는 격자의 개수("⚠ 2")와 줄을 눌렀을 때의 Result 탭에만 보여서, 어느 줄에 무슨 경고가 있는지 보려면 줄마다 눌러야 했다. 열 = `Input`(입력에서 빠진 것) + 경고 이름 16개(`WARNING_NAMES` 차례 — Result 탭 Warnings 표의 이름 그대로). 칸 = 고른 조합의 판정 아이콘(✅ · ⚠ · ❓ — 같은 이름의 판정이 둘이면 나쁜 쪽), 빈 칸 = 그 줄에서 견주지 않았다. 충족이 아닌 칸은 노랗고, 마우스를 올리면 사유 글(Result 탭의 Reason 그대로)이 뜨고, 열 머리를 누르면 그 경고가 있는 줄이 위로 온다. 상태 칩 옆에 경고 이름별 줄 수를 보인다(경고 열이 보이는 Warnings · All 보기에서만). 판정 · 순위 · 데이터시트는 그대로다 — 이미 있는 판정을 보이는 방법만 더했다. 넣지 않은 것: 경고별로 줄을 묶은 목록 화면(열 하나를 정렬하면 같은 것을 본다) · 데이터시트와 견적서에 경고 싣기(SST 양식에 없는 칸이다) |
 | 2026-12-08 | 격자를 창 전체로 펼치고(`[Expand]`) 지금 보는 표를 엑셀로 받는다(`[Export]`) — 접힌 격자는 높이가 420px에서 멈춰(아래에 고른 줄의 탭이 보여야 한다) 줄이 많은 배치를 훑기에 모자란다. Expand = 격자 묶음(칩 줄 + 격자)이 브라우저 창을 덮는다(앱바 · 도구 줄 · 아래 탭은 가려진다). 단추는 `[Collapse]`가 되고 Esc로도 접힌다(칸을 고치는 중의 Esc는 전처럼 고치기 취소다). 격자를 새로 만들지 않는다 — 스크롤 · 체크한 줄 · 정렬이 남는다. 접힌 높이는 그대로다. Export = 그 열 보기의 보이는 열([Columns]에서 숨긴 열은 뺀다) × 모든 줄(Line ID 차례), 파일 `<배치>_<보기>.xlsx`. 경고 열이 실리면 사유 글을 둘째 시트 `Warning reasons`에 적는다(엑셀에는 툴팁이 없다). SST 양식이 아니다 — 판정 · 순위 · 데이터시트 · 견적서는 그대로다. 넣지 않은 것: 명령줄의 격자 내보내기 · 화면에서 눌러 둔 정렬과 체크한 줄만 내보내기 · 펼친 화면 안의 줄 탭 · 브라우저 전체 화면 API(요소만 띄우면 [Columns] 창 · 알림이 그 밑에 가려진다 — 더 넓게 보려면 F11을 같이 누른다) |
 | 2026-12-08 | 다른 PC에서 직접 돌려 보며 검증할 수 있게 배포판을 낸다 — 폴더 zip에 Python(python.org의 내장용 배포본)과 패키지를 함께 담아, 풀고 `run_app.bat`만 누르면 된다(설치 없음 · 새 패키지 없음). 배포판은 커밋 하나다(HEAD에서 뽑는다) — 받은 사람이 알려 준 결과를 버전으로 되짚을 수 있다. 가격표(`master/prices.xlsx`)를 담는다 — 순위가 순위 가격 오름차순이라 가격이 없으면 Matching result가 달라진다. 받는 사람은 가격을 봐도 되는 사람이고, `dist/`는 커밋하지 않는다 |
+| 2026-12-09 | 원본을 채우는 사람이 읽는 안내 문서를 둔다(`docs/MASTER_GUIDE.md`) — 배포판을 받은 사람이 원본을 채우며 검증에 참여하는데, 열의 뜻이 엑셀 2행의 짧은 설명과 이 설계 문서에만 있었다. 적는 것: 표 사이의 관계 · 적는 규칙 · 결과와 경고 이름마다 보는 열과 그 열이 비면 어떻게 되는지 · 시트별 열 · 지금 채울 것(효과가 큰 차례, 값마다 아는 곳) · 자주 하는 일 · 고친 뒤 확인. 근거 문서의 이름 · 쪽수와 실주문 값은 싣지 않는다. 배포판에는 브라우저로 여는 `MASTER_GUIDE.html`로 담고 끝에 그 배포판의 원본 점검 결과(`check`의 출력)를 붙인다 — "지금 채울 것"은 쓴 날의 원본이고 그 목록은 담긴 원본 그대로다 |
 
 ## 3. 데이터 — 평범한 표 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
 **규칙**
@@ -121,6 +122,8 @@
 **채우는 길**: 엑셀에 행을 더한다 → `python -m sizing check` 또는 Data Admin [Reload] → 오류 · 경고 · 빈 칸을 본다. 불러오기 단추 · 불러온 기록은 없다 —
 읽을 때마다 점검하고, 읽은 뒤 파일이 바뀌면 [Match]가 "[Reload]로 다시 읽는다"로 막힌다.
 한 크기를 더할 때 고치는 곳: `ActuatorSizes` 1행 · `Actuators` · `ActuatorSpeeds` · `ActuatorPrices`.
+원본을 채우는 사람이 읽는 안내는 `docs/MASTER_GUIDE.md`다(열마다 쓰이는 결과 · 경고, 비면 어떻게 되나, 지금 채울 것). 열 · 경고 이름 · 빈 칸일 때의 동작을 바꾸면 그 문서도 고친다 —
+빠진 열 · 없는 이름은 시험(`tests/test_master_guide.py`)이 알리고, 글(쓰이는 곳 · 비어 있으면 · 지금 채울 것)은 사람이 맞춘다.
 
 ## 4. 엔진 (`sizing/domain/`, 순수 코드)
 - **나무** (`catalog.py`): ActuatorRange → ActuatorSize → ActuatorModel · Speed, GearboxRange → Gearbox(WormGearbox · BevelGearbox —
@@ -303,7 +306,9 @@
   `requirements.txt`의 `# dev` 윗줄과 그 의존(`uvicorn[standard]` 같은 extra의 것까지)이고, 이 env에 깔린 파일을 그대로 복사한다.
   `runtime/python3xx._pth`가 모듈을 찾는 길을 폴더 안으로만 한정한다(받는 PC의 다른 Python · 환경 변수를 보지 않는다).
   `run_app.bat` · `run_sizing.bat`은 옆에 `runtime\python.exe`가 있으면 그것을, 없으면 conda env를 쓴다 — 저장소와 배포판이 같은 bat이다.
-  안내 글 `tools/dist_readme.txt`가 `README.txt`로, 버전(커밋 · Python · 패키지 판)이 `VERSION.txt`로 들어간다. 시험 · 문서는 담지 않는다.
+  안내 글 `tools/dist_readme.txt`가 `README.txt`로, 버전(커밋 · Python · 패키지 판)이 `VERSION.txt`로 들어간다.
+  원본 안내(HEAD의 `docs/MASTER_GUIDE.md`)는 `MASTER_GUIDE.html` 한 파일로 바꿔 담는다(`markdown2` — nicegui와 함께 깔리는 패키지다) — 끝에 스스로 점검 때 담은 Python이 낸
+  `check`의 출력(그 배포판의 경고 · 빈 칸)을 붙인다. 시험 · 그 밖의 문서는 담지 않는다.
   만들 때마다 담은 Python으로 스스로 점검하고, 실패하면 zip을 쓰지 않는다 — Python · conda 환경 변수 없이, PATH는 Windows 폴더만,
   LOCALAPPDATA는 빈 폴더로(bat이 이 PC의 conda env로 넘어가 통과하지 않게): `check` · `run_sizing.bat`으로 예시 사이징 ·
   화면 모듈 import와 불러온 모듈이 모두 폴더 안의 파일인지. 배치는 폴더 밖(`%LOCALAPPDATA%\actuator-sizing\projects`)에 있어 새 판으로 갈아도 남는다.
@@ -418,7 +423,7 @@
   - 처음 양식은 쓰던 견적 엑셀의 두 시트에서 틀만 떠 왔다(고객 · 태그 · 가격 · 담당자 값, 내부 가격 열, 문서 속성은 가져오지 않았다).
 
 ## 9. 검증
-- `python -m pytest` — 모두 통과해야 한다(2026-12-08: 445개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
+- `python -m pytest` — 모두 통과해야 한다(2026-12-09: 449개). 실견적 전부 세기 4개는 1분쯤 걸려 `python -m pytest -m quotes`로 따로 돌린다.
 - 실견적 대조(`tests/test_quote_lines.py`, 고정본 `tests/fixtures/master_backdata`): 실견적 한 건의 버터플라이 15줄(MA + 웜)을 그 견적의 조건으로 돌린다.
   실제 선정이 엔진의 Matched 안에 있다 15 / 15, 엔진 1순위 = 실제 선정 3 / 15 — 나머지는 엔진이 더 싼 조합(같은 기어에 한두 단계 작은 모터)을 먼저 고른다.
   잣대는 앞의 수다 — 실제 선정이 Matched 안에 있어 사용자가 고를 수 있는가(사용자 결정 2026-12-06: NOAH 관행은 Alternatives에서 고른다).
@@ -461,7 +466,8 @@
   사유 글에 엔진에 박힌 이름 · 꼬리표가 없다.
 - 규칙 시험(`tests/test_domain.py`, 빌더 `tests/builders.py`) · 원본 시험(스키마 · 읽기 · 점검) · 입력 엑셀 · 서비스 · 화면(user_simulation) 시험.
 - 배포판 시험(`tests/test_dist.py`): 담는 패키지 — 시험용(`# dev` 아래)은 빠지고, extra로 오는 의존은 들고, `app` · `sizing` · `main.py`가
-  import하는 바깥 패키지는 모두 담긴다. 배포판 자체는 만들 때마다 스스로 점검한다(6절).
+  import하는 바깥 패키지는 모두 담긴다. 원본 안내가 HTML 한 파일이 된다. 배포판 자체는 만들 때마다 스스로 점검한다(6절).
+- 원본 안내 시험(`tests/test_master_guide.py`): 문서 4절의 시트 · 열이 정의(`schema.py`)와 같고, 3.3절에 경고 이름이 모두 있고, 글 속의 열 이름이 있는 이름이다.
 - 구조 시험(`tests/test_structure.py`): 층 규칙(domain 순수 · app과 cli는 service만 · batch는 domain만), kgf 상수 한 곳, tests/ 밖(양식 · 예시 파일 포함)에
   속어 · 실주문 이름 · 견적 번호가 없다, 화면 · 결과에 출처가 없다.
 - 2026-12-04 정리는 다시 짓기 전에 뜬 결과(예제 + 지어낸 변형 줄의 Matched · Rejected · 계산 · 품명 · 원가 · 데이터시트 칸)와 단계마다 견주며 했다.
