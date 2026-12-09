@@ -5,7 +5,7 @@ tags:
   - 배움
   - 확인필요
 created: 2026-12-07
-updated: 2026-12-09
+updated: 2026-12-10
 source:
   - "Inside Sales Guide PUB000-120-00 (ISG) p.11, 15–16, 56–57, 60, 69–72, 79–80, 84, 86, 97–98, 102 — 볼트 3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md"
   - "원본 master/sizing.xlsx — ActuatorRanges · Actuators · ActuatorSpeeds · Gearboxes (2026-12-07 읽음)"
@@ -74,6 +74,7 @@ source:
 | [M1](#m1-한-칸에-값이-여럿이면-세로줄로-적나--듀티-정격-s2--s4-ip67--ip68) | 한 칸에 값이 여럿이면 세로줄(`\|`)로 적나 — 듀티 정격 · IP | 아니다. 세로줄로 나누는 열은 일곱뿐이다. 듀티 정격 · 외함 등급은 글 칸이라 글로 같이 적고, 지금 판정에 쓰이지 않는다 |
 | [M2](#m2-표준-핸들-열이-있는데-다른-핸들이-옵션이면-어디에-적나) | 표준 핸들 열이 있는데 다른 핸들이 옵션이면 | 표준은 계열 행에 하나만. 옵션인 핸들은 크기 행의 핸들 비가 `N/A`가 아니면 Product options에서 고른다. 골라도 Item name · 원가는 그대로다 |
 | [M3](#m3-기본-제어-표기가-on-off뿐인데-modulating은-어디에-적나) | 기본 제어 표기가 ON-OFF뿐인데 MODULATING은 | 계열 행에 적지 않는다. 옵션 PCU의 표기(`Options.item_name_token`)에 있고, Duty가 Modulating인 줄에 PCU가 붙으면서 바뀐다 |
+| [M4](#m4-비어-있으면-blank-cells에만-센다는-열은-엔진이-보지-않는-열인가) | 비어 있으면 Blank cells에만 센다는 열은 엔진이 보지 않는 열인가 | 그렇다. 열둘은 판정 · 계산 · 결과물 어디에서도 읽지 않아 채워도 결과가 같다. 빈 칸 684개 가운데 345개가 그 열이다. `Options.not_for`만 읽는 열이고, 빈 칸을 `N/A`처럼 본다 |
 
 ## 따라가 본 줄 — DN600 버터플라이 + MA01 + SBWG-35-1SM
 실견적 한 건의 첫 줄이다([tests/test_quote_lines.py](../tests/test_quote_lines.py)). 아래 물음은 모두 이 한 줄의 칸을 읽다가 나왔다.
@@ -906,6 +907,44 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **MS 계열을 더할 때** — MS 행의 `default_control`에 그 계열의 기본 표기를 적고, PCU를 MS에도 쓰면 PCU 행의 `available_for`를 `MA|MS`로 고친다.
 - 근거: [sizing/domain/configuration.py](../sizing/domain/configuration.py)의 `Configurator.final` · `OptionCatalog.triggered` · [sizing/master/schema.py](../sizing/master/schema.py)의 `info` · 원본 `master/sizing.xlsx`의 `Options` PCU 행 · 엔진 실행(2026-12-09, 원본 `master/`)
 
+### M4. 비어 있으면 Blank cells에만 센다는 열은 엔진이 보지 않는 열인가
+> **짧은 답** — 그렇다. 안내의 "비어 있으면" 칸에 그 글이 붙은 열 열둘은 지금 프로그램이 판정 · 계산 · 결과물 어디에서도 읽지 않는다. 채워도 비워도 결과가 같고, 비어 있으면 Data Admin의 Blank cells(빈 칸 수)에 잡히는 것이 전부다. `Options.not_for` 하나만 다르다 — 읽는 열이고, 빈 칸을 "쓸 수 없는 크기가 없다"(`N/A`와 같은 결과)로 본다.
+
+- **"쓰이지 않는다"와 "견주지 않는다"는 다르다.**
+
+| 안내의 "비어 있으면" | 채우면 | 비면 |
+|---|---|---|
+| Check "…" · Not evaluable | 그 값으로 판정한다 | 그 판정이 OK가 되지 못하고 Warnings에 남는다 |
+| 견주지 않습니다 | 그 값으로 판정한다 | 그 판정을 하지 않고 조용히 넘어간다. Blank cells에서만 보인다 |
+| 결과는 달라지지 않습니다 (옛 글: Blank cells에만 셉니다) | 읽지 않는다 — 결과가 같다 | 결과가 같다. Blank cells에서만 보인다 |
+| 세지 않습니다 | 설명 열이다 — 읽지 않는다 | Blank cells에도 넣지 않는다 |
+
+- **읽지 않는 열 열둘** (원본 `master/`, 2026-12-10에 센 빈 칸):
+
+| 시트 | 열 | 빈 칸 |
+|---|---|---|
+| `ActuatorRanges` | `turn_type` · `duty_rating` · `ip` · `ambient_min_c` · `ambient_max_c` | 0 |
+| `ActuatorSizes` | `hw_side_diameter_mm` · `hw_top_diameter_mm` | 6 · 2 |
+| `ActuatorSpeeds` | `rated_torque_nm` | 333 |
+| `GearboxRanges` | `ip` | 1 |
+| `Flanges` | `max_torque_nm` · `max_thrust_kn` · `pcd_mm` | 0 · 0 · 3 |
+
+- **빈 칸 684개 가운데 345개가 이 열이다.** 채워도 결과는 달라지지 않는다. 판정이 읽는 열의 빈 칸은 나머지 339개이고, 채울 차례는 안내 5절의 1–8번이다(이 열들은 9번 — 급하지 않다).
+- **왜 자리가 있나** — 사양을 적어 두는 칸이다. 그 값을 읽는 판정이 생기면 그때부터 쓰인다. 지금은 이렇게 대신한다.
+
+| 열 | 지금 그 일을 하는 것 |
+|---|---|
+| `ActuatorSpeeds.rated_torque_nm` | 사이징은 최대 토크(`max_torque_nm`)로 한다. 정격 칸은 점검이 "정격 ≤ 최대"만 본다 — 채운 행에서 정격이 더 크면 경고 |
+| `ActuatorRanges.turn_type` | 후보는 줄의 Turn type과 기어 종류(웜 = Part-turn · 베벨 = Multi-turn)로 정한다. 계열 행의 값은 읽지 않는다 |
+| `ip` · `duty_rating` | Enclosure는 `exp`만, 듀티는 `modulating_torque_pct` · `max_starts_per_hour`를 본다([M1](#m1-한-칸에-값이-여럿이면-세로줄로-적나--듀티-정격-s2--s4-ip67--ip68)) |
+| `ambient_min_c` · `ambient_max_c` | 주위온도를 견주는 판정이 없다. 줄에 주위온도를 적는 칸도 없다 |
+| `hw_side_diameter_mm` · `hw_top_diameter_mm` | Rim pull 판정은 Max rim pull을 적은 줄에서 늘 Check다 — 림풀을 견줄 열이 원본에 아직 없다. 핸들 지름은 그 판정이 읽지 않는다 |
+| `Flanges`의 세 열 | `Flanges`는 플랜지 이름의 기준표로만 쓴다 — 다른 시트에 적은 플랜지 이름이 여기에 있는지만 본다 |
+
+- **`Options.not_for`는 읽는 열이다.** 크기를 적으면 그 크기에서 옵션을 "쓸 수 없다"로 판정한다. 빈 칸과 `N/A`는 결과가 같다 — 쓸 수 없는 크기가 없는 것으로 보고 `available_for`로 정한다. 다른 것은 뜻과 세는 것뿐이다: 빈 칸 = 아직 모른다(Blank cells에 센다) · `N/A` = 없다고 확인했다(세지 않는다). 지금 원본의 `not_for`에는 빈 칸이 없다.
+- **안내의 글을 풀어 적었다(2026-12-10).** "Blank cells에만 셉니다"를 "결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다"로 바꾸고, 4절 머리에 그 뜻을 한 번 적었다.
+- 근거: [sizing/domain/catalog.py](../sizing/domain/catalog.py)의 `listed` · `items` · [sizing/domain/configuration.py](../sizing/domain/configuration.py)의 `Option.availability` · [sizing/master/checks.py](../sizing/master/checks.py)의 `_values` · `blanks` · 열 이름으로 `sizing/` · `app/` 전체를 찾은 것(읽는 곳은 정의 · 객체의 칸 · 점검뿐) · [MASTER_GUIDE.md](MASTER_GUIDE.md) 3.5절 · 원본 `master/`를 센 것(2026-12-10)
+
 ---
 
 ## 아직 모르는 것 (확인필요)
@@ -964,3 +1003,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-08 — T6(전체 줄의 경고를 한 표로 보는 Warnings 보기)을 적었다. 물음 36개.
 - 2026-12-08 — T7(줄이 많을 때 격자를 창 전체로 펼치고 엑셀로 받는 법)을 적었다. 물음 37개.
 - 2026-12-09 — 갈래 M(원본)을 더하고 M1(세로줄로 나누는 열 · 듀티 정격 · IP) · M2(표준 핸들과 옵션인 핸들) · M3(기본 제어 표기와 MODULATING)을 적었다. 물음 40개.
+- 2026-12-10 — M4(비어 있으면 Blank cells에만 센다는 열 — 엔진이 읽지 않는 열 열둘과 `Options.not_for`)를 적었다. 물음 41개.

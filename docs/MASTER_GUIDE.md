@@ -189,6 +189,9 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 
 시트마다 열을 엑셀의 차례대로 적습니다. **굵은 열**이 키입니다. "설명"이라고 적은 열은 비어 있어도 Blank cells에 세지 않습니다.
 
+"비어 있으면" 칸의 "결과는 달라지지 않습니다"는 지금 프로그램이 그 열을 판정 · 계산 · 결과물 어디에서도 읽지 않는다는 뜻입니다(3.5절).
+채워도 비워도 결과가 같고, 비어 있으면 Data Admin의 Blank cells(빈 칸 수)에 잡히는 것이 전부입니다.
+
 ### ActuatorRanges
 
 계열 한 행. 그 계열의 모든 크기 · 모델에 같은 값입니다.
@@ -198,17 +201,17 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | **`range`** | 계열 이름 (예: MA) | 줄의 Actuator ranges에서 고르는 이름. 크기 · 옵션 · 옵션 가격이 이 이름을 가리킵니다 | 키 — 비울 수 없습니다 |
 | `maker` | 제조사 | 설명 | 세지 않습니다 |
 | `name_external` | 밖에 보이는 계열 이름 (예: Noah MA) | Range name · 판정 글 | `range` 값을 씁니다 |
-| `turn_type` | 회전 형식 (Multi-turn · Part-turn · Linear) | 지금 판정에 쓰지 않습니다 | Blank cells에만 셉니다 |
+| `turn_type` | 회전 형식 (Multi-turn · Part-turn · Linear) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
 | `default_selected` | 새 배치에서 이 계열을 고르는가 (Y · N) | 줄의 Actuator ranges를 비웠을 때 쓰는 계열 | 고르지 않는 것으로 봅니다. Y인 계열이 하나도 없으면 모든 계열을 씁니다 |
 | `description` | 설명 | 계열을 고르는 목록 · "후보가 없다" 알림 글 | 세지 않습니다 |
 | `phases` | 상 (3 · 1 · DC). 여럿이면 세로줄로 나눕니다 | Power supply | Check "가능 여부 미확인" |
 | `frequencies` | 주파수 Hz (50 · 60). 여럿이면 세로줄로 나눕니다 | Power supply | Check "가능 여부 미확인" |
 | `volts_std` | 표준 전압 (V). 세로줄로 나눕니다 | Power supply — 이 목록의 전압은 "표준" | 어느 목록에도 없는 전압이 Check가 됩니다 |
 | `volts_option` | 옵션 전압 (V). 세로줄로 나눕니다. 없으면 `N/A` | Power supply — 이 목록의 전압은 "옵션 전압"이고, `added_when`이 `supply=option`인 옵션이 기본으로 붙습니다 | 표준 목록에 없는 전압이 Check가 됩니다 |
-| `duty_rating` | 듀티 정격 (예: S2-15분). 글 칸입니다 — 정격이 둘이면 한 칸에 글로 같이 적습니다 (예: S2-15분 (ON-OFF), S4-35% (MODULATING)) | 지금 판정에 쓰지 않습니다. 판정이 읽는 숫자는 `modulating_torque_pct` · `max_starts_per_hour`에 따로 적습니다 | Blank cells에만 셉니다 |
-| `ip` | 외함 등급 (예: IP68). 글 칸입니다 — 등급이 둘이면 한 칸에 글로 같이 적습니다 | 지금 판정에 쓰지 않습니다. Enclosure는 `exp`만 봅니다 | Blank cells에만 셉니다 |
-| `ambient_min_c` | 주위온도 최저 (°C) | 지금 판정에 쓰지 않습니다 | Blank cells에만 셉니다 |
-| `ambient_max_c` | 주위온도 최고 (°C) | 지금 판정에 쓰지 않습니다 | Blank cells에만 셉니다 |
+| `duty_rating` | 듀티 정격 (예: S2-15분). 글 칸입니다 — 정격이 둘이면 한 칸에 글로 같이 적습니다 (예: S2-15분 (ON-OFF), S4-35% (MODULATING)) | 지금 판정에 쓰지 않습니다. 판정이 읽는 숫자는 `modulating_torque_pct` · `max_starts_per_hour`에 따로 적습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
+| `ip` | 외함 등급 (예: IP68). 글 칸입니다 — 등급이 둘이면 한 칸에 글로 같이 적습니다 | 지금 판정에 쓰지 않습니다. Enclosure는 `exp`만 봅니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
+| `ambient_min_c` | 주위온도 최저 (°C) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
+| `ambient_max_c` | 주위온도 최고 (°C) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
 | `exp` | 방폭(Ex d)으로 나오는가 (Y · N) | Enclosure | Explosionproof 줄이 Check |
 | `max_starts_per_hour` | 최대 starts/h | Starts · 결과의 Max starts per hour | Starts / hour를 적은 줄이 Check |
 | `max_turns` | 최대 출력 회전수 (turns) | Limited turns | 견주지 않습니다 |
@@ -229,9 +232,9 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | `range` | 계열 — `ActuatorRanges`에 있는 이름 | 계열 값(전원 · 방폭 …)을 이 행에서 찾습니다 | 오류 — [Match]가 막힙니다 |
 | `weight_kg` | 무게 (kg) | Weight (Actuator · Total) | Weight가 빕니다 |
 | `hw_side_ratio` | 사이드 핸들 비 (:1). 사이드 핸들이 없으면 `N/A` | 그 크기에 있는 핸들 · Handwheel ratio | 핸들은 있는 것으로 보고 Ratio만 빕니다 |
-| `hw_side_diameter_mm` | 사이드 핸들 지름 (mm) | 지금 판정에 쓰지 않습니다 | Blank cells에만 셉니다 |
+| `hw_side_diameter_mm` | 사이드 핸들 지름 (mm) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
 | `hw_top_ratio` | 탑 핸들 비 (:1). 탑 핸들이 없으면 `N/A` | 그 크기에 있는 핸들 · Handwheel ratio | 핸들은 있는 것으로 보고 Ratio만 빕니다 |
-| `hw_top_diameter_mm` | 탑 핸들 지름 (mm) | 지금 판정에 쓰지 않습니다 | Blank cells에만 셉니다 |
+| `hw_top_diameter_mm` | 탑 핸들 지름 (mm) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
 
 ### Actuators
 
@@ -262,7 +265,7 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 | **`frequency_hz`** | 주파수 (50 · 60 Hz) | 줄의 Frequency와 같은 행만 후보가 됩니다 | 키 |
 | **`rpm`** | 출력 회전수 (rpm) | Stroke time · Output RPM · Gearbox RPM | 키. 0 이하는 오류 |
 | `max_torque_nm` | 최대 토크 (N·m) | Rated Torque · Low torque · MAST의 stall · 토크 스위치 설정 % | 그 조합이 Not evaluable |
-| `rated_torque_nm` | 정격 토크 (N·m) | 지금 판정에 쓰지 않습니다 (점검: 정격 ≤ 최대) | Blank cells에만 셉니다 |
+| `rated_torque_nm` | 정격 토크 (N·m) | 지금 판정에 쓰지 않습니다 (점검: 정격 ≤ 최대) | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
 
 ### GearboxRanges
 
@@ -274,7 +277,7 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 | `maker` | 제조사 | 설명 | 세지 않습니다 |
 | `gear_type` | 종류 (worm = part-turn 밸브, bevel = multi-turn 밸브) | 어느 밸브의 후보가 되는지와 계산 방식(입력 회전수 · 추력 · 스템)을 정합니다 | 그 계열의 기어는 후보가 되지 않습니다 (경고) |
 | `input_type` | 입력 형식 | 설명 | 세지 않습니다 |
-| `ip` | 외함 등급 | 지금 판정에 쓰지 않습니다 | Blank cells에만 셉니다 |
+| `ip` | 외함 등급 | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
 | `exp` | 방폭으로 나오는가 (Y · N) | Enclosure — 기어 조합 | Explosionproof 줄의 기어 조합이 Check |
 | `description` | 설명 | 설명 | 세지 않습니다 |
 
@@ -307,9 +310,9 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 |---|---|---|---|
 | **`standard`** | 규격 (ISO5210 · ISO5211) | 키 | 키 — 비울 수 없습니다 |
 | **`flange`** | 플랜지 이름 (예: F10) | `Actuators.flange` · `Gearboxes.input_flange` · `output_flanges`가 가리키는 이름 | 키 — 비울 수 없습니다 |
-| `max_torque_nm` | 최대 토크 (N·m) | 지금 판정에 쓰지 않습니다 | Blank cells에만 셉니다 |
-| `max_thrust_kn` | 최대 추력 (kN). ISO 5211은 `N/A` | 지금 판정에 쓰지 않습니다 | Blank cells에만 셉니다 |
-| `pcd_mm` | P.C.D (mm) | 지금 판정에 쓰지 않습니다 | Blank cells에만 셉니다 |
+| `max_torque_nm` | 최대 토크 (N·m) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
+| `max_thrust_kn` | 최대 추력 (kN). ISO 5211은 `N/A` | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
+| `pcd_mm` | P.C.D (mm) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
 | `bolts` | 볼트 (예: 4-M10) | 설명 | 세지 않습니다 |
 
 ### Options
@@ -323,7 +326,7 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 | `name` | 이름 | 옵션 목록에 보이는 이름 | 세지 않습니다. 옵션 코드가 보입니다 |
 | `description` | 설명 | 설명 | 세지 않습니다 |
 | `available_for` | 쓸 수 있는 계열 · 크기. 여럿이면 세로줄로 나눕니다 (예: MA) | 그 조합에 옵션을 쓸 수 있는가 | Problems "가능 여부 미확인" |
-| `not_for` | 쓸 수 없는 크기. 없으면 `N/A` | 그 크기에서 "쓸 수 없다" | Blank cells에만 셉니다 |
+| `not_for` | 쓸 수 없는 크기. 없으면 `N/A` | 그 크기에서 "쓸 수 없다" | 쓸 수 없는 크기가 없는 것으로 봅니다 — 결과는 `N/A`와 같습니다. 빈 칸은 Blank cells에 세므로, 없다고 확인했으면 `N/A`로 적습니다 |
 | `added_when` | 이 요구가 있으면 기본으로 붙습니다: `duty=Modulating` · `enclosure=Explosionproof` · `supply=option`. 저절로 붙지 않으면 `N/A` | Product options의 기본 옵션 | 저절로 붙지 않습니다 |
 | `item_name_token` | Item name 표기 (예: PCU → MODULATING) | Item name의 제어 자리 | 세지 않습니다. 옵션 코드로 붙습니다 |
 | `modulating_rating` | 이 옵션을 붙이면 모듈레이팅 정격으로 다시 보는가 (Y · N) | Product options의 Problems | 다시 보지 않습니다 |
