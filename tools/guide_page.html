@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>원본 안내 — {{stamp}}</title>
+<style>
+/* 원본 안내 페이지의 틀 — tools/make_guide.py가 {{ }} 자리에 내용을 끼워 넣는다. 파일 하나로 열린다(바깥 글꼴 · 스크립트 없음). */
+:root {
+  color-scheme: light;
+  --plane: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --hair: rgba(11, 11, 11, 0.10); --grid: #e7e7e7; --axis: #c2c2c2; --code: #f0f1f3;
+  --accent: #257de0; --track: #cce3fd; --wash: #eaf3fe; --link: #0b57d0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --plane: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --hair: rgba(255, 255, 255, 0.10); --grid: #303030; --axis: #474747; --code: #262626;
+    --accent: #338ced; --track: #0e3d7e; --wash: #12284a; --link: #8ab4f8;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--plane); color: var(--ink); font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+a { color: var(--link); }
+code { padding: 1px 4px; border-radius: 3px; background: var(--code); font: 0.87em Consolas, "Malgun Gothic", monospace; }
+nav { padding: 16px 20px; font-size: 13px; background: var(--surface); border-bottom: 1px solid var(--hair); }
+nav ul { margin: 0; padding-left: 14px; list-style: none; }
+nav > ul { padding-left: 0; }
+nav a { text-decoration: none; }
+nav .nav-head { margin: 12px 0 4px; color: var(--ink-2); font-size: 12px; }
+.stamp { margin: 0; color: var(--ink-2); }
+main { max-width: 1260px; padding: 20px 28px 80px; }
+h1 { margin: 6px 0 8px; font-size: 24px; line-height: 1.3; }
+.intro { max-width: 900px; }
+section.v, article.text { margin: 18px 0; padding: 18px 22px 20px; border: 1px solid var(--hair); border-radius: 10px; background: var(--surface); }
+section.v > h2 { margin: 0 0 2px; font-size: 19px; }
+.sub { max-width: 940px; margin: 0 0 14px; color: var(--ink-2); font-size: 14px; }
+
+/* 막대 — 채운 칸의 비율. 바탕은 같은 색의 옅은 단계다 */
+.meter { display: inline-block; width: 88px; height: 8px; border-radius: 4px; background: var(--track); vertical-align: middle; overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.fig { margin-left: 6px; color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st { padding: 0 6px; border: 1px solid var(--hair); border-radius: 10px; background: var(--plane); font-size: 0.92em; font-weight: 600; white-space: nowrap; }
+
+/* 1. 원본의 지금 상태 */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.tile { padding: 12px 14px; border: 1px solid var(--hair); border-radius: 8px; }
+.tile-label { color: var(--ink-2); font-size: 13px; }
+.tile-value { font-size: 27px; font-weight: 600; line-height: 1.25; }
+.tile-note { min-height: 20px; color: var(--ink-2); font-size: 12px; }
+.tile-note .fig { margin-left: 4px; }
+.files { margin: 12px 0 4px; font-size: 13.5px; }
+.issues { font-size: 13.5px; }
+.issues summary { cursor: pointer; color: var(--link); }
+.issues ul { margin: 6px 0 0; padding-left: 20px; }
+
+/* 2. 표 사이의 관계 */
+.rel { overflow-x: auto; }
+.rel svg { display: block; width: 100%; min-width: 820px; height: auto; font-family: inherit; }
+.frame { fill: var(--plane); stroke: var(--hair); }
+.frame-name { fill: var(--ink-2); font-size: 13px; font-weight: 600; }
+.edge path { fill: none; stroke: var(--axis); stroke-width: 1.5; }
+.edge polygon { fill: var(--axis); }
+.edge.lookup path { stroke-dasharray: 5 4; }
+.edge.hot path { stroke: var(--accent); stroke-width: 2.2; }
+.edge.hot polygon { fill: var(--accent); }
+.faded { opacity: 0.22; }
+.node rect { fill: var(--surface); stroke: var(--axis); }
+.node:hover rect, .node:focus rect { stroke: var(--accent); stroke-width: 2; }
+.node:focus { outline: none; }
+.nd { display: flex; flex-direction: column; gap: 1px; height: 100%; padding: 6px 10px; color: var(--ink); font-size: 13px; line-height: 1.35; cursor: pointer; }
+.nd b { font-size: 13.5px; }
+.nd-role, .nd-fill em { overflow: hidden; color: var(--ink-2); font-size: 11.5px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.nd-fill { display: flex; align-items: center; gap: 6px; margin-top: auto; }
+.nd-fill .meter { flex: 0 0 54px; width: 54px; height: 6px; }
+.legend { margin: 8px 0 0; color: var(--ink-2); font-size: 13px; }
+.key-line { display: inline-block; width: 30px; height: 0; border-top: 2px solid var(--axis); vertical-align: middle; }
+.key-line.dashed { border-top-style: dashed; }
+.legend .meter { width: 40px; }
+
+/* 3. 결과 한 줄이 만들어지는 길 */
+.flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 26px; }
+.step { position: relative; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 8px; }
+.step:not(:last-child)::after { content: "→"; position: absolute; top: 50%; right: -21px; color: var(--ink-2); transform: translateY(-50%); }
+.step h3 { margin: 0 0 4px; font-size: 15px; }
+.step p { margin: 0 0 8px; font-size: 13px; line-height: 1.5; }
+.step .reads { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+.sheet-link { padding: 1px 7px; border: 1px solid var(--hair); border-radius: 10px; background: var(--plane); font-size: 12px; text-decoration: none; }
+
+/* 4. 결과 ↔ 열 */
+.map { display: grid; grid-template-columns: 290px 1fr; gap: 16px; height: min(88vh, 900px); }
+.map-items { padding-right: 4px; overflow-y: auto; }
+.map-items h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 8px 10px 4px; background: var(--surface); color: var(--ink-2); font-size: 12.5px; }
+.item { display: block; width: 100%; padding: 5px 10px; border: 0; border-left: 3px solid transparent; border-radius: 4px; background: none; color: inherit; font: inherit; font-size: 13.5px; line-height: 1.45; text-align: left; cursor: pointer; }
+.item:hover { background: var(--wash); }
+.item.sel { border-left-color: var(--accent); background: var(--wash); font-weight: 600; }
+.item.on { border-left-color: var(--accent); background: var(--wash); }
+.map-right { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.map-detail { flex: 0 1 auto; max-height: 48%; padding: 10px 14px; border: 1px solid var(--hair); border-radius: 8px; background: var(--plane); overflow-y: auto; font-size: 13.5px; }
+.map-detail h3 { margin: 0 0 6px; font-size: 15.5px; }
+.map-detail h3 small { margin-left: 6px; color: var(--ink-2); font-size: 12px; font-weight: 400; }
+.map-detail p { margin: 4px 0; }
+.map-detail b { margin-right: 4px; color: var(--ink-2); font-size: 12.5px; }
+.hint { color: var(--ink-2); }
+.clear { float: right; margin-left: 10px; }
+.clear, .go, .who { padding: 2px 9px; border: 1px solid var(--hair); border-radius: 12px; background: var(--surface); color: var(--link); font: inherit; font-size: 12.5px; cursor: pointer; }
+.go code { background: none; padding: 0; }
+.map-sheets { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; align-content: start; flex: 1 1 0; min-height: 0; padding: 2px; overflow-y: auto; }
+.sh { padding: 8px 10px 10px; border: 1px solid var(--hair); border-radius: 8px; }
+.sh.on { outline: 2px solid var(--accent); background: var(--wash); }
+.sh h4 { margin: 0 0 6px; font-size: 13.5px; }
+.sh h4 small { margin-left: 4px; color: var(--ink-2); font-size: 12px; font-weight: 400; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { position: relative; padding: 3px 7px 7px; border: 1px solid var(--hair); border-radius: 6px; background: var(--surface); color: var(--ink); font: 12px/1.3 Consolas, "Malgun Gothic", monospace; cursor: pointer; }
+.chip.key { padding-bottom: 3px; font-weight: 700; }
+.chip.info { padding-bottom: 3px; color: var(--ink-2); font-style: italic; }
+.chip i { position: absolute; right: 6px; bottom: 3px; left: 6px; height: 3px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.chip i::after { content: ""; display: block; width: var(--f); height: 100%; border-radius: 2px; background: var(--accent); }
+.chip:hover { border-color: var(--accent); }
+.chip.on { outline: 2px solid var(--accent); background: var(--wash); }
+.chip.sel { border-color: var(--accent); background: var(--accent); color: #ffffff; }
+.dim { opacity: 0.32; }
+table.mini { width: 100%; margin: 8px 0 2px; border-collapse: collapse; font-size: 13px; }
+table.mini th, table.mini td { padding: 4px 8px; border-top: 1px solid var(--grid); text-align: left; vertical-align: top; }
+table.mini th { color: var(--ink-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+table.mini td:nth-child(2) { white-space: nowrap; }
+
+/* 5. 무엇을 채우면 되나 */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; font-size: 13px; }
+.filters span { margin-right: 4px; color: var(--ink-2); }
+.who { color: var(--ink); font-size: 13px; padding: 3px 12px; }
+.who[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #ffffff; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.card { position: relative; padding: 12px 14px 10px 52px; border: 1px solid var(--hair); border-radius: 8px; font-size: 13.5px; }
+.card[hidden] { display: none; }
+.card-n { position: absolute; top: 12px; left: 14px; width: 28px; height: 28px; border-radius: 50%; background: var(--wash); color: var(--ink); font-weight: 700; line-height: 28px; text-align: center; }
+.card h3 { margin: 2px 0 6px; font-size: 14px; font-weight: 600; line-height: 1.5; }
+.card p { margin: 4px 0; }
+.card b { margin-right: 4px; color: var(--ink-2); font-size: 12.5px; }
+.card-cols { margin: 8px 0; padding: 6px 0 0; border-top: 1px solid var(--grid); list-style: none; }
+.card-cols li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 1px 0; }
+.card-cols code { flex: 1 1 auto; background: none; padding: 0; white-space: nowrap; }
+.card-cols .now { flex: none; white-space: nowrap; }
+.done { font-weight: 600; }
+.by-sheet { margin: 22px 0 8px; font-size: 15px; }
+.sheet-fill { border-top: 1px solid var(--grid); }
+.sheet-fill summary { display: flex; align-items: center; gap: 10px; padding: 7px 4px; cursor: pointer; }
+.sheet-fill summary b { flex: 0 0 150px; }
+.sheet-fill summary .role { flex: 1 1 auto; color: var(--ink-2); font-size: 13px; }
+.sheet-fill summary .meter { width: 140px; }
+.sheet-fill summary .fig { flex: 0 0 96px; text-align: right; }
+.sheet-fill[open] { padding-bottom: 12px; }
+.sheet-intro { margin: 2px 4px 4px; color: var(--ink-2); font-size: 13.5px; }
+
+/* 6. 안내 글 전체 */
+article.text { padding-top: 6px; }
+article.text h2 { margin-top: 36px; padding-bottom: 4px; border-bottom: 2px solid var(--grid); font-size: 20px; }
+article.text h3 { margin-top: 26px; font-size: 16px; }
+article.text table { margin: 12px 0; border-collapse: collapse; font-size: 14px; }
+article.text th, article.text td { padding: 5px 9px; border: 1px solid var(--grid); text-align: left; vertical-align: top; }
+article.text th { background: var(--plane); white-space: nowrap; }
+article.text pre { padding: 12px; background: var(--plane); line-height: 1.35; overflow-x: auto; }
+article.text pre code { padding: 0; background: none; white-space: pre-wrap; }
+
+#tip { position: fixed; z-index: 10; max-width: 380px; padding: 6px 9px; border-radius: 6px; background: var(--ink); color: var(--surface); font-size: 12.5px; line-height: 1.45; white-space: pre-line; pointer-events: none; }
+#tip[hidden] { display: none; }
+
+@media (min-width: 1100px) {
+  nav { position: fixed; top: 0; bottom: 0; left: 0; width: 250px; border-right: 1px solid var(--hair); border-bottom: 0; overflow-y: auto; }
+  main { margin-left: 250px; }
+}
+@media (max-width: 1099px) {
+  nav { padding: 10px 16px; }
+  nav .nav-text, nav .nav-head { display: none; }
+  nav > ul { display: flex; flex-wrap: wrap; gap: 2px 16px; }
+  nav .stamp { margin-bottom: 4px; }
+}
+@media (max-width: 900px) {
+  main { padding: 14px 12px 60px; }
+  section.v, article.text { padding: 14px 12px 16px; }
+  .flow { grid-template-columns: 1fr; gap: 22px; }
+  .step:not(:last-child)::after { content: "↓"; top: auto; right: 50%; bottom: -24px; transform: none; }
+  .map { grid-template-columns: 1fr; height: auto; }
+  .map-items { max-height: 42vh; border-bottom: 1px solid var(--grid); }
+  .map-detail { max-height: none; }
+  .map-sheets { flex: none; overflow: visible; }
+  .sheet-fill summary { flex-wrap: wrap; }
+  table.mini td:nth-child(2) { white-space: normal; }
+  table.mini .meter { width: 56px; }
+  .sheet-fill summary .role { flex-basis: 100%; order: 3; }
+}
+@media print {
+  nav, .filters, .clear { display: none; }
+  main { margin: 0; max-width: none; }
+  .map { height: auto; }
+  .map-items, .map-sheets, .map-detail { overflow: visible; max-height: none; }
+}
+</style>
+</head>
+<body>
+<nav>
+<p class="stamp">{{stamp}}</p>
+<p class="nav-head">그림으로 보기</p>
+{{toc-visual}}
+<div class="nav-text">
+<p class="nav-head">안내 글 전체</p>
+{{toc-text}}
+</div>
+</nav>
+<main>
+<h1>{{title}}</h1>
+<div class="intro">
+{{intro}}
+</div>
+{{visual}}
+<article class="text">
+{{body}}
+</article>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+<script type="application/json" id="guide-state">{{state}}</script>
+<script>
+(() => {
+  const all = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+  // 결과 ↔ 열 — 결과를 고르면 그것이 읽는 열에, 열을 고르면 그 열을 읽는 결과에 불이 들어온다
+  const map = document.querySelector(".map");
+  if (map) {
+    const items = all(".item", map), chips = all(".chip", map), sheets = all(".sh", map), details = all(".detail", map);
+    const hint = map.querySelector(".hint"), clear = map.querySelector(".clear");
+    const refs = el => (el.dataset.refs || "").split(" ").filter(Boolean);
+    let current = "";
+    const show = (kind, id) => {
+      if (kind + ":" + id === current) kind = "";
+      current = kind ? kind + ":" + id : "";
+      const picked = kind === "item" ? items.find(item => item.dataset.id === id) : null;
+      const lit = new Set(picked ? refs(picked) : []);
+      items.forEach(item => {
+        const reads = kind === "col" && refs(item).includes(id);
+        item.classList.toggle("sel", item === picked);
+        item.classList.toggle("on", reads);
+        item.classList.toggle("dim", kind === "col" && !reads);
+        item.setAttribute("aria-pressed", String(item === picked));
+      });
+      chips.forEach(chip => {
+        const on = lit.has(chip.dataset.col), mine = kind === "col" && chip.dataset.col === id;
+        chip.classList.toggle("on", on);
+        chip.classList.toggle("sel", mine);
+        chip.classList.toggle("dim", kind === "item" && !on && !lit.has(chip.dataset.col.split(".")[0]));
+        chip.setAttribute("aria-pressed", String(mine));
+      });
+      sheets.forEach(sheet => sheet.classList.toggle("on", lit.has(sheet.dataset.sheet)));
+      details.forEach(detail => { detail.hidden = !kind || detail.id !== "d-" + id; });
+      hint.hidden = clear.hidden = false;
+      if (kind) hint.hidden = true; else clear.hidden = true;
+      map.querySelector(".map-detail").scrollTop = 0;
+      const lit1 = kind === "item" ? chips.find(chip => chip.classList.contains("on")) || sheets.find(sheet => sheet.classList.contains("on"))
+        : items.find(item => item.classList.contains("on"));
+      if (lit1) {
+        const pane = lit1.closest(".map-sheets, .map-items"), block = lit1.closest(".sh") || lit1;
+        if (pane.scrollHeight > pane.clientHeight) pane.scrollTop = block.offsetTop - pane.offsetTop - (block === lit1 ? 34 : 4);
+      }
+    };
+    map.addEventListener("click", event => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      if (button.classList.contains("item")) show("item", button.dataset.id);
+      else if (button.classList.contains("chip")) show("col", button.dataset.col);
+      else if (button.classList.contains("clear")) show("", "");
+      else if (button.dataset.goItem || button.dataset.goCol) {
+        current = "";
+        if (button.dataset.goItem) show("item", button.dataset.goItem); else show("col", button.dataset.goCol);
+        const target = map.querySelector(".item.sel, .chip.sel");
+        if (target) target.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
+
+  // 표 사이의 관계 — 상자에 올리면 그 시트의 화살표만 남는다
+  const rel = document.querySelector(".rel");
+  if (rel) {
+    const nodes = all(".node", rel), edges = all(".edge", rel);
+    const hot = sheet => {
+      const near = new Set([sheet]);
+      edges.forEach(edge => {
+        const on = edge.dataset.from === sheet || edge.dataset.to === sheet;
+        if (on) { near.add(edge.dataset.from); near.add(edge.dataset.to); }
+        edge.classList.toggle("hot", !!sheet && on);
+        edge.classList.toggle("faded", !!sheet && !on);
+      });
+      nodes.forEach(node => node.classList.toggle("faded", !!sheet && !near.has(node.dataset.sheet)));
+    };
+    nodes.forEach(node => {
+      node.addEventListener("pointerenter", () => hot(node.dataset.sheet));
+      node.addEventListener("focus", () => hot(node.dataset.sheet));
+      node.addEventListener("pointerleave", () => hot(""));
+      node.addEventListener("blur", () => hot(""));
+    });
+  }
+
+  // 시트 이름을 누르면 그 시트의 열 목록이 열린다
+  const openTarget = () => {
+    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.tagName === "DETAILS") target.open = true;
+  };
+  addEventListener("hashchange", openTarget);
+  openTarget();
+
+  // 무엇을 채우면 되나 — 아는 곳으로 거른다
+  const who = all(".who"), cards = all(".card");
+  who.forEach(button => button.addEventListener("click", () => {
+    who.forEach(other => other.setAttribute("aria-pressed", String(other === button)));
+    cards.forEach(card => { card.hidden = !!button.dataset.who && !card.dataset.who.split("|").includes(button.dataset.who); });
+  }));
+
+  // 올리면 보이는 풀이 — 글은 textContent로만 넣는다
+  const tip = document.getElementById("tip");
+  const showTip = element => {
+    tip.textContent = element.dataset.tip;
+    tip.hidden = false;
+    const at = element.getBoundingClientRect(), box = tip.getBoundingClientRect();
+    const top = at.top - box.height - 8;
+    tip.style.left = Math.min(Math.max(8, at.left + at.width / 2 - box.width / 2), innerWidth - box.width - 8) + "px";
+    tip.style.top = (top < 8 ? at.bottom + 8 : top) + "px";
+  };
+  const overTip = event => {
+    const element = event.target.closest ? event.target.closest("[data-tip]") : null;
+    if (element) showTip(element); else tip.hidden = true;
+  };
+  document.addEventListener("pointerover", overTip);
+  document.addEventListener("focusin", overTip);
+  document.addEventListener("focusout", () => { tip.hidden = true; });
+  addEventListener("scroll", () => { tip.hidden = true; }, true);
+})();
+</script>
+</body>
+</html>

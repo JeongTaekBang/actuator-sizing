@@ -1,14 +1,18 @@
 """원본 안내 문서(docs/MASTER_GUIDE.md)가 원본 정의 · 경고 이름과 어긋나지 않는지 본다 — 열을 더하거나 이름을 바꾸면 여기서 걸린다.
 
-문서의 글(뜻 · 쓰이는 곳 · 비어 있으면)은 사람이 쓴다. 시험은 빠진 열 · 없는 열 · 틀린 이름만 잡는다."""
+문서의 글(뜻 · 쓰이는 곳 · 비어 있으면)은 사람이 쓴다. 시험은 빠진 열 · 없는 열 · 틀린 이름만 잡는다.
+그림으로 만든 페이지(docs/MASTER_GUIDE.html, tools/make_guide.py)가 지금의 안내 글로 만든 것인지도 본다."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
+import pytest
+
 from sizing.domain.evaluation import WARNING_NAMES
 from sizing.master.schema import WORKBOOKS
+from tools import make_guide
 
 GUIDE = (Path(__file__).resolve().parents[1] / "docs" / "MASTER_GUIDE.md").read_text(encoding="utf-8")
 SHEETS = {s.name: s for book in WORKBOOKS for s in book.sheets}
@@ -49,3 +53,48 @@ def test_the_columns_the_guide_names_exist() -> None:
     assert len(qualified) > 50 and len(bare) > 30
     assert [f"{s}.{c}" for s, c in qualified if c not in SHEETS[s].keys] == []
     assert bare - COLUMNS == set()
+
+
+# ── 그림으로 만든 페이지 ─────────────────────────────────────────
+
+PAGE = make_guide.PAGE.read_text(encoding="utf-8")
+
+
+def test_every_result_of_the_map_reads_columns_that_exist() -> None:
+    """지도의 결과(3절의 표)마다 "원본 열" 칸의 이름이 정의의 시트 · 열이다. 열을 읽지 않는 결과는 입력만 보는 Coupling type과
+    견줄 열이 아직 없는 Rim pull뿐이다. 정의에 없는 이름 · 어느 시트의 것인지 적지 않은 열은 멈춘다."""
+    guide = make_guide.read_guide(GUIDE)
+    items = [item for group in guide["groups"] for item in group["items"]]
+    assert len(items) > 45 and [item["name"] for item in items if not item["refs"]] == ["Coupling type", "Rim pull"]
+    assert all(sheet in SHEETS and (key is None or key in SHEETS[sheet].keys) for item in items for sheet, key in item["refs"])
+    assert make_guide.refs("`Gearboxes.ratio` · `mech_advantage`, `Actuators`") == [("Gearboxes", "ratio"), ("Gearboxes", "mech_advantage"), ("Actuators", None)]
+    for cell in ("`Gearboxes.ratio` · `no_such_column`", "`max_torque_nm`"):
+        with pytest.raises(SystemExit):
+            make_guide.refs(cell)
+
+
+def test_the_page_in_docs_is_what_the_tool_makes_from_the_guide_now() -> None:
+    """docs/MASTER_GUIDE.html은 지금의 안내 글 · 정의 · 틀로 만든 것과 같다 — 안내를 고치면 `python -X utf8 tools/make_guide.py`로 다시 만든다.
+    원본의 숫자는 만든 날의 것이라, 페이지에 담긴 상태 그대로 다시 만들어 견준다."""
+    assert make_guide.build(GUIDE, make_guide.state_of(PAGE)) == PAGE, "다시 만든다: python -X utf8 tools/make_guide.py"
+
+
+def test_the_page_opens_alone_and_has_a_box_for_every_sheet_and_column() -> None:
+    """페이지는 바깥 파일을 부르지 않고(인터넷 없이 열린다) PC의 폴더 경로를 싣지 않는다. 시트마다 상자 · 열 목록이, 열마다 칸이 있다."""
+    assert re.findall(r'(?:src|href)="(?!#)[^"]*"', PAGE) == [] and "@import" not in PAGE and "url(" not in PAGE
+    assert str(make_guide.ROOT) not in PAGE and all(set(book) == {"workbook", "mark", "about", "errors", "warnings", "rows"}
+                                                    for book in make_guide.state_of(PAGE)["books"])
+    for name, sheet in SHEETS.items():
+        assert f'class="node" href="#fill-{name}"' in PAGE and f'id="fill-{name}"' in PAGE and f'id="{name.lower()}"' in PAGE
+        assert all(f'data-col="{name}.{key}"' in PAGE and f'id="d-{name}.{key}"' in PAGE for key in sheet.keys), name
+    assert PAGE.count('class="item"') == sum(len(group["items"]) for group in make_guide.read_guide(GUIDE)["groups"])
+
+
+def test_a_distribution_page_ends_with_the_check_report_of_that_build() -> None:
+    """배포판의 페이지는 끝에 그 배포판의 원본 점검 결과가 붙는다 — 임시 폴더의 경로는 싣지 않는다."""
+    state = dict(make_guide.state_of(PAGE), stamp="actuator-sizing 20261209-abc1234")
+    report = "✓ prices.xlsx — Prices (internal)  (C:\\Temp\\actuator-sizing-dist-x\\actuator-sizing\\master\\prices.xlsx)\n빈 칸 <2>개\n"
+    page = make_guide.build(GUIDE, state, report)
+    assert page.startswith("<!DOCTYPE html>") and '<meta charset="utf-8">' in page
+    assert "<title>원본 안내 — actuator-sizing 20261209-abc1234</title>" in page and "이 배포판의 원본 점검 결과</h2>" in page
+    assert "Prices (internal)  (master\\prices.xlsx)" in page and "C:\\Temp" not in page and "빈 칸 &lt;2&gt;개" in page

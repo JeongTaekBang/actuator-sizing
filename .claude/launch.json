@@ -12,6 +12,12 @@
       "runtimeExecutable": "C:/Users/Jeongtaek.Bang/AppData/Local/miniconda3/envs/actuator-sizing/python.exe",
       "runtimeArgs": ["-X", "utf8", "-c", "import os; os.environ['ACTUATOR_SIZING_HOME'] = os.path.abspath('output/preview-home'); from nicegui import ui; from app.layout import TITLE, root; ui.run(root, host='127.0.0.1', port=8511, title=TITLE, language='ko-KR', reload=False, show=False)"],
       "port": 8511
+    },
+    {
+      "name": "docs",
+      "runtimeExecutable": "C:/Users/Jeongtaek.Bang/AppData/Local/miniconda3/envs/actuator-sizing/python.exe",
+      "runtimeArgs": ["-m", "http.server", "8512", "--bind", "127.0.0.1", "--directory", "docs"],
+      "port": 8512
     }
   ]
 }

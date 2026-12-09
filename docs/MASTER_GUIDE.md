@@ -47,7 +47,7 @@ prices.xlsx
 | 단계 | 하는 일 | 읽는 시트 |
 |---|---|---|
 | 1. 후보 | 고른 계열의 모델 × 그 줄의 전원(상 · Hz)에 맞는 토크표 행 = 직결 후보. 여기에 기어를 곱한 것 = 기어 조합 후보 | ActuatorRanges · ActuatorSizes · Actuators · ActuatorSpeeds · GearboxRanges · Gearboxes |
-| 2. 판정 | 후보마다 토크 · 추력 · 작동시간 · 치수 · 플랜지 · 전원 · 외함 · starts · MAST를 봅니다 (Warnings) | 위와 같음 |
+| 2. 판정 | 후보마다 토크 · 추력 · 작동시간 · 치수 · 플랜지 · 전원 · 외함 · starts · MAST를 봅니다 (Warnings) | ActuatorRanges · ActuatorSizes · Actuators · ActuatorSpeeds · GearboxRanges · Gearboxes |
 | 3. 순위 | 통과한 후보를 순위 가격(Rank price)이 싼 차례로 세웁니다 | ActuatorPrices · GearboxPrices |
 | 4. Product options | 고른 조합에 옵션을 붙여 Item name과 원가를 냅니다 | Options · OptionPrices |
 | 5. 견적 | 원가 × 고객 배수 = 단가 | Customers |
@@ -96,28 +96,28 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 
 조합이 Matching result · Alternatives에 나오려면 아래 행과 값이 있어야 합니다.
 
-| 있어야 하는 것 | 없으면 |
-|---|---|
-| 계열 행 (`ActuatorRanges`)과 그 계열을 가리키는 크기 행 (`ActuatorSizes`) | 계열이 빈 크기 · 없는 계열을 가리키는 크기는 오류 — [Match]가 막힙니다 |
-| 크기마다 모델 행 (`Actuators`: 크기 + 출력 플랜지) | 그 크기는 토크표 · 가격이 있어도 후보가 되지 않습니다 (점검 경고) |
-| 그 줄의 상 · Hz에 맞는 토크표 행 (`ActuatorSpeeds`) | 그 계열은 후보가 없습니다 — 줄의 Warnings에 "원본에 … 크기 · 속도 값이 없어 이 계열은 후보가 없다"로 나옵니다 |
-| 토크표 행의 `max_torque_nm` | 그 조합은 Not evaluable |
-| 기어 계열 행의 `gear_type` | 그 계열의 기어는 후보가 되지 않습니다 (점검 경고) |
-| 기어 행의 `ratio` · `mech_advantage` · `max_output_torque_nm` | 그 기어가 든 조합은 Not evaluable |
+| 있어야 하는 것 | 원본 | 없으면 |
+|---|---|---|
+| 계열 행과 그 계열을 가리키는 크기 행 | `ActuatorRanges` · `ActuatorSizes.range` | 계열이 빈 크기 · 없는 계열을 가리키는 크기는 오류 — [Match]가 막힙니다 |
+| 크기마다 모델 행 (크기 + 출력 플랜지) | `Actuators` | 그 크기는 토크표 · 가격이 있어도 후보가 되지 않습니다 (점검 경고) |
+| 그 줄의 상 · Hz에 맞는 토크표 행 | `ActuatorSpeeds.phase` · `frequency_hz` | 그 계열은 후보가 없습니다 — 줄의 Warnings에 "원본에 … 크기 · 속도 값이 없어 이 계열은 후보가 없다"로 나옵니다 |
+| 토크표 행의 최대 토크 | `ActuatorSpeeds.max_torque_nm` | 그 조합은 Not evaluable |
+| 기어 계열의 종류 (웜 · 베벨) | `GearboxRanges.gear_type` | 그 계열의 기어는 후보가 되지 않습니다 (점검 경고) |
+| 기어 행의 비 · MA · 최대 출력 토크 | `Gearboxes.ratio` · `mech_advantage` · `max_output_torque_nm` | 그 기어가 든 조합은 Not evaluable |
 
 ### 3.2 결과 값
 
 | 화면 · 데이터시트의 값 | 어떻게 나오나 | 원본 열 |
 |---|---|---|
-| Matching result | 크기 · kW · rpm [/ 기어 품명] | `ActuatorSpeeds`의 키 · `Gearboxes.gearbox` |
+| Matching result | 크기 · kW · rpm [/ 기어 품명] | `ActuatorSpeeds.size` · `motor_kw` · `rpm` · `Gearboxes.gearbox` |
 | Range name | 계열의 밖에 보이는 이름 [/ 기어 계열] | `ActuatorRanges.name_external` · `Gearboxes.series` |
 | Rated Torque | 직결: 모터 최대 토크와 베이스 최대 토크 중 작은 값. 기어: (액추에이터 토크와 기어 최대 입력 중 작은 값) × MA와 기어 최대 출력 중 작은 값 | `ActuatorSpeeds.max_torque_nm` · `Actuators.thrust_max_torque_nm` · `key_max_torque_nm` · `Gearboxes.mech_advantage` · `max_input_torque_nm` · `max_output_torque_nm` |
 | Rated Mod. torque | 액추에이터 토크 × 모듈레이팅 비율 (기어 조합은 기어로 올린 값) | `ActuatorRanges.modulating_torque_pct` |
 | Rated Thrust | 직결: Thrust 베이스 최대 추력. 베벨기어 조합: 기어 최대 추력 | `Actuators.thrust_max_kn` · `Gearboxes.max_thrust_kn` |
-| % Seating torque · % Modulating torque · % Seating thrust | 정격 ÷ 밸브 요구 × 100 | 위의 정격 값 |
+| % Seating torque · % Modulating torque · % Seating thrust | 정격 ÷ 밸브 요구 × 100 | 정격 값의 열: `ActuatorSpeeds.max_torque_nm` · `Actuators.thrust_max_torque_nm` · `key_max_torque_nm` · `thrust_max_kn` · `Gearboxes.mech_advantage` · `max_input_torque_nm` · `max_output_torque_nm` · `max_thrust_kn` · `ActuatorRanges.modulating_torque_pct` |
 | Torque switch setting (min · max) | 요구 토크 · 정격 토크를 내는 액추에이터 토크와, 그 토크 ÷ 모터 최대 토크 × 100 (%) | `ActuatorSpeeds.max_torque_nm` · `Gearboxes.mech_advantage` |
 | Stroke time | 직결: Turns ÷ rpm × 60. 베벨: Turns × 기어비 ÷ rpm × 60. 웜: 기어비 ÷ 4 ÷ rpm × 60 | `ActuatorSpeeds.rpm` · `Gearboxes.ratio` |
-| Output RPM | 직결: rpm. 베벨: rpm ÷ 기어비. 웜: 없음 | 위와 같음 |
+| Output RPM | 직결: rpm. 베벨: rpm ÷ 기어비. 웜: 없음 | `ActuatorSpeeds.rpm` · `Gearboxes.ratio` |
 | Gearbox Ratio · Torque · Thrust | 기어 행의 값 그대로 | `Gearboxes.ratio` · `max_output_torque_nm` · `max_thrust_kn` |
 | Couplings Max dim | 직결: 베이스의 스템 · 보어 최대. 기어: 기어의 TW 스템 최대 또는 키 보어 최대 | `Actuators.thrust_stem_max_mm` · `key_bore_max_mm` · `Gearboxes.stem_max_mm` · `bore_max_mm` |
 | Flange name | 직결: 모델의 출력 플랜지. 기어: 기어의 출력 플랜지 | `Actuators.flange` · `Gearboxes.output_flanges` |
@@ -126,7 +126,7 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | Actuator handwheels (Type · Ratio) | 계열의 표준 핸들과 그 크기의 핸들 비 | `ActuatorRanges.hw_standard` · `ActuatorSizes.hw_side_ratio` · `hw_top_ratio` |
 | Rank price | 액추에이터 가격 + 기어 원가 × 배율. 옵션은 들지 않습니다 | `ActuatorPrices.price_krw` · `GearboxPrices.cost_krw` · `markup` |
 | Item name | 크기/kW/RPM/제어 표기/옵션/기어 | `Options.item_name_token` · `ActuatorRanges.default_control` |
-| Price (KRW) | (액추에이터 + 기어 + 옵션 원가) × 고객 배수 | `ActuatorPrices` · `GearboxPrices` · `OptionPrices` · `Customers.multiplier` |
+| Price (KRW) | (액추에이터 + 기어 + 옵션 원가) × 고객 배수 | `ActuatorPrices.price_krw` · `GearboxPrices.cost_krw` · `markup` · `OptionPrices.price_krw` · `Customers.multiplier` |
 
 순위 가격을 모르는 조합은 Rank price가 비고, 가격을 아는 조합 뒤에 정격 토크 → kW가 작은 차례로 놓입니다. 가격 행이 빠지면 순위가 달라집니다.
 
@@ -138,7 +138,7 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 |---|---|---|---|
 | Low torque | 요구 토크 ≤ 밸브 쪽 정격 토크. Duty가 Modulating이면 모듈레이팅 요구 ≤ 모듈레이팅 정격도 봅니다 | `ActuatorSpeeds.max_torque_nm` · `Actuators.thrust_max_torque_nm` · `key_max_torque_nm` · `Gearboxes.mech_advantage` · `max_input_torque_nm` · `max_output_torque_nm` · `ActuatorRanges.modulating_torque_pct` | 모터 최대 토크 · 기어 MA · 최대 출력 · 비: Not evaluable. 베이스 최대 토크: Check "최대 토크 미확인 — 모터 최대 토크로 봤다". 모듈레이팅 비율: Check "모듈레이팅 정격 비율 미확인" |
 | Low thrust | 요구 추력 ≤ 추력 한도 (직결 = Thrust 베이스, 베벨기어 조합 = 기어. 웜기어는 추력을 받지 않습니다) | `Actuators.thrust_max_kn` · `Gearboxes.max_thrust_kn` | 추력 요구가 있는 줄에서 Not evaluable "최대 추력이 비었다" |
-| Resultant thrust | 토크 스위치를 정격까지 쓸 때의 추력이 추력 한도를 넘으면 Check | Low thrust와 같은 열 | 견주지 않습니다 |
+| Resultant thrust | 토크 스위치를 정격까지 쓸 때의 추력이 추력 한도를 넘으면 Check | `Actuators.thrust_max_kn` · `Gearboxes.max_thrust_kn` (Low thrust와 같습니다) | 견주지 않습니다 |
 | Stroke time | 작동시간이 요구 시간의 허용 구간 안인가. 웜기어 조합은 5초 이상인가 | `ActuatorSpeeds.rpm` · `Gearboxes.ratio` | rpm은 키라 비울 수 없습니다. 기어비: Not evaluable |
 | Limited turns | 액추에이터가 도는 회전수가 계열의 최대 출력 회전수를 넘으면 Check | `ActuatorRanges.max_turns` | 견주지 않습니다 (경고가 나오지 않습니다) |
 | Coupling type | 줄의 Coupling type이 아는 이름인가 | 원본을 보지 않습니다 (입력만) | — |
@@ -169,7 +169,7 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | 원가 (Options & price) | 액추에이터(크기 × kW) + 옵션 + 기어(원가 × 배율) | `ActuatorPrices.price_krw` · `OptionPrices.price_krw` · `GearboxPrices.cost_krw` · `markup` | 한 줄이라도 가격이 없으면 합계 · 단가가 미확인입니다 |
 | 옵션 가격을 찾는 차례 | 그 크기의 행 → 그 계열의 행 → `*`(모두) 행. 가장 구체적인 행이 이깁니다 | `OptionPrices.applies_to` | 맞는 행이 없으면 "가격 행이 없다" |
 | 단가 · 금액 | 원가 × 고객 배수. Batch settings의 Customer와 이름이 같은 행, 없으면 `*` 행 | `Customers.multiplier` | `*` 행도 없으면 "고객 배수 미확인" |
-| Data Admin의 "Price list: …" | 가격표 이름 · 날짜 · 통화 | `Meta`의 name · date · currency | 그 글이 빠집니다 |
+| Data Admin의 "Price list: …" | 가격표 이름 · 날짜 · 통화 | `Meta.value` (name · date · currency 행) | 그 글이 빠집니다 |
 
 ### 3.5 적어 두지만 지금은 판정에 쓰지 않는 값
 
@@ -381,11 +381,11 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 | 2 | 직결 Thrust 베이스: `Actuators.thrust_max_torque_nm` · `thrust_stem_min_mm` (3행) | 직결 thrust 줄마다 Low torque Check, 스템 치수를 적은 줄은 Coupling dimension Check | OK가 됩니다. 아래 한도가 없는 베이스는 `0`을 적습니다 | NOAH 기술 |
 | 3 | MA04–MA06의 모델 행: `Actuators`에 출력 플랜지와 베이스 값 | 토크표 · 가격은 있는데 후보가 되지 않습니다 (경고) | MA04–06이 후보가 됩니다. 플랜지가 `Flanges`에 없는 이름이면 `Flanges`에도 행을 더합니다 | NOAH 기술 |
 | 4 | 기어의 밸브 쪽: `Gearboxes.output_flanges` · `bore_max_mm` (44종), `stem_max_mm` (베벨 18종) | 스템 · 축 치수나 Flange를 적은 줄의 기어 조합이 Check | 치수 · 플랜지가 맞는지 판정합니다 | NOAH 기술 · 삼보 |
-| 5 | 가격: 기어 14종의 `GearboxPrices` 행, 옵션 EXP · HV600의 `OptionPrices` 행, `Meta`의 basis | 그 기어가 든 조합은 Rank price가 비어 순위가 뒤로 밀리고, 그 옵션이 붙은 줄은 단가가 미확인 | 순위와 단가가 나옵니다 | NOAH 영업 |
+| 5 | 가격: 기어 14종의 `GearboxPrices` 행, 옵션 EXP · HV600의 `OptionPrices` 행, `Meta.value`의 basis 행 | 그 기어가 든 조합은 Rank price가 비어 순위가 뒤로 밀리고, 그 옵션이 붙은 줄은 단가가 미확인 | 순위와 단가가 나옵니다 | NOAH 영업 |
 | 6 | 계열 값: `ActuatorRanges.max_starts_per_hour` · `stall_factor` · `max_turns`, `GearboxRanges.exp` (3행) · `ip` (SBWG), `Gearboxes.max_input_rpm` (52종) | Starts · Enclosure(기어)는 Check, MAST는 1.5–2배의 띠, Limited turns · Gearbox RPM은 견주지 않습니다 | 판정이 OK · Fail로 갈립니다 | NOAH 기술 · 삼보 |
 | 7 | 무게 · 핸들: `ActuatorSizes.weight_kg` (6행) · `hw_side_ratio` (MA04–06), `Gearboxes.weight_kg` (52종) | 결과와 데이터시트의 Weight · Handwheel ratio가 빕니다 | 그 칸이 찹니다 | NOAH 기술 · 삼보 |
 | 8 | `Flanges`의 F20 행 | 베벨 3종의 출력 플랜지 F20이 `Flanges`에 없다는 경고 | 경고가 사라집니다 | 삼보 |
-| 9 | 판정에 쓰지 않는 값: `ActuatorSpeeds.rated_torque_nm` (333칸), 핸들 지름, `Flanges.pcd_mm` | Blank cells의 수만 늘립니다 | 결과는 달라지지 않습니다 — 급하지 않습니다 | NOAH 기술 |
+| 9 | 판정에 쓰지 않는 값: `ActuatorSpeeds.rated_torque_nm` (333칸), 핸들 지름 `ActuatorSizes.hw_side_diameter_mm` · `hw_top_diameter_mm`, `Flanges.pcd_mm` | Blank cells의 수만 늘립니다 | 결과는 달라지지 않습니다 — 급하지 않습니다 | NOAH 기술 |
 
 원본에 아직 없는 것 — 값이 정해지면 행을 더합니다 (6절).
 
