@@ -73,8 +73,12 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 - **단위는 늘 N·m · kN · mm · kg · rpm · 원**입니다. 화면을 kgf·m로 보고 있어도 원본에는 N·m로 적습니다
   (1 kgf = 9.8 N — 10 kgf·m = 98 N·m, 1,000 kgf = 9.8 kN).
 - **숫자는 숫자만** 적습니다. 단위 글자를 같이 적지 않습니다(`75 Nm`이 아니라 `75`).
-- **여러 값을 한 칸에 적을 때는 세로줄(`|`)** 로 나눕니다. 표준 전압 칸의 보기: `380|400|440`. 쉼표로 나누면 오류입니다.
-- **고르는 칸**(Y · N, worm · bevel, top · side …)에는 2행에 적힌 허용값만 적습니다.
+- **여러 값을 한 칸에 적는 열은 일곱**입니다 — 2행의 설명에 "('|'로 나눈다)"가 붙은 열입니다: `ActuatorRanges.phases` · `frequencies` ·
+  `volts_std` · `volts_option`, `Gearboxes.output_flanges`, `Options.available_for` · `not_for`. 이 열에서는 값을 **세로줄(`|`)** 로 나눕니다.
+  표준 전압 칸의 보기: `380|400|440`. 쉼표로 나누면 오류입니다.
+- **그 밖의 열은 한 칸에 값 하나**입니다. 글을 적는 칸(듀티 정격 · 외함 등급 · 설명 …)에서는 세로줄이 나누는 표시가 아니라 글자일 뿐입니다 —
+  적은 글 그대로 한 값으로 읽습니다.
+- **고르는 칸**(Y · N, worm · bevel, top · side …)에는 2행에 적힌 허용값 가운데 하나만 적습니다. 둘을 적으면 오류입니다.
 - **다른 시트를 가리키는 칸**(크기 · 계열 · 플랜지 · 기어 이름)에는 그 시트에 적힌 이름을 글자 그대로 적습니다(하이픈 · 대소문자까지).
 - 메모 · 출처를 적는 열은 없습니다. 열을 더하지 않습니다.
 - `README` 시트는 안내 글입니다. 고치지 않아도 됩니다.
@@ -201,8 +205,8 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | `frequencies` | 주파수 Hz (50 · 60). 여럿이면 세로줄로 나눕니다 | Power supply | Check "가능 여부 미확인" |
 | `volts_std` | 표준 전압 (V). 세로줄로 나눕니다 | Power supply — 이 목록의 전압은 "표준" | 어느 목록에도 없는 전압이 Check가 됩니다 |
 | `volts_option` | 옵션 전압 (V). 세로줄로 나눕니다. 없으면 `N/A` | Power supply — 이 목록의 전압은 "옵션 전압"이고, `added_when`이 `supply=option`인 옵션이 기본으로 붙습니다 | 표준 목록에 없는 전압이 Check가 됩니다 |
-| `duty_rating` | 듀티 정격 (예: S2-15분) | 지금 판정에 쓰지 않습니다 | Blank cells에만 셉니다 |
-| `ip` | 외함 등급 (예: IP68) | 지금 판정에 쓰지 않습니다 | Blank cells에만 셉니다 |
+| `duty_rating` | 듀티 정격 (예: S2-15분). 글 칸입니다 — 정격이 둘이면 한 칸에 글로 같이 적습니다 (예: S2-15분 (ON-OFF), S4-35% (MODULATING)) | 지금 판정에 쓰지 않습니다. 판정이 읽는 숫자는 `modulating_torque_pct` · `max_starts_per_hour`에 따로 적습니다 | Blank cells에만 셉니다 |
+| `ip` | 외함 등급 (예: IP68). 글 칸입니다 — 등급이 둘이면 한 칸에 글로 같이 적습니다 | 지금 판정에 쓰지 않습니다. Enclosure는 `exp`만 봅니다 | Blank cells에만 셉니다 |
 | `ambient_min_c` | 주위온도 최저 (°C) | 지금 판정에 쓰지 않습니다 | Blank cells에만 셉니다 |
 | `ambient_max_c` | 주위온도 최고 (°C) | 지금 판정에 쓰지 않습니다 | Blank cells에만 셉니다 |
 | `exp` | 방폭(Ex d)으로 나오는가 (Y · N) | Enclosure | Explosionproof 줄이 Check |
@@ -210,8 +214,8 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | `max_turns` | 최대 출력 회전수 (turns) | Limited turns | 견주지 않습니다 |
 | `modulating_torque_pct` | 모듈레이팅 정격 = 최대 토크 × 이 값 (%) | Low torque(Modulating 줄) · Rated Mod. torque · 옵션의 모듈레이팅 정격 다시 보기 | Modulating 줄이 Check |
 | `stall_factor` | stall 배수 — stall 토크 = 모터 최대 토크 × 이 값 | MAST | 1.5–2배의 띠로 봅니다 |
-| `hw_standard` | 표준 핸들 (top · side) | Actuator handwheel의 기본값 | 표준 핸들을 정하지 못합니다 |
-| `default_control` | Item name의 제어 표기 기본값 (예: ON-OFF) | Item name | 세지 않습니다. 제어 자리가 빠집니다 |
+| `hw_standard` | 표준 핸들 (top · side) — 하나만 적습니다 | Actuator handwheel의 기본값 · 결과의 Handwheel Type. 표준이 아닌 핸들은 여기에 적지 않습니다 — 그 크기의 비(`ActuatorSizes.hw_side_ratio` · `hw_top_ratio`)가 `N/A`가 아니면 Product options에서 고를 수 있습니다. 골라도 Item name · 가격은 그대로입니다 | 표준 핸들을 정하지 못합니다 — 핸들을 고르기 전에는 Handwheel Type · Ratio가 빕니다 |
+| `default_control` | Item name의 제어 표기 기본값 (예: ON-OFF) — 글 하나입니다 | Item name — 표기(`Options.item_name_token`)가 있는 옵션이 하나도 붙지 않은 줄의 제어 자리. MODULATING은 여기가 아니라 그 옵션의 표기 칸에 적습니다 (PCU → MODULATING) | 세지 않습니다. 제어 자리가 빠집니다 |
 | `tcb_gate_mm_min` | 완충 베이스(TCB) 추천 동작 속도 — gate 밸브 (mm/min) | Thrust compensation base | 견주지 않습니다 |
 | `tcb_globe_mm_min` | 완충 베이스(TCB) 추천 동작 속도 — globe 밸브 (mm/min) | Thrust compensation base | 견주지 않습니다 |
 

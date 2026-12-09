@@ -5,19 +5,20 @@ tags:
   - 배움
   - 확인필요
 created: 2026-12-07
-updated: 2026-12-08
+updated: 2026-12-09
 source:
   - "Inside Sales Guide PUB000-120-00 (ISG) p.11, 15–16, 56–57, 60, 69–72, 79–80, 84, 86, 97–98, 102 — 볼트 3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md"
   - "원본 master/sizing.xlsx — ActuatorRanges · Actuators · ActuatorSpeeds · Gearboxes (2026-12-07 읽음)"
   - "엔진 실행 결과 (2026-12-07 · 12-08, 고정본 tests/fixtures/master_backdata · X1은 원본 master/)"
   - "입력 양식 templates/valve_input.xlsx · example_batch.xlsx · 견적서 양식 templates/quotation.xlsx (2026-12-07 · 12-08 읽음)"
   - "볼트 3_Resources/제품/Noah MA.md · Noah MS.md · IQ3.md · 기어박스.md"
+  - "원본 정의 sizing/master/schema.py · 원본 안내 docs/MASTER_GUIDE.md · 엔진 실행 (2026-12-09, 원본 master/) — 갈래 M"
 ---
 
 # 배움 노트 — 사이징을 이해하려고 묻고 답한 것
 
 > [!abstract] 이 문서
-> 사이징 시트 · SST · 우리 도구를 보다가 생긴 물음과 답을 모은다. 갈래(밸브 · 액추에이터 · 토크 설정 · 기어박스 · Batch settings · 입력 양식 · 우리 도구)로 나누고,
+> 사이징 시트 · SST · 우리 도구를 보다가 생긴 물음과 답을 모은다. 갈래(밸브 · 액추에이터 · 토크 설정 · 기어박스 · Batch settings · 입력 양식 · 우리 도구 · 원본)로 나누고,
 > 물음마다 **짧은 답 → 풀이 → 근거** 차례로 적는다.
 > 규칙을 정하는 문서가 아니다. 정한 것은 [DESIGN.md](DESIGN.md), SST에서 확인한 것은 [sst.md](sst.md), 숲을 보는 지도는 [MAP.md](MAP.md)에 있다.
 
@@ -70,6 +71,9 @@ source:
 | [T5](#t5-결과-카드에-완충형-베이스-정보가-왜-안-보였나) | 결과 카드에 완충형 베이스 정보가 왜 안 보였나 | 스템이 추천 속도보다 느린 줄이라서다. 2026-12-08부터 견준 값이 Coupling 카드와 Calculation에 늘 나온다 |
 | [T6](#t6-경고를-보려면-줄마다-눌러야-하나--전체-줄을-경고-이름별로-보는-화면) | 경고를 보려면 줄마다 눌러야 하나 | 2026-12-08부터 격자의 열 보기 `Warnings`가 전체 줄 × 경고 이름을 한 표로 보인다(RQM Warnings 탭의 꼴). 노란 칸에 마우스를 올리면 사유 글이 뜬다 |
 | [T7](#t7-줄이-많으면-격자가-너무-작다--크게-보고-엑셀로-받는-법) | 줄이 많으면 격자가 너무 작다 | 2026-12-08부터 [Expand]가 격자를 창 전체로 펼치고(지어낸 60줄 · 창 1600 × 900에서 11줄 → 24줄) [Export]가 지금 보는 표를 엑셀로 낸다(경고 사유는 둘째 시트) |
+| [M1](#m1-한-칸에-값이-여럿이면-세로줄로-적나--듀티-정격-s2--s4-ip67--ip68) | 한 칸에 값이 여럿이면 세로줄(`\|`)로 적나 — 듀티 정격 · IP | 아니다. 세로줄로 나누는 열은 일곱뿐이다. 듀티 정격 · 외함 등급은 글 칸이라 글로 같이 적고, 지금 판정에 쓰이지 않는다 |
+| [M2](#m2-표준-핸들-열이-있는데-다른-핸들이-옵션이면-어디에-적나) | 표준 핸들 열이 있는데 다른 핸들이 옵션이면 | 표준은 계열 행에 하나만. 옵션인 핸들은 크기 행의 핸들 비가 `N/A`가 아니면 Product options에서 고른다. 골라도 Item name · 원가는 그대로다 |
+| [M3](#m3-기본-제어-표기가-on-off뿐인데-modulating은-어디에-적나) | 기본 제어 표기가 ON-OFF뿐인데 MODULATING은 | 계열 행에 적지 않는다. 옵션 PCU의 표기(`Options.item_name_token`)에 있고, Duty가 Modulating인 줄에 PCU가 붙으면서 바뀐다 |
 
 ## 따라가 본 줄 — DN600 버터플라이 + MA01 + SBWG-35-1SM
 실견적 한 건의 첫 줄이다([tests/test_quote_lines.py](../tests/test_quote_lines.py)). 아래 물음은 모두 이 한 줄의 칸을 읽다가 나왔다.
@@ -828,6 +832,80 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **넣지 않은 것**: 명령줄(`python -m sizing run`)의 격자 내보내기 · 체크한 줄만 내보내기 · 화면에서 눌러 둔 정렬 싣기 · 펼친 화면 안에 줄 탭 같이 보이기.
 - 근거: [app/batch.py](../app/batch.py)의 `set_expanded` · `export` · [app/layout.py](../app/layout.py)의 `.grid-expanded` · [sizing/service/session_screen.py](../sizing/service/session_screen.py)의 `grid_export` · [sizing/output/grid_sheet.py](../sizing/output/grid_sheet.py) · [tests/test_service.py](../tests/test_service.py) · [tests/test_app.py](../tests/test_app.py) · 데모 화면에서 잰 값과 받은 파일을 엑셀로 연 것(2026-12-08, 원본 `master/`)
 
+## M. 원본 (master 엑셀)
+원본을 채우다가 생긴 물음이다. 열마다의 뜻 · 쓰이는 곳 · 비었을 때의 동작은 [MASTER_GUIDE.md](MASTER_GUIDE.md)에 있다.
+
+### M1. 한 칸에 값이 여럿이면 세로줄로 적나 — 듀티 정격 S2 · S4, IP67 · IP68
+> **짧은 답** — 아니다. 세로줄(`|`)로 나누는 열은 일곱뿐이고, 듀티 정격(`duty_rating`) · 외함 등급(`ip`)은 글 칸이다. 정격이나 등급이 둘이면 한 칸에 글로 같이 적는다. 두 칸은 지금 판정에 쓰이지 않는다.
+
+- **세로줄이 뜻을 갖는 열** — 2행의 설명에 "('|'로 나눈다)"가 붙은 열이다. 프로그램이 값을 하나씩 꺼내 견준다(줄의 전압이 목록에 있는가 …).
+
+| 시트 | 열 |
+|---|---|
+| `ActuatorRanges` | `phases` · `frequencies` · `volts_std` · `volts_option` |
+| `Gearboxes` | `output_flanges` |
+| `Options` | `available_for` · `not_for` |
+
+- **그 밖의 열은 한 칸에 값 하나다.** 글 칸에 세로줄을 적어도 오류는 아니지만 나뉘지 않는다 — 적은 글 그대로 한 값이다. 고르는 칸(Y · N, top · side …)에 둘을 적으면 "허용값이 아니다" 오류다.
+- **지금 MA 행**: `duty_rating` = `S2-15분 (ON-OFF), S4-35% 최대토크 대비 50% (MODULATING)`, `ip` = `IP68`. 정격 둘이 이미 한 칸에 글로 적혀 있다.
+- **두 칸은 적어 두는 값이다.** 어느 판정 · 결과 · 데이터시트도 읽지 않는다. 비면 Data Admin의 Blank cells에만 센다.
+- **판정이 읽는 숫자는 다른 열에 있다.**
+
+| 알고 싶은 것 | 판정이 읽는 열 | 지금 MA |
+|---|---|---|
+| 모듈레이팅으로 쓸 때의 정격 토크 | `modulating_torque_pct` — 최대 토크 × 이 값 | 50 |
+| 시간당 시동 횟수 | `max_starts_per_hour` | 빈 칸 — Starts / hour를 적은 줄이 Check |
+| 방폭으로 나오는가 | `exp` | Y |
+
+- **IP 등급은 견주지 않는다.** Enclosure 판정은 줄의 Enclosure type이 Explosionproof일 때 `exp`만 본다. IP67과 IP68 가운데 어느 것을 요구하는지 줄에 적는 칸도 없다.
+- **한계** — `max_starts_per_hour`는 계열에 값 하나다. ON-OFF 정격과 모듈레이팅 정격의 starts/h가 다르면 지금 열로는 나눠 적지 못한다(확인필요).
+- 근거: [sizing/master/schema.py](../sizing/master/schema.py)의 `listed` · `ACTUATOR_RANGES` · [sizing/master/reader.py](../sizing/master/reader.py)의 `convert` · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `Starts` · 원본 `master/sizing.xlsx`의 MA 행(2026-12-09 읽음)
+
+### M2. 표준 핸들 열이 있는데 다른 핸들이 옵션이면 어디에 적나
+> **짧은 답** — 표준은 계열 행의 `hw_standard`에 하나만 적는다. 옵션인 핸들을 적는 칸은 따로 없다 — 그 크기의 핸들 비(`ActuatorSizes.hw_side_ratio` · `hw_top_ratio`)가 `N/A`가 아니면 그 핸들이 "있는 것"이 되어 Product options의 `Actuator handwheel`에서 고를 수 있다. 골라도 Item name과 원가는 그대로다.
+
+- **두 곳에 나눠 적는다.**
+
+| 물음 | 적는 곳 | 적는 값 |
+|---|---|---|
+| 이 크기에 어느 핸들이 있나 | 크기 행 `ActuatorSizes.hw_side_ratio` · `hw_top_ratio` | 숫자 = 있다 · 빈 칸 = 있는데 비를 모른다 · `N/A` = 없다 |
+| 어느 것이 표준인가 | 계열 행 `ActuatorRanges.hw_standard` | `top` 또는 `side` 하나 |
+
+- **지금 원본**: MA의 표준은 `side`다. MA01 · MA02는 탑 핸들 비가 1이라 둘 다 고를 수 있고, MA03–06은 탑 핸들이 `N/A`라 사이드뿐이다.
+- **돌려 본 것** — 지어낸 게이트 한 줄(요구 토크 300 N·m · 추력 100 kN · 30 turns · 60초, 380 V 60 Hz), 고른 조합 MA02 1.5kW 34rpm (원본 `master/`, 2026-12-09):
+
+| | `Actuator handwheel` 목록 | Item name | 원가 | 데이터시트 Handwheel type (AG열) |
+|---|---|---|---|---|
+| 고르지 않음 (표준) | Side (standard) · Top — Side가 골라져 있다 | MA02/1.5kW/34RPM/ON-OFF | (견주는 바탕) | 빈 칸 |
+| Top을 고름 | Side (standard) · Top — Top이 골라져 있다 | 달라지지 않는다 | 달라지지 않는다 | top |
+
+- **설명 칸이 아니다.** 고르는 칸(top · side)이고 비면 Blank cells에 센다. 다만 쓰이는 곳은 표시뿐이다 — 핸들 목록의 기본값과 결과의 Handwheel Type · Ratio. Warnings · 순위 · 가격은 읽지 않는다.
+- **데이터시트**: Handwheel type(AG열)은 표준이 아닌 핸들을 고른 줄에만 찍힌다. Handwheel ratio(AH열)는 지금 채우지 않는다.
+- **표준이 크기마다 다르면** — `hw_standard`는 계열에 값 하나다. 어떤 크기는 탑이 표준이고 어떤 크기는 사이드가 표준이라고 밝혀지면 그 열을 크기 표(`ActuatorSizes`)로 내린다. 프로그램을 고치는 일이다([DESIGN.md](DESIGN.md)의 "값은 그 값이 달린 대상의 표에").
+- **옵션인 핸들에 값이 붙으면** — 원본에 핸들 가격을 적는 자리가 없다(확인필요). `Options`에 행(묶음 mechanical)과 `OptionPrices` 행을 더하면 값은 실리지만, 핸들 목록과 이어져 있지 않아 핸들과 옵션을 따로 골라야 한다.
+- 근거: [sizing/domain/catalog.py](../sizing/domain/catalog.py)의 `ActuatorSize.handwheels` · [sizing/domain/configuration.py](../sizing/domain/configuration.py)의 `Configurator.final` · [sizing/service/session_screen.py](../sizing/service/session_screen.py)의 `product_options` · [sizing/output/content.py](../sizing/output/content.py)의 `output_values` · 엔진 실행(2026-12-09, 원본 `master/`)
+
+### M3. 기본 제어 표기가 ON-OFF뿐인데 MODULATING은 어디에 적나
+> **짧은 답** — 계열 행의 `default_control`에는 적지 않는다. MODULATING은 옵션 PCU의 표기(`Options.item_name_token`)에 이미 있다. 줄의 Duty가 Modulating이면 PCU가 저절로 붙고, Item name의 제어 자리가 ON-OFF에서 MODULATING으로 바뀐다.
+
+- **`default_control`은 표기 칸이다(설명 성격).** 판정 · 가격에 쓰이지 않고 Item name의 제어 자리에만 쓰인다. 비어도 Blank cells에 세지 않고, 제어 자리가 빠질 뿐이다.
+- **Item name** = 크기 / kW / RPM / 제어 표기 / 표기가 없는 옵션의 코드 / 기어. 제어 자리는 이렇게 정해진다.
+  1. 붙은 옵션 가운데 표기(`item_name_token`)가 있는 것의 표기 — 여럿이면 모두 적는다.
+  2. 그런 옵션이 하나도 없으면 계열의 `default_control`.
+- **그래서 `ON-OFF|MODULATING`이라고 적으면 안 된다.** 글 칸이라 나뉘지 않고, 옵션이 없는 모든 줄의 Item name에 그 글자가 그대로 찍힌다.
+- **돌려 본 것** — [M2](#m2-표준-핸들-열이-있는데-다른-핸들이-옵션이면-어디에-적나)의 줄에서 Duty만 바꿨다(원본 `master/`, 2026-12-09):
+
+| 줄의 Duty | 붙은 옵션 | 고른 조합 | Item name |
+|---|---|---|---|
+| Isolating | 없다 | MA02 1.5kW 34rpm | MA02/1.5kW/34RPM/ON-OFF |
+| Modulating | PCU (`added_when` = `duty=Modulating`) | MA03 2.2kW 34rpm | MA03/2.2kW/34RPM/MODULATING |
+
+  크기까지 바뀐 것은 모듈레이팅 정격(최대 토크의 50 %)으로 다시 골랐기 때문이다. 원가에는 PCU 값이 더해진다.
+- **PCU가 저절로 붙는 길은 둘이다** — 줄의 Duty가 Modulating이거나, 줄의 Control type에서 PCU를 고르거나. 그 밖에는 Product options에서 손으로 붙인다.
+- **새 제어 방식이 생기면** `Options`에 행을 더하고 그 행의 `item_name_token`에 표기를 적는다. 계열 행은 고치지 않는다.
+- **MS 계열을 더할 때** — MS 행의 `default_control`에 그 계열의 기본 표기를 적고, PCU를 MS에도 쓰면 PCU 행의 `available_for`를 `MA|MS`로 고친다.
+- 근거: [sizing/domain/configuration.py](../sizing/domain/configuration.py)의 `Configurator.final` · `OptionCatalog.triggered` · [sizing/master/schema.py](../sizing/master/schema.py)의 `info` · 원본 `master/sizing.xlsx`의 `Options` PCU 행 · 엔진 실행(2026-12-09, 원본 `master/`)
+
 ---
 
 ## 아직 모르는 것 (확인필요)
@@ -848,6 +926,9 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | MA의 stall 배수 — MAST와 견줄 때 정격의 몇 배로 보나 | ISG는 intelligent 1.5배 · non-intelligent 2배(p.56–57, Rotork 제품 이름으로 적혀 있다). 원본 `stall_factor`가 빈 칸이라 도구는 1.5–2배 띠로 본다 | X4 |
 | SST가 MAST 값으로 무엇을 하는가 | 입력 열(MAST torque · thrust)과 결과 열 `Rated stall torque`가 있다는 것까지만 봤다 | X4 |
 | MA04–06의 출력 플랜지 · 베이스 값 | 카탈로그 국문 · 영문 표가 다르다(DESIGN 열린 질문 11) | T4 |
+| MA의 최대 starts/h — ON-OFF 정격과 모듈레이팅 정격에서 다른가 | 원본 `max_starts_per_hour`는 계열에 값 하나이고 지금 빈 칸이다. 다르면 지금 열로는 나눠 적지 못한다 | M1 |
+| 표준이 아닌 핸들을 고르면 값이 달라지나 | 원본에 핸들 가격을 적는 자리가 없다. 도구는 핸들을 바꿔도 원가를 바꾸지 않는다 | M2 |
+| MA의 표준 핸들이 크기마다 같은가 | 원본은 계열에 `side` 하나로 적었다. MA01 · MA02에는 탑 핸들(비 1)도 있다 | M2 |
 
 ## 열어 둔 결정
 - (닫음 2026-12-07) 결과(Output performance 카드 · 계산 표 · 견적서 이름)에 토크 스위치 설정 — 필요 설정과 상한 — 을 보인다. 판정 · 순위는 바꾸지 않는 표시 값이다 → [S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나).
@@ -882,3 +963,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-08 — X4(입력 양식의 MAST 칸 · MAST가 사이징에 쓰이는 법)를 적고, 양식이 16칸이 된 대로 X3 · S7을 고쳤다. 물음 35개.
 - 2026-12-08 — T6(전체 줄의 경고를 한 표로 보는 Warnings 보기)을 적었다. 물음 36개.
 - 2026-12-08 — T7(줄이 많을 때 격자를 창 전체로 펼치고 엑셀로 받는 법)을 적었다. 물음 37개.
+- 2026-12-09 — 갈래 M(원본)을 더하고 M1(세로줄로 나누는 열 · 듀티 정격 · IP) · M2(표준 핸들과 옵션인 핸들) · M3(기본 제어 표기와 MODULATING)을 적었다. 물음 40개.
