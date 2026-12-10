@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>멀티턴 사이징 — 입력에서 결과까지 ({{stamp}})</title>
+<style>
+/* 멀티턴 사이징 한 페이지의 틀 — tools/make_sizing_page.py가 {{ }} 자리에 내용을 끼워 넣는다. 파일 하나로 열린다(바깥 글꼴 · 스크립트 없음).
+   색은 원본 안내 페이지(tools/guide_page.html)와 같은 벌이다. 값의 색은 어디서 왔는지다 — 입력(파랑) · 원본(청록) · 계산(주황). */
+:root {
+  color-scheme: light;
+  --plane: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --hair: rgba(11, 11, 11, 0.10); --grid: #e7e7e7; --axis: #c2c2c2; --code: #f0f1f3; --link: #0b57d0;
+  --in: #257de0; --in-wash: #eaf3fe; --ms: #00b894; --ms-wash: #e1f6f1; --calc: #f47230; --calc-wash: #fdeee6; --calc-band: #fbd5c1;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --plane: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --hair: rgba(255, 255, 255, 0.10); --grid: #303030; --axis: #474747; --code: #262626; --link: #8ab4f8;
+    --in: #338ced; --in-wash: #12284a; --ms: #00a888; --ms-wash: #0c342c; --calc: #e76624; --calc-wash: #43210f; --calc-band: #6b3216;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--plane); color: var(--ink); font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+a { color: var(--link); }
+code { padding: 1px 4px; border-radius: 3px; background: var(--code); font: 0.87em Consolas, "Malgun Gothic", monospace; }
+main { max-width: 1240px; margin: 0 auto; padding: 22px 28px 60px; }
+.stamp { margin: 0; color: var(--ink-2); font-size: 13px; }
+h1 { margin: 4px 0 8px; font-size: 26px; line-height: 1.3; }
+.lead { max-width: 1000px; margin: 0 0 16px; font-size: 16px; }
+section.s { margin: 18px 0; padding: 18px 22px 20px; border: 1px solid var(--hair); border-radius: 10px; background: var(--surface); }
+section.s > h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-size: 19px; }
+.n { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 15px; font-weight: 700; line-height: 28px; text-align: center; }
+.sub { max-width: 1000px; margin: 0 0 14px; color: var(--ink-2); font-size: 14px; }
+h3 { margin: 18px 0 6px; font-size: 15px; }
+h3:first-of-type { margin-top: 4px; }
+.dim { color: var(--ink-2); }
+small { font-size: 12px; }
+
+/* 흐름 — 여섯 걸음. 목차를 겸한다 */
+.flow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 22px; margin: 0 0 14px; padding: 0; list-style: none; }
+.flow li { position: relative; }
+.flow li:not(:last-child)::after { content: "→"; position: absolute; top: 50%; right: -18px; color: var(--ink-2); transform: translateY(-50%); }
+.flow a { display: block; height: 100%; padding: 9px 11px 10px; border: 1px solid var(--hair); border-radius: 8px; background: var(--surface); color: inherit; text-decoration: none; }
+.flow a:hover, .flow a:focus { border-color: var(--ink-2); }
+.flow b { display: block; font-size: 14.5px; }
+.flow span { display: block; color: var(--ink-2); font-size: 12.5px; line-height: 1.45; }
+/* 한눈 보기 — 예시마다 여섯 걸음의 값. 흐름 상자와 같은 여섯 칸 */
+.story { margin: 14px 0 0; }
+.who { margin: 12px 0 5px; font-size: 14px; font-weight: 600; }
+.who .dim { font-weight: 400; }
+.track { display: grid; grid-template-columns: repeat(6, 1fr); gap: 22px; margin: 0; padding: 0; list-style: none; }
+.track li { padding: 5px 11px 0 0; border-top: 2px solid var(--axis); }
+.track li.in { border-color: var(--in); } .track li.calc { border-color: var(--calc); } .track li.key { border-color: var(--ink); }
+.track b { display: block; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.track span { display: block; color: var(--ink-2); font-size: 12.5px; line-height: 1.45; }
+
+/* 값이 온 곳 — 글자는 늘 글자 색이고, 바탕과 밑줄이 온 곳을 말한다 */
+.tk { padding: 1px 6px; border-bottom: 2px solid; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.tk.in { background: var(--in-wash); border-color: var(--in); }
+.tk.set { padding: 0 5px 1px; border: 1px solid var(--in); border-bottom-width: 2px; }
+.tk.ms { background: var(--ms-wash); border-color: var(--ms); }
+.tk.calc { background: var(--calc-wash); border-color: var(--calc); }
+.keys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; font-size: 13.5px; }
+header .keys { margin-top: 16px; }
+.keys > span:first-child { color: var(--ink-2); }
+.st { padding: 0 6px; border: 1px solid var(--hair); border-radius: 10px; background: var(--plane); font-size: 0.92em; font-weight: 600; white-space: nowrap; }
+.blank { padding: 0 5px; border: 1px dashed var(--axis); border-radius: 4px; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+.ab { display: inline-block; width: 20px; height: 20px; margin-right: 5px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; vertical-align: 1px; }
+
+/* 두 예시를 나란히 */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0; }
+.box { min-width: 0; padding: 12px 14px 14px; border: 1px solid var(--hair); border-radius: 8px; }
+.box > h4 { margin: 0 0 6px; font-size: 14.5px; }
+.box p { margin: 3px 0; font-size: 13.5px; }
+.box h5 { margin: 12px 0 4px; color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+
+/* 표 */
+.scroll { overflow-x: auto; }
+table.t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+table.t th, table.t td { padding: 5px 9px; border-top: 1px solid var(--grid); text-align: left; vertical-align: top; }
+table.t thead th { border-top: 0; color: var(--ink-2); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+table.t tbody th { font-weight: 600; }
+table.t tr.grp th { padding-top: 16px; border-top: 0; color: var(--ink-2); font-size: 12.5px; }
+table.t td.fx { line-height: 1.75; }
+table.t.dense { font-size: 12.5px; }
+table.t.dense th, table.t.dense td { padding: 3px 8px; }
+table.t.dense tr.grp th { padding-top: 10px; }
+table.t.dense thead th { white-space: normal; vertical-align: bottom; }
+table.t td.v, .fig { font-variant-numeric: tabular-nums; }
+table.t tr.pick td, table.t tr.pick th { background: var(--calc-wash); }
+.when { margin: 2px 0 0; color: var(--ink-2); font-size: 12.5px; line-height: 1.8; }
+.split { display: grid; grid-template-columns: 54fr 46fr; gap: 20px; align-items: start; }
+.split > div { min-width: 0; }
+.cols { margin: 3px 0 0; color: var(--ink-2); font-size: 12px; line-height: 1.5; }
+.cols code { padding: 0; background: none; }
+.eq { display: block; font-weight: 600; }
+.chk { margin: 0 0 3px; }
+.chk:last-child { margin: 0; }
+col.c-name { width: 14%; } col.c-case { width: 24%; } col.c-wide { width: 34%; }
+
+/* 막대 — 한 축에 값마다 한 줄. 색은 값이 온 곳이다 */
+.bars { display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; align-items: center; margin: 4px 0 2px; font-size: 13px; }
+.bars .nm.in2 { padding-left: 14px; color: var(--ink-2); }
+.trk { display: flex; align-items: center; gap: 6px; min-width: 0; height: 18px; border-left: 1px solid var(--axis); }
+.trk i { flex: none; min-width: 2px; height: 10px; border-radius: 0 4px 4px 0; background: var(--axis); }
+.trk i.in { background: var(--in); } .trk i.ms { background: var(--ms); } .trk i.calc { background: var(--calc); } .trk i.key { background: var(--ink); }
+.trk i.range { border-radius: 4px; }
+.trk em { font-size: 12.5px; font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sw { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
+.sw.in { background: var(--in); } .sw.ms { background: var(--ms); } .sw.calc { background: var(--calc); } .sw.gray { background: var(--axis); }
+
+/* 작동시간 — 허용 구간의 띠 위에 조합의 점 */
+.strip { position: relative; height: 56px; margin: 6px 26px 0; }
+.strip .line { position: absolute; top: 26px; right: 0; left: 0; border-top: 1px solid var(--axis); }
+.strip .band { position: absolute; top: 17px; height: 18px; border-radius: 4px; background: var(--calc-band); }
+.strip .tick { position: absolute; top: 15px; height: 22px; border-left: 2px solid var(--in); }
+.strip .dot { position: absolute; top: 26px; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--ink-2); box-shadow: 0 0 0 2px var(--surface); }
+.strip .dot.pick { z-index: 1; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--calc); }
+.strip .lab { position: absolute; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateX(-50%); }
+.strip .lab.top { top: -5px; color: var(--ink); font-weight: 600; }
+.strip .lab.bot { top: 38px; }
+
+/* 조합이 원본에서 읽은 값 */
+.cells { display: flex; flex-wrap: wrap; gap: 5px 6px; }
+.cell { padding: 0 7px 1px; border-bottom: 2px solid var(--ms); border-radius: 5px; background: var(--ms-wash); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.cell code { margin-right: 5px; padding: 0; background: none; color: var(--ink-2); font-size: 0.88em; }
+.cell.none { border: 1px dashed var(--axis); background: none; color: var(--ink-2); }
+.rowkey { color: var(--ink-2); font-weight: 400; }
+.rowkey code { padding: 0; background: none; }
+
+/* 순위 규칙 · 결과 */
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 26px; margin: 4px 0 12px; padding: 0; list-style: none; font-size: 13.5px; }
+.steps li { position: relative; padding: 8px 11px; border: 1px solid var(--hair); border-radius: 8px; }
+.steps li:not(:last-child)::after { content: "→"; position: absolute; top: 50%; right: -20px; color: var(--ink-2); transform: translateY(-50%); }
+.steps b { display: block; }
+.steps span { color: var(--ink-2); font-size: 12.5px; }
+.kvs { column-count: 2; column-gap: 24px; }
+.kvs .scroll { margin: 0 0 12px; break-inside: avoid; }
+.kvs table.t thead th:first-child { color: var(--ink); }
+.kvs table.t tbody th { color: var(--ink-2); font-weight: 400; }
+.outs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 6px 0 0; }
+.outs .box p { color: var(--ink-2); font-size: 13px; }
+footer { margin: 22px 4px 0; color: var(--ink-2); font-size: 13px; }
+
+@media screen and (max-width: 980px) {
+  main { padding: 14px 12px 50px; }
+  section.s { padding: 14px 12px 16px; }
+  .flow, .track { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .flow li:not(:last-child)::after { content: none; }
+  .two, .outs, .split, .steps { grid-template-columns: 1fr; }
+  .steps li:not(:last-child)::after { content: none; }
+  .kvs { column-count: 1; }
+  table.t { min-width: 640px; }
+}
+@media print {
+  :root {
+    color-scheme: light;
+    --plane: #ffffff; --surface: #ffffff; --ink: #191919; --ink-2: #555555;
+    --hair: rgba(11, 11, 11, 0.16); --grid: #dcdcdc; --axis: #b0b0b0; --code: #f0f1f3; --link: #191919;
+    --in: #257de0; --in-wash: #eaf3fe; --ms: #00b894; --ms-wash: #e1f6f1; --calc: #f47230; --calc-wash: #fdeee6; --calc-band: #fbd5c1;
+  }
+  body { font-size: 11.5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  main { max-width: none; padding: 0; }
+  section.s { margin: 8px 0; padding: 8px 10px 10px; }
+  table.t th, table.t td { padding: 3px 7px; }
+  table.t td.fx, .when { line-height: 1.6; }
+  section.s > h2, h3, .box > h4 { break-after: avoid; }
+  tr, .flow, .track, .steps, .bars, .strip, .cells, #s3 .box, #s5 .box, .outs .box { break-inside: avoid; }
+  .scroll { overflow: visible; }
+  table.t, table.t.dense, .bars, .box p, .steps { font-size: 10.5px; }
+  a { color: inherit; text-decoration: none; }
+}
+@page { size: A4 landscape; margin: 10mm; }
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="stamp">actuator-sizing · {{stamp}}의 원본으로 만든 페이지</p>
+<h1>멀티턴 사이징 — 입력에서 결과까지</h1>
+<p class="lead">밸브 한 줄의 값을 넣으면 프로그램은 원본(master)에 있는 <b>액추에이터 × 속도 [× 기어박스]의 조합을 모두 만들고</b>, 조합마다 같은 식으로 계산해 같은 규칙으로 판정한 뒤, <b>통과한 조합을 순위 가격이 낮은 차례로</b> 세웁니다. 맨 위 조합이 결과이고, 사람이 Alternatives에서 다른 조합으로 바꿀 수 있습니다.</p>
+<ol class="flow">
+<li><a href="#s1"><b>① 입력</b><span>밸브 값 16칸 + Batch settings</span></a></li>
+<li><a href="#s2"><b>② 요구값</b><span>요구 토크 · 추력 · Turns · 허용 작동시간</span></a></li>
+<li><a href="#s3"><b>③ 후보 조합</b><span>모델 × 속도 [× 기어] — 만들고 거른다</span></a></li>
+<li><a href="#s4"><b>④ 조합 계산</b><span>정격 · 작동시간 · Resultant thrust …</span></a></li>
+<li><a href="#s5"><b>⑤ 판정</b><span>경고 이름 17개 — OK · Check · Fail</span></a></li>
+<li><a href="#s6"><b>⑥ 순위 · 결과</b><span>순위 가격 오름차순 → 화면 · Datasheet · Quotation</span></a></li>
+</ol>
+<div class="story">
+{{cases}}
+</div>
+<p class="keys"><span>값의 색 = 어디서 온 값인가</span>
+<span><span class="tk in">줄의 입력</span></span>
+<span><span class="tk set">Batch settings</span></span>
+<span><span class="tk ms">원본의 값</span> <span class="dim">(<code>시트.열</code>)</span></span>
+<span><span class="tk calc">계산한 값</span></span>
+<span class="blank">빈 칸</span><span class="dim">= 아직 모르는 값 (0이 아닙니다)</span></p>
+</header>
+
+<section class="s" id="s1">
+<h2><span class="n">1</span>입력 — 한 줄에 무엇을 넣나</h2>
+<p class="sub">입력 양식(<code>valve_input.xlsx</code>)의 시트 <code>Valves</code>에 밸브마다 한 줄을 적고, 모든 줄에 같은 조건은 시트 <code>Settings</code>(Batch settings)에 한 번 적습니다. 화면에서 직접 넣어도 같습니다. 꼭 있어야 하는 칸은 Valve required torque 하나이고, 나머지는 적은 만큼 더 견줍니다.</p>
+{{inputs}}
+</section>
+
+<section class="s" id="s2">
+<h2><span class="n">2</span>요구값 — 입력을 견줄 값으로</h2>
+<p class="sub">어느 조합을 보든 같은 값입니다. 입력에 안전율과 허용차를 넣어, 조합이 넘어야 할 토크 · 추력과 들어와야 할 작동시간의 구간을 만듭니다.</p>
+{{requirement}}
+</section>
+
+<section class="s" id="s3">
+<h2><span class="n">3</span>후보 조합 — 모두 만들고 거른다</h2>
+<p class="sub">조합 = 모델(<code>Actuators</code> — 크기 + 출력 플랜지) × 속도(<code>ActuatorSpeeds</code> — 그 줄의 상 · Hz에 맞는 토크표 행) [× 기어(<code>Gearboxes</code> — 멀티턴은 베벨기어)]. 기어 조합은 수가 많아 토크 · 추력 · 작동시간 세 가지를 먼저 보아 거르고, 남은 조합과 직결 조합을 ④–⑤의 식과 규칙으로 평가합니다.</p>
+<div class="two">
+{{candidates}}
+</div>
+</section>
+
+<section class="s" id="s4">
+<h2><span class="n">4</span>조합 계산 — 조합 하나를 계산하는 식</h2>
+<p class="sub">후보마다 같은 식을 같은 차례로 계산합니다. 아래는 두 예시에서 맨 위에 선 조합입니다 — 그 조합이 원본에서 읽은 값과, 그 값이 들어간 식입니다. 화면의 Result 탭 Calculation에 같은 줄이 나옵니다.</p>
+<h3>이 조합이 원본에서 읽은 값</h3>
+<div class="two">
+{{reads}}
+</div>
+<h3>식</h3>
+{{combination}}
+</section>
+
+<section class="s" id="s5">
+<h2><span class="n">5</span>판정 — 계산한 값을 한도와 견준다</h2>
+<p class="sub">판정마다 이름이 있고(화면의 Warnings) 결과는 다섯 가지입니다 — <span class="st">✅ OK</span> 확인된 값으로 통과 · <span class="st">⚠ Check</span> 통과했지만 확인할 것이 남았다(원본의 빈 칸이 대부분의 까닭) · <span class="st">❓ Input missing</span> 줄의 입력이 빠졌다 · <span class="st">⬜ Not evaluable</span> 꼭 필요한 원본 값이 비었다 · <span class="st">❌ Fail</span> 요구를 넘지 못한다. Not evaluable · Fail이 하나라도 있으면 그 조합은 떨어지고(Rejected), 나머지는 Matched에 남습니다.</p>
+<p class="keys"><span>막대의 색</span><span><span class="sw in"></span>줄의 입력</span><span><span class="sw ms"></span>원본의 한도</span><span><span class="sw calc"></span>계산한 값</span><span><span class="sw gray"></span>Matched의 다른 조합(작동시간)</span></p>
+<div class="two">
+{{figures}}
+</div>
+{{judgement}}
+</section>
+
+<section class="s" id="s6">
+<h2><span class="n">6</span>순위 · 결과 — 통과한 조합을 세운다</h2>
+<p class="sub">판정은 순위를 바꾸지 않습니다 — Check가 있어도 싼 조합이 위입니다. 맨 위 조합이 Matching result이고, 사람이 Alternatives 탭에서 다른 줄을 고르면 그 줄이 결과가 됩니다. 순위 가격의 금액은 이 페이지에 싣지 않았습니다.</p>
+{{ranking}}
+<h3>결과가 나가는 곳</h3>
+<div class="outs">
+<div class="box"><h4>화면</h4><p>줄 격자 + 고른 줄의 탭 — Input · Result(성능 값 · Warnings · Calculation) · Alternatives(Matched · Rejected) · Options &amp; price.</p></div>
+<div class="box"><h4>Datasheet</h4><p>SST Batch Table 양식의 엑셀(A–BC 55열) — 줄마다 입력과 위의 결과 값.</p></div>
+<div class="box"><h4>Quotation</h4><p>1쪽 견적서 + 상세. 옵션 · 수량 · 고객 배수는 사이징 뒤에 붙습니다.</p></div>
+</div>
+</section>
+
+<footer>
+<p>{{foot}}</p>
+</footer>
+</main>
+<script type="application/json" id="page-state">{{state}}</script>
+</body>
+</html>

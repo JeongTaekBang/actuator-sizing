@@ -7,6 +7,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 - 지금 설계 · 정한 것 · 열린 질문: [docs/DESIGN.md](docs/DESIGN.md)
 - 원본 안내 (master 엑셀의 값이 어디에 쓰이고 무엇을 채우면 되나 — 원본을 채우는 사람이 읽는다): [docs/MASTER_GUIDE.md](docs/MASTER_GUIDE.md)
 - 그 안내를 그림으로 (표 사이의 관계 · 결과 ↔ 열 · 지금 빈 칸 — 브라우저로 연다): [docs/MASTER_GUIDE.html](docs/MASTER_GUIDE.html)
+- 멀티턴 사이징 한 페이지 (무엇이 들어가 어떤 계산 · 판정을 거쳐 무엇이 나오나 — 예시 두 줄, 브라우저로 연다): [docs/MULTITURN_SIZING.html](docs/MULTITURN_SIZING.html)
 - 작업 규칙: [CLAUDE.md](CLAUDE.md)
 
 ## 쓰는 법 — 두 길, 같은 엔진
@@ -44,6 +45,7 @@ $py = "$env:LOCALAPPDATA\miniconda3\envs\actuator-sizing\python.exe"
 & $py -X utf8 main.py                                                                       # 화면
 & $py -X utf8 tools\make_dist.py                                                            # 배포판 zip (다른 PC용)
 & $py -X utf8 tools\make_guide.py                                                           # docs\MASTER_GUIDE.html (원본 안내를 그림으로)
+& $py -X utf8 tools\make_sizing_page.py                                                     # docs\MULTITURN_SIZING.html (멀티턴 사이징 한 페이지)
 ```
 
 ## 다른 PC에서 쓰게 할 때 — 배포판
@@ -93,7 +95,7 @@ sizing/service/  SizingSession — 화면과 명령줄이 부르는 한 곳 (동
 sizing/output/   데이터시트 · 견적서(양식 채우기)
 sizing/cli.py    명령줄 (python -m sizing run · template · check)
 app/             화면 (NiceGUI) — main.py가 진입점
-tools/           make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시) · make_dist.py(배포판 zip) · make_guide.py(원본 안내를 그림으로 — 틀은 guide_page.html)
+tools/           make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시) · make_dist.py(배포판 zip) · make_guide.py(원본 안내를 그림으로 — 틀은 guide_page.html) · make_sizing_page.py(멀티턴 사이징 한 페이지 — 틀은 sizing_page.html)
 dist/            배포판 zip (커밋하지 않는다)
 tests/           시험 (예제 원본은 tests/fixtures/master)
 ```
