@@ -201,6 +201,7 @@ source:
 
 - **Rotork(SST)** — Duty는 필수 입력이고 고를 수 있는 계열을 거른다. 계열 이름에 IQ와 IQM, IQT와 IQTM이 따로 있다 — M이 붙은 것이 모듈레이팅용이다(해석: 계열 이름과 SST의 액추에이터 값 `ModulatingDuty`에서). 모듈레이팅 듀티의 정격은 S4 – 25 % – 1,200 starts/h다([V5](#v5-mode의-onoff--inching--modulating은-무엇이-다른가)). 결과에는 Rated modulating torque와 % of Modulating이 따로 나온다.
 - **NOAH MA(우리 원본)** — 계열 행이 하나다. 듀티 정격의 글은 "S2-15분 (ON-OFF), S4-35% 최대토크 대비 50% (MODULATING)"이고([M1](#m1-한-칸에-값이-여럿이면-세로줄로-적나--듀티-정격-s2--s4-ip67--ip68)), 판정이 읽는 숫자는 `modulating_torque_pct` = 50이다. 계열을 바꾸지 않고 같은 토크표를 절반으로 본다.
+  모듈레이팅용 모델이 따로 있는 것이 아니다 — 같은 액추에이터에 옵션 PCU(비례제어: 4–20 mA 입력에 비례해 위치 제어)를 붙인 것이고, 그 옵션의 조건이 "최대 토크의 50% 미만으로 선정"이다(원본 `Options`의 PCU 행). MS 계열은 원본에 아직 없다(확인필요).
 - **Duty가 Modulating인 줄에서 엔진이 달리 하는 것**
 
 | 무엇 | Isolating | Modulating |
