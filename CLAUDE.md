@@ -6,7 +6,8 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 기본값은 RQM General(Batch settings, Inside Sales Guide Appendix 4)이다. 설계 원문은 `docs/DESIGN.md`이고,
 구현이 달라지면 그 문서도 같이 고친다. 숲을 보는 지도는 `docs/MAP.md`다 — 단계를 마치거나 구조가 바뀌면 지도도 같이 고친다.
 사용자가 사이징을 이해하려고 묻고 답한 것은 `docs/learn.md`(배움 노트)에 모은다 — 그런 물음에 답하면 그 문서에도 적는다.
-원본을 채우는 사람이 읽는 안내는 `docs/MASTER_GUIDE.md`다 — 원본의 열 · 경고 이름 · 빈 칸일 때의 동작이 바뀌면 그 문서도 같이 고친다.
+원본을 채우는 사람이 읽는 안내는 `docs/MASTER_GUIDE.md`다 — 원본의 열 · 경고 이름 · 빈 칸일 때의 동작이 바뀌면 그 문서도 같이 고친다
+(4절의 열 풀이는 판정 규칙을 글로 옮긴 것이다 — 규칙이 무엇과 견주는지 · 넘으면 어떻게 되는지가 바뀌면 그 풀이도 고친다).
 그 안내를 그림으로 만든 페이지가 `docs/MASTER_GUIDE.html`이다 — 안내 글을 고치면 `python -X utf8 tools/make_guide.py`로 다시 만든다(시험이 견준다).
 대화는 한국어로 한다.
 

@@ -64,7 +64,7 @@ $py = "$env:LOCALAPPDATA\miniconda3\envs\actuator-sizing\python.exe"
 
 한 크기를 더할 때 고치는 곳: `ActuatorSizes` 1행 · `Actuators`(베이스) · `ActuatorSpeeds`(토크표) · `ActuatorPrices`(가격).
 
-열마다 어느 결과 · 경고에 쓰이는지, 비어 있으면 어떻게 되는지, 지금 무엇을 채우면 되는지는 [docs/MASTER_GUIDE.md](docs/MASTER_GUIDE.md)에 있다.
+열마다 어느 결과 · 경고에 쓰이는지, 사이징에 어떻게 들어가고 왜 필요한지(4절의 풀이), 비어 있으면 어떻게 되는지, 지금 무엇을 채우면 되는지는 [docs/MASTER_GUIDE.md](docs/MASTER_GUIDE.md)에 있다.
 그림으로 보려면 `docs/MASTER_GUIDE.html`을 브라우저로 연다 — 숫자는 만든 날의 원본이고, `python -X utf8 tools/make_guide.py`로 다시 만든다.
 
 ## 견적서 양식을 고칠 때

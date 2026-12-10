@@ -3,7 +3,8 @@
     python -X utf8 tools/make_guide.py            # docs/MASTER_GUIDE.html
 
 재료는 셋이고 같은 내용을 두 번 적지 않는다.
-- 글: `docs/MASTER_GUIDE.md`의 표 (뜻 · 쓰이는 곳 · 비어 있으면 · 결과가 읽는 열 · 채울 차례)와 1절의 글 나무 (위 시트 └ 아래 시트 — 글 자리에 그림으로 그린다)
+- 글: `docs/MASTER_GUIDE.md`의 표 (뜻 · 쓰이는 곳 · 비어 있으면 · 결과가 읽는 열 · 채울 차례)와 1절의 글 나무 (위 시트 └ 아래 시트 — 글 자리에 그림으로 그린다),
+  4절의 열 풀이 (`####` 제목 "열 — 이름" 아래 네 줄 — 지도에서 그 열을 누르면 같이 나온다)
 - 구조: `sizing/master/schema.py` (시트 · 열 · 키 · 시트 사이 관계)
 - 숫자: 원본 폴더를 읽어 센다 (행 수 · 빈 칸 · 점검 오류 · 경고) — `master_state`
 
@@ -41,6 +42,7 @@ SHEETS = {s.name: s for book in WORKBOOKS for s in book.sheets}
 BOOK_OF = {s.name: book.filename for book in WORKBOOKS for s in book.sheets}
 MARKDOWN = {"tables": None, "fenced-code-blocks": None, "header-ids": None, "toc": {"depth": 3}}
 TREE_MARK = "tree-of-the-sheets"  # 안내 1절의 글 나무가 있던 자리 — 글을 HTML로 바꾼 뒤 그림을 끼운다
+NOTE_LABELS = ("**무엇인가**", "**사이징에서**", "**없으면**", "**물을 것**")  # 4절의 풀이 하나에 적는 네 줄
 STATUS = {"OK": "✅", "Check": "⚠", "Input missing": "❓", "Not evaluable": "⬜", "Fail": "❌"}  # 판정 이름 → 기호 (안내 3절)
 _STATUS = re.compile(r"(?<![A-Za-z])(" + "|".join(sorted(STATUS, key=len, reverse=True)) + r")(?![A-Za-z])")
 # 3절의 표 — 제목 줄의 머리와 칸의 자리 (이름 · 설명 · 원본 열 · 비면). 없는 칸은 None
@@ -136,10 +138,20 @@ def read_guide(text: str) -> dict[str, Any]:
     sheets = {}
     parts = re.split(r"^### (\w+)\n", _part(text, "## 4."), flags=re.M)
     for name, body in zip(parts[1::2], parts[2::2]):
-        intro = " ".join(line for line in body.splitlines() if line and not line.startswith("|"))
-        sheets[name] = {"intro": intro, "columns": {row[0].strip("*`"): row[1:] for row in _table(body, 4)[1]}}
+        table, *noted = re.split(r"^#### (.+)\n", body, flags=re.M)  # 표까지의 글, 그 뒤로 풀이의 (제목, 글)이 번갈아 온다
+        intro = " ".join(line for line in table.splitlines() if line and not line.startswith("|"))
+        sheets[name] = {"intro": intro, "columns": {row[0].strip("*`"): row[1:] for row in _table(table, 4)[1]},
+                        "notes": [{"title": title.strip(), "text": words.strip(),
+                                   "columns": re.findall(r"`([^`]+)`", title.partition(" — ")[0])}
+                                  for title, words in zip(noted[::2], noted[1::2])]}
     if list(sheets) != list(SHEETS) or any(tuple(sheets[n]["columns"]) != SHEETS[n].keys for n in SHEETS) or set(roles) != set(SHEETS):
         raise SystemExit("안내 1절 · 4절의 시트 · 열이 원본 정의와 다르다 (tests/test_master_guide.py가 어디인지 알린다)")
+    for name, sheet in sheets.items():
+        noted_columns = [key for note in sheet["notes"] for key in note["columns"]]
+        wrong = [key for key in noted_columns if key not in SHEETS[name].keys or noted_columns.count(key) > 1]
+        if wrong or not all(note["columns"] and all(label in note["text"] for label in NOTE_LABELS) for note in sheet["notes"]):
+            raise SystemExit(f"안내 4절 {name}의 풀이가 맞지 않다 — 제목은 '#### `열` — 이름'이고 한 열에 풀이 하나, "
+                             f"글에는 {' · '.join(NOTE_LABELS)}이 있어야 한다: {wrong}")
     flow = [{"step": step, "does": does, "sheets": [n for n in SHEETS if re.search(rf"\b{n}\b", reads)]}
             for step, does, reads in _table(_part(text, "## 1."), 3)[1]]
     fill_head, fill_rows = _table(_part(text, "## 5."), 5)
@@ -392,8 +404,10 @@ def map_html(guide: dict[str, Any], counts: Counts) -> str:
     cards = []
     for name, sheet in SHEETS.items():
         chips = []
+        notes = {key: note for note in guide["sheets"][name]["notes"] for key in note["columns"]}  # 열 → 그 열의 풀이
         for column in sheet.columns:
             meaning, where, blank = guide["sheets"][name]["columns"][column.key]
+            note = notes.get(column.key)
             count = counts.column(name, column.key)
             kind = " key" if column.key in sheet.key else " info" if column.info else ""
             bar = f'<i style="--f:{100 * count[0] / count[1] if count[1] else 0:.1f}%"></i>' if count else ""
@@ -409,7 +423,9 @@ def map_html(guide: dict[str, Any], counts: Counts) -> str:
                    + (" …" if count and count[1] - count[0] > len(counts.keys(name, column.key)) else "")
                    if counts.keys(name, column.key) else "") + "</p>"
                 + ("<p><b>이 열을 읽는 결과</b> " + " ".join(f'<button class="go" data-go-item="{i}">{esc(label)}</button>' for i, label in readers)
-                   + "</p>" if readers else "") + "</div>")
+                   + "</p>" if readers else "")
+                + (f'<div class="note"><h4>{inline(note["title"])}</h4>{markdown2.markdown(note["text"])}</div>' if note else "")
+                + "</div>")
         cards.append(f'<div class="sh" data-sheet="{name}"><h4>{name} <small>{esc(guide["roles"][name][0])}</small></h4>'
                      f'<div class="chips">{"".join(chips)}</div></div>')
     return ('<div class="map"><div class="map-items">' + "".join(left) + '</div><div class="map-right"><div class="map-detail" aria-live="polite">'

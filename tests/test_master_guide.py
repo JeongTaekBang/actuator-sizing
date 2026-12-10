@@ -106,6 +106,31 @@ def test_the_tree_of_section_1_is_drawn_as_boxes_and_agrees_with_the_schema() ->
         make_guide.build(GUIDE.replace("    └ Gearboxes", "  Gearboxes  "), make_guide.state_of(PAGE))
 
 
+def test_section_4_explains_every_column_that_a_result_reads() -> None:
+    """4절의 풀이(`####` 제목 "열 — 이름")는 그 시트의 열을 가리키고 한 열에 하나다. 3절의 결과 · 경고가 읽는 열에는 모두 풀이가 있다 —
+    결과가 읽는 열을 더하고 풀이를 빠뜨리면 여기서 걸린다. 풀이마다 네 줄(무엇인가 · 사이징에서 · 없으면 · 물을 것)이 있고,
+    페이지에서는 지도에서 그 열을 누르면 나오는 칸에 함께 나온다. 꼴이 어긋난 풀이는 페이지를 만들지 못한다."""
+    guide = make_guide.read_guide(GUIDE)
+    read = {(sheet, key) for group in guide["groups"] for item in group["items"] for sheet, key in item["refs"] if key}
+    notes = [(name, note) for name, sheet in guide["sheets"].items() for note in sheet["notes"]]
+    noted = [(name, key) for name, note in notes for key in note["columns"]]
+    assert len(noted) == len(set(noted)) and [f"{name}.{key}" for name, key in noted if key not in SHEETS[name].keys] == []
+    assert len(read) > 50 and read - set(noted) == set()
+    assert all(label in note["text"] for _, note in notes for label in make_guide.NOTE_LABELS)
+    assert guide["sheets"]["Actuators"]["intro"].startswith("모델 한 행") and "무엇인가" not in guide["sheets"]["Actuators"]["intro"]
+    assert PAGE.count('<div class="note">') == len(noted)
+    for name, key in noted:
+        detail = PAGE.partition(f'id="d-{name}.{key}"')[2].partition('<div class="detail"')[0]
+        assert '<div class="note"><h4>' in detail and f"<code>{key}</code>" in detail.partition("</h4>")[0].partition("<h4>")[2], (name, key)
+        assert all(f"<strong>{label.strip('*')}</strong>" in detail for label in make_guide.NOTE_LABELS), (name, key)
+    for broken in (GUIDE.replace("#### `max_starts_per_hour` —", "#### `no_such_column` —"),      # 그 시트에 없는 열
+                   GUIDE.replace("#### `max_turns` —", "#### `max_starts_per_hour` —"),            # 한 열에 풀이 둘
+                   GUIDE.replace("- **물을 것** (NOAH 기술) — 계열의 시간당", "- 계열의 시간당")):   # 네 줄 가운데 하나가 빠졌다
+        assert broken != GUIDE
+        with pytest.raises(SystemExit):
+            make_guide.read_guide(broken)
+
+
 def test_a_distribution_page_ends_with_the_check_report_of_that_build() -> None:
     """배포판의 페이지는 끝에 그 배포판의 원본 점검 결과가 붙는다 — 임시 폴더의 경로는 싣지 않는다."""
     state = dict(make_guide.state_of(PAGE), stamp="actuator-sizing 20261209-abc1234")

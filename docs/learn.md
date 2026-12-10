@@ -75,6 +75,7 @@ source:
 | [M2](#m2-표준-핸들-열이-있는데-다른-핸들이-옵션이면-어디에-적나) | 표준 핸들 열이 있는데 다른 핸들이 옵션이면 | 표준은 계열 행에 하나만. 옵션인 핸들은 크기 행의 핸들 비가 `N/A`가 아니면 Product options에서 고른다. 골라도 Item name · 원가는 그대로다 |
 | [M3](#m3-기본-제어-표기가-on-off뿐인데-modulating은-어디에-적나) | 기본 제어 표기가 ON-OFF뿐인데 MODULATING은 | 계열 행에 적지 않는다. 옵션 PCU의 표기(`Options.item_name_token`)에 있고, Duty가 Modulating인 줄에 PCU가 붙으면서 바뀐다 |
 | [M4](#m4-비어-있으면-blank-cells에만-센다는-열은-엔진이-보지-않는-열인가) | 비어 있으면 Blank cells에만 센다는 열은 엔진이 보지 않는 열인가 | 그렇다. 열둘은 판정 · 계산 · 결과물 어디에서도 읽지 않아 채워도 결과가 같다. 빈 칸 684개 가운데 345개가 그 열이다. `Options.not_for`만 읽는 열이고, 빈 칸을 `N/A`처럼 본다 |
+| [M5](#m5-원본의-값-하나하나는-사이징에-어떻게-들어가나) | 원본의 값 하나하나는 사이징에 어떻게 들어가나 | 다섯 갈래다: 계산에 꼭 필요한 값(비면 Not evaluable) · 한도와 견주는 값(비면 Check) · 붙는 조합을 가리는 값 · 넘으면 알리기만 하는 값(비면 견주지 않는다) · 결과에 적기만 하는 값. 열마다의 풀이는 원본 안내 4절에 있다 |
 
 ## 따라가 본 줄 — DN600 버터플라이 + MA01 + SBWG-35-1SM
 실견적 한 건의 첫 줄이다([tests/test_quote_lines.py](../tests/test_quote_lines.py)). 아래 물음은 모두 이 한 줄의 칸을 읽다가 나왔다.
@@ -947,6 +948,35 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
 ---
 
+### M5. 원본의 값 하나하나는 사이징에 어떻게 들어가나
+> **짧은 답** — 값마다 읽는 판정이 정해져 있고, 하는 일은 다섯 갈래다. 열마다의 풀이(무엇인가 · 사이징에서 · 없으면 · 물을 것)는 [MASTER_GUIDE.md](MASTER_GUIDE.md) 4절의 표 아래에 있다 — 값을 달라고 할 때 "왜 필요한가"는 그 풀이의 '사이징에서'와 '없으면'을 전하면 된다.
+
+- **값이 하는 일 다섯 갈래** — 비었을 때 화면에 남는 것이 갈래마다 다르다.
+
+| 갈래 | 그 값이 하는 일 | 비면 | 열 (보기) |
+|---|---|---|---|
+| 계산에 꼭 필요한 값 | 정격 토크 · 작동시간 · 추력 한도를 낸다 | Not evaluable — 그 조합을 고를 수 없다 | `ActuatorSpeeds.max_torque_nm` · `Gearboxes.ratio` · `mech_advantage` · `max_output_torque_nm` · 추력이 있는 줄의 `Actuators.thrust_max_kn` · `Gearboxes.max_thrust_kn` |
+| 한도와 견주는 값 | 요구 ≤ 한도를 본다 — 넘으면 Fail | Check "… 미확인" — 고를 수 있지만 사람이 따로 확인한다 | `ActuatorRanges.max_starts_per_hour` · `modulating_torque_pct` · 전원 네 열 · `exp` · `Actuators`의 스템 · 보어 · `Gearboxes.max_input_torque_nm` · `output_flanges` · `bore_max_mm` · `stem_max_mm` |
+| 붙는 조합을 가리는 값 | 기어 입력이 액추에이터에 맞지 않는 조합을 후보에서 뺀다 | 모든 기어 조합이 Check — 걸러지지 않는다 | `Gearboxes.input_flange` · `input_shaft_mm` · `Actuators.flange` · `key_bore_max_mm` · `key_bore_min_mm` |
+| 넘으면 알리기만 하는 값 | 넘으면 Check — 조합을 빼지 않는다 | 견주지 않는다 — 경고 없이 넘어간다 (`stall_factor`만 1.5–2배의 띠로 본다) | `ActuatorRanges.max_turns` · `tcb_gate_mm_min` · `tcb_globe_mm_min` · `stall_factor` · `Gearboxes.max_input_rpm` |
+| 결과에 적기만 하는 값 | 데이터시트 · 품명 · 가격에 나온다 | 그 칸이 빈다 (가격이 비면 순위가 뒤로 밀린다) | `weight_kg` · 핸들 비 · `name_external` · `default_control` · 가격 시트 |
+
+- **베이스 최대 토크(`Actuators.thrust_max_torque_nm` · `key_max_torque_nm`)는 따로다** — 액추에이터 토크를 깎는 값인데 뜻이 확인필요라, 비어도 Check이고 깎아서 모자라도(모터 최대 토크로는 되면) Fail이 아니라 Check다([A4](#a4-계산식의-138은-끼워-넣은-숫자인가)).
+- **물은 세 열** — 풀이의 줄거리만 적는다.
+
+| 열 | 무엇인가 | 사이징에서 | 없으면 |
+|---|---|---|---|
+| `max_starts_per_hour` | 모터를 한 시간에 기동해도 되는 횟수의 한도 (계열 값) | 줄에 Starts / hour를 적으면 요구 ≤ 이 값 — 작으면 Fail이고 그 계열이 모두 빠진다 | Starts / hour를 적은 줄이 Check "최대 starts/h 미확인" |
+| `modulating_torque_pct` | 모듈레이팅 정격 = 액추에이터 토크 × 이 값 (%) | Duty가 Modulating인 줄은 모듈레이팅 요구 ≤ 모듈레이팅 정격도 본다 — 50이면 정격이 절반이라 더 큰 크기가 골라진다 | Modulating 줄이 Check "모듈레이팅 정격 비율 미확인". 기본값을 지어 넣지 않는다 |
+| `thrust_stem_max_mm` · `thrust_stem_min_mm` | Thrust 베이스에 끼울 수 있는 스템 지름의 최대 · 최소 | 추력이 있는 직결 줄에 Coupling dimension을 적으면 최소 ≤ 스템 ≤ 최대 — 벗어나면 Fail | Check "최대 치수 미확인" · "최소 치수 미확인" |
+
+- **풀이의 "물을 것"에는 뜻이 아직 확인되지 않은 값의 물음도 들어 있다** — 베이스 표의 "최대 토크"가 한도인가, stall 배수, 완충 베이스 추천 속도가 "이상"인가, starts/h가 ON-OFF와 모듈레이팅에서 다른가, 토크 스위치의 눈금이 토크표 최대 토크를 100 %로 하는가. 아래 "아직 모르는 것"과 같은 물음이다.
+- **풀이가 없는 열** — 프로그램이 읽지 않는 열 열둘([M4](#m4-비어-있으면-blank-cells에만-센다는-열은-엔진이-보지-않는-열인가))과 설명 열. 채워도 결과가 같아 물을 까닭이 지금은 없다.
+- **풀이는 판정 코드를 글로 옮긴 것이다(2026-12-10).** 결과 · 경고가 읽는 열 63개에 풀이 45개(짝인 열은 묶었다)를 달았고, 그림 페이지에서는 지도에서 열을 누르면 같이 나온다. 결과가 읽는 열을 더하고 풀이를 빠뜨리면 시험이 알린다.
+- 근거: [sizing/domain/rules.py](../sizing/domain/rules.py)의 규칙마다(`Starts` · `ModulatingTorque` · `BaseDimension` · `Pairing` · `GearboxInput` · `Thrust` · `StrokeTime` · `Mast` …) · [sizing/domain/catalog.py](../sizing/domain/catalog.py)의 `SupplyRange.availability` · `ActuatorModel.mates` · [sizing/domain/combination.py](../sizing/domain/combination.py)의 `GearedDrive.rated_torque` · [sizing/domain/configuration.py](../sizing/domain/configuration.py) · [sizing/domain/pricing.py](../sizing/domain/pricing.py) · [sizing/domain/ranking.py](../sizing/domain/ranking.py) · [MASTER_GUIDE.md](MASTER_GUIDE.md) 4절
+
+---
+
 ## 아직 모르는 것 (확인필요)
 | 물음 | 지금 아는 것 | 나온 곳 |
 |---|---|---|
@@ -1004,3 +1034,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-08 — T7(줄이 많을 때 격자를 창 전체로 펼치고 엑셀로 받는 법)을 적었다. 물음 37개.
 - 2026-12-09 — 갈래 M(원본)을 더하고 M1(세로줄로 나누는 열 · 듀티 정격 · IP) · M2(표준 핸들과 옵션인 핸들) · M3(기본 제어 표기와 MODULATING)을 적었다. 물음 40개.
 - 2026-12-10 — M4(비어 있으면 Blank cells에만 센다는 열 — 엔진이 읽지 않는 열 열둘과 `Options.not_for`)를 적었다. 물음 41개.
+- 2026-12-10 — M5(원본의 값 하나하나가 사이징에 들어가는 다섯 갈래 — 열마다의 풀이는 원본 안내 4절에 달았다)를 적었다. 물음 42개.
