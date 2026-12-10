@@ -7,7 +7,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 - 지금 설계 · 정한 것 · 열린 질문: [docs/DESIGN.md](docs/DESIGN.md)
 - 원본 안내 (master 엑셀의 값이 어디에 쓰이고 무엇을 채우면 되나 — 원본을 채우는 사람이 읽는다): [docs/MASTER_GUIDE.md](docs/MASTER_GUIDE.md)
 - 그 안내를 그림으로 (표 사이의 관계 · 결과 ↔ 열 · 지금 빈 칸 — 브라우저로 연다): [docs/MASTER_GUIDE.html](docs/MASTER_GUIDE.html)
-- 멀티턴 사이징 한 페이지 (Input → Sizing(master + 계산식) → Result — 예시 한 줄, 브라우저로 연다): [docs/MULTITURN_SIZING.html](docs/MULTITURN_SIZING.html)
+- 멀티턴 사이징 한 페이지 (Input → Sizing(master + 계산식 + 판정) → Result — 예시 한 줄, 브라우저로 연다): [docs/MULTITURN_SIZING.html](docs/MULTITURN_SIZING.html)
 - 작업 규칙: [CLAUDE.md](CLAUDE.md)
 
 ## 쓰는 법 — 두 길, 같은 엔진
