@@ -9,8 +9,8 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 원본을 채우는 사람이 읽는 안내는 `docs/MASTER_GUIDE.md`다 — 원본의 열 · 경고 이름 · 빈 칸일 때의 동작이 바뀌면 그 문서도 같이 고친다
 (4절의 열 풀이는 판정 규칙을 글로 옮긴 것이다 — 규칙이 무엇과 견주는지 · 넘으면 어떻게 되는지가 바뀌면 그 풀이도 고친다).
 그 안내를 그림으로 만든 페이지가 `docs/MASTER_GUIDE.html`이다 — 안내 글을 고치면 `python -X utf8 tools/make_guide.py`로 다시 만든다(시험이 견준다).
-멀티턴 사이징을 한 페이지로 보이는 자료가 `docs/MULTITURN_SIZING.html`이다(예시 두 줄의 입력 → 계산 → 판정 → 순위 — 숫자는 엔진이 낸 값) — 원본 · 판단 규칙 · 틀을 고치면
-`python -X utf8 tools/make_sizing_page.py`로 다시 만들고, 규칙에 계산 근거 · 경고가 생기면 그 도구의 풀이 표(`FORMULAS` · `WARNINGS`)에 한 줄을 더한다(시험이 알린다).
+멀티턴 사이징을 한 페이지로 보이는 자료가 `docs/MULTITURN_SIZING.html`이다(상자 셋: Input → Sizing(master + 계산식) → Result — 숫자는 예시 한 줄을 엔진이 계산한 값) — 원본 · 판단 규칙 · 틀을 고치면
+`python -X utf8 tools/make_sizing_page.py`로 다시 만들고, 규칙에 계산 근거가 생기면 그 도구의 식 표(`FORMULAS`)에 한 줄을 더한다(시험이 알린다).
 대화는 한국어로 한다.
 
 ## SST에 맞춘다
