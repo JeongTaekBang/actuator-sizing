@@ -5,9 +5,13 @@
 재료는 셋이고 숫자를 손으로 옮기지 않는다.
 - 숫자: 예시 두 줄(`templates/example_batch.xlsx`의 직결 줄 · 베벨기어 줄 — 지어낸 값)을 원본 폴더로 사이징해 받는다 — `collect`.
   화면의 Result 탭이 받는 것과 같은 것이다(계산 근거 · 판정 사유 · 성능 값 · Matched 줄).
-- 글: 식(`FORMULAS` — 계산 근거의 이름마다 한 줄) · 판정이 견주는 것(`WARNINGS` — 경고 이름마다 한 줄) · 입력이 쓰이는 곳(`USED`).
+- 글: 식(`FORMULAS` — 계산 근거의 이름마다 한 줄) · 판정이 견주는 두 값과 풀이(`WARNINGS` — 경고 이름마다 한 줄) · 입력이 쓰이는 곳(`USED`).
   엔진이 이 표에 없는 계산 근거 · 경고 이름을 내거나, 표에 적은 `시트.열` · 입력 이름이 정의에 없으면 멈춘다 — 규칙이 늘면 여기에 한 줄을 더한다.
-- 틀: `tools/sizing_page.html` (모양 · 절의 머리 글).
+- 틀: `tools/sizing_page.html` (모양 · 머리 · 예시 단추 — 걸음의 내용은 이 도구가 만든다).
+
+페이지는 예시마다 흐름도 하나다 — 여섯 걸음(입력 → 요구값 → 후보 조합 → 조합 계산 → 판정 → 순위 · 결과)을 위에서 아래로 놓는다.
+값은 칩(이름 + 값, 색 = 온 곳 · 빈 칸은 점선), 계산 근거의 이름마다 계산 카드 하나, 경고 이름마다 판정 카드 하나다. 그 예시에 없는 계산 · 판정은
+작은 점선 카드로 뒤에 모은다(빼지 않는다). 위의 단추(라디오 단추 + CSS)로 예시를 바꿔 보고, 인쇄하면 둘 다 나온다.
 
 싣지 않는 것: 가격 금액 · 원가 · 고객 배수, 근거 문서의 이름 · 쪽수, 실주문 값. 페이지의 숫자는 만든 날의 원본이다 — 원본 · 규칙을 고치면 다시 만든다
 (`tests/test_sizing_page.py`가 틀 · 표와 저장된 페이지를 견준다). 멀티턴만 다룬다 — 예시의 part-turn(웜기어) 줄은 쓰지 않는다.
@@ -31,6 +35,7 @@ sys.path.insert(0, str(ROOT))
 from sizing import batch  # noqa: E402
 from sizing.domain.evaluation import WARNING_NAMES, Evaluation  # noqa: E402
 from sizing.domain.requirement import Requirement  # noqa: E402
+from sizing.domain.status import Status  # noqa: E402
 from sizing.domain.values import NA, known  # noqa: E402
 from sizing.master.schema import WORKBOOKS  # noqa: E402
 from sizing.service import SizingSession  # noqa: E402
@@ -48,120 +53,172 @@ WINDOW = "허용 작동시간"  # 계산 근거에는 없는 줄이다 — Strok
 
 @dataclass(frozen=True)
 class Formula:
-    """계산 근거 한 줄의 풀이. label = 엔진이 그 줄에 붙이는 이름(TraceLine.label).
+    """계산 근거 한 줄의 풀이 — 계산 카드 하나. label = 엔진이 그 줄에 붙이는 이름(TraceLine.label).
     식의 값은 온 곳을 적는다: [in:입력 칸] · [set:Batch settings] · [ms:시트.열|이름] · [calc:계산한 값]."""
 
     label: str
-    part: str       # "req" = 입력만으로 정해지는 값(2절) · "combo" = 조합마다 다른 값(4절)
+    part: str       # "req" = 입력만으로 정해지는 값(② 요구값) · "combo" = 조합마다 다른 값(④ 조합 계산)
     formula: str
-    note: str = ""  # 언제 나오는 줄인가 · 덧붙임
+    when: str = ""  # 어느 줄 · 조합에만 나오는 계산인가 (늘 나오면 "") — 예시에 그 줄이 없을 때 카드에 적는다
+    note: str = ""  # 덧붙임 — 카드에 마우스를 올리면 나온다 (값의 표기를 쓰지 않는 글)
 
 
 SEATING = "(1 + [set:Safety factor Seating] %) ÷ (1 + [set:Safety factor Included] %)"
 MOTOR, MA = "[ms:ActuatorSpeeds.max_torque_nm|모터 최대 토크]", "[ms:Gearboxes.mech_advantage|MA]"
+STEM = "Stroke length · Stem pitch · Stem starts를 적은 줄에만"
 FORMULAS: tuple[Formula, ...] = (  # 엔진이 계산하는 차례다
     Formula("액추에이터 토크", "combo",
             f"min( {MOTOR}, [ms:Actuators.thrust_max_torque_nm|Thrust 베이스 최대 토크] 또는 [ms:Actuators.key_max_torque_nm|Key 베이스 최대 토크] )",
-            "직결 thrust 줄은 Thrust 베이스, 직결 non-thrust 줄과 기어 조합은 Key 베이스입니다. 베이스 값이 빈 칸이면 모터 최대 토크로 보고 Check입니다."),
+            note="직결 thrust 줄은 Thrust 베이스, 직결 non-thrust 줄과 기어 조합은 Key 베이스입니다. 베이스 값이 빈 칸이면 모터 최대 토크로 보고 Check입니다."),
     Formula("밸브 쪽 정격 (CbRatedTorque)", "combo",
             f"min( min( [calc:액추에이터 토크], [ms:Gearboxes.max_input_torque_nm|기어 최대 입력] ) × {MA}, "
             "[ms:Gearboxes.max_output_torque_nm|기어 최대 출력] )",
-            "기어 조합에만 나오는 줄입니다 — 직결은 액추에이터 토크가 그대로 정격(Rated torque)입니다."),
+            "기어 조합에만", "직결은 액추에이터 토크가 그대로 정격(Rated torque)입니다."),
     Formula("요구 토크", "req", f"[in:Valve required torque] × {SEATING}",
-            "안전율은 Turn type × Duty의 표에서 읽습니다. 줄에 Safety factor torque 열을 더하면 그 줄은 그 값입니다."),
-    Formula("기어 입력 토크", "combo", f"[calc:요구 토크] ÷ {MA}", "기어 조합에만. 기어 최대 입력과 견줍니다(Gearbox)."),
+            note="안전율은 Turn type × Duty의 표에서 읽습니다. 줄에 Safety factor torque 열을 더하면 그 줄은 그 값입니다."),
+    Formula("기어 입력 토크", "combo", f"[calc:요구 토크] ÷ {MA}", "기어 조합에만", "기어 최대 입력과 견줍니다(Gearbox)."),
     Formula("토크 스위치 설정 (필요)", "combo", f"[calc:요구 토크] ÷ {MA} ÷ {MOTOR}",
-            "요구 토크를 내는 액추에이터 토크와 그 %입니다. ÷ MA는 기어 조합만. 판정하지 않고 보이기만 합니다."),
-    Formula("토크 스위치 설정 (상한)", "combo", f"[calc:정격] ÷ {MA} ÷ {MOTOR}", "정격을 내는 액추에이터 토크와 그 %입니다."),
+            note="요구 토크를 내는 액추에이터 토크와 그 %입니다. ÷ MA는 기어 조합만. 판정하지 않고 보이기만 합니다."),
+    Formula("토크 스위치 설정 (상한)", "combo", f"[calc:정격] ÷ {MA} ÷ {MOTOR}",
+            note="정격을 내는 액추에이터 토크와 그 %입니다. ÷ MA는 기어 조합만."),
     Formula("모듈레이팅 정격", "combo", "[calc:액추에이터 토크] × [ms:ActuatorRanges.modulating_torque_pct|모듈레이팅 비율] %",
-            "Duty가 Modulating인 줄에만."),
-    Formula("요구 추력", "req", f"[in:Valve required thrust] × {SEATING}", "추력을 적은 줄에만."),
+            "Duty가 Modulating인 줄에만"),
+    Formula("요구 추력", "req", f"[in:Valve required thrust] × {SEATING}", "추력을 적은 줄에만"),
     Formula("Resultant thrust", "combo", "[in:Valve required thrust] × [calc:정격] ÷ [in:Valve required torque]",
-            "토크 스위치를 정격까지 쓸 때 스템에 걸리는 추력입니다."),
+            "추력을 적은 줄에만", "토크 스위치를 정격까지 쓸 때 스템에 걸리는 추력입니다."),
     Formula("모듈레이팅 요구 추력", "req",
             "[in:Modulating thrust] × (1 + [set:Safety factor Modulating] %) ÷ (1 + [set:Safety factor Included] %)",
-            "Duty가 Modulating이고 Modulating thrust를 적은 줄에만."),
-    Formula("스템 리드", "req", "[in:Stem pitch] × [in:Stem starts]"),
-    Formula("Turns", "req", "[in:Stroke length] ÷ [calc:스템 리드]", "Turns 칸을 적으면 적은 값을 씁니다."),
+            "Duty가 Modulating이고 Modulating thrust를 적은 줄에만"),
+    Formula("스템 리드", "req", "[in:Stem pitch] × [in:Stem starts]", STEM),
+    Formula("Turns", "req", "[in:Stroke length] ÷ [calc:스템 리드]", STEM, "Turns 칸을 적으면 적은 값을 씁니다."),
     Formula(WINDOW, "req", "[in:Stroke time] × (1 − [set:Time −] %)  …  [in:Stroke time] × (1 + [set:Time +] %)",
-            "Stroke time이 빈 줄은 시간으로 거르지 않습니다."),
-    Formula("작동시간", "combo", "[calc:Turns] × [ms:Gearboxes.ratio|기어비] ÷ [ms:ActuatorSpeeds.rpm|rpm] × 60", "× 기어비는 베벨기어 조합만."),
-    Formula("Linear speed", "combo", "[in:Stroke length] ÷ [calc:작동시간]", "Stroke length를 적은 줄에만."),
+            "Stroke time을 적은 줄에만", "Stroke time이 빈 줄은 시간으로 거르지 않습니다."),
+    Formula("작동시간", "combo", "[calc:Turns] × [ms:Gearboxes.ratio|기어비] ÷ [ms:ActuatorSpeeds.rpm|rpm] × 60", note="× 기어비는 베벨기어 조합만."),
+    Formula("Linear speed", "combo", "[in:Stroke length] ÷ [calc:작동시간]", "Stroke length를 적은 줄에만"),
     Formula("Thrust compensation base", "combo",
             "[calc:Linear speed] × 60  ↔  [ms:ActuatorRanges.tcb_gate_mm_min|gate 추천 속도] 또는 [ms:ActuatorRanges.tcb_globe_mm_min|globe 추천 속도]",
-            "직결 thrust 베이스에만. 줄의 Type이 Gate인지 Globe인지로 고릅니다."),
+            "직결 thrust 베이스 · Stroke length를 적은 줄에만", "줄의 Type이 Gate인지 Globe인지로 고릅니다."),
     Formula("Stall (MAST 비교)", "combo", f"{MOTOR} × {MA} × [ms:ActuatorRanges.stall_factor|stall 배수]",
-            "MAST를 적은 줄에만. × MA는 기어 조합만. stall 배수가 빈 칸이면 1.5–2배의 범위로 봅니다."),
+            "MAST를 적은 줄에만", "× MA는 기어 조합만. stall 배수가 빈 칸이면 1.5–2배의 범위로 봅니다."),
 )
 
 
 @dataclass(frozen=True)
 class Warning:
-    """경고 이름 하나의 풀이 (멀티턴에서)."""
+    """경고 이름 하나의 풀이 (멀티턴에서) — 판정 카드 하나."""
 
-    what: str               # 무엇을 견주나
+    versus: str             # 견주는 두 값 — 식과 같은 표기. 카드에 보인다. 적는 원본 열은 columns 안의 것이다
+    what: str               # 무엇을 견주고 넘으면 어떻게 되나 — 카드에 마우스를 올리면 나온다
     quiet: str              # 줄이 나오지 않을 때
-    columns: tuple[str, ...] = ()  # 보는 원본 열 (시트.열)
+    columns: tuple[str, ...] = ()  # 보는 원본 열 (시트.열) — 원본 안내 3.3절과 같다
 
 
+LIMIT = "[ms:Actuators.thrust_max_kn|베이스 추력 한도] 또는 [ms:Gearboxes.max_thrust_kn|기어 추력 한도]"
 WARNINGS: dict[str, Warning] = {
     "Low torque": Warning(
+        "[calc:요구 토크] ≤ [calc:정격]",
         "요구 토크 ≤ 정격 토크(Rated torque). Duty가 Modulating이면 모듈레이팅 요구 ≤ 모듈레이팅 정격도 봅니다. 모자라면 Fail.", "",
         ("ActuatorSpeeds.max_torque_nm", "Actuators.thrust_max_torque_nm", "Actuators.key_max_torque_nm", "Gearboxes.mech_advantage",
          "Gearboxes.max_input_torque_nm", "Gearboxes.max_output_torque_nm", "ActuatorRanges.modulating_torque_pct")),
     "Low thrust": Warning(
+        f"[calc:요구 추력] ≤ {LIMIT}",
         "요구 추력 ≤ 추력 한도(Rated thrust) — 직결은 Thrust 베이스, 기어 조합은 베벨기어의 한도. 모자라면 Fail.", "추력을 적지 않은 줄.",
         ("Actuators.thrust_max_kn", "Gearboxes.max_thrust_kn")),
     "Resultant thrust": Warning(
+        f"[calc:Resultant thrust] ≤ {LIMIT}",
         "Resultant thrust(토크 스위치를 정격까지 쓸 때의 추력)가 추력 한도를 넘으면 Check.", "넘지 않을 때.",
         ("Actuators.thrust_max_kn", "Gearboxes.max_thrust_kn")),
     "Stroke time": Warning(
+        f"[calc:작동시간] ∈ [calc:{WINDOW}]",
         "작동시간이 허용 작동시간 안인가. 밖이면 Fail. Stroke time을 적지 않은 줄은 Input missing(시간으로 거르지 않았다).", "",
         ("ActuatorSpeeds.rpm", "Gearboxes.ratio")),
     "Limited turns": Warning(
+        "[calc:Turns] × 기어비 ≤ [ms:ActuatorRanges.max_turns|최대 회전수]",
         "액추에이터가 도는 회전수(Turns × 기어비)가 계열의 최대 회전수를 넘으면 Check.", "넘지 않거나 최대 회전수가 빈 칸일 때.",
         ("ActuatorRanges.max_turns",)),
     "Coupling type": Warning(
+        "[in:Coupling type] = thrust 또는 non-thrust",
         "줄의 Coupling type이 아는 이름인가. 모르는 이름이면 Check(추력을 적은 줄은 thrust로 봅니다).", "Coupling type이 비었거나 아는 이름일 때."),
     "Coupling dimension": Warning(
+        "[in:Coupling dimension] ≤ [ms:Actuators.thrust_stem_max_mm|베이스 스템 최대] 또는 [ms:Gearboxes.stem_max_mm|기어 스템 최대]",
         "Coupling dimension(스템 지름)이 베이스(직결) 또는 기어의 스템 한도 안인가. 밖이면 Fail, 한도가 빈 칸이면 Check.",
         "Coupling dimension을 적지 않은 줄.",
         ("Actuators.thrust_stem_max_mm", "Actuators.thrust_stem_min_mm", "Actuators.key_bore_max_mm", "Actuators.key_bore_min_mm",
          "Gearboxes.stem_max_mm", "Gearboxes.bore_max_mm")),
     "Adaption": Warning(
+        "[ms:Gearboxes.input_flange|기어 입력 플랜지] = [ms:Actuators.flange|모델 플랜지]  ·  [in:Flange] = 출력 플랜지",
         "① 기어 입력이 액추에이터에 붙는가 — 기어 입력 플랜지 = 모델의 플랜지, 기어 입력축이 Key 베이스 보어 안. "
         "② 줄에 Flange를 적었으면 조합의 출력 플랜지와 같은가.", "직결이고 Flange를 적지 않은 줄.",
         ("Gearboxes.input_flange", "Gearboxes.input_shaft_mm", "Actuators.flange", "Actuators.key_bore_max_mm", "Actuators.key_bore_min_mm",
          "Gearboxes.output_flanges")),
     "Flange rating": Warning(
+        "[calc:정격] ≤ [ms:Flanges.max_torque_nm|플랜지 최대 토크]  ·  [calc:Resultant thrust] ≤ [ms:Flanges.max_thrust_kn|플랜지 최대 추력]",
         "밸브 쪽 플랜지의 규격 한도(ISO 5210)와 조합의 출력 — 정격 토크 ≤ 최대 토크, Resultant thrust ≤ 최대 추력. 넘으면 Check이고 떨어뜨리지 않습니다.",
         "플랜지나 그 한도를 모를 때(기어의 출력 플랜지가 빈 칸인 조합 등).",
         ("Flanges.max_torque_nm", "Flanges.max_thrust_kn", "Actuators.flange", "Gearboxes.output_flanges")),
     "Gearbox": Warning(
+        "[calc:기어 입력 토크] ≤ [ms:Gearboxes.max_input_torque_nm|기어 최대 입력]",
         "기어 입력 토크(요구 토크 ÷ MA) ≤ 기어 최대 입력. 넘으면 Fail. 액추에이터 토크가 기어 최대 입력보다 크면 Check(토크 스위치 설정).",
         "직결. 기어 조합에서는 넘지 않을 때.", ("Gearboxes.max_input_torque_nm", "Gearboxes.mech_advantage")),
     "Gearbox RPM": Warning(
+        "액추에이터 rpm ≤ [ms:Gearboxes.max_input_rpm|기어 최대 입력 회전수]",
         "액추에이터 rpm이 기어의 최대 입력 회전수를 넘으면 Check.", "직결. 기어 조합에서는 넘지 않거나 최대 입력 회전수가 빈 칸일 때.",
         ("Gearboxes.max_input_rpm",)),
     "Power supply": Warning(
+        "[set:Voltage] - [set:Phase] - [set:Frequency] ∈ [ms:ActuatorRanges.volts_std|표준 전압] · [ms:ActuatorRanges.volts_option|옵션 전압]",
         "줄의 전원(전압-상-Hz)이 계열의 전원 사양에 있는가. 없으면 Fail, 사양이 빈 칸이면 Check.", "",
         ("ActuatorRanges.phases", "ActuatorRanges.frequencies", "ActuatorRanges.volts_std", "ActuatorRanges.volts_option")),
     "Enclosure": Warning(
+        "[set:Enclosure type] = Explosionproof → [ms:ActuatorRanges.exp|액추에이터 방폭] · [ms:GearboxRanges.exp|기어 방폭]",
         "Enclosure type이 Explosionproof인 줄에서 액추에이터와 기어가 방폭으로 나오는가.", "Watertight인 줄.",
         ("ActuatorRanges.exp", "GearboxRanges.exp")),
     "Starts": Warning(
+        "[set:Starts / hour] ≤ [ms:ActuatorRanges.max_starts_per_hour|최대 starts/h]",
         "줄의 Starts / hour ≤ 계열의 최대 starts/h.", "Starts / hour를 적지 않은 줄.", ("ActuatorRanges.max_starts_per_hour",)),
     "MAST": Warning(
+        "[calc:Stall 토크] ≤ [in:MAST torque]  ·  stall 추력 ≤ [in:MAST thrust]",
         "stall 토크(모터 최대 토크 × MA × stall 배수)와 그 토크가 낼 추력이 줄의 MAST 이하인가. 넘으면 Check.", "MAST를 적지 않은 줄.",
         ("ActuatorSpeeds.max_torque_nm", "Gearboxes.mech_advantage", "ActuatorRanges.stall_factor")),
     "Rim pull": Warning(
+        "핸드휠 림풀 ≤ Max rim pull",
         "Max rim pull을 정했을 때 핸드휠 림풀과 견줍니다 — 견줄 값이 원본에 아직 없어 늘 Check입니다.", "Max rim pull을 정하지 않았을 때."),
     "Thrust compensation base": Warning(
+        "[calc:Linear speed] × 60 < [ms:ActuatorRanges.tcb_gate_mm_min|gate 추천 속도] 또는 [ms:ActuatorRanges.tcb_globe_mm_min|globe 추천 속도]",
         "직결 thrust 줄에서 스템 속도(Linear speed × 60, mm/min)가 완충 베이스(TCB) 추천 속도 이상이면 Check.",
         "추천 속도보다 느릴 때 · 기어 조합 · Stroke length를 적지 않은 줄.",
         ("ActuatorRanges.tcb_gate_mm_min", "ActuatorRanges.tcb_globe_mm_min")),
 }
 
+MORE_NAMES = {  # 식 · 견줌에 이름이 나오지 않는 원본 열의 이름 — 조합이 읽은 값(④)의 칩에 쓴다
+    "Actuators.thrust_stem_min_mm": "베이스 스템 최소", "Actuators.key_bore_max_mm": "Key 베이스 보어 최대",
+    "Actuators.key_bore_min_mm": "Key 베이스 보어 최소", "Gearboxes.bore_max_mm": "기어 보어 최대", "Gearboxes.input_shaft_mm": "기어 입력축",
+    "Gearboxes.output_flanges": "기어 출력 플랜지", "ActuatorRanges.phases": "상", "ActuatorRanges.frequencies": "주파수",
+}
+
+STATUS_WORDS = {  # 판정의 결과 다섯 가지 — Status의 이름 → 한 마디
+    "OK": "통과", "CHECK": "통과 — 확인할 것이 남음", "CLARIFY": "줄의 입력이 빠짐",
+    "NOT_EVALUABLE": "꼭 필요한 원본 값이 비어 탈락", "FAIL": "요구에 못 미쳐 탈락",
+}
+
+MASTER_TREE = (  # 원본(sizing.xlsx)의 표의 나무 — (시트, 한 마디, 자식들)
+    ("ActuatorRanges", "계열", (("ActuatorSizes", "크기", (("Actuators", "모델", ()), ("ActuatorSpeeds", "속도 · 토크표", ()))),)),
+    ("GearboxRanges", "기어 계열", (("Gearboxes", "기어", ()),)),
+    ("Flanges", "플랜지의 규격 한도", ()),
+)
+
+STEPS = (  # 흐름도의 여섯 걸음 — (이름, 한 마디, 다음 걸음으로 넘어가며 하는 일)
+    ("입력", "한 줄에 넣는 것", "안전율 · 허용차를 넣어 <b>견줄 값</b>으로 바꾼다"),
+    ("요구값", "어느 조합이든 같은 값", "원본에서 <b>조합을 모두 만들고</b> 거른다"),
+    ("후보 조합", "모두 만들고 거른다", "남은 조합마다 <b>같은 식</b>으로 계산한다 — 아래는 맨 위에 선 조합"),
+    ("조합 계산", "조합마다 같은 식", "계산한 값을 <b>한도와 견준다</b>"),
+    ("판정", f"경고 이름 {len(WARNING_NAMES)}개", "떨어진 조합을 빼고 <b>순위 가격이 낮은 차례</b>로 세운다"),
+    ("순위 · 결과", "맨 위가 결과", ""),
+)
+
+RESULT_KEYS = ("Rated torque", "% of Seating (torque)", "Stroke time", "Resultant thrust")  # 결과 상자에 싣는 값 (Result 탭의 이름)
+OUTS = (("화면", "Result · Alternatives · Options & price"), ("Datasheet", "SST Batch Table 양식의 엑셀"), ("Quotation", "1쪽 견적서 + 상세"))
+
+REQUIRED = "seating_torque_nm"  # 꼭 있어야 하는 칸 — 이 칸이 비면 Match를 막는다
 USED: dict[str, str] = {  # 입력 칸 · Batch settings → 어디에 쓰이나 (짧게 — 풀이는 2–5절에 있다)
     "valve_tag": "결과물의 줄 이름",
     "quantity": "견적 수량 (사이징에는 쓰지 않음)",
@@ -221,22 +278,46 @@ TOKEN = re.compile(r"\[(in|set|ms|calc):([^\]|]+)(?:\|([^\]]+))?\]")
 
 def column_refs() -> list[str]:
     """식과 판정의 풀이에 적은 `시트.열` 전부 — 조합이 원본에서 읽는 값의 목록이 여기서 나온다."""
-    found = [name for f in FORMULAS for kind, name, _ in TOKEN.findall(f.formula + f.note) if kind == "ms"]
+    found = [name for f in FORMULAS for kind, name, _ in TOKEN.findall(f.formula) if kind == "ms"]
     found += [ref for w in WARNINGS.values() for ref in w.columns]
     return list(dict.fromkeys(found))
 
 
+def column_names() -> dict[str, str]:
+    """`시트.열` → 페이지에서 부르는 이름. 식 · 견줌에 적은 이름([ms:시트.열|이름])이 먼저고, 거기 나오지 않는 열은 MORE_NAMES다."""
+    names: dict[str, str] = {}
+    for text in [f.formula for f in FORMULAS] + [w.versus for w in WARNINGS.values()]:
+        for kind, ref, label in TOKEN.findall(text):
+            if kind == "ms" and label:
+                names.setdefault(ref, label)
+    return {**MORE_NAMES, **names}
+
+
+def _tree_sheets(nodes: tuple[Any, ...]) -> list[str]:
+    return [name for sheet, _, kids in nodes for name in (sheet, *_tree_sheets(kids))]
+
+
 def check_words() -> None:
     """표에 적은 이름이 정의에 있는가 — 없으면 멈춘다(틀린 이름을 실은 페이지를 만들지 않는다)."""
-    wrong = [ref for ref in column_refs() if ref.partition(".")[0] not in SHEETS or ref.partition(".")[2] not in SHEETS[ref.partition(".")[0]].keys]
-    for f in FORMULAS:
-        for kind, name, _ in TOKEN.findall(f.formula + f.note):
+    def defined(ref: str) -> bool:
+        sheet, _, column = ref.partition(".")
+        return sheet in SHEETS and column in SHEETS[sheet].keys
+
+    wrong = [ref for ref in (*column_refs(), *MORE_NAMES) if not defined(ref)]
+    for text in [f.formula for f in FORMULAS] + [w.versus for w in WARNINGS.values()]:
+        for kind, name, _ in TOKEN.findall(text):
             if (kind == "in" and name not in INPUT_NAMES) or (kind == "set" and name not in SETTING_NAMES):
                 wrong.append(f"{kind}:{name}")
+    wrong += [f"{name}의 견줌에 적은 {ref}가 그 경고의 열 목록에 없다" for name, w in WARNINGS.items()
+              for kind, ref, _ in TOKEN.findall(w.versus) if kind == "ms" and ref not in w.columns]
+    wrong += [f"이름이 없는 열: {ref}" for ref in column_refs() if ref not in column_names()]
+    wrong += [f"없는 시트: {sheet}" for sheet in _tree_sheets(MASTER_TREE) if sheet not in SHEETS]
     keys = [c.key for c in batch.TEMPLATE_COLUMNS] + [c.key for c, _ in batch.SETTINGS_ROWS]
     wrong += [f"USED에 없는 칸: {key}" for key in keys if key not in USED]
     if set(WARNINGS) != set(WARNING_NAMES):
         wrong.append(f"WARNINGS와 경고 이름이 다르다: {sorted(set(WARNINGS) ^ set(WARNING_NAMES))}")
+    if set(STATUS_WORDS) != {status.name for status in Status}:
+        wrong.append(f"STATUS_WORDS와 판정의 결과가 다르다: {sorted(set(STATUS_WORDS) ^ {status.name for status in Status})}")
     if wrong:
         raise SystemExit(f"tools/make_sizing_page.py의 표에 정의에 없는 이름이 있다: {wrong}")
 
@@ -341,7 +422,7 @@ def _case(session: SizingSession, line_id: str, mark: str, kind: str) -> dict[st
     torque: list[list[Any]] = [["요구 토크", "calc", req.required_seating_torque_nm], ["정격 (Rated torque)", "calc", v.get("CbRatedTorque")]]
     if g:
         torque.append([f"{g.name} 최대 출력", "ms", g.output_limit])
-    torque += [[f"플랜지 {f} 최대 토크", "ms", row.max_torque_nm] for f, row in limits]
+    torque += [[f"플랜지 {f} 한도", "ms", row.max_torque_nm] for f, row in limits]
     stall = next((_numbers(t.result) for t in chosen.trace if t.label == "Stall (MAST 비교)"), [])
     if stall:
         torque.append(["Stall 토크", "calc", [stall[0], stall[-1]]])
@@ -349,8 +430,8 @@ def _case(session: SizingSession, line_id: str, mark: str, kind: str) -> dict[st
     thrust: list[list[Any]] = []
     if req.required_seating_thrust_kn:
         thrust = [["요구 추력", "calc", req.required_seating_thrust_kn], ["Resultant thrust", "calc", v.get("ResultantThrustResult")],
-                  [f"{g.name if g else 'Thrust 베이스'} 추력 한도 (Rated thrust)", "ms", v.get("CbRatedThrust")]]
-        thrust += [[f"플랜지 {f} 최대 추력", "ms", row.max_thrust_kn] for f, row in limits]
+                  [f"{g.name if g else 'Thrust 베이스'} 한도", "ms", v.get("CbRatedThrust")]]
+        thrust += [[f"플랜지 {f} 한도", "ms", row.max_thrust_kn] for f, row in limits]
     times = sorted({round(t, 1) for e in res.matches if (t := e.values.get("StrokeTimeResult")) is not None})
     pick = v.get("StrokeTimeResult")
 
@@ -393,14 +474,10 @@ def collect(master: Path, stamp: str) -> dict[str, Any]:
             "cases": [_case(session, lines[tag], mark, kind) for tag, mark, kind in EXAMPLES]}
 
 
-# ── HTML 조각 ────────────────────────────────────────────────────
+# ── HTML 조각 — 흐름도 한 장. 모양은 셋이다: 칩(값 하나) · 카드(계산 하나 · 판정 하나) · 상자(걸음 하나) ──────
 
 def esc(value: Any) -> str:
     return html.escape(str(value), quote=True)
-
-
-def blank(text: str) -> str:
-    return esc(text) if text else '<span class="blank">빈 칸</span>'
 
 
 def pill(status: str) -> str:
@@ -411,8 +488,22 @@ def badge(case: dict[str, Any]) -> str:
     return f'<span class="ab">{esc(case["mark"])}</span>{esc(case["kind"])}'
 
 
+def valued(value: str, unit: str) -> str:
+    """값 + 단위. 빈 칸은 빈 글자로 두고(칩이 '빈 칸'으로 보인다) N/A에는 단위를 붙이지 않는다. 기어비의 ':1'은 붙여 쓴다."""
+    if not value or value == str(NA) or not unit:
+        return value
+    return f'{value}{"" if unit.startswith(":") else " "}{unit}'
+
+
+def chip(kind: str, name: str, value: str, tip: str = "", more: str = "") -> str:
+    """칩 = 값 하나(이름 + 값). 색은 온 곳(in · set · ms · calc)이고, 값이 빈 칸이면 점선이다. tip은 마우스를 올리면 나온다."""
+    title = f' title="{esc(tip)}"' if tip else ""
+    return (f'<span class="chip {kind}{"" if value else " none"}"{title}><i>{esc(name)}</i>'
+            f'<b>{esc(value) if value else "빈 칸"}</b>{more}</span>')
+
+
 def formula_html(text: str) -> str:
-    """식의 글 → HTML. [in:…] · [set:…] · [ms:시트.열|이름] · [calc:…]는 온 곳의 색을 입힌다. 원본 값은 이름만 보인다 — 열은 sources_html이 적는다."""
+    """식의 글 → HTML. [in:…] · [set:…] · [ms:시트.열|이름] · [calc:…]는 온 곳의 색을 입힌다. 원본 값은 이름을 보이고, 열은 마우스를 올리면 나온다."""
     out, at = [], 0
     for m in TOKEN.finditer(text):
         kind, name, label = m.groups()
@@ -426,108 +517,65 @@ def formula_html(text: str) -> str:
     return "".join(out) + esc(text[at:])
 
 
-def sources_html(text: str) -> str:
-    """식에 든 원본 값의 이름 = `시트.열` — 한 줄로."""
-    found = dict.fromkeys((label or name, name) for kind, name, label in TOKEN.findall(text) if kind == "ms")
-    if not found:
-        return ""
-    return '<p class="cols">원본: ' + " · ".join(f"{esc(label)} <code>{esc(name)}</code>" for label, name in found) + "</p>"
+def table(head: list[str], rows: list[str]) -> str:
+    return (f'<div class="scroll"><table class="t"><thead><tr>{"".join(f"<th>{h}</th>" for h in head)}</tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table></div>')
 
 
-def table(head: list[str], rows: list[str], widths: tuple[str, ...] = (), dense: bool = False) -> str:
-    cols = "".join(f'<col class="{w}">' if w else "<col>" for w in widths)
-    return (f'<div class="scroll"><table class="t{" dense" if dense else ""}">{f"<colgroup>{cols}</colgroup>" if cols else ""}'
-            f'<thead><tr>{"".join(f"<th>{h}</th>" for h in head)}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
-
-
-def _unit(c: dict[str, Any], col: batch.Col) -> str:
-    unit = c["units"].get(col.unit, col.unit)
-    return f' <small class="dim">[{esc(unit)}]</small>' if unit else ""
-
-
-def cases_html(c: dict[str, Any]) -> str:
-    """머리의 한눈 보기 — 예시마다 여섯 걸음에 그 걸음의 값 하나씩. 흐름 상자(틀의 .flow)와 같은 여섯 칸에 놓인다."""
-    t, f = c["units"]["torque"], c["units"]["force"]
-    out = []
-    for case in c["cases"]:
-        i, n = case["inputs"], case["counts"]
-        valve = " ".join(part for part in (i["valve_type"], i["valve_size"], f'Class {i["valve_class"]}' if i["valve_class"] else "") if part)
-        turns = f'{case["computed"]["number_of_turns"]} turns (계산)' if "number_of_turns" in case["computed"] else f'{i["number_of_turns"]} turns'
-        trace = {line["label"]: line["result"] for line in case["trace"]}
-        shown = {row["label"]: row["value"] for panel in case["performance"] if panel["title"] == "Output performance"
-                 for row in panel["rows"]}  # 기어 칸의 Rated torque(기어의 한도)와 섞지 않는다
-        marks: dict[str, int] = {}
-        for check in sorted(case["checks"], key=lambda k: not k["status"].endswith("OK")):
-            marks[check["status"]] = marks.get(check["status"], 0) + 1
-        window = case["window_line"]["result"] if case["window_line"] else "시간으로 거르지 않음"
-        steps = (
-            ("in", " · ".join(p for p in (f'{i["seating_torque_nm"]} {t}', f'{i["seating_thrust_kn"]} {f}' if i["seating_thrust_kn"] else "") if p),
-             " · ".join(p for p in (turns, f'{i["stroke_time_s"]} s' if i["stroke_time_s"] else "") if p)),
-            ("calc", " · ".join(p for p in (trace.get("요구 토크", ""), trace.get("요구 추력", "")) if p), f"허용 작동시간 {window}"),
-            ("", f'{n["made"]:,}개 → {n["matched"]:,}개', "만든 조합 → 통과한 조합(Matched)"),
-            ("calc", case["result"], " · ".join(f"{name} {shown[key]}" for name, key in (
-                ("정격", "Rated torque"), ("", "Stroke time"), ("Resultant thrust", "Resultant thrust")) if shown.get(key, "—") != "—").replace("  ", " ")),
-            ("", " · ".join(f"{status} {count}" for status, count in marks.items()), f'판정 {len(case["checks"])}줄 — 떨어뜨리는 판정 없음'),
-            ("key", f'Rank {case["matched"][0]["rank"]} · {case["status"]}', "Matching result — 사람이 바꿔 고를 수 있다"),
-        )
-        cells = "".join(f'<li class="{kind}"><b>{esc(head.strip())}</b><span>{esc(tail.strip())}</span></li>' for kind, head, tail in steps)
-        out.append(f'<p class="who">예시 {badge(case)} <span class="dim">— {esc(valve)} ({esc(case["tag"])}, 지어낸 값)</span></p>'
-                   f'<ol class="track">{cells}</ol>')
-    return "\n".join(out)
-
-
-def _input_cell(case: dict[str, Any], key: str) -> str:
-    if key in case["computed"]:
-        return f'<span class="blank">빈 칸</span> → <span class="tk calc">{esc(case["computed"][key])}</span>'
-    return blank(case["inputs"].get(key) or case["added"].get(key, ""))
-
-
-def inputs_html(c: dict[str, Any]) -> str:
-    cases = c["cases"]
+def inputs_html(c: dict[str, Any], case: dict[str, Any]) -> str:
+    """① 입력 — 값이 오는 세 곳: 줄의 입력(시트 Valves) · Batch settings(시트 Settings) · 원본(표의 나무). 칸마다 칩 하나."""
     named = {col.key: col for col in batch.NAMED_COLUMNS}
 
-    def row(key: str) -> str:
+    def valve(key: str) -> str:
         col = named[key]
-        return (f'<tr><th><span class="tk in">{esc(col.label)}</span>{_unit(c, col)}</th>'
-                + "".join(f'<td class="v">{_input_cell(case, key)}</td>' for case in cases) + f"<td>{esc(USED.get(key, ''))}</td></tr>")
-
-    head = ["시트 Valves — 밸브 값 16칸", *(f"예시 {badge(case)}" for case in cases), "쓰이는 곳"]
-    rows = [row(col.key) for col in batch.TEMPLATE_COLUMNS]
-    added = list(dict.fromkeys(key for case in cases for key in case["added"]))
-    if added:
-        rows.append(f'<tr class="grp"><th colspan="{len(head)}">그 줄에만 더한 열 — 그 줄은 Batch settings 대신 이 값을 씁니다</th></tr>')
-        rows += [row(key) for key in added]
-    more = [col.label for col in batch.NAMED_COLUMNS if col.key not in {*(k.key for k in batch.TEMPLATE_COLUMNS), *added, "line_id"}
-            and col.key not in LINE_KEYS]
-    note = (f'<p class="when">이름을 적어 더할 수 있는 밸브 값: {esc(" · ".join(more))}. '
-            "Batch settings의 값도 그 줄만 다르면 같은 이름의 열을 더해 적습니다.</p>")
+        value = case["inputs"].get(key) or case["added"].get(key, "")
+        more = f'<em>→ ②에서 계산 {esc(case["computed"][key])}</em>' if key in case["computed"] else "<em>꼭 있어야 하는 칸</em>" if key == REQUIRED else ""
+        return chip("in", col.label, valued(value, c["units"].get(col.unit, col.unit)), f"쓰이는 곳: {USED[key]}" if key in USED else "", more)
 
     def setting(name: str, value: str, used: str) -> str:
-        return f'<tr><th><span class="tk set">{esc(name)}</span></th><td class="v">{blank(value)}</td><td>{esc(used)}</td></tr>'
+        return chip("set", name, value, f"쓰이는 곳: {used}")
 
-    settings = [setting(col.label + (f" [{col.unit}]" if col.unit else ""), c["settings"][col.key], USED[col.key]) for col, _ in batch.SETTINGS_ROWS]
-    safety = " · ".join(f"{name} {value}" for name, value in zip(batch.SAFETY_HEAD[2:], cases[0]["safety"], strict=True))
-    settings.append(setting(batch.SAFETY_TITLE, safety, USED["safety"]))
+    template = "".join(valve(col.key) for col in batch.TEMPLATE_COLUMNS)
+    added = "".join(valve(key) for key in case["added"])
+    if added:
+        added = f'<p class="hint">이 줄에만 더한 열 — Batch settings 대신 이 값을 씁니다</p><div class="chips">{added}</div>'
+    settings = [setting(col.label, valued(c["settings"][col.key], col.unit), USED[col.key]) for col, _ in batch.SETTINGS_ROWS]
+    settings += [setting(f"Safety factor {name}", valued(value, "%"), USED["safety"])
+                 for name, value in zip(batch.SAFETY_HEAD[2:], case["safety"], strict=True)]
     settings.append(setting("Units", " · ".join(c["units"].values()), USED["units"]))
-    return (f'<div class="split"><div>{table(head, rows, dense=True)}{note}</div>'
-            f'<div>{table(["시트 Settings — Batch settings", "예시의 값 (두 줄 공통)", "쓰이는 곳"], settings, dense=True)}</div></div>')
+
+    def tree(nodes: tuple[Any, ...], top: bool = False) -> str:
+        items = "".join(f'<li>{chip("ms", word, sheet)}{tree(kids) if kids else ""}</li>' for sheet, word, kids in nodes)
+        return f'<ul class="tree">{items}</ul>' if top else f"<ul>{items}</ul>"
+
+    return (
+        '<div class="srcs">'
+        f'<div class="src in"><h4>줄의 입력 <small>시트 Valves — 밸브마다 한 줄, 값 {len(batch.TEMPLATE_COLUMNS)}칸</small></h4>'
+        f'<div class="chips">{template}</div>{added}</div>'
+        '<div class="src set"><h4>Batch settings <small>시트 Settings — 모든 줄에 같은 조건</small></h4>'
+        f'<div class="chips">{"".join(settings)}</div></div>'
+        '<div class="src ms"><h4>원본 <small>master — 사람이 채우는 표</small></h4>'
+        f'{tree(MASTER_TREE, top=True)}<p class="hint">조합은 표에 두지 않고 ③에서 만듭니다.</p></div>'
+        '</div>')
 
 
-def formulas_html(c: dict[str, Any], part: str) -> str:
-    cases = c["cases"]
-    rows = []
+def calc_cards(case: dict[str, Any], part: str) -> str:
+    """계산 카드(② · ④) — 이름 · 결과 · 식 · 엔진이 넣은 값. 엔진이 계산하는 차례다.
+    이 예시에 없는 계산은 작은 점선 카드로 식과 까닭만 보이고, 뒤에 따로 모은다."""
+    cards, offs = [], []
     for f in FORMULAS:
         if f.part != part:
             continue
-        cells = []
-        for case in cases:
-            line = case["window_line"] if f.label == WINDOW else next((t for t in case["trace"] if t["label"] == f.label), None)
-            cells.append(f'<td class="v">{esc(line["expr"])}<span class="eq">= {esc(line["result"])}</span></td>' if line
-                         else '<td class="dim">—</td>')
-        note = f'<p class="when">{formula_html(f.note)}</p>' if f.note else ""
-        rows.append(f'<tr><th>{esc(f.label)}</th><td class="fx">{formula_html(f.formula)}{note}{sources_html(f.formula + f.note)}</td>'
-                    f'{"".join(cells)}</tr>')
-    return table(["값", "식 — 값의 색은 온 곳", *(f"예시 {badge(case)}" for case in cases)], rows, ("c-name", "", "c-case", "c-case"))
+        line = case["window_line"] if f.label == WINDOW else next((t for t in case["trace"] if t["label"] == f.label), None)
+        tip = f' title="{esc(f.note)}"' if f.note else ""
+        fx = f'<p class="fx">{formula_html(f.formula)}</p>'
+        if line:
+            cards.append(f'<div class="card calc"{tip}><div class="hd"><h5>{esc(f.label)}</h5><span class="tk calc">{esc(line["result"])}</span></div>'
+                         f'{fx}<p class="put">{esc(line["expr"])}</p></div>')
+        else:
+            offs.append(f'<div class="card calc off"{tip}><div class="hd"><h5>{esc(f.label)}</h5>'
+                        f'<span class="why">이 예시에는 없음{f" — {esc(f.when)}" if f.when else ""}</span></div>{fx}</div>')
+    return f'<div class="cards {part}">{"".join(cards)}</div>' + (f'<div class="cards offs">{"".join(offs)}</div>' if offs else "")
 
 
 def _bar(name: str, kind: str, value: Any, top: float, unit: str, sub: bool = False) -> str:
@@ -538,50 +586,47 @@ def _bar(name: str, kind: str, value: Any, top: float, unit: str, sub: bool = Fa
             f'style="{style}" title="{esc(name)}: {esc(text)} {esc(unit)}"></i><em>{esc(text)}{f" {esc(unit)}" if unit else ""}</em></span>')
 
 
-def candidates_html(c: dict[str, Any]) -> str:
-    out = []
-    for case in c["cases"]:
-        n = case["counts"]
-        made = (f'속도 {n["speeds"]:,}줄(모델 {n["models"]}개의 토크표에서 이 줄의 전원에 맞는 행) × 베벨기어 {n["gears"]}개 = 기어 조합 {n["geared"]:,}개'
-                if n["geared"] else "기어 조합은 만들지 않습니다(Requires gearbox = No)")
-        made += f' · 직결 {n["direct"]:,}개(모델 × 속도)' if n["direct"] else " · 직결은 만들지 않습니다(Requires gearbox = Yes)"
-        top = n["made"] * 1.22
-        bars = [_bar("만든 조합", "", n["made"], top, "")]
-        bars += [_bar(f"− {reason}" + (f" ({SCREENS[reason]})" if reason in SCREENS else ""), "", count, top, "", sub=True)
-                 for reason, count in n["screened"]]
-        bars.append(_bar("평가한 조합", "", n["evaluated"], top, ""))
-        why = " · ".join(f"{name} {count:,}" for name, count in n["why"])
-        bars.append(_bar("− Rejected" + (f" ({why})" if why else ""), "", n["rejected"], top, "", sub=True))
-        bars.append(_bar("Matched (통과)", "key", n["matched"], top, ""))
-        out.append(f'<div class="box"><h4>예시 {badge(case)}</h4><p>{esc(made)}</p>'
-                   f'<div class="bars">{"".join(bars)}</div>'
-                   '<p class="when">− 는 그 까닭으로 빠진 수입니다. 거르기는 기어 조합에만 하고, Rejected의 까닭은 한 조합에 여럿일 수 있습니다.</p></div>')
-    return "\n".join(out)
+def candidates_html(case: dict[str, Any]) -> str:
+    """③ 후보 조합 — 왼쪽은 만드는 곱(모델 → 속도 [× 기어]), 오른쪽은 거르는 막대(만든 수 → 빠진 수 → 통과한 수)."""
+    n = case["counts"]
+    models = chip("ms", "모델", f'{n["models"]}개', "Actuators — 고른 계열의 크기 + 출력 플랜지")
+    speeds = chip("ms", "속도", f'{n["speeds"]:,}줄', "ActuatorSpeeds — 그 모델들의 토크표에서 이 줄의 상 · Hz에 맞는 행")
+    gears = chip("ms", "베벨기어", f'{n["gears"]}개', "Gearboxes — 멀티턴은 베벨기어")
+
+    def op(sign: str) -> str:
+        return f'<span class="op">{sign}</span>'
+
+    direct = (f'{models}{op("→")}{speeds}{op("=")}<b>{n["direct"]:,}개</b>' if n["direct"]
+              else '<span class="dim">만들지 않음 — Requires gearbox = Yes</span>')
+    geared = (f'{speeds}{op("×")}{gears}{op("=")}<b>{n["geared"]:,}개</b>' if n["geared"]
+              else '<span class="dim">만들지 않음 — Requires gearbox = No</span>')
+    top = n["made"] * 1.22
+    bars = [_bar("만든 조합", "", n["made"], top, "")]
+    bars += [_bar(f"− {reason}" + (f" ({SCREENS[reason]})" if reason in SCREENS else ""), "", count, top, "", sub=True)
+             for reason, count in n["screened"]]
+    bars.append(_bar("평가한 조합 (④ · ⑤)", "", n["evaluated"], top, ""))
+    why = " · ".join(f"{name} {count:,}" for name, count in n["why"])
+    bars.append(_bar("− Rejected" + (f" ({why})" if why else ""), "", n["rejected"], top, "", sub=True))
+    bars.append(_bar("Matched (통과)", "key", n["matched"], top, ""))
+    return ('<div class="funnel">'
+            f'<div class="make"><p><span class="lbl">직결</span>{direct}</p><p><span class="lbl">기어 조합</span>{geared}</p>'
+            f'<p class="sum"><span class="lbl">만든 조합</span><b>{n["made"]:,}개</b></p></div>'
+            f'<div><div class="bars">{"".join(bars)}</div>'
+            '<p class="hint">− 는 그 까닭으로 빠진 수입니다. 기어 조합은 수가 많아 토크 · 추력 · 작동시간을 먼저 보아 거르고, '
+            "Rejected의 까닭은 한 조합에 여럿일 수 있습니다.</p></div></div>")
 
 
-def _with_unit(value: str, unit: str) -> str:
-    """원본 값 + 단위. 빈 칸 · N/A에는 단위를 붙이지 않는다. 기어비의 ':1'은 붙여 쓴다."""
-    if not value:
-        return "빈 칸"
-    if value == str(NA) or not unit:
-        return esc(value)
-    return f'{esc(value)}{"" if unit.startswith(":") else " "}{esc(unit)}'
-
-
-def reads_html(c: dict[str, Any]) -> str:
-    out = []
-    for case in c["cases"]:
-        parts = []
-        for row in case["reads"]:
-            sheet = SHEETS[row["sheet"]]
-            key = " · ".join(f"<code>{esc(k)}</code> {esc(v)}" for k, v in row["key"])
-            cells = "".join(
-                f'<span class="cell{"" if v else " none"}" title="{esc(sheet.column(k).header_label)}"><code>{esc(k)}</code>'
-                f'{_with_unit(v, sheet.column(k).unit)}</span>'
-                for k, v in row["cells"])
-            parts.append(f'<h5>{esc(row["sheet"])} <span class="rowkey">— {key}</span></h5><div class="cells">{cells}</div>')
-        out.append(f'<div class="box"><h4>예시 {badge(case)} — {esc(case["result"])}</h4>{"".join(parts)}</div>')
-    return "\n".join(out)
+def reads_html(case: dict[str, Any]) -> str:
+    """④의 위쪽 — 맨 위 조합이 원본에서 읽은 값. 표의 행마다 한 묶음이고, 칩의 이름은 식에 나오는 그 이름이다(열은 마우스를 올리면 나온다)."""
+    names = column_names()
+    rows = []
+    for row in case["reads"]:
+        sheet = SHEETS[row["sheet"]]
+        key = " · ".join(esc(v) for _, v in row["key"])
+        cells = "".join(chip("ms", names[f'{row["sheet"]}.{k}'], valued(v, sheet.column(k).unit),
+                             f'{row["sheet"]}.{k} — {sheet.column(k).header_label}') for k, v in row["cells"])
+        rows.append(f'<div class="row"><h5>{esc(row["sheet"])} <span>{key}</span></h5><div class="chips">{cells}</div></div>')
+    return f'<h4 class="cap">이 조합이 원본에서 읽은 값 — {esc(case["result"])}</h4><div class="reads">{"".join(rows)}</div>'
 
 
 def _strip(axis: dict[str, Any]) -> str:
@@ -607,91 +652,110 @@ def _strip(axis: dict[str, Any]) -> str:
     return f'<div class="strip">{"".join(parts)}</div>'
 
 
-def figures_html(c: dict[str, Any]) -> str:
-    out = []
-    for case in c["cases"]:
-        parts = []
-        for title, rows, unit in (("토크", case["axes"]["torque"], c["units"]["torque"]), ("추력", case["axes"]["thrust"], c["units"]["force"])):
-            if rows:
-                top = max(row[2][1] if isinstance(row[2], list) else row[2] for row in rows) * 1.38
-                parts.append(f'<h5>{title} — 요구 · 정격 · 한도 ({esc(unit)})</h5><div class="bars">'
-                             + "".join(_bar(name, kind, value, top, "") for name, kind, value in rows) + "</div>")
-        strip = _strip(case["axes"]["time"])
-        if strip:
-            parts.append(f"<h5>작동시간 — 허용 구간(띠) · 요구(선) · 고른 조합(큰 점) (s)</h5>{strip}")
-        out.append(f'<div class="box"><h4>예시 {badge(case)} — {esc(case["result"])}</h4>{"".join(parts)}</div>')
-    return "\n".join(out)
+def figures_html(c: dict[str, Any], case: dict[str, Any]) -> str:
+    """⑤의 위쪽 — 그림 셋: 토크 · 추력은 요구 · 정격 · 한도를 한 축에, 작동시간은 허용 구간의 띠 위에 조합의 점."""
+    parts = []
+    for title, rows, unit in (("토크", case["axes"]["torque"], c["units"]["torque"]), ("추력", case["axes"]["thrust"], c["units"]["force"])):
+        if rows:
+            top = max(row[2][1] if isinstance(row[2], list) else row[2] for row in rows) * 1.38
+            parts.append(f'<div class="fig"><h5>{title} ({esc(unit)}) — 요구 · 정격 · 한도</h5><div class="bars">'
+                         + "".join(_bar(name, kind, value, top, "") for name, kind, value in rows) + "</div></div>")
+    strip = _strip(case["axes"]["time"])
+    if strip:
+        parts.append(f'<div class="fig"><h5>작동시간 (s) — 허용 구간 안의 조합</h5>{strip}'
+                     '<p class="hint">띠 = 허용 구간 · 파란 선 = 요구 · 큰 점 = 맨 위 조합 · 작은 점 = Matched의 다른 조합</p></div>')
+    return f'<div class="figs">{"".join(parts)}</div>'
 
 
-def _columns(refs: tuple[str, ...]) -> str:
-    """`시트.열` 목록을 짧게 — 같은 시트가 이어지면 시트 이름은 한 번만 적는다."""
-    out, last = [], ""
-    for ref in refs:
-        sheet, _, column = ref.partition(".")
-        out.append(f"<code>{esc(column if sheet == last else ref)}</code>")
-        last = sheet
-    return " · ".join(out)
-
-
-def judgement_html(c: dict[str, Any]) -> str:
-    cases = c["cases"]
-    shown, quiet = [], []
+def verdict_html(case: dict[str, Any]) -> str:
+    """⑤의 아래쪽 — 판정 카드. 경고 이름마다 하나: 견주는 두 값 · 결과 · 엔진의 사유 글. 왼쪽이 굵은 카드는 OK가 아닌 줄이 있는 판정이고,
+    이 예시에서 줄이 나오지 않은 판정은 작은 점선 카드로 뒤에 따로 모은다."""
+    marks = "".join(f"<span>{pill(status.text)} {esc(STATUS_WORDS[status.name])}</span>" for status in Status)
+    tally: dict[str, int] = {}
+    for check in sorted(case["checks"], key=lambda k: k["status"] != Status.OK.text):
+        tally[check["status"]] = tally.get(check["status"], 0) + 1
+    cards, offs = [], []
     for name in WARNING_NAMES:
         w = WARNINGS[name]
-        found = [[k for k in case["checks"] if k["name"] == name] for case in cases]
-        what = f'{esc(w.what)}{f"""<p class="cols">원본: {_columns(w.columns)}</p>""" if w.columns else ""}'
-        if any(found):
-            cells = "".join("<td>" + "".join(f'<p class="chk">{pill(k["status"])} {esc(k["message"])}</p>' for k in lines) + "</td>" if lines
-                            else f'<td class="dim">— 줄 없음{f" ({esc(w.quiet)})" if w.quiet else ""}</td>' for lines in found)
-            shown.append(f"<tr><th>{esc(name)}</th><td>{what}</td>{cells}</tr>")
+        lines = [k for k in case["checks"] if k["name"] == name]
+        fx = f'<p class="fx">{formula_html(w.versus)}</p>'
+        if lines:
+            flag = " flag" if any(k["status"] != Status.OK.text for k in lines) else ""
+            body = "".join(f'<p class="chk">{pill(k["status"])} {esc(k["message"])}</p>' for k in lines)
+            cards.append(f'<div class="card verdict{flag}" title="{esc(w.what)}"><div class="hd"><h5>{esc(name)}</h5></div>{fx}{body}</div>')
         else:
-            quiet.append(f'<tr><th>{esc(name)}</th><td>{what}</td><td class="dim">{esc(w.quiet)}</td></tr>')
-    out = f"<h3>두 예시에서 줄이 나온 판정 — {len(shown)}개</h3>\n" + table(
-        ["Warning", "무엇을 견주나", *(f"예시 {badge(case)}" for case in cases)], shown, ("c-name", "", "c-case", "c-case"))
-    if quiet:
-        out += f"\n<h3>두 예시에서는 줄이 나오지 않은 판정 — {len(quiet)}개</h3>\n" + table(
-            ["Warning", "무엇을 견주나", "줄이 나오지 않는 때"], quiet, ("c-name", "", "c-wide"), dense=True)
-    return out
+            offs.append(f'<div class="card verdict off" title="{esc(w.what)}"><div class="hd"><h5>{esc(name)}</h5>'
+                        f'<span class="why">줄 없음{f" — {esc(w.quiet)}" if w.quiet else ""}</span></div>{fx}</div>')
+    count = " · ".join(f"{status} {n}" for status, n in tally.items())
+    return (f'<h4 class="cap">판정 카드 {len(cards) + len(offs)}개 — 이 조합에서 줄이 나온 판정 {len(cards)}개 ({esc(count)})</h4>'
+            f'<p class="marks">{marks}</p><div class="cards">{"".join(cards)}</div>'
+            + (f'<div class="cards offs">{"".join(offs)}</div>' if offs else ""))
 
 
-def ranking_html(c: dict[str, Any]) -> str:
-    t, f, cases = c["units"]["torque"], c["units"]["force"], c["cases"]
+def result_html(c: dict[str, Any], case: dict[str, Any]) -> str:
+    """⑥ 순위 · 결과 — 세우는 차례 · 맨 위 조합(결과 상자) · Matched의 위쪽 줄(금액 없음) · 결과가 나가는 곳."""
+    t, f = c["units"]["torque"], c["units"]["force"]
     steps = "".join(f"<li><b>{i}. {esc(name)}</b><span>{esc(note)}</span></li>" for i, (name, note) in enumerate(RANKING, 1))
+    shown = {row["label"]: row["value"] for panel in case["performance"] if panel["title"] == "Output performance" for row in panel["rows"]}
+    if any(label not in shown for label in RESULT_KEYS):  # 기어 칸의 Rated torque(기어의 한도)와 섞지 않는다 — 조합의 값만 본다
+        raise SystemExit(f"Result 탭의 Output performance에 {RESULT_KEYS} 가운데 없는 이름이 있다")
+    keys = "".join(chip("calc", label, "" if shown[label] == "—" else shown[label]) for label in RESULT_KEYS)
     head = ["Rank", "Matching result", "Stroke time (s)", f"Torque ({esc(t)})", "% of Seating", f"Resultant thrust ({esc(f)})", "Status"]
-    boxes = []
-    for case in cases:
-        rows = [f'<tr class="{"pick" if at == 0 else ""}"><td class="v">{esc(m["rank"])}</td><td>{esc(m["matching_result"])}</td>'
-                f'<td class="v">{esc(show(m["stroke_time"]))}</td><td class="v">{esc(show(m["torque"]))}</td><td class="v">{esc(show(m["pct_seating"]))}</td>'
-                f'<td class="v">{esc(show(m["resultant_thrust"]))}</td><td>{pill(m["status"])}</td></tr>' for at, m in enumerate(case["matched"])]
-        boxes.append(f'<div class="box"><h4>예시 {badge(case)} — Matched {case["counts"]["matched"]:,}개의 위쪽 {len(rows)}줄</h4>'
-                     f"{table(head, rows, dense=True)}</div>")
-    panels = []
-    for title in dict.fromkeys(panel["title"] for case in cases for panel in case["performance"]):
-        values = [{r["label"]: r["value"] for panel in case["performance"] if panel["title"] == title for r in panel["rows"]} for case in cases]
-        rows = [f"<tr><th>{esc(label)}</th>" + "".join(f'<td class="v">{esc(v.get(label, ""))}</td>' for v in values) + "</tr>"
-                for label in dict.fromkeys(label for v in values for label in v)]
-        panels.append(table([esc(title), *(f"예시 {badge(case)}" for case in cases)], rows, dense=True))
-    return (f'<h3>세우는 차례</h3><ol class="steps">{steps}</ol>\n<div class="two">{"".join(boxes)}</div>\n'
-            f'<h3>맨 위 조합의 결과 값 — 화면의 Result 탭 (— 는 원본의 값이 빈 칸)</h3>\n<div class="kvs">{"".join(panels)}</div>')
+    rows = [f'<tr class="{"pick" if at == 0 else ""}"><td class="v">{esc(m["rank"])}</td><td>{esc(m["matching_result"])}</td>'
+            f'<td class="v">{esc(show(m["stroke_time"]))}</td><td class="v">{esc(show(m["torque"]))}</td><td class="v">{esc(show(m["pct_seating"]))}</td>'
+            f'<td class="v">{esc(show(m["resultant_thrust"]))}</td><td>{pill(m["status"])}</td></tr>' for at, m in enumerate(case["matched"])]
+    outs = "".join(f'<span class="out"><b>{esc(name)}</b> <span class="dim">{esc(word)}</span></span>' for name, word in OUTS)
+    return (f'<ol class="steps">{steps}</ol>'
+            f'<div class="result"><div class="win"><small>Matching result — Rank {esc(case["matched"][0]["rank"])} · Matched {case["counts"]["matched"]:,}개 가운데</small>'
+            f'<strong>{esc(case["result"])}</strong>{pill(case["status"])}<div class="chips">{keys}</div>'
+            '<p class="hint">판정은 순위를 바꾸지 않습니다. Alternatives에서 다른 줄을 고르면 그 줄이 결과가 됩니다.</p></div>'
+            f'<div><h4 class="cap">Matched의 위쪽 {len(rows)}줄 — 순위 가격의 금액은 싣지 않았습니다</h4>{table(head, rows)}</div></div>'
+            f'<p class="outs"><span class="dim">결과가 나가는 곳</span><span class="op">→</span>{outs}</p>')
+
+
+def flow_html(c: dict[str, Any], case: dict[str, Any]) -> str:
+    """예시 하나의 흐름도 — 여섯 걸음을 위에서 아래로. 걸음 사이에 그 사이에서 하는 일을 한 마디 적는다."""
+    bodies = (inputs_html(c, case), calc_cards(case, "req"), candidates_html(case), reads_html(case) + calc_cards(case, "combo"),
+              figures_html(c, case) + verdict_html(case), result_html(c, case))
+    out = []
+    for at, ((name, word, hop), body) in enumerate(zip(STEPS, bodies, strict=True), 1):
+        out.append(f'<li class="step"><div class="rail"><span class="n">{at}</span><b>{esc(name)}</b><small>{esc(word)}</small></div>'
+                   f'<div class="body">{body}</div></li>')
+        if hop:
+            out.append(f'<li class="hop"><span>{hop}</span></li>')
+    return f'<ol class="chart">{"".join(out)}</ol>'
 
 
 def build(content: dict[str, Any]) -> str:
-    """모은 내용 → 페이지. 엔진이 낸 계산 근거 · 경고 이름이 풀이 표에 없으면 멈춘다."""
+    """모은 내용 → 페이지. 예시마다 흐름도 하나이고 위의 단추로 바꿔 본다(인쇄하면 둘 다 나온다).
+    엔진이 낸 계산 근거 · 경고 이름이 풀이 표에 없으면 멈춘다."""
     check_words()
+    cases = content["cases"]
     labels = {f.label for f in FORMULAS}
-    missing = [t["label"] for case in content["cases"] for t in case["trace"] if t["label"] not in labels]
-    missing += [k["name"] for case in content["cases"] for k in case["checks"] if k["name"] not in WARNINGS]
+    missing = [t["label"] for case in cases for t in case["trace"] if t["label"] not in labels]
+    missing += [k["name"] for case in cases for k in case["checks"] if k["name"] not in WARNINGS]
     if missing:
         raise SystemExit(f"엔진이 낸 이름이 tools/make_sizing_page.py의 표(FORMULAS · WARNINGS)에 없다: {sorted(set(missing))}")
+
+    def valve(case: dict[str, Any]) -> str:
+        i = case["inputs"]
+        return " ".join(part for part in (i["valve_type"], i["valve_size"], f'Class {i["valve_class"]}' if i["valve_class"] else "") if part)
+
+    picks = "".join(f'<input class="swap" type="radio" name="case" id="pick-{esc(case["mark"])}" '
+                    f'aria-label="예시 {esc(case["mark"])} {esc(case["kind"])}"{" checked" if at == 0 else ""}>' for at, case in enumerate(cases))
+    tabs = "".join(f'<label for="pick-{esc(case["mark"])}">예시&nbsp;{badge(case)}<small>{esc(valve(case))}</small></label>' for case in cases)
+    flows = "\n".join(
+        f'<article class="case" id="case-{esc(case["mark"])}"><h2 class="who">예시 {badge(case)} <small>— {esc(valve(case))} '
+        f'({esc(case["tag"])}, 지어낸 값)</small></h2>\n{flow_html(content, case)}\n</article>' for case in cases)
     foot = (f'{esc(content["stamp"])}의 원본(<code>master</code> 폴더)으로 만들었습니다. 예시는 지어낸 값이고(<code>templates/example_batch.xlsx</code>), '
-            "숫자 · 판정 글은 프로그램이 계산한 그대로입니다 — 화면에 같은 예시를 넣고 [Match]를 누르면 같은 값이 나옵니다. "
+            "숫자 · 판정 글은 프로그램이 계산한 그대로입니다 — 화면에 같은 예시를 넣고 [Match]를 누르면 같은 값이 나오고, "
+            "여기 싣지 않은 결과 값(무게 · 핸드휠 · 커플링 등)은 화면의 Result 탭에 있습니다. "
             "원본의 빈 칸을 채우거나 규칙을 고치면 숫자가 달라지므로 그때 다시 만듭니다. 가격 금액은 싣지 않았습니다.")
     page = TEMPLATE.read_text(encoding="utf-8")
-    for mark, value in (("{{stamp}}", esc(content["stamp"])), ("{{cases}}", cases_html(content)), ("{{inputs}}", inputs_html(content)),
-                        ("{{requirement}}", formulas_html(content, "req")), ("{{candidates}}", candidates_html(content)),
-                        ("{{reads}}", reads_html(content)), ("{{combination}}", formulas_html(content, "combo")),
-                        ("{{figures}}", figures_html(content)), ("{{judgement}}", judgement_html(content)),
-                        ("{{ranking}}", ranking_html(content)), ("{{foot}}", foot),
+    for case in cases:
+        if f'#pick-{case["mark"]}:checked ~ #case-{case["mark"]}' not in page:
+            raise SystemExit(f'{TEMPLATE.name}에 예시 {case["mark"]}를 켜는 단추 규칙이 없다')
+    for mark, value in (("{{stamp}}", esc(content["stamp"])), ("{{picks}}", picks), ("{{tabs}}", tabs), ("{{flows}}", flows), ("{{foot}}", foot),
                         ("{{state}}", json.dumps(content, ensure_ascii=False).replace("</", "<\\/"))):
         if mark not in page:
             raise SystemExit(f"{TEMPLATE.name}에 {mark} 자리가 없다")
