@@ -969,3 +969,84 @@ def test_a_value_that_is_nowhere_is_a_plain_attribute_error(catalog) -> None:
     for owner in (catalog.models[0], Catalog(WORM).gearboxes["SBWG-0M"]):
         with pytest.raises(AttributeError, match="has no attribute 'nowhere'"):
             owner.nowhere
+
+
+# ── Flange rating: 플랜지의 규격 한도와 조합의 출력 (ISG p.66–67 · p.88 · p.93) ──
+FLANGE_LIMITS = [  # 규격의 값 그대로 — 같은 이름이라도 규격마다 한도가 다르다 (ISO 5210은 토크 · 추력, ISO 5211은 토크)
+    {"standard": "ISO5210", "flange": "F10", "max_torque_nm": 100, "max_thrust_kn": 40},
+    {"standard": "ISO5210", "flange": "F14", "max_torque_nm": 400, "max_thrust_kn": 100},
+    {"standard": "ISO5210", "flange": "F16", "max_torque_nm": 700, "max_thrust_kn": 150},
+    {"standard": "ISO5210", "flange": "F25", "max_torque_nm": 1200, "max_thrust_kn": 200},
+    {"standard": "ISO5211", "flange": "F10", "max_torque_nm": 500, "max_thrust_kn": NA},
+    {"standard": "ISO5211", "flange": "F14", "max_torque_nm": 2000, "max_thrust_kn": NA},
+    {"standard": "ISO5211", "flange": "F16", "max_torque_nm": 4000, "max_thrust_kn": NA},
+]
+LOWER = "설정 토크를 낮추거나 밸브메이커에 정격을 알린다"
+ASK = "밸브 플랜지를 밸브메이커에 확인한다"
+
+
+def flange_rating(evaluation) -> list[tuple[Status, str]]:
+    """그 조합의 Flange rating 판정 — (판정, 사유)."""
+    return [(c.status, c.message) for c in evaluation.checks if c.name == "Flange rating"]
+
+
+def test_flange_rating_compares_the_rated_torque_with_the_limit_of_the_standard() -> None:
+    """조합의 정격 토크 ≤ 밸브 쪽 플랜지의 규격 한도. 넘어도 떨어뜨리지 않는다 — 요구가 한도 안이면 설정 토크를 낮추면 되고,
+    요구부터 넘으면 밸브의 플랜지를 밸브메이커에 묻는다."""
+    cat = Catalog({**SIZING, "Flanges": FLANGE_LIMITS})
+    low = Matcher(cat).match(req(seating_torque_nm=50.0))                                  # 요구 50 × 1.2 = 60
+    assert flange_rating(by_label(low, "MA01 0.2kW 19rpm")) == [(Status.OK, "F10: 정격 75 ≤ 한도 100 N·m (ISO 5210)")]
+    assert flange_rating(by_label(low, "MA01 0.4kW 43rpm")) == [
+        (Status.CHECK, f"F10: 정격 101 > 한도 100 ≥ 요구 60.0 N·m (ISO 5210) — {LOWER}")]
+    high = Matcher(cat).match(req())                                                       # 요구 100 × 1.2 = 120 > F10 한도 100
+    assert flange_rating(by_label(high, "MA01 0.4kW 19rpm")) == [(Status.CHECK, f"F10: 요구 120.0 > 한도 100 N·m (ISO 5210) — {ASK}")]
+    assert flange_rating(by_label(high, "MA02 0.75kW 19rpm")) == [(Status.OK, "F14: 정격 390 ≤ 한도 400 N·m (ISO 5210)")]
+    for line, result in ((req(seating_torque_nm=50.0), low), (req(), high)):               # 이 판정은 OK 아니면 Check다
+        assert {s for m in result.matches + result.rejected for s, _ in flange_rating(m)} <= {Status.OK, Status.CHECK}
+        plain = Matcher(Catalog(SIZING)).match(line)
+        assert [m.label for m in result.matches] == [m.label for m in plain.matches], "Matched에 드는 조합은 그대로다"
+
+
+def test_flange_rating_says_nothing_when_the_limit_is_not_known() -> None:
+    """견줄 한도가 없으면 판정을 내지 않는다 — 플랜지 행이 없거나, 그 규격의 그 이름이 없거나, 한도가 빈 칸이거나, 조합의 플랜지를 모르거나."""
+    def lines(flanges: list[dict]) -> list:
+        return flange_rating(by_label(Matcher(Catalog({**SIZING, "Flanges": flanges})).match(req()), "MA01 0.4kW 19rpm"))
+    assert lines([]) == []
+    assert lines([{"standard": "ISO5210", "flange": "F14", "max_torque_nm": 400}]) == []
+    assert lines([{"standard": "ISO5211", "flange": "F10", "max_torque_nm": 500}]) == [], "multi-turn 줄은 part-turn 규격의 행을 읽지 않는다"
+    assert lines([{"standard": "ISO5210", "flange": "F10", "max_torque_nm": None, "max_thrust_kn": None}]) == []
+    unknown = {**BEVEL, "Flanges": FLANGE_LIMITS, "Gearboxes": [{**g, "output_flanges": None} for g in BEVEL["Gearboxes"]]}
+    assert flange_rating(by_label(Matcher(Catalog(unknown)).match(multi()), "MA01 0.4kW 43rpm / SB-V1M")) == []
+
+
+def test_flange_rating_looks_at_the_flange_of_the_line_or_at_every_flange_the_combination_offers() -> None:
+    """줄에 Flange를 적었으면 그 플랜지(밸브의 플랜지) 하나, 적지 않았으면 조합이 내는 플랜지마다 한 줄 — 어느 것이 규격 안인지 보인다.
+    추력이 있는 줄은 Resultant thrust(정격 토크를 다 쓸 때의 추력)도 같은 줄에서 견준다."""
+    cat = Catalog({**BEVEL, "Flanges": FLANGE_LIMITS})
+    offered = by_label(Matcher(cat).match(multi()), "MA01 0.4kW 43rpm / SB-V1M")           # 정격 333.3 N·m, 추력 100 × 333.3 ÷ 300 = 111.1 kN
+    assert flange_rating(offered) == [
+        (Status.OK, "F16: 정격 333 ≤ 한도 700 N·m · Resultant thrust 111.1 ≤ 한도 150 kN (ISO 5210)"),
+        (Status.CHECK, f"F14: 정격 333 ≤ 한도 400 N·m · Resultant thrust 111.1 > 한도 100 ≥ 요구 추력 100.0 kN (ISO 5210) — {LOWER}")]
+    asked = Requirement(multi().line, multi().settings.with_(output_flange="F16"))
+    assert flange_rating(by_label(Matcher(cat).match(asked), "MA01 0.4kW 43rpm / SB-V1M")) == [
+        (Status.OK, "F16: 정격 333 ≤ 한도 700 N·m · Resultant thrust 111.1 ≤ 한도 150 kN (ISO 5210)")]
+    other = Requirement(multi().line, multi().settings.with_(output_flange="F10", allow_adaption=True))   # 밸브가 F10이다 — 어댑터
+    assert flange_rating(by_label(Matcher(cat).match(other), "MA01 0.4kW 43rpm / SB-V1M")) == [
+        (Status.CHECK, f"F10: 요구 300.0 > 한도 100 N·m · 요구 추력 100.0 > 한도 40 kN (ISO 5210) — {ASK}")]
+    partly = by_label(Matcher(cat).match(multi(requires_gearbox="Yes", seating_torque_nm=1000.0, stroke_time_s=120.0)),
+                      "MA02 0.75kW 19rpm / SB-V2HM")                                   # 출력 플랜지 F25 · F20
+    assert [m.partition(":")[0] for _, m in flange_rating(partly)] == ["F25"], "한도를 모르는 F20은 말이 없다"
+
+
+def test_flange_rating_reads_the_part_turn_standard_for_a_part_turn_line() -> None:
+    """Part-turn 줄(웜기어 출력)은 ISO 5211의 한도와 견준다 — 같은 F10이라도 100 N·m가 아니라 500 N·m다."""
+    cat = Catalog({**WORM, "Flanges": FLANGE_LIMITS})
+    assert (cat.flanges[("ISO5210", "F10")].max_torque_nm, cat.flanges[("ISO5211", "F10")].max_torque_nm) == (100, 500)
+    line = part(seating_torque_nm=400.0, stroke_time_s=30.0)                               # 비 36 ÷ 4 = 9 turns ÷ 19 rpm = 28.4 s
+    assert flange_rating(by_label(Matcher(cat).match(line), "MA01 0.2kW 19rpm / SBWG-0M")) == [   # min(75, 58.1) × 13.4 = 778.5
+        (Status.CHECK, f"F10: 정격 779 > 한도 500 ≥ 요구 400.0 N·m (ISO 5211) — {LOWER}")]
+    assert flange_rating(by_label(Matcher(cat).match(part()), "MA01 0.4kW 19rpm / SBWG-01-1SM")) == [   # 71.8 × 27.8 = 1,996
+        (Status.OK, "F14: 정격 1996 ≤ 한도 2000 N·m (ISO 5211)"), (Status.OK, "F16: 정격 1996 ≤ 한도 4000 N·m (ISO 5211)")]
+    kgf = Requirement(line.line, line.settings.with_(units=Units(torque="kgf.m")))         # 숫자는 그 줄의 Batch 단위로 적는다
+    assert flange_rating(by_label(Matcher(cat).match(kgf), "MA01 0.2kW 19rpm / SBWG-0M")) == [    # 778.5 · 500 · 400 N·m ÷ 9.8
+        (Status.CHECK, f"F10: 정격 79.4 > 한도 51.02 ≥ 요구 40.82 kgf·m (ISO 5211) — {LOWER}")]

@@ -746,10 +746,12 @@ def test_the_warnings_view_shows_every_line_against_every_warning_name(ready: Si
         return {k: v for k, v in r.items() if k.startswith("w_")}
 
     assert cells(within) == {"w_low_torque": "⚠", "w_low_thrust": "✅", "w_stroke_time": "✅", "w_coupling_dimension": "⚠",
-                             "w_power_supply": "✅", "w_mast": "✅"}
-    assert within["_warned"] == ["w_low_torque", "w_coupling_dimension"]
+                             "w_flange_rating": "⚠", "w_power_supply": "✅", "w_mast": "✅"}
+    assert within["_warned"] == ["w_low_torque", "w_coupling_dimension", "w_flange_rating"]
+    assert within["_why"]["w_flange_rating"] == ("F14: 요구 500.0 > 한도 400 N·m · Resultant thrust 108.0 > 한도 100 ≥ 요구 추력 100.0 kN "
+                                                 "(ISO 5210) — 밸브 플랜지를 밸브메이커에 확인한다")   # 토크 · 추력을 한 줄에
     assert within["_why"]["w_mast"] == "stall 최대 1080.0 ≤ MAST 2000 N·m\nstall 최대 216.0 ≤ MAST 400 kN"   # 토크 · 추력 두 줄
-    assert cells(over)["w_mast"] == "⚠" and over["_warned"] == ["w_low_torque", "w_coupling_dimension", "w_mast"]
+    assert cells(over)["w_mast"] == "⚠" and over["_warned"] == ["w_low_torque", "w_coupling_dimension", "w_flange_rating", "w_mast"]
     assert over["_why"]["w_mast"].split("\n") == [c["message"] for c in ready.line_detail("2")["checks"] if c["name"] == "MAST"]
     assert (cells(no_turns)["w_input"], cells(no_turns)["w_stroke_time"]) == ("⚠", "❓") and "w_mast" not in cells(no_turns)
     assert no_turns["_why"]["w_input"] == "Turns가 없다 — 작동시간을 계산할 수 없다"
@@ -759,7 +761,7 @@ def test_the_warnings_view_shows_every_line_against_every_warning_name(ready: Si
     assert all(set(cells(r)) <= fields and bool(r.get("warnings")) == bool(r.get("_warned")) for r in ready.batch_rows())
     assert ready.warning_counts() == [{"name": "Input", "count": 1}, {"name": "Low torque", "count": 3},
                                       {"name": "Stroke time", "count": 1}, {"name": "Coupling dimension", "count": 3},
-                                      {"name": "MAST", "count": 1}]
+                                      {"name": "Flange rating", "count": 3}, {"name": "MAST", "count": 1}]
     assert ready.warning_counts([]) == []
 
 
@@ -787,7 +789,7 @@ def test_grid_export_writes_the_view_on_screen_to_excel(ready: SizingSession) ->
     assert (mast.value, mast.fill.fgColor.rgb, mast.alignment.horizontal) == ("⚠", "00FFECB3", "center")
     assert (thrust.value, thrust.fill.fill_type) == ("✅", None)
     assert ws.cell(row=3, column=at["status"]).value == "Not sized"                # Match 전의 줄 — 경고 칸은 비어 있다
-    assert [ws.cell(row=3, column=at[c["field"]]).value for c in shown if c["kind"] == "warning"] == [None] * 16
+    assert [ws.cell(row=3, column=at[c["field"]]).value for c in shown if c["kind"] == "warning"] == [None] * 17
 
     reasons = [[c.value for c in r] for r in wb["Warning reasons"]]
     assert reasons[0] == ["Line ID", "Valve tag", "Matching result", "Warning", "Status", "Reason"]

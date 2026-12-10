@@ -700,6 +700,58 @@ class OutputFlange(Rule):
             ctx.check(self.name, Status.FAIL, differs)
 
 
+class FlangeRating(Rule):
+    """Flange rating: 밸브 쪽 플랜지의 규격 한도와 조합의 출력을 견준다 — 규격은 플랜지 이름마다 넘길 수 있는 토크(와 추력)를 정한다
+    (ISO 5210: multi-turn · linear, 토크 · 추력 / ISO 5211: part-turn, 토크 — ISG p.10 · p.14, 표는 p.88 · p.93).
+
+    ISG p.66–67: 사이징 도구는 조합의 출력 토크와 resultant thrust를 알려 줄 뿐 맞는 플랜지를 가리키지 않는다. 기어박스는 크기마다
+    플랜지가 둘 이상이라, 조합의 출력 토크(나사 스템 게이트 밸브는 resultant thrust도)를 부록의 표와 견줘 맞는 플랜지를 고른다 —
+    "it must be checked". 그 손 확인을 판정으로 옮긴 것이다. SST에는 없는 판정이다.
+
+    - 견주는 값: 정격 토크(CbRatedTorque)와 Resultant thrust(Thrust 규칙이 앞에서 낸 값 — 추력이 있는 줄만).
+    - 어느 플랜지: 줄에 Flange가 있으면 그 플랜지(밸브의 플랜지 — 어댑터로 붙일 때도 견딜 것은 그쪽이다, ISG p.14),
+      없으면 조합이 내는 플랜지마다 한 줄 — 어느 것을 골라야 규격 안인지 보인다.
+    - 넘어도 떨어뜨리지 않는다(OK · ⚠뿐): 표는 플랜지를 고르는 길잡이이고(ISG p.88 · p.93), 제조사 정격이 제 플랜지의 규격 값보다 큰
+      제품이 있다(원본의 토크표가 그렇다). 요구가 한도 안이면 토크 스위치 설정을 낮추거나 정격 토크 · 추력을 밸브메이커에 알리고
+      (ISG p.14: 더 작은 밸브 플랜지에 맞출 때는 정격을 밸브메이커에 알려야 한다), 요구부터 넘으면 밸브의 플랜지가 그 힘에 맞는지
+      밸브메이커에 묻는다(ISG p.14: 플랜지가 어긋나면 경보로 본다 — 밸브메이커가 안전율을 셈에 넣지 않았을 수 있다).
+    - 견줄 한도가 없으면(그 규격의 그 이름이 원본에 없다 · 한도가 빈 칸이다 · 조합의 플랜지를 모른다) 판정을 내지 않는다."""
+
+    name = CheckName.FLANGE_RATING
+    LOWER: ClassVar[str] = "설정 토크를 낮추거나 밸브메이커에 정격을 알린다"
+    ASK: ClassVar[str] = "밸브 플랜지를 밸브메이커에 확인한다"
+
+    def apply(self, ctx: Evaluating) -> None:
+        req = ctx.req
+        standard = "ISO5211" if req.required_turn_type == "Part" else "ISO5210"
+        wanted = req.settings.output_flange
+        loads = ((ctx.torque, "max_torque_nm", "정격", "요구", ctx.rated, 0, req.required_seating_torque_nm),
+                 (ctx.force, "max_thrust_kn", "Resultant thrust", "요구 추력", ctx.perf.get("resultant_thrust"), 1,
+                  req.required_seating_thrust_kn))
+        for flange in ((wanted,) if wanted else ctx.combo.offered_flanges or ()):
+            row = ctx.catalog.flanges.get((standard, flange))
+            parts, worst = [], ""
+            for q, column, rated_word, need_word, rated, digits, need in loads:
+                limit = num(getattr(row, column)) if row else None
+                if limit is None or rated is None:
+                    continue
+                pairs = [(rated, digits, limit, EXACT)] + ([(need, 1, limit, EXACT)] if need is not None else [])
+                x = _more_digits(q.fixed, *pairs)
+                have, top = q.fixed(rated, digits + x), f"한도 {q.plain(limit)}"
+                want = q.fixed(need, 1 + x) if need is not None else ""
+                if need is not None and not at_most(need, limit):
+                    parts.append(f"{need_word} {want} > {top} {q.name}")
+                    worst = self.ASK
+                elif not at_most(rated, limit):
+                    parts.append(f"{rated_word} {have} > {top}{f' ≥ {need_word} {want}' if want else ''} {q.name}")
+                    worst = worst or self.LOWER
+                else:
+                    parts.append(f"{rated_word} {have} ≤ {top} {q.name}")
+            if parts:
+                ctx.check(self.name, Status.CHECK if worst else Status.OK,
+                          f"{flange}: {' · '.join(parts)} (ISO {standard[3:]})" + (f" — {worst}" if worst else ""))
+
+
 # ── 전원 · 외함 · starts · MAST ───────────────────────────────
 
 class PowerSupply(Rule):
@@ -830,7 +882,7 @@ class RankPrice(Step):
 STEPS: tuple[Step, ...] = (
     ActuatorTorque(), GearData(), CombinationValues(),
     SeatingTorque(), GearboxInput(), TorqueSetting(), GearboxRpm(), ModulatingTorque(), Thrust(), ModulatingThrust(), StrokeTime(), LimitedTurns(),
-    Pairing(), CouplingType(), BaseDimension(), ThrustCompensationBase(), StemDimension(), OutputFlange(),
+    Pairing(), CouplingType(), BaseDimension(), ThrustCompensationBase(), StemDimension(), OutputFlange(), FlangeRating(),
     PowerSupply(), Enclosure(), Starts(), Mast(), RimPull(),
     RankPrice(),
 )

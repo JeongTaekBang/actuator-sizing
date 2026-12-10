@@ -72,7 +72,7 @@ def test_engine_values_follow_the_schema() -> None:
     assert set(TRIGGERS) == set(OPTION_TRIGGERS)
 
 
-# 시트 → 그 시트의 행으로 만든 엔진 객체. Flanges는 객체로 만들지 않는다(원본 점검의 기준표).
+# 시트 → 그 시트의 행으로 만든 엔진 객체.
 BUILT: dict[str, Callable[[Catalog, OptionCatalog], Iterable[Any]]] = {
     "ActuatorRanges": lambda cat, opts: cat.ranges.values(),
     "ActuatorSizes": lambda cat, opts: cat.sizes.values(),
@@ -80,6 +80,7 @@ BUILT: dict[str, Callable[[Catalog, OptionCatalog], Iterable[Any]]] = {
     "ActuatorSpeeds": lambda cat, opts: cat.speeds,
     "GearboxRanges": lambda cat, opts: cat.gearbox_ranges.values(),
     "Gearboxes": lambda cat, opts: cat.gearboxes.values(),
+    "Flanges": lambda cat, opts: cat.flanges.values(),
     "Options": lambda cat, opts: opts.options.values(),
 }
 
@@ -127,7 +128,7 @@ def test_every_column_reaches_an_engine_object_and_every_field_has_a_column() ->
 
     열마다 서로 다른 표시 값을 넣은 행을 실제 길(Catalog · OptionCatalog)로 객체로 만들어 본다.
     기어의 웜 · 베벨에만 있는 열은 어느 한쪽이 실으면 된다."""
-    assert set(BUILT) | {"Flanges"} == {s.name for s in SIZING.sheets}, "새 시트는 BUILT에 넣거나, 객체로 만들지 않는 까닭을 적는다"
+    assert set(BUILT) == {s.name for s in SIZING.sheets}, "새 시트는 BUILT에 넣거나, 객체로 만들지 않는 까닭을 적는다"
     tables = _marked_tables()
     cat, opts = Catalog(tables), OptionCatalog(tables)
 

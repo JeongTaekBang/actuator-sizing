@@ -493,6 +493,25 @@ class BevelGearbox(Gearbox):
 GEARBOX_TYPES: tuple[type[Gearbox], ...] = (WormGearbox, BevelGearbox)
 
 
+# ── 플랜지 ───────────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class Flange:
+    """플랜지 한 행 (sizing.xlsx Flanges) — 규격이 그 이름에 정한 한도와 치수다. 같은 이름이라도 규격마다 한도가 다르다
+    (F10: ISO 5210은 100 N·m · 40 kN, ISO 5211은 500 N·m이고 추력은 정하지 않는다 — ISG p.88 · p.93)."""
+
+    standard: str
+    flange: str
+    max_torque_nm: Any = None
+    max_thrust_kn: Any = None
+    pcd_mm: Any = None
+    bolts: Any = None
+
+    @classmethod
+    def from_row(cls, r: Row) -> Flange:
+        return from_columns(cls, r)
+
+
 def _rows(tables: Tables, name: str) -> list[Row]:
     return list(tables.get(name, []))
 
@@ -514,6 +533,8 @@ class Catalog:
             cls = kinds.get(rng.gear_type) if rng else None
             if cls is not None:  # 계열 행이 없거나 종류가 빈 기어는 후보가 되지 않는다 (원본 점검이 알린다)
                 self.gearboxes[r["gearbox"]] = cls.from_row(r, rng)
+
+        self.flanges = {(r["standard"], r["flange"]): Flange.from_row(r) for r in _rows(sizing, "Flanges")}   # 키 = 규격 + 이름
 
     # ── 찾기 ──
     def default_ranges(self) -> tuple[str, ...]:
@@ -545,6 +566,6 @@ class Catalog:
 
 
 __all__ = ["Catalog", "ActuatorRange", "Range", "ActuatorSize", "ActuatorModel", "Base", "Handwheel", "SupplyRange", "Speed",
-           "GearboxRange", "Gearbox", "WormGearbox", "BevelGearbox", "GEARBOX_TYPES", "Row", "Tables",
+           "GearboxRange", "Gearbox", "WormGearbox", "BevelGearbox", "GEARBOX_TYPES", "Flange", "Row", "Tables",
            "RANGE_VALUES", "SIZE_VALUES", "GEARBOX_RANGE_VALUES", "from_columns", "fmt", "shown", "num", "listed", "items", "NA", "known",
            "MATE_OK", "MATE_NO", "MATE_UNKNOWN", "GEAR_MIN_STROKE_S"]

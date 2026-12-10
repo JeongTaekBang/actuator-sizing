@@ -61,9 +61,9 @@ Number of starts · Power Supply · Voltage · Frequency · Enclosure · Output 
 줄마다 체크: **Limited turns · Low torque · Low thrust · Stroke time · Resultant thrust · Coupling dimension · Stroke length ·
 Output speed · Rim pull · Adaption**. 가이드는 진행하기 전에 검토하고 대안을 고르라고 한다.
 
-이 도구: 줄 격자의 열 보기 `Warnings`가 같은 꼴이다(2026-12-08) — 줄마다 한 행, 경고 이름마다 한 열. 열은 우리 판정 이름 16개(`WARNING_NAMES`)와
+이 도구: 줄 격자의 열 보기 `Warnings`가 같은 꼴이다(2026-12-08) — 줄마다 한 행, 경고 이름마다 한 열. 열은 우리 판정 이름 17개(`WARNING_NAMES`)와
 맨 앞의 `Input`(입력에서 빠진 것)이다. 위 열 가운데 여덟은 이름이 같고, Stroke length · Output speed는 우리 판정 이름에 없다.
-우리에만 있는 이름은 Coupling type · Gearbox · Gearbox RPM · Power supply · Enclosure · Starts · MAST · Thrust compensation base다.
+우리에만 있는 이름은 Coupling type · Flange rating · Gearbox · Gearbox RPM · Power supply · Enclosure · Starts · MAST · Thrust compensation base다.
 
 ## Results 탭 (p.103) — 고른 줄 하나
 | 묶음 | 항목 |

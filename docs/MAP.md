@@ -79,7 +79,7 @@ flowchart LR
 | Batch defaults | 한 줄 요약 + [Edit] → Batch settings(RQM General 기본값 · 안전율 표 · 단위 · 머리말) | `batch.py` · `settings_dialog.py` | `defaults_summary` · `settings_choices` · `settings_form` · `apply_settings_form` |
 | 상태 칩 · 열 보기 | Lines · OK · Check · No match · Not sized, 보기 Input · Result · Warnings · All, [Columns] [Export] [Expand]. Warnings · All 보기에서는 경고 이름별 줄 수("Lines with  MAST 2") | `batch.py` | `status_counts` · `grid_columns` · `warning_counts` |
 | 줄 격자 | 칸에서 바로 고친다(밸브 값 · 줄 입력, Batch 단위). 덮어쓴 칸 굵게 | `batch.py` | `batch_rows` · `edit_cell` |
-| 줄 격자 — Warnings 보기 | 전체 줄 × 경고 이름(`Input` + 16개)을 한 표로 본다 — 줄마다 누르지 않는다. 칸 = ✅ · ⚠ · ❓(충족이 아니면 노란 칸) · 빈 칸 = 견주지 않았다. 마우스를 올리면 사유 글, 열 머리를 누르면 그 경고가 있는 줄이 위로 | `batch.py` | `grid_columns("Warnings")` · `batch_rows`(`w_…` · `_why` · `_warned`) |
+| 줄 격자 — Warnings 보기 | 전체 줄 × 경고 이름(`Input` + 17개)을 한 표로 본다 — 줄마다 누르지 않는다. 칸 = ✅ · ⚠ · ❓(충족이 아니면 노란 칸) · 빈 칸 = 견주지 않았다. 마우스를 올리면 사유 글, 열 머리를 누르면 그 경고가 있는 줄이 위로 | `batch.py` | `grid_columns("Warnings")` · `batch_rows`(`w_…` · `_why` · `_warned`) |
 | 줄 격자 — Expand | 줄이 많을 때 [Expand] → 칩 줄 + 격자가 창 전체를 덮는다. [Collapse] · Esc로 접는다. 스크롤 · 체크한 줄 · 정렬은 그대로(격자를 새로 만들지 않는다) | `batch.py` · `layout.py`(CSS `.grid-expanded`) | — (화면만) |
 | 줄 격자 — Export | [Export] → 지금 보는 표를 엑셀로 받는다(`<배치>_<보기>.xlsx`): 보이는 열 × 모든 줄. 경고 열이 실리면 사유 글이 시트 `Warning reasons`에 | `batch.py` | `grid_export(view, hidden)` → `output/grid_sheet.py` |
 | 고른 줄 — Input | 묶음별 입력 폼. 물려받은 값은 흐리게, 지우면 다시 물려받는다. 숫자 칸도 글자 칸(친 글자를 서비스가 읽는다) | `line_panel.py` | `input_form` · `edit_cell` |
@@ -110,7 +110,7 @@ flowchart TB
     RANK --> BEST["1순위 = Matching result (고르면 Alt.)"]
 ```
 
-- **나무** (`catalog.py`): ActuatorRange → ActuatorSize → ActuatorModel · Speed, GearboxRange → Worm · BevelGearbox(계열의 `gear_type`이 정한다).
+- **나무** (`catalog.py`): ActuatorRange → ActuatorSize → ActuatorModel · Speed, GearboxRange → Worm · BevelGearbox(계열의 `gear_type`이 정한다). Flange(규격 + 이름 → 한도)는 나무 밖의 표다.
   자식은 부모 객체의 값을 그대로 읽는다.
 - **조합마다 계산하는 것** (이름은 SST `Cb*`, 표에 저장하지 않는다)
 
@@ -126,7 +126,7 @@ flowchart TB
   이상이면 `Thrust compensation base` Check. 떨어뜨리지 않고, 미만이면 판정 줄이 없다. 견준 값(스템 속도 · 추천 속도)은 이상이든 미만이든 판정 없이 Coupling 카드의 `Thrust compensation base` 칸과 Calculation 한 줄에 나온다. 밸브 종류는 Type 글(gate · globe)에서 읽는다(방향은 확인필요 — DESIGN 정한 것 2026-12-07).
 - **토크 스위치 설정** (표시 값 — 판정 · 순위에 쓰지 않는다): 필요 = 요구 토크 ÷ MA, 상한 = 정격 토크 ÷ MA(직결은 ÷ MA 없이), % = ÷ 모터 최대 토크.
   Output performance 카드 · Calculation · 견적서 이름 `setting_torque…`에 나온다 (ISG p.56 · 80–81 — MA의 눈금 기준 · 설정 범위는 확인필요).
-- **Warnings (RQM · SST 이름):** Low torque · Low thrust · Resultant thrust · Stroke time · Limited turns · Coupling type · Coupling dimension · Adaption · Gearbox · Gearbox RPM · Power supply · Enclosure · Starts · MAST · Rim pull · Thrust compensation base(NOAH 옵션 이름 — RQM · SST에는 없다).
+- **Warnings (RQM · SST 이름):** Low torque · Low thrust · Resultant thrust · Stroke time · Limited turns · Coupling type · Coupling dimension · Adaption · Flange rating(플랜지의 규격 한도 — RQM · SST에는 없다) · Gearbox · Gearbox RPM · Power supply · Enclosure · Starts · MAST · Rim pull · Thrust compensation base(NOAH 옵션 이름 — RQM · SST에는 없다).
   이 차례는 `sizing/domain/evaluation.py`의 `WARNING_NAMES` 한 곳에 있다 — 격자 Warnings 보기의 열 차례다(새 판정 이름을 더하면 여기에도 더한다, 시험이 잡는다).
   요구 값 = 밸브 값 × (1 + Required 또는 Modulating %) ÷ (1 + Included %) (SST 식). 비교할 값이 원본에 없으면 떨어뜨리지 않고 Check다.
 - **판정:** ✅ OK · ⚠ Check(빈 칸 · 확인필요 규칙) · ❓ Input missing · ⬜ Not evaluable · ❌ Fail (`Status.text` 한 곳).
@@ -167,7 +167,7 @@ flowchart LR
 | sizing · ActuatorSpeeds (size, phase, kW, Hz, rpm) | 378 (MA01–06, 50/60 Hz) | 토크표 한 칸 → 최대 · 정격 토크 |
 | sizing · GearboxRanges (series) | 3 (SBWG · SB-V · SB-VH) | 기어 계열 — 제조사 · 종류 · IP · 방폭 |
 | sizing · Gearboxes (gearbox) | 52 (웜 29 · 베벨 23) | 기어 한 종 — 종류에 없는 칸은 N/A |
-| sizing · Flanges (standard, flange) | 9 | ISO 5210 플랜지 |
+| sizing · Flanges (standard, flange) | 28 (2026-12-10: ISO 5210 열둘 · ISO 5211 열여섯) | 플랜지 이름 · 규격 한도(Flange rating이 읽는다) · 볼트 원 · 볼트 |
 | sizing · Options (option) | 3 | Product options — 대상 · 붙는 조건(`added_when`) · Item name 표기 |
 | prices · Meta (item) | 4 | 가격표 이름 · 날짜 · 통화 · 기준 |
 | prices · ActuatorPrices · OptionPrices · GearboxPrices · Customers | 22 · 1 · 38 · 1 | 가격 BACK DATA 2024-02-15, 기본 배수 1.25 |
@@ -177,7 +177,7 @@ flowchart LR
 - **점검** (`checks.py`, 읽을 때마다): 읽기 오류 · 부모 행이 없는(부모 칸이 빈) 자식 · 2행에 적힌 값 · 0 이하의 rpm/토크/비/배수 ·
   숫자가 아닌 전압은 오류(Match를 막는다). 다른 표에 없는 값 · 모델 행이 없는 크기 ·
   가격 행이 없는 토크표/기어/옵션 · 값 규칙 · 종류에 없는 기어 칸은 경고. 빈 칸은 시트 · 열별로 센다.
-  지금: 오류 0 · 경고 4(F20 플랜지 · 모델 행이 없는 MA04–06 · 가격 행이 없는 기어 14종 · 가격 행이 없는 옵션 EXP · HV600) · 빈 칸 681.
+  지금: 오류 0 · 경고 4(F20 플랜지 · 모델 행이 없는 MA04–06 · 가격 행이 없는 기어 14종 · 가격 행이 없는 옵션 EXP · HV600) · 빈 칸 692.
 - **빈 원본 틀**: `tools/make_master_templates.py`가 스키마로 만든다(새 원본 · 시험 고정본 · 일반성 시험). README 시트에 규칙 다섯 줄과 시트 · 키 목록이 있다.
 - **걷어낸 것** (2026-12-04): `Overrides` · `Exclusions` · `OptionRules` · `WormGearboxes`/`BevelGearboxes` 분리 · `configuration.xlsx` · 모든 `source` · `note` 열 ·
   불러온 기록(state.json · 스냅샷) · [Load] 단추. 옛 파일은 태그 `v2.7`에 있다.
@@ -199,7 +199,7 @@ actuatorSizing/
 ├─ sizing/
 │  ├─ domain/                     ④ 판단 (순수)
 │  │  ├─ values.py · status.py · units.py   N/A · 판정(Status.text) · 단위(kgf 9.8은 여기만, Quantity)
-│  │  ├─ catalog.py               나무: ActuatorRange/Size/Model · Speed · GearboxRange · Worm/BevelGearbox · Catalog
+│  │  ├─ catalog.py               나무: ActuatorRange/Size/Model · Speed · GearboxRange · Worm/BevelGearbox · Flange · Catalog
 │  │  ├─ requirement.py           Settings(Batch settings) · Units · LINE_INPUTS · line_settings · ValveLine → Requirement
 │  │  ├─ combination.py           DirectDrive · GearedDrive — 정격 · 작동시간 · 한도 · 무게 · 미리 거르기
 │  │  ├─ matching.py · rules.py   후보 · 규칙 차례(STEPS) · Matcher
@@ -218,13 +218,13 @@ actuatorSizing/
 │                                 make_dist.py(배포판 zip — 다른 PC용, Python 내장 · 원본 안내 페이지) ·
 │                                 make_guide.py(원본 안내를 그림으로 → docs/MASTER_GUIDE.html · 틀은 guide_page.html) · dist_readme.txt(받는 사람 안내)
 ├─ dist/                          배포판 zip · 받은 Python zip(cache) — 커밋하지 않는다(가격표가 들어 있다)
-└─ tests/                         시험 454개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
+└─ tests/                         시험 458개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
                                   fixtures/master_backdata(BACK DATA를 넣은 고정본) · fixtures/quotes/lines.csv(실견적에서 뽑은 줄)
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 454개 · 실견적 전부 세기는 `-m quotes` 4개)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 458개 · 실견적 전부 세기는 `-m quotes` 4개)
 
 | 시험 | 지키는 것 |
 |---|---|
@@ -235,13 +235,13 @@ actuatorSizing/
 | `test_quotation.py` | 견적서(실제 양식 + 예제 원본): 시트 둘 · 머리말 · 양식의 그림이 그대로, 줄마다 고른 조합과 단가 = 물건 값(액추에이터 + 기어), 옵션은 1쪽 OPTION PRICE 줄(옵션마다 한 줄 · 수량 합 · 값이 다르면 줄을 나눔), 합계 수식 · 1쪽이 상세 합계를 가리킴, No match · 물건 값이 빠진 줄 · 가격 없는 옵션은 싣고 알린다, 원가 · 배수 없음, Batch 단위, Match 전 · 양식 없음은 막힘, 양식을 고치면 그대로 나온다 · Output setting torque 칸에 이름을 적으면 토크 스위치 설정이 찍힌다 |
 | `test_cli.py` | 엑셀 한 파일 → `run` → 1순위 = NOAH 선정 · 데이터시트. `--quotation`(견적서도 쓴다 · 못 만들면 아무것도 쓰지 않는다 · 입력을 뒤에 적어도 된다 · 한 파일을 쓸 수 없으면 둘 다 안 쓴다). `run_sizing.bat`(다른 폴더 · 여러 파일). 덮어쓰기 거절 · 입력/원본 오류 · 밸브 줄이 없는 파일은 종료 코드 1 · 맞는 것 없음은 결과 · `template` · `check` · 예시 파일 |
 | `test_generality.py` | 가상 계열 · 웜 · 베벨이 코드 수정 없이 끝까지 돈다. 계열 값은 모든 크기에 통한다. 사유 글에 박힌 이름 · 꼬리표가 없다 |
-| `test_domain.py` | 규칙마다 작은 예(빌더): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원 · 웜(입력 회전 = 비 ÷ 4) · 베벨 · 직결 우선 · 줄 입력 · MAST(stall) · 베이스 한도 · Included %(SST 식) · 모듈레이팅 추력 · Gearbox RPM · Limited turns · Rim pull · Coupling type · 떨어진 조합의 차례 · 나무 · 옵션 조건 · 단위 · 빈 칸은 Check(기어 출력 플랜지 · 베이스 최소 치수) · 딱 맞는 값은 맞는 값 · 사유 글의 자릿수 · 기어 짝 사유의 견준 값 · 토크 스위치 설정(표시 값) · 스템 값으로 낸 Turns · Linear speed · 완충 베이스(TCB) 확인 |
+| `test_domain.py` | 규칙마다 작은 예(빌더): 토크 · 시간 · 추력(0 = 실제 0) · 모듈레이팅 · 전원 · 웜(입력 회전 = 비 ÷ 4) · 베벨 · 직결 우선 · 줄 입력 · MAST(stall) · 베이스 한도 · Included %(SST 식) · 모듈레이팅 추력 · Gearbox RPM · Limited turns · Rim pull · Coupling type · 떨어진 조합의 차례 · 나무 · 옵션 조건 · 단위 · 빈 칸은 Check(기어 출력 플랜지 · 베이스 최소 치수) · 딱 맞는 값은 맞는 값 · 사유 글의 자릿수 · 기어 짝 사유의 견준 값 · 토크 스위치 설정(표시 값) · 스템 값으로 낸 Turns · Linear speed · 완충 베이스(TCB) 확인 · 플랜지의 규격 한도(Flange rating — 규격 · 플랜지마다 한 줄 · 한도를 모르면 말이 없다) |
 | `test_schema.py` · `test_master_io.py` · `test_master_checks.py` | 파일 2 · 시트 13 · 출처 열 없음 · 관계가 키 열을 가리킨다 · 값은 한 표에 · 열 ↔ 엔진 객체의 칸(한쪽만 더하면 어느 열 · 어느 클래스인지 알린다, 빈 목록도 잡는다) · 부모 행에서 넘겨받는 이름을 제 칸이 가리지 않는다 · 빈 칸/N/A/0 · 열 머리 · 파일 바뀜 · 오류/경고 · 시트 · 열별 빈 칸 |
 | `test_batch.py` · `test_project.py` | 입력 엑셀(% 서식 SF · % 칸의 글자 · 계산값이 없는 수식 · 못 읽는 숫자 · 병합 칸 · Line ID 중복 · 줄 설정 열 · 스템 열(BX · BY — 길이 단위 · 틀린 값 · 머리 없는 열) · Settings 시트 · SST 원래 양식 · 커밋된 양식 = `template_bytes()` · 입력 양식(시트 Valves): 빈 양식 16칸(MAST 두 칸 포함) · SST 표와 같은 값은 같게 읽힌다 · 열을 옮기고 지워도 읽힌다 · 더한 열 · 모르는 머리/머리 없는 값/같은 머리 둘은 오류 · 머리 글의 단위(값이 없는 열의 단위는 따지지 않는다) · 틀린 값의 칸 주소 · 병합 칸 · 수식 · Settings 시트의 견적 머리말) · 배치 파일(덮어쓰지 않음 · 깨진 파일 건너뜀 · 바꿔치기 재시도 · 제 임시 파일 · 목록은 전부 + 읽을 수 없는 파일의 까닭 · 고객은 머리말 한 곳(v3 파일의 `customer`는 옮긴다) · 지운 배치는 `_deleted`로 · 줄에 딸린 저장 비우기는 한 곳 · 모르는 단위가 적힌 파일은 읽을 수 없음) |
 | `test_service.py` | 배치 · 줄: 입력 양식의 MAST 칸 → Warnings · Calculation · 데이터시트 G · H열 · 줄 입력 상속 · Match/Reset 고른 줄 · 줄 더하기/베끼기/지우기/고치기 · 대안 고르기 · Match 막힘(오류 · 파일 바뀜) · Batch 단위 · 격자 열/줄/폼/패널 · 열 보기 넷 · Warnings 보기(줄 × 경고 이름: 아이콘 · 사유 글 · 빈 칸 = 견주지 않음 · 경고 이름별 줄 수) · 격자 내보내기(보이는 열 × 모든 줄 · 숨긴 열 · 머리 행과 묶음 합침 · 틀 고정 · 필터 · 노란 칸 · 사유 시트 · "="로 시작하는 태그는 글 · 덮어쓴 칸 굵게) · 견적 · 자동 저장 · 저장된 핸들은 다른 모델에 실리지 않는다 · 사라진 Control type 카드 · 바뀐 것이 없는 [Apply] · 다시 계산이 깨져도 열린다 · Match는 한 번에 하나 · 림풀 단위 |
 | `test_app.py` | 화면(user_simulation): Home 배치 전부 + 읽을 수 없는 파일 · 배치 지우기 · Match 두 번 눌러도 한 번 · 처리기가 잡지 못한 오류 알림 · 대화창 하나 · 빈 화면 카드 · 도구 줄 · Match → 탭 넷 · Input 폼에서 고치기 · 물려받은 칸 · Duplicate · 열 보기 · Warnings 보기(경고 이름 열 · 노란 칸 규칙 · 사유 글 툴팁 · Match 뒤의 개수 칩) · Export 내려받기(파일 이름 · 지금 보기 · 숨긴 열) · Expand · Collapse(격자는 그대로 · Esc · 다시 그려도 펼친 채) · Batch settings(목록에 없는 저장 값 · 림풀 단위) · Data Admin · Datasheet · Quotation 내려받기 · 숫자 칸은 친 글자를 넘긴다 · Match 도는 중에 떠나기 · 돌아오기 · 열자마자 세션 알림 · 알림 묶기 · 막힌 띠와 Data 칩 |
 | `test_dist.py` | 배포판에 담는 패키지: `requirements.txt`의 `# dev` 아래(시험용)는 빠진다 · extra로 오는 의존(`uvicorn[standard]`의 httptools · websockets)은 든다 · `app` · `sizing` · `main.py`가 import하는 바깥 패키지는 모두 담긴다. 배포판 자체는 `make_dist.py`가 만들 때마다 담은 Python으로 돌려 본다 |
-| `test_master_guide.py` | 원본 안내(`docs/MASTER_GUIDE.md`)가 정의와 어긋나지 않는다: 4절의 시트 · 열 = `schema.py`(차례 · 키까지) · 3.3절에 경고 이름 16개가 화면 차례로 · 글 속의 `시트.열` · 열 이름이 모두 있는 이름 · 3절의 결과가 읽는 열마다 4절에 풀이가 있다(그 시트의 열 · 한 열에 하나 · 네 줄). 그림으로 만든 페이지(`docs/MASTER_GUIDE.html`): 지도의 결과가 가리키는 열이 정의에 있다 · 지금의 안내 글로 만든 것과 같다(고치고 다시 만들지 않으면 걸린다) · 1절의 글 나무가 정의의 "없으면 오류"인 관계와 같고 페이지에서는 상자와 선으로 나온다 · 바깥 파일을 부르지 않는다 · 배포판의 페이지는 끝에 점검 결과가 붙는다(임시 폴더 경로는 싣지 않는다) |
+| `test_master_guide.py` | 원본 안내(`docs/MASTER_GUIDE.md`)가 정의와 어긋나지 않는다: 4절의 시트 · 열 = `schema.py`(차례 · 키까지) · 3.3절에 경고 이름 17개가 화면 차례로 · 글 속의 `시트.열` · 열 이름이 모두 있는 이름 · 3절의 결과가 읽는 열마다 4절에 풀이가 있다(그 시트의 열 · 한 열에 하나 · 네 줄). 그림으로 만든 페이지(`docs/MASTER_GUIDE.html`): 지도의 결과가 가리키는 열이 정의에 있다 · 지금의 안내 글로 만든 것과 같다(고치고 다시 만들지 않으면 걸린다) · 1절의 글 나무가 정의의 "없으면 오류"인 관계와 같고 페이지에서는 상자와 선으로 나온다 · 바깥 파일을 부르지 않는다 · 배포판의 페이지는 끝에 점검 결과가 붙는다(임시 폴더 경로는 싣지 않는다) |
 | `test_structure.py` | 층 규칙(domain 순수 · app/cli는 service만 · batch는 domain만) · 세션 조각은 아래 조각만 부르고 아래 조각 파일만 import한다(상태는 맨 아래 한 곳 · 이름은 한 조각에) · kgf 상수 한 곳 · 경고 이름 차례(`WARNING_NAMES`)가 판정 이름 전부를 한 번씩 담는다 · 상대 import 없음 · 실주문 자료를 읽지 않음 · tests/ 밖(양식 포함) · 데이터시트 · 견적서에 속어 · 실주문 이름 · 견적 번호 없음 · 화면 · 결과에 출처 없음 |
 
 실주문은 `tests/`의 예제로만 쓴다 — 원본 값 · 규칙 근거로 쓰지 않고, 시험과 맞추려고 규칙을 고르지 않는다.
@@ -275,7 +275,7 @@ actuatorSizing/
 **다음 차례 — 실 데이터로 완전성**
 1. MA04–06 모델 행(`Actuators`: 출력 플랜지 · 베이스)을 넣는다 — 카탈로그 국문 · 영문의 플랜지가 달라 확인이 먼저다 → `python -m sizing check`.
 2. NOAH · 삼보 회신으로 빈 칸을 채운다(DESIGN "열린 질문" — 원본에 적을 사실만 묻는다. 고르는 관행은 묻지 않는다) → 예제의 Check가 OK로 바뀌는지 `run`으로 본다.
-3. 실견적을 `tests/`의 예제로 더해 실제 선정이 Matched 안에 있는지(사용자가 고를 수 있는지) 센다 — 이것이 완전성의 잣대다. 지금: 9건 · 서로 다른 줄 186 가운데 Matched 안 163(엔진 맨 위 84 · 가격이 같은 동순위 36 · 그 아래 43), 엔진이 떨어뜨림 15, 후보가 아님 8(`test_quote_count.py`, `python -m pytest -m quotes`). 떨어뜨린 줄은 그 줄의 입력을 고쳐 다시 Match하고, 후보가 아닌 줄은 MA04–06 모델 행이 차야 한다. 갈리는 까닭은 DESIGN 9절이다 — 규칙은 그대로 두고, 원본 · 고정본을 고친 뒤에 다시 센다.
+3. 실견적을 `tests/`의 예제로 더해 실제 선정이 Matched 안에 있는지(사용자가 고를 수 있는지) 센다 — 이것이 완전성의 잣대다. 지금: 9건 · 서로 다른 줄 186 가운데 Matched 안 163(엔진 맨 위 90 · 가격이 같은 동순위 30 · 그 아래 43), 엔진이 떨어뜨림 15, 후보가 아님 8(`test_quote_count.py`, `python -m pytest -m quotes`). 떨어뜨린 줄은 그 줄의 입력을 고쳐 다시 Match하고, 후보가 아닌 줄은 MA04–06 모델 행이 차야 한다. 갈리는 까닭은 DESIGN 9절이다 — 규칙은 그대로 두고, 원본 · 고정본을 고친 뒤에 다시 센다.
 4. MS 최신 토크표를 받으면 MS 계열 행을 넣는다.
 5. 견적서의 가산 항목 · 올림 규칙이 정해지면 가격 층에 넣고 양식에 칸을 더한다.
 

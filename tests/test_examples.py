@@ -62,7 +62,9 @@ def test_e1_direct_multi_turn(e1: SizingSession) -> None:
     assert v["ResultantThrustResult"] == pytest.approx(E1_THRUST * 540 / E1_TORQUE)           # 요구 추력 × 정격 ÷ 요구 토크
     assert e1.requirement("1").stroke_time_window == (0.0, 27.0)
     assert checks(best) == [("Low torque", "CHECK"), ("Low torque", "OK"), ("Low thrust", "OK"), ("Resultant thrust", "CHECK"),
-                            ("Stroke time", "OK"), ("Coupling dimension", "CHECK"), ("Power supply", "OK")]
+                            ("Stroke time", "OK"), ("Coupling dimension", "CHECK"), ("Flange rating", "CHECK"), ("Power supply", "OK")]
+    assert [c.message for c in best.checks if c.name == "Flange rating"] == [                # 요구부터 F14의 규격 한도를 넘는다 → ⚠
+        "F14: 요구 501.4 > 한도 400 N·m · 요구 추력 113.2 > 한도 100 kN (ISO 5210) — 밸브 플랜지를 밸브메이커에 확인한다"]
     assert any("최대 토크 미확인" in c.message for c in best.checks)                            # 빈 칸 → ⚠ (NOAH가 채우면 풀린다)
     assert any("최소 치수 미확인" in c.message for c in best.checks)                            # 스템 최소가 빈 칸 → ⚠ (채우면 풀린다)
     nxt = e1.results["1"].matches[1]
@@ -102,7 +104,9 @@ def test_e2_worm_part_turn() -> None:
     assert tied == ["MA01 0.2kW 19rpm / SBWG-0M", "MA01 0.2kW 24.5rpm / SBWG-0M", "MA01 0.2kW 34rpm / SBWG-0M",
                     "MA01 0.2kW 43rpm / SBWG-0M"]                   # 같은 순위 가격 안에서는 요구 시간(120 s)에 가까운 것이 먼저 (ISG p.70)
     assert checks(best) == [("Low torque", "OK"), ("Gearbox", "CHECK"), ("Stroke time", "OK"), ("Adaption", "CHECK"),
-                            ("Power supply", "OK")]
+                            ("Flange rating", "CHECK"), ("Flange rating", "CHECK"), ("Power supply", "OK")]
+    assert [c.message.split(" — ")[0] for c in best.checks if c.name == "Flange rating"] == [   # 기어가 내는 플랜지마다 한 줄, part-turn 규격
+        "F10: 요구 540.0 > 한도 500 N·m (ISO 5211)", "F07: 요구 540.0 > 한도 250 N·m (ISO 5211)"]
     assert s.results["1"].screened.get("토크 부족", 0) >= 1         # SBWG-BFM(최대 출력 360 N·m)은 평가 전에 거른다
     assert s.final("1").name == "MA01/0.2kW/19RPM/ON-OFF/SBWG-0M"
     ws = load_workbook(BytesIO(s.datasheet()))["Table"]
@@ -129,7 +133,9 @@ def test_e3_bevel_multi_turn() -> None:
     assert v["CbOutputRPM"] == pytest.approx(15) and v["CbRatedThrust"] == 1080   # 추력은 기어가 받는다
     assert v["ResultantThrustResult"] == pytest.approx(E3_THRUST * 2850 / E3_TORQUE)
     assert checks(best) == [("Low torque", "OK"), ("Low thrust", "OK"), ("Stroke time", "OK"), ("Adaption", "CHECK"),
-                            ("Coupling dimension", "OK"), ("Power supply", "OK")]
+                            ("Coupling dimension", "OK"), ("Flange rating", "CHECK"), ("Power supply", "OK")]
+    assert [c.message.split(" — ")[0] for c in best.checks if c.name == "Flange rating"] == [   # F20은 한도를 몰라 말이 없다
+        "F25: 요구 2015.9 > 한도 1200 N·m · 요구 추력 366.0 > 한도 200 kN (ISO 5210)"]
     final = s.final("1")
     assert final.name == "MA03/3.7kW/60RPM/ON-OFF/SB-V2HM" and final.cost.total == 3397000 + round(714260 * 1.2)
     ws = load_workbook(BytesIO(s.datasheet()))["Table"]

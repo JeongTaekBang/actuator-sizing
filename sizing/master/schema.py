@@ -241,7 +241,7 @@ GEARBOXES = Sheet(
 )
 
 FLANGES = Sheet(
-    "Flanges", "Flanges — ISO 5210 limits",
+    "Flanges", "Flanges — ISO 5210 (multi-turn) · ISO 5211 (part-turn) limits",
     ("standard", "flange"),
     (
         enum("standard", "규격", FLANGE_STANDARDS),

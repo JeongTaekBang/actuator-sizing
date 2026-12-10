@@ -30,7 +30,7 @@ def tables() -> dict:
                                "hw_top_ratio": NA, "hw_top_diameter_mm": NA},
                               {"size": "XA20", "range": "XA", "weight_kg": 35, "hw_side_ratio": 20, "hw_side_diameter_mm": 300,
                                "hw_top_ratio": NA, "hw_top_diameter_mm": NA}],
-            "Actuators": [{"size": "XA10", "flange": "F10", "thrust_max_kn": 50, "thrust_stem_max_mm": 30, "thrust_stem_min_mm": 8,
+            "Actuators": [{"size": "XA10", "flange": "F12", "thrust_max_kn": 50, "thrust_stem_max_mm": 30, "thrust_stem_min_mm": 8,
                            "thrust_max_torque_nm": 300, "key_bore_max_mm": 28, "key_bore_min_mm": 10, "key_max_torque_nm": 300},
                           {"size": "XA20", "flange": "F14", "thrust_max_kn": 100, "thrust_stem_max_mm": 45, "thrust_stem_min_mm": 10,
                            "thrust_max_torque_nm": 700, "key_bore_max_mm": 40, "key_bore_min_mm": 12, "key_max_torque_nm": 700}],
@@ -42,11 +42,11 @@ def tables() -> dict:
                               {"series": "XB", "maker": "Gearco", "gear_type": "bevel", "ip": "IP67", "exp": "N"}],
             "Gearboxes": [{"gearbox": "XW-1", "series": "XW", "ratio": 40, "mech_advantage": 12, "max_input_torque_nm": 100,
                            "max_output_torque_nm": 1200, "max_thrust_kn": NA, "max_input_rpm": 200,
-                           "input_flange": "F10", "input_shaft_mm": 20, "output_flanges": ("F12",), "bore_max_mm": 40,
+                           "input_flange": "F12", "input_shaft_mm": 20, "output_flanges": ("F12",), "bore_max_mm": 40,
                            "stem_max_mm": NA, "weight_kg": 15},
                           {"gearbox": "XB-1", "series": "XB", "ratio": 3, "mech_advantage": 2.8, "max_input_torque_nm": 300,
                            "max_output_torque_nm": 840, "max_thrust_kn": 150, "max_input_rpm": 200,
-                           "input_flange": "F10", "input_shaft_mm": 20, "output_flanges": ("F16",), "bore_max_mm": 45,
+                           "input_flange": "F12", "input_shaft_mm": 20, "output_flanges": ("F16",), "bore_max_mm": 45,
                            "stem_max_mm": 50, "weight_kg": 25}],
             "Flanges": [{"standard": "ISO5210", "flange": f, "max_torque_nm": t, "max_thrust_kn": k}
                         for f, t, k in (("F10", 100, 40), ("F12", 250, 70), ("F14", 400, 100), ("F16", 700, 150))],
@@ -89,6 +89,7 @@ def test_new_range_sizes_directly_with_no_code_change(tmp_path: Path) -> None:
     best = s.chosen("1")
     assert (best.label, best.rank, best.rank_price) == ("XA10 1kW 30rpm", "=1", 1000)   # 30 · 60 rpm 같은 가격, 40 s에 가까운 30 rpm
     assert best.status.name == "OK"                                                      # 값이 다 찬 원본이면 ✅
+    assert [c.message for c in best.checks if c.name == "Flange rating"] == ["F12: 정격 250 ≤ 한도 250 N·m (ISO 5210)"]   # 제 플랜지의 한도 안
     assert best.values["CbRatedTorque"] == 250 and best.values["StrokeTimeResult"] == pytest.approx(40)
     row = s.match_rows("1")[0]
     assert row["range"] == "Xact XA"                                                     # 계열 이름은 원본에서
@@ -120,14 +121,14 @@ def test_a_range_value_holds_for_every_size_of_the_range(tmp_path: Path) -> None
 
 def test_new_bevel_series_with_mating_known(tmp_path: Path) -> None:
     """500 N·m, 10 turns, 60 s: XA10 30 rpm × XB-1 = min(250, 입력 300) × MA 2.8 = 700 N·m, 10 × 3 ÷ 30 × 60 = 60 s.
-    XA20(F14)은 XB-1 입력(F10)에 붙지 않아 평가 전에 거른다. 짝 값이 다 차 있어 Adaption은 값을 적은 OK 줄이다."""
+    XA20(F14)은 XB-1 입력(F12)에 붙지 않아 평가 전에 거른다. 짝 값이 다 차 있어 Adaption은 값을 적은 OK 줄이다."""
     s = session(tmp_path, {}, {"I": 500, "O": 10, "Q": 60, "S": 0}, requires_gearbox="Yes")
     best = s.chosen("1")
     assert (best.label, best.rank_price) == ("XA10 1kW 30rpm / XB-1", 1000 + 400 * 1.5)
     assert best.values["CbRatedTorque"] == pytest.approx(700) and best.values["StrokeTimeResult"] == pytest.approx(60)
     assert best.status.name == "OK" and not [c for c in best.warnings if c.name == "Adaption"]
     assert [(c.status.name, c.message.split(" · ")[0]) for c in best.checks if c.name == "Adaption"] == [
-        ("OK", "XB-1 입력 플랜지 F10 = XA10 F10")]
+        ("OK", "XB-1 입력 플랜지 F12 = XA10 F12")]
     assert s.results["1"].screened.get("붙일 수 없는 조합", 0) >= 1
     assert s.match_rows("1")[0]["range"] == "Xact XA / XB"
 
