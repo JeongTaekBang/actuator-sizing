@@ -1,7 +1,7 @@
 """멀티턴 사이징 한 페이지(docs/MULTITURN_SIZING.html, tools/make_sizing_page.py) — 탭 둘(직결 · Gearbox), 탭마다 Input → Sizing(master + 계산식 + 판정) → Result.
 
 숫자는 손으로 적지 않는다: 고정 원본(tests/fixtures/master_backdata)으로 예시 두 줄을 사이징해 페이지를 만들고, 같은 줄을 따로 사이징한 값과 견준다.
-식 · 뜻의 글은 사람이 쓴다 — 시험은 빠진 줄 · 없는 이름 · 실리면 안 되는 것(가격 · 출처)만 잡는다."""
+식 · 뜻의 글은 사람이 쓴다(숫자를 넣은 식은 엔진의 것이다) — 시험은 빠진 줄 · 없는 이름 · 실리면 안 되는 것(가격 · 출처)만 잡는다."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import html
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 
@@ -59,14 +59,33 @@ def rows(text: str) -> list[tuple[str, str, str]]:
     return [(kind, html.unescape(label), html.unescape(value)) for kind, label, value in found]
 
 
-def checks(text: str) -> list[tuple[str, str, str, list[tuple[str, str]], str]]:
-    """판정의 줄 — (on 또는 off, 경고 이름, 결과 자리의 글, 엔진이 낸 줄 [(결과, 사유 글)], 뜻)."""
+class Row(NamedTuple):
+    """판정의 줄 하나."""
+
+    kind: str                              # on(이 예시에 줄이 나왔다) 또는 off
+    label: str                             # 경고 이름
+    value: str                             # 결과 자리의 글
+    used: list[tuple[str, str, str, str]]  # 수식 [(on 또는 off, 이름, 숫자를 넣은 식 → 결과, 수식의 뜻)]
+    got: list[tuple[str, str]]             # 엔진이 낸 줄 [(결과, 사유 글)]
+    why: str                               # 판정의 뜻
+
+
+def checks(text: str) -> list[Row]:
+    """판정의 줄 — 이름 · 견주는 식 · 결과, 그 아래에 수식 · 결과 · 뜻."""
     block = re.search(r'<ol class="calc check">(.*?)</ol>', text, re.S).group(1)
     found = re.findall(r'<li class="(on|off)"><b>([^<]*)</b><span class="f">.*?</span><span class="v">([^<]*)</span>(.*?)'
-                       r'<span class="why">([^<]*)</span></li>', block)
-    return [(kind, html.unescape(label), html.unescape(value),
-             [(html.unescape(s), html.unescape(m)) for s, m in re.findall(r'<span class="got"><i>([^<]*)</i>([^<]*)</span>', got)],
-             html.unescape(why)) for kind, label, value, got, why in found]
+                       r'<i class="k">뜻</i><span class="why">([^<]*)</span></li>', block)
+    out = []
+    for kind, label, value, middle, why in found:
+        how = re.search(r'<i class="k">수식</i><div class="how">(.*?)</div>', middle)
+        gots = re.search(r'<i class="k">결과</i><div class="gots">(.*?)</div>', middle)
+        assert middle == (how.group(0) if how else "") + (gots.group(0) if gots else "")  # 그 밖의 것은 없다
+        used = re.findall(r'<p class="(on|off)"><b>([^<]*)</b> <span class="f">= .*?</span><span class="n">([^<]*)</span><small>([^<]*)</small></p>',
+                          how.group(1) if how else "")
+        got = re.findall(r'<span class="got"><i>([^<]*)</i>([^<]*)</span>', gots.group(1) if gots else "")
+        out.append(Row(kind, html.unescape(label), html.unescape(value), [tuple(html.unescape(x) for x in u) for u in used],
+                       [(html.unescape(s), html.unescape(m)) for s, m in got], html.unescape(why)))
+    return out
 
 
 def pairs(text: str) -> list[tuple[str, str]]:
@@ -116,6 +135,7 @@ def test_every_calculation_line_of_the_engine_is_in_the_box_with_its_value_and_t
         shown = {label: value for kind, label, value in lines if kind == "on"}
         assert len(d["trace"]) > 8 and [label for _, label, _ in lines] == [f.label for f in tool.FORMULAS]
         assert shown == {**{t["label"]: t["result"] for t in d["trace"]}, tool.WINDOW: windows[key]} == tab["values"]
+        assert {name: expr for name, expr in tab["exprs"].items() if name != tool.WINDOW} == {t["label"]: t["expr"] for t in d["trace"]}
         assert {label: value for kind, label, value in lines if kind == "off"} == {f.label: f"— {f.when}" for f in tool.FORMULAS if f.label not in shown} != {}
         shows = d["performance"][0]
         values = {row["label"]: "빈 칸" if row["value"] == "—" else row["value"] for row in shows["rows"]}
@@ -133,25 +153,48 @@ def test_every_check_line_of_the_engine_is_in_the_box_with_its_values_and_every_
     why = {c.label: c.why for c in tool.CHECKS}
     for key, d in details().items():
         lines = checks(panel(page, key))
-        assert [label for _, label, *_ in lines] == [c.label for c in tool.CHECKS] and sorted(why) == sorted(WARNING_NAMES) and len(lines) == 17
+        assert [row.label for row in lines] == [c.label for c in tool.CHECKS] and sorted(why) == sorted(WARNING_NAMES) and len(lines) == 17
         got = {name: [(k["status"], k["message"]) for k in d["checks"] if k["name"] == name] for name in {k["name"] for k in d["checks"]}}
         assert len(got) > 4 and sum(len(v) for v in got.values()) == len(d["checks"])
-        assert {label: shown for kind, label, _, shown, _ in lines if kind == "on"} == got
-        assert {label: value for kind, label, value, _, _ in lines if kind == "on"} == {
+        assert {row.label: row.got for row in lines if row.kind == "on"} == got
+        assert {row.label: row.value for row in lines if row.kind == "on"} == {
             name: max((by_text[status] for status, _ in found), key=lambda s: s.severity).text for name, found in got.items()}
-        assert {label: (value, shown) for kind, label, value, shown, _ in lines if kind == "off"} == {
+        assert {row.label: (row.value, row.got) for row in lines if row.kind == "off"} == {
             c.label: (f"— {c.when}", []) for c in tool.CHECKS if c.label not in got}
         assert all(c.when for c in tool.CHECKS if c.label not in got)
-        assert {label: text for _, label, _, _, text in lines} == why and all(len(text) > 20 for text in why.values())
-    direct, geared = ({label: (value, shown) for _, label, value, shown, _ in checks(panel(page, key))} for key in KEYS)
-    assert direct["Low torque"][0] == Status.CHECK.text and (Status.OK.text, "254 ≥ 250.0 N·m") in direct["Low torque"][1]  # 값이 든 줄과 ⚠의 까닭이 같이 보인다
-    assert len(direct["Low torque"][1]) == 2 and direct["Flange rating"][0] == Status.OK.text and len(direct["MAST"][1]) == 2
-    assert geared["Adaption"][0] == Status.CHECK.text and direct["Adaption"] == (f"— {tool.CHECKS[7].when}", []) and tool.CHECKS[7].label == "Adaption"
+        assert {row.label: row.why for row in lines} == why and all(len(text) > 20 for text in why.values())
+    direct, geared = ({row.label: row for row in checks(panel(page, key))} for key in KEYS)
+    low = direct["Low torque"]
+    assert low.value == Status.CHECK.text and (Status.OK.text, "254 ≥ 250.0 N·m") in low.got and len(low.got) == 2  # 값이 든 줄과 ⚠의 까닭이 같이 보인다
+    assert direct["Flange rating"].value == Status.OK.text and len(direct["MAST"].got) == 2
+    assert geared["Adaption"].value == Status.CHECK.text and direct["Adaption"].kind == "off" and direct["Adaption"].got == []
+
+
+def test_every_check_shows_the_formulas_behind_its_values_with_the_engines_numbers_and_their_meaning() -> None:
+    """판정 줄에는 견주는 값을 낸 수식이 같이 있다(`Check.uses`의 차례대로): 식, 엔진이 숫자를 넣은 식 → 결과, 그 수식의 뜻.
+    그 예시에 없는 수식(직결의 밸브 쪽 정격 …)은 숫자 자리에 어느 때 나오는지를 적는다. 계산 없이 견주는 판정에는 수식 묶음이 없다."""
+    content, page = built()
+    formulas = {f.label: f for f in tool.FORMULAS}
+    assert sum(1 for c in tool.CHECKS if c.uses) >= 8 and all(formulas[name].why for c in tool.CHECKS for name in c.uses)
+    for tab, (key, d) in zip(content["tabs"], details().items(), strict=True):
+        text = panel(page, key)
+        trace = {t["label"]: f'= {t["expr"]} → {t["result"]}' for t in d["trace"]}
+        trace[tool.WINDOW] = f'= {tab["exprs"][tool.WINDOW]} → {tab["values"][tool.WINDOW]}'
+        for row, c in zip(checks(text), tool.CHECKS, strict=True):
+            assert row.used == [("on" if name in trace else "off", name, trace.get(name, f"— {formulas[name].when}"), formulas[name].why) for name in c.uses]
+        assert text.count('<i class="k">수식</i>') == sum(1 for c in tool.CHECKS if c.uses) and text.count('<i class="k">뜻</i>') == 17
+    direct, geared = ({row.label: {name: number for _, name, number, _ in row.used} for row in checks(panel(page, key))} for key in KEYS)
+    assert direct["Low torque"] == {"요구 토크": "= 250 × (1 + 0%) → 250.0 N·m", "액추에이터 토크": "= 모터 최대 254 → 254 N·m",
+                                    "밸브 쪽 정격 (CbRatedTorque)": "— 기어 조합에만", "모듈레이팅 정격": "— Duty가 Modulating인 줄에만"}
+    assert direct["Stroke time"]["허용 작동시간"] == "= 60 × (1 − 50%) … 60 × (1 + 50%) → 30.0–90.0 s"
+    assert direct["Resultant thrust"] == {"Resultant thrust": "= 60 × 254 ÷ 250 → 61.0 kN"}  # 판정 줄은 나오지 않았어도 값은 계산됐다
+    assert geared["Low torque"]["밸브 쪽 정격 (CbRatedTorque)"] == "= min(556 × MA 5.2, 기어 최대 출력 3500) → 2891 N·m"
+    assert geared["Gearbox"]["기어 입력 토크"] == "= 2500.0 ÷ MA 5.2 → 480.8 N·m (최대 669.9)" and direct["Power supply"] == {}
 
 
 def test_every_calculation_label_of_the_engine_has_a_formula_and_a_wrong_name_stops_the_build(monkeypatch: pytest.MonkeyPatch) -> None:
     """엔진이 계산 근거에 붙이는 이름마다 식이 있고, 엔진에 없는 이름의 식은 없다 — 규칙에 계산이 생기면 여기서 걸린다.
-    식 · 판정의 표에 없는 이름이 든 내용, 탭이 빠진 내용, 경고 이름이 빠지거나 뜻이 빈 판정 표, 정의에 없는 열 · 입력 양식에 없는 칸 이름으로는 페이지를 만들지 못한다."""
+    식 · 판정의 표에 없는 이름이 든 내용, 탭이 빠진 내용, 경고 이름이 빠지거나 뜻이 비거나 없는 수식 · 뜻 없는 수식을 쓰는 판정 표, 정의에 없는 열 · 입력 양식에 없는 칸 이름으로는 페이지를 만들지 못한다."""
     rules = (ROOT / "sizing" / "domain" / "rules.py").read_text(encoding="utf-8")
     names = (ROOT / "sizing" / "domain" / "evaluation.py").read_text(encoding="utf-8")
     labels = [f.label for f in tool.FORMULAS]
@@ -163,12 +206,15 @@ def test_every_calculation_label_of_the_engine_has_a_formula_and_a_wrong_name_st
     for unknown in ({"values": {**first["values"], "새 계산": "1"}}, {"checks": {**first["checks"], "새 경고": [[Status.CHECK.text, "글"]]}}):
         with pytest.raises(SystemExit):
             tool.build({**content, "tabs": [{**first, **unknown}, second]})
-    for tabs in ([first], [second, first], []):  # 탭이 빠졌다 · 차례가 다르다 · 옛 내용(탭이 없다)
+    no_numbers = {key: value for key, value in first.items() if key != "exprs"}
+    for tabs in ([first], [second, first], [], [no_numbers, second]):  # 탭이 빠졌다 · 차례가 다르다 · 옛 내용(탭이 없다) · 숫자를 넣은 식이 없다
         with pytest.raises(SystemExit):
             tool.build({**content, "tabs": tabs})
     last = tool.CHECKS[-1]
     for changed in (tool.CHECKS[:-1], (*tool.CHECKS[:-1], last._replace(formula="[in:No such cell]")),  # 경고 이름 하나가 빠졌다 · 없는 칸 이름
-                    (*tool.CHECKS[:-1], last._replace(why=" "))):                                        # 뜻이 비었다
+                    (*tool.CHECKS[:-1], last._replace(why=" ")),                                         # 뜻이 비었다
+                    (*tool.CHECKS[:-1], last._replace(uses=("없는 수식",))),                              # 식의 표에 없는 수식을 쓴다
+                    (*tool.CHECKS[:-1], last._replace(uses=("토크 스위치 설정 (필요)",)))):               # 뜻을 적지 않은 수식을 쓴다
         with monkeypatch.context() as patch:
             patch.setattr(tool, "CHECKS", changed)
             with pytest.raises(SystemExit):
