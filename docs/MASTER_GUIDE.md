@@ -552,6 +552,9 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 ### Flanges
 
 플랜지 이름의 기준표입니다. 모델 · 기어 행에 적는 플랜지 이름이 여기에 있어야 합니다(없으면 경고).
+지금 행은 ISO 5210의 표 그대로 열둘(F05–F60)입니다 — 최대 토크 · 추력 · P.C.D · 볼트는 규격의 값이라 제조사에 묻지 않습니다.
+ISO 5210 · ISO 5211의 표에 없는 이름(지금은 F20)만 그 이름을 쓴 제조사에 묻습니다. part-turn 쪽 ISO 5211의 행은 아직 없습니다 —
+이름만 대조하므로 두 규격에 다 있는 이름(F05 · F07 …)은 경고가 나지 않습니다.
 
 | 열 | 뜻 (단위) | 쓰이는 곳 | 비어 있으면 |
 |---|---|---|---|
@@ -698,10 +701,10 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 
 ## 5. 지금 무엇을 채우면 되나
 
-아래는 **2026-12-09의 원본** 기준입니다. 지금의 목록은 Data Admin의 경고와 Blank cells가 늘 맞습니다
+아래는 **2026-12-10의 원본** 기준입니다. 지금의 목록은 Data Admin의 경고와 Blank cells가 늘 맞습니다
 (배포판으로 받은 이 문서의 끝에는 그 배포판을 만들 때의 점검 결과가 붙어 있습니다).
 
-지금 들어 있는 것: MA 계열 1 · 크기 MA01–MA06 · 모델 3(MA01–03) · 토크표 378칸 · 삼보 기어 52종(웜 SBWG · 베벨 SB-V · SB-VH) · 플랜지 9 · 옵션 3(PCU · EXP · HV600).
+지금 들어 있는 것: MA 계열 1 · 크기 MA01–MA06 · 모델 3(MA01–03) · 토크표 378칸 · 삼보 기어 52종(웜 SBWG · 베벨 SB-V · SB-VH) · 플랜지 12(ISO 5210 F05–F60) · 옵션 3(PCU · EXP · HV600).
 예시(`templates\example_batch.xlsx`)의 세 줄이 OK가 아니라 Check로 나오는 까닭은 모두 아래의 빈 칸입니다.
 
 채우면 풀리는 것이 큰 차례입니다. "아는 곳"은 그 값을 물을 곳입니다.
@@ -715,8 +718,8 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 | 5 | 가격: 기어 14종의 `GearboxPrices` 행, 옵션 EXP · HV600의 `OptionPrices` 행, `Meta.value`의 basis 행 | 그 기어가 든 조합은 Rank price가 비어 순위가 뒤로 밀리고, 그 옵션이 붙은 줄은 단가가 미확인 | 순위와 단가가 나옵니다 | NOAH 영업 |
 | 6 | 계열 값: `ActuatorRanges.max_starts_per_hour` · `stall_factor` · `max_turns`, `GearboxRanges.exp` (3행) · `ip` (SBWG), `Gearboxes.max_input_rpm` (52종) | Starts · Enclosure(기어)는 Check, MAST는 1.5–2배의 띠, Limited turns · Gearbox RPM은 견주지 않습니다 | 판정이 OK · Fail로 갈립니다 | NOAH 기술 · 삼보 |
 | 7 | 무게 · 핸들: `ActuatorSizes.weight_kg` (6행) · `hw_side_ratio` (MA04–06), `Gearboxes.weight_kg` (52종) | 결과와 데이터시트의 Weight · Handwheel ratio가 빕니다 | 그 칸이 찹니다 | NOAH 기술 · 삼보 |
-| 8 | `Flanges`의 F20 행 | 베벨 3종의 출력 플랜지 F20이 `Flanges`에 없다는 경고 | 경고가 사라집니다 | 삼보 |
-| 9 | 판정에 쓰지 않는 값: `ActuatorSpeeds.rated_torque_nm` (333칸), 핸들 지름 `ActuatorSizes.hw_side_diameter_mm` · `hw_top_diameter_mm`, `Flanges.pcd_mm` | Blank cells의 수만 늘립니다 | 결과는 달라지지 않습니다 — 급하지 않습니다 | NOAH 기술 |
+| 8 | `Flanges`의 F20 행 — F20은 ISO 5210 · ISO 5211의 표에 없는 이름이라 규격으로는 채우지 못합니다 | 베벨 3종(SB-V2M · SB-V3M · SB-V2HM)의 출력 플랜지 F20이 `Flanges`에 없다는 경고 | F20이 어떤 플랜지인지(볼트 원 · 볼트 · 한도) 알면 행을 더하고, 경고가 사라집니다 | 삼보 |
+| 9 | 판정에 쓰지 않는 값: `ActuatorSpeeds.rated_torque_nm` (333칸), 핸들 지름 `ActuatorSizes.hw_side_diameter_mm` · `hw_top_diameter_mm` | Blank cells의 수만 늘립니다 | 결과는 달라지지 않습니다 — 급하지 않습니다 | NOAH 기술 |
 
 원본에 아직 없는 것 — 값이 정해지면 행을 더합니다 (6절).
 
