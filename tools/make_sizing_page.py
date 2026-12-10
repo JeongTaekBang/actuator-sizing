@@ -1,16 +1,18 @@
-"""멀티턴 사이징 한 페이지 — Input → Sizing(master + Calculation 식) → Result (미팅 전에 읽는 자료).
+"""멀티턴 사이징 한 페이지 — Input → Sizing(master + Calculation 식 + Check) → Result (미팅 전에 읽는 자료).
 
     python -X utf8 tools/make_sizing_page.py            # docs/MULTITURN_SIZING.html
 
 전하는 말은 하나다: master만 잘 갖춰져 있으면, 밸브 한 줄을 넣는 것으로 계산식이 사이징을 한다.
-페이지는 상자 셋이다 — 위에 Input(입력 양식의 칸 + Batch settings), 가운데 Sizing(master의 표 + 계산식 한 줄씩 + 판정 한 줄씩), 아래에 Result.
+페이지는 탭 둘(직결 · Gearbox)이고, 탭마다 상자 셋이다 — 위에 Input(입력 양식의 칸 + Batch settings), 가운데 Sizing(master의 표 + 계산식 한 줄씩 + 판정 한 줄씩),
+아래에 Result.
 
-- 숫자: 예시 한 줄(`templates/example_batch.xlsx`의 직결 줄 — 지어낸 값)을 원본 폴더로 사이징해 받는다(`collect`). 손으로 옮기지 않는다.
-- 식: `FORMULAS` — 엔진이 계산 근거에 붙이는 이름마다 한 줄 · `CHECKS` — 경고 이름마다 한 줄(견주는 것). 엔진이 이 표에 없는 이름을 내거나,
+- 숫자: 탭마다 예시 한 줄(`templates/example_batch.xlsx`의 직결 줄 · 베벨기어 줄 — 지어낸 값)을 원본 폴더로 사이징해 받는다(`collect`). 손으로 옮기지 않는다.
+- 식: `FORMULAS` — 엔진이 계산 근거에 붙이는 이름마다 한 줄 · `CHECKS` — 경고 이름마다 한 줄(견주는 것 + 뜻). 엔진이 이 표에 없는 이름을 내거나,
   적은 입력 이름 · `시트.열`이 정의에 없으면 멈춘다 — 규칙에 계산 · 경고가 생기면 여기에 한 줄을 더한다.
-- 틀: `tools/sizing_page.html`.
+- 판정의 값: 엔진이 그 판정에 낸 줄(결과 + 사유 글)을 하나도 빼지 않고 그대로 싣는다. 뜻은 사람이 쓴다(규칙 본문을 읽고).
+- 틀: `tools/sizing_page.html` — 상자 셋은 `<!--panel-->` 사이에 한 벌만 있고, 탭마다 채운다.
 
-싣지 않는 것: 판정의 사유 글 · 후보 수 · 순위 표 · 가격 금액 · 근거 문서의 이름 · 쪽수 · 실주문 값. 원본 · 규칙 · 틀을 고치면 다시 만든다.
+싣지 않는 것: 후보 수 · 순위 표 · 가격 금액 · 근거 문서의 이름 · 쪽수 · 실주문 값. 원본 · 규칙 · 틀을 고치면 다시 만든다.
 """
 
 from __future__ import annotations
@@ -37,14 +39,14 @@ from sizing.service import SizingSession  # noqa: E402
 PAGE = ROOT / "docs" / "MULTITURN_SIZING.html"
 TEMPLATE = Path(__file__).with_name("sizing_page.html")
 EXAMPLE = ROOT / "templates" / "example_batch.xlsx"
-TAG = "EXAMPLE-1"  # 예시 파일의 직결 줄 (지어낸 값)
+TABS = (("direct", "직결", "EXAMPLE-1"), ("geared", "Gearbox", "EXAMPLE-3"))  # 탭 = (이름, 단추의 글, 예시 파일의 줄 — 지어낸 값)
 SHEETS = {s.name: s for s in WORKBOOKS[0].sheets}  # sizing.xlsx
 WINDOW = "허용 작동시간"  # 계산 근거에는 없는 줄이다 — 요구(Requirement)가 낸 구간을 같은 꼴로 싣는다
 RESULT_KEYS = ("Rated torque", "% of Seating (torque)", "Stroke time", "Resultant thrust")  # Result 탭의 Output performance에서 싣는 값
 
 
 class Formula(NamedTuple):
-    """계산식 한 줄 또는 판정 한 줄. label = 엔진이 계산 근거에 붙이는 이름(TraceLine.label) 또는 경고 이름.
+    """계산식 한 줄. label = 엔진이 계산 근거에 붙이는 이름(TraceLine.label).
     식에서 Input의 값은 [in:입력 칸] · [set:Batch settings], master의 값은 [ms:시트.열|이름]으로 적는다. 나머지는 계산한 값의 이름이다."""
 
     label: str
@@ -81,40 +83,88 @@ FORMULAS: tuple[Formula, ...] = (  # 읽는 차례 — 입력만으로 정해지
     Formula("Stall (MAST 비교)", f"{MOTOR} × {MA} × [ms:ActuatorRanges.stall_factor|stall 배수]", "MAST를 적은 줄에만"),
 )
 
+
+
+class Check(NamedTuple):
+    """판정 한 줄. label = 경고 이름, formula = 견주는 것(이름 적는 법은 Formula와 같다 · 차례는 엔진의 사유 글과 같게),
+    why = 뜻 — 무엇을 보는 판정이고 걸리면 어떻게 되는가(규칙 본문 `sizing/domain/rules.py`대로), when = 어느 때에만 줄이 나오는가."""
+
+    label: str
+    formula: str
+    why: str
+    when: str = ""
+
+
 LIMIT = "[ms:Actuators.thrust_max_kn|베이스 추력 한도] 또는 [ms:Gearboxes.max_thrust_kn|기어 추력 한도]"
-CHECKS: tuple[Formula, ...] = (  # 판정 — 경고 이름마다 한 줄. formula = 견주는 것, when = 어느 때에만 줄이 나오는가
-    Formula("Low torque", "요구 토크 ≤ 정격  ·  Duty가 Modulating이면 모듈레이팅 요구 ≤ 모듈레이팅 정격"),
-    Formula("Low thrust", f"요구 추력 ≤ {LIMIT}", "추력을 적은 줄에만"),
-    Formula("Resultant thrust", f"Resultant thrust ≤ {LIMIT}", "한도를 넘을 때만"),
-    Formula("Stroke time", f"작동시간 ∈ {WINDOW}"),
-    Formula("Limited turns", "Turns × [ms:Gearboxes.ratio|기어비] ≤ [ms:ActuatorRanges.max_turns|최대 회전수]", "최대 회전수를 넘을 때만"),
-    Formula("Coupling type", "[in:Coupling type] = thrust 또는 non-thrust", "모르는 이름을 적었을 때만"),
-    Formula("Coupling dimension",
-            "[ms:Actuators.thrust_stem_min_mm|베이스 스템 최소] ≤ [in:Coupling dimension] ≤ [ms:Actuators.thrust_stem_max_mm|베이스 스템 최대]  ·  "
-            "기어 조합은 ≤ [ms:Gearboxes.stem_max_mm|기어 스템 최대]  ·  non-thrust는 보어 한도",
-            "Coupling dimension을 적은 줄에만"),
-    Formula("Adaption",
-            "[ms:Gearboxes.input_flange|기어 입력 플랜지] = [ms:Actuators.flange|모델 플랜지]  ·  [ms:Gearboxes.input_shaft_mm|기어 입력축] ∈ "
-            "[ms:Actuators.key_bore_min_mm|Key 베이스 보어 최소] – [ms:Actuators.key_bore_max_mm|최대]  ·  "
-            "[in:Flange] = [ms:Actuators.flange|모델 플랜지] 또는 [ms:Gearboxes.output_flanges|기어 출력 플랜지]",
-            "기어 조합 또는 Flange를 적은 줄에만"),
-    Formula("Flange rating",
-            "정격 ≤ [ms:Flanges.max_torque_nm|플랜지 최대 토크]  ·  Resultant thrust ≤ [ms:Flanges.max_thrust_kn|플랜지 최대 추력]",
-            "플랜지와 그 한도를 알 때만"),
-    Formula("Gearbox", "기어 입력 토크 ≤ [ms:Gearboxes.max_input_torque_nm|기어 최대 입력]  ·  액추에이터 토크 ≤ [ms:Gearboxes.max_input_torque_nm|기어 최대 입력]",
-            "기어 조합에서 넘거나 기어 최대 입력이 빈 칸일 때만"),
-    Formula("Gearbox RPM", "[ms:ActuatorSpeeds.rpm|rpm] ≤ [ms:Gearboxes.max_input_rpm|기어 최대 입력 회전수]", "기어 조합에서 넘을 때만"),
-    Formula("Power supply",
-            "[set:Voltage] - [set:Phase] - [set:Frequency] ∈ [ms:ActuatorRanges.volts_std|표준 전압] · [ms:ActuatorRanges.volts_option|옵션 전압]",
-            "Voltage를 적은 줄에만"),
-    Formula("Enclosure", "[set:Enclosure type] = Explosionproof → [ms:ActuatorRanges.exp|액추에이터 방폭] · [ms:GearboxRanges.exp|기어 방폭]",
-            "Explosionproof인 줄에만"),
-    Formula("Starts", "[set:Starts / hour] ≤ [ms:ActuatorRanges.max_starts_per_hour|최대 starts/h]", "Starts / hour를 적은 줄에만"),
-    Formula("MAST", "Stall 토크 ≤ [in:MAST torque]  ·  stall 추력 ≤ [in:MAST thrust]", "MAST를 적은 줄에만"),
-    Formula("Rim pull", "핸드휠 림풀 ≤ Max rim pull", "Max rim pull을 정했을 때만"),
-    Formula("Thrust compensation base",
-            "Linear speed × 60 < [ms:ActuatorRanges.tcb_gate_mm_min|gate 추천 속도] 또는 [ms:ActuatorRanges.tcb_globe_mm_min|globe 추천 속도]",
-            "직결 thrust 줄에서 추천 속도 이상일 때만"),
+GEAR_IN = "[ms:Gearboxes.max_input_torque_nm|기어 최대 입력]"
+CHECKS: tuple[Check, ...] = (  # 판정 — 경고 이름마다 한 줄
+    Check("Low torque", "정격 ≥ 요구 토크  ·  Duty가 Modulating이면 모듈레이팅 정격 ≥ 모듈레이팅 요구",
+          "밸브가 요구하는 토크를 이 조합이 낼 수 있는가를 봅니다. 정격이 모자라면 Fail(탈락)입니다. "
+          "베이스 최대 토크가 master에 빈 칸이면 모터 최대 토크로만 보고 Check를 남깁니다."),
+    Check("Low thrust", f"{LIMIT} ≥ 요구 추력",
+          "스템을 밀고 당기는 힘(추력)을 thrust 베이스 — 기어 조합은 기어 — 가 받아낼 수 있는가를 봅니다. "
+          "한도보다 크거나 추력을 받지 못하는 베이스이면 Fail, 한도가 master에 빈 칸이면 Not evaluable입니다.",
+          "추력을 적은 줄에만"),
+    Check("Resultant thrust", f"Resultant thrust ≤ {LIMIT}",
+          "토크 스위치를 정격까지 올려 쓰면 스템에 걸리는 추력(Resultant thrust)이 한도를 넘는가를 봅니다. "
+          "넘으면 Check입니다 — 탈락은 아니고, 설정 토크를 낮춰 씁니다.",
+          "한도를 넘을 때만"),
+    Check("Stroke time", f"작동시간 ∈ {WINDOW}",
+          "이 속도(rpm)로 끝에서 끝까지 가는 시간이 요구한 Stroke time의 허용 범위 안인가를 봅니다. "
+          "벗어나면 Fail(Match torque only면 Check)이고, Stroke time을 적지 않은 줄은 Input missing입니다."),
+    Check("Limited turns", "Turns × [ms:Gearboxes.ratio|기어비] ≤ [ms:ActuatorRanges.max_turns|최대 회전수]",
+          "끝에서 끝까지 액추에이터가 도는 회전수(기어 조합은 기어 입력 회전수)가 계열의 최대 회전수 안인가를 봅니다. 넘으면 Check입니다(탈락은 아닙니다).",
+          "최대 회전수를 넘을 때만"),
+    Check("Coupling type", "[in:Coupling type] = thrust 또는 non-thrust",
+          "Coupling type에 적은 이름을 아는가를 봅니다. 모르는 이름이면 추력 요구가 있는지로 thrust · non-thrust를 정하고 Check를 남깁니다.",
+          "모르는 이름을 적었을 때만"),
+    Check("Coupling dimension",
+          "[ms:Actuators.thrust_stem_min_mm|베이스 스템 최소] ≤ [in:Coupling dimension] ≤ [ms:Actuators.thrust_stem_max_mm|베이스 스템 최대]  ·  "
+          "기어 조합은 ≤ [ms:Gearboxes.stem_max_mm|기어 스템 최대]  ·  non-thrust는 보어 한도",
+          "밸브 스템(축)의 굵기가 베이스 — 기어 조합은 기어 — 의 구멍에 맞는가를 봅니다. "
+          "한도를 벗어나면 Fail(Match torque only면 Check)이고, master에 한도가 빈 칸이면 Check입니다.",
+          "Coupling dimension을 적은 줄에만"),
+    Check("Adaption",
+          "[ms:Gearboxes.input_flange|기어 입력 플랜지] = [ms:Actuators.flange|모델 플랜지]  ·  [ms:Gearboxes.input_shaft_mm|기어 입력축] ∈ "
+          "[ms:Actuators.key_bore_min_mm|Key 베이스 보어 최소] – [ms:Actuators.key_bore_max_mm|최대]  ·  "
+          "[in:Flange] = [ms:Actuators.flange|모델 플랜지] 또는 [ms:Gearboxes.output_flanges|기어 출력 플랜지]",
+          "서로 붙는가를 봅니다 — 액추에이터와 기어(기어 입력 플랜지 · 입력축), 조합과 밸브(줄에 적은 Flange). "
+          "맞지 않으면 Fail이고(밸브 쪽 플랜지는 Adaption allowed면 어댑터로 붙이는 Check), master에 견줄 값이 빈 칸이면 Check입니다.",
+          "기어 조합 또는 Flange를 적은 줄에만"),
+    Check("Flange rating",
+          "정격 ≤ [ms:Flanges.max_torque_nm|플랜지 최대 토크]  ·  Resultant thrust ≤ [ms:Flanges.max_thrust_kn|플랜지 최대 추력]",
+          "플랜지 이름마다 규격이 정한 토크 · 추력 한도를 조합의 출력(정격 · Resultant thrust)이 넘는가를 봅니다. "
+          "넘어도 탈락이 아니라 Check입니다 — 설정 토크를 낮추거나 밸브메이커에 확인합니다.",
+          "플랜지와 그 한도를 알 때만"),
+    Check("Gearbox", f"기어 입력 토크 ≤ {GEAR_IN}  ·  액추에이터 토크 ≤ {GEAR_IN}",
+          "기어가 받을 수 있는 입력 토크 안에서 요구 토크를 낼 수 있는가를 봅니다. 필요한 입력(요구 토크 ÷ MA)이 기어 최대 입력보다 크면 Fail입니다. "
+          "액추에이터 토크가 기어 최대 입력보다 크면 Check — 토크 스위치를 최대 입력 이하로 설정합니다.",
+          "기어 조합에서 넘거나 기어 최대 입력이 빈 칸일 때만"),
+    Check("Gearbox RPM", "[ms:ActuatorSpeeds.rpm|rpm] ≤ [ms:Gearboxes.max_input_rpm|기어 최대 입력 회전수]",
+          "액추에이터의 회전 속도가 기어가 받을 수 있는 입력 회전수 안인가를 봅니다. 넘으면 Check입니다(탈락은 아닙니다).",
+          "기어 조합에서 넘을 때만"),
+    Check("Power supply",
+          "[set:Voltage] - [set:Phase] - [set:Frequency] ∈ [ms:ActuatorRanges.volts_std|표준 전압] · [ms:ActuatorRanges.volts_option|옵션 전압]",
+          "줄의 전원(전압 - 상 - 주파수)으로 이 계열이 나오는가를 봅니다. 전원 사양에 없으면 Fail, 옵션 전압이면 OK(옵션이 붙습니다), 가능 여부를 모르면 Check입니다.",
+          "Voltage를 적은 줄에만"),
+    Check("Enclosure", "[set:Enclosure type] = Explosionproof → [ms:ActuatorRanges.exp|액추에이터 방폭] · [ms:GearboxRanges.exp|기어 방폭]",
+          "방폭을 요구한 줄에서 액추에이터와 기어가 방폭으로 나오는가를 봅니다. 나오지 않으면 Fail, master에 빈 칸이면 Check입니다.",
+          "Explosionproof인 줄에만"),
+    Check("Starts", "[ms:ActuatorRanges.max_starts_per_hour|최대 starts/h] ≥ [set:Starts / hour]",
+          "시간당 기동 횟수 요구를 이 계열이 감당하는가를 봅니다. 모자라면 Fail, 계열의 최대 starts/h가 master에 빈 칸이면 Check입니다.",
+          "Starts / hour를 적은 줄에만"),
+    Check("MAST", "Stall 토크 ≤ [in:MAST torque]  ·  stall 추력 ≤ [in:MAST thrust]",
+          "오작동으로 액추에이터가 멈춰 설 때까지 밀 때(stall) 내는 가장 큰 토크 · 추력을 밸브 스템이 견디는가를 봅니다. "
+          "MAST를 넘으면 Check입니다 — 탈락은 아니고, 토크 스위치 설정과 밸브메이커 확인이 남습니다.",
+          "MAST를 적은 줄에만"),
+    Check("Rim pull", "핸드휠 림풀 ≤ Max rim pull",
+          "핸드휠을 손으로 돌리는 힘(림풀)이 Max rim pull 안인가를 보는 판정입니다. master에 핸드휠 림풀 값이 없어 견주지 못하고, Max rim pull을 정한 줄에 Check만 남깁니다.",
+          "Max rim pull을 정했을 때만"),
+    Check("Thrust compensation base",
+          "Linear speed × 60 < [ms:ActuatorRanges.tcb_gate_mm_min|gate 추천 속도] 또는 [ms:ActuatorRanges.tcb_globe_mm_min|globe 추천 속도]",
+          "스템이 움직이는 속도가 완충 베이스(Thrust compensation base)의 추천 속도 이상인가를 봅니다. "
+          "이상이면 Check — 완충 베이스 적용을 확인합니다. 미만이면 줄이 나오지 않습니다.",
+          "직결 thrust 줄에서 추천 속도 이상일 때만"),
 )
 
 SAFETY_NAMES = tuple(f"Safety factor {name}" for name in batch.SAFETY_HEAD[2:])  # Seating · Modulating · Included
@@ -122,7 +172,7 @@ TOKEN = re.compile(r"\[(in|set|ms):([^\]|]+)(?:\|([^\]]+))?\]")
 
 
 def check_words() -> None:
-    """식 · 판정에 적은 이름이 정의에 있는가, 판정이 경고 이름마다 하나인가 — 아니면 멈춘다(틀린 이름을 실은 페이지를 만들지 않는다)."""
+    """식 · 판정에 적은 이름이 정의에 있는가, 판정이 경고 이름마다 하나이고 뜻이 있는가 — 아니면 멈춘다(틀린 이름을 실은 페이지를 만들지 않는다)."""
     inputs = {c.label for c in batch.NAMED_COLUMNS}
     settings = {c.label for c, _ in batch.SETTINGS_ROWS} | set(SAFETY_NAMES)
     wrong = []
@@ -136,6 +186,7 @@ def check_words() -> None:
         wrong.append("같은 이름의 식이 둘이다")
     if sorted(c.label for c in CHECKS) != sorted(WARNING_NAMES):
         wrong.append(f"판정(CHECKS)과 경고 이름이 다르다: {sorted({c.label for c in CHECKS} ^ set(WARNING_NAMES))}")
+    wrong += [f"{c.label}: 뜻(why)이 비었다" for c in CHECKS if not c.why.strip()]
     if wrong:
         raise SystemExit(f"tools/make_sizing_page.py의 식 · 판정(FORMULAS · CHECKS)에 정의에 없는 이름이 있다: {wrong}")
 
@@ -158,7 +209,7 @@ def show(value: Any, unit: str = "") -> str:
 
 
 def collect(master: Path, stamp: str) -> dict[str, Any]:
-    """예시 한 줄을 그 원본 폴더로 사이징해, 페이지에 실을 것을 글자의 묶음으로 모은다. 프로젝트 파일을 쓰지 않는다."""
+    """탭마다 예시 한 줄을 그 원본 폴더로 사이징해, 페이지에 실을 것을 글자의 묶음으로 모은다. 프로젝트 파일을 쓰지 않는다."""
     check_words()
     session = SizingSession(master_dir=master, persist=False)
     session.import_batch(EXAMPLE.read_bytes(), EXAMPLE.name)
@@ -166,11 +217,18 @@ def collect(master: Path, stamp: str) -> dict[str, Any]:
     if blocked:
         raise SystemExit(f"예시를 사이징하지 못했다: {blocked}")
     session.match()
-    line_id = next(row["line_id"] for row in session.batch_rows() if row["valve_tag"] == TAG)
+    lines = {row["valve_tag"]: row["line_id"] for row in session.batch_rows()}
+    return {"stamp": stamp, "tabs": [tab(session, key, lines[tag], tag) for key, _, tag in TABS]}
+
+
+def tab(session: SizingSession, key: str, line_id: str, tag: str) -> dict[str, Any]:
+    """탭 하나에 실을 것 — 그 예시 줄의 입력 · 계산 근거 · 판정 줄 · 결과."""
     form = {f["field"]: f for group in session.input_form(line_id) for f in group["fields"]}
     typed, req, detail, s = session.line_inputs(line_id), session.requirement(line_id), session.line_detail(line_id), session.settings
     if not detail["trace"]:
-        raise SystemExit(f"예시 {TAG}에 맞는 조합이 나오지 않았다: {detail['matching_result']}")
+        raise SystemExit(f"예시 {tag}에 맞는 조합이 나오지 않았다: {detail['matching_result']}")
+    if (" / " in detail["matching_result"]) != (key == "geared"):  # 탭의 이름이 약속한 것과 다른 결과를 싣지 않는다
+        raise SystemExit(f"예시 {tag}의 결과({detail['matching_result']})가 {key} 탭에 맞지 않는다")
     units = {kind: s.units.label(kind) for kind in ("torque", "force", "length")}
     line_keys = {c.key for c in batch.LINE_COLUMNS}  # 줄에 적으면 Batch settings를 덮는 칸 — 줄에 적은 것만 보인다
 
@@ -180,6 +238,8 @@ def collect(master: Path, stamp: str) -> dict[str, Any]:
         return None if form[key]["computed"] else form[key]["value"]  # 계산한 값(Turns)은 입력이 아니다 — 빈 칸으로 보인다
 
     inputs = [[c.label, show(cell(c.key), units.get(c.unit, c.unit))] for c in batch.TEMPLATE_COLUMNS]
+    inputs += [[c.label, show(typed[c.key], units.get(c.unit, c.unit))] for c in batch.NAMED_COLUMNS  # 16칸 밖에 그 줄이 더 적은 열
+               if c.key in line_keys and c.key not in batch.TEMPLATE_KEYS and show(typed.get(c.key))]
     settings = [[c.label, show(getattr(s, c.key) or (session.catalog.default_ranges() if c.key == "actuator_ranges" else None), c.unit)]
                 for c, _ in batch.SETTINGS_ROWS]
     safety = (req.seating_safety_factor_pct, req.modulating_safety_factor_pct, req.included_safety_factor_pct)
@@ -187,14 +247,13 @@ def collect(master: Path, stamp: str) -> dict[str, Any]:
     values = {line["label"]: line["result"] for line in detail["trace"]}
     if req.stroke_time_window:
         values[WINDOW] = "{:.1f}–{:.1f} s".format(*req.stroke_time_window)
-    by_text = {status.text: status for status in Status}
-    checks: dict[str, str] = {}  # 경고 이름 → 이 조합의 결과. 한 판정에 줄이 여럿이면 가장 무거운 것
-    for name in dict.fromkeys(k["name"] for k in detail["checks"]):
-        checks[name] = worst([by_text[k["status"]] for k in detail["checks"] if k["name"] == name]).text
+    checks: dict[str, list[list[str]]] = {}  # 경고 이름 → 이 조합에 엔진이 낸 줄 [결과, 사유 글] — 낸 차례대로, 하나도 빼지 않는다
+    for k in detail["checks"]:
+        checks.setdefault(k["name"], []).append([k["status"], k["message"]])
     shown = {row["label"]: row["value"] for panel in detail["performance"] if panel["title"] == "Output performance" for row in panel["rows"]}
     named = {key: show(form[key]["value"]) for key in ("valve_type", "valve_size", "valve_class")}
     valve = " ".join(part for part in (named["valve_type"], named["valve_size"], f'Class {named["valve_class"]}' if named["valve_class"] else "") if part)
-    return {"stamp": stamp, "example": f"{valve} ({TAG}, 지어낸 값)", "inputs": inputs, "settings": settings, "values": values, "checks": checks,
+    return {"key": key, "example": f"{valve} ({tag}, 지어낸 값)", "inputs": inputs, "settings": settings, "values": values, "checks": checks,
             "result": detail["matching_result"], "status": detail["status"],
             "performance": [[key, "" if shown[key] == "—" else shown[key]] for key in RESULT_KEYS]}
 
@@ -219,31 +278,57 @@ def formula_html(text: str) -> str:
     return "".join(out) + esc(text[at:])
 
 
+def formula_row(f: Formula, values: dict[str, str]) -> str:
+    """계산식 한 줄 — 이름, 식, 오른쪽에 예시의 값. 이 예시에 없는 줄은 값 자리에 어느 때 나오는지를 적는다."""
+    on = f.label in values
+    value = values[f.label] if on else f"— {f.when}" if f.when else "—"
+    return (f'<li class="{"on" if on else "off"}"><b>{esc(f.label)}</b><span class="f">= {formula_html(f.formula)}</span>'
+            f'<span class="v">{esc(value)}</span></li>')
+
+
+def check_row(c: Check, lines: list[list[str]]) -> str:
+    """판정 한 줄 — 이름, 견주는 식, 오른쪽에 결과(줄이 여럿이면 가장 무거운 것). 그 아래에 엔진이 낸 줄(결과 + 값이 든 사유 글)을 모두, 끝에 뜻.
+    이 예시에서 줄이 나오지 않은 판정은 결과 자리에 어느 때 나오는지를 적는다."""
+    by_text = {status.text: status for status in Status}
+    value = worst([by_text[status] for status, _ in lines]).text if lines else f"— {c.when}" if c.when else "—"
+    got = "".join(f'<span class="got"><i>{esc(status)}</i>{esc(message)}</span>' for status, message in lines)
+    return (f'<li class="{"on" if lines else "off"}"><b>{esc(c.label)}</b><span class="f">{formula_html(c.formula)}</span>'
+            f'<span class="v">{esc(value)}</span>{got}<span class="why">{esc(c.why)}</span></li>')
+
+
+def fill(text: str, marks: dict[str, str]) -> str:
+    """틀의 {{자리}}에 값을 넣는다. 자리가 없으면 멈춘다."""
+    for mark, value in marks.items():
+        if mark not in text:
+            raise SystemExit(f"{TEMPLATE.name}에 {mark} 자리가 없다")
+        text = text.replace(mark, value)
+    return text
+
+
 def build(content: dict[str, Any]) -> str:
-    """모은 내용 → 페이지. 엔진이 낸 계산 근거 · 경고의 이름이 식 · 판정의 표에 없으면 멈춘다."""
+    """모은 내용 → 페이지. 틀의 상자 셋(<!--panel--> 사이)을 탭마다 채운다. 엔진이 낸 계산 근거 · 경고의 이름이 식 · 판정의 표에 없으면 멈춘다."""
     check_words()
-    missing = sorted(set(content["values"]) - {f.label for f in FORMULAS}) + sorted(set(content["checks"]) - {c.label for c in CHECKS})
+    tabs = content.get("tabs") or []
+    if [t["key"] for t in tabs] != [key for key, _, _ in TABS]:
+        raise SystemExit(f"내용의 탭이 {[key for key, _, _ in TABS]}가 아니다 — 페이지를 다시 만든다")
+    missing = sorted({name for t in tabs for name in t["values"]} - {f.label for f in FORMULAS}) \
+        + sorted({name for t in tabs for name in t["checks"]} - {c.label for c in CHECKS})
     if missing:
         raise SystemExit(f"엔진이 낸 이름이 tools/make_sizing_page.py의 식 · 판정(FORMULAS · CHECKS)에 없다: {missing}")
-
-    def row(f: Formula, values: dict[str, str], sign: str) -> str:
-        """식 · 판정 한 줄 — 이름, 식(견줌), 오른쪽에 예시의 값(결과). 이 예시에 없는 줄은 값 자리에 어느 때 나오는지를 적는다."""
-        on = f.label in values
-        value = values[f.label] if on else f"— {f.when}" if f.when else "—"
-        return (f'<li class="{"on" if on else "off"}"><b>{esc(f.label)}</b><span class="f">{sign}{formula_html(f.formula)}</span>'
-                f'<span class="v">{esc(value)}</span></li>')
-
-    formulas = "".join(row(f, content["values"], "= ") for f in FORMULAS)
-    checks = "".join(row(c, content["checks"], "") for c in CHECKS)
-    page = TEMPLATE.read_text(encoding="utf-8")
-    for mark, value in (("{{stamp}}", esc(content["stamp"])), ("{{example}}", esc(content["example"])), ("{{inputs}}", pairs(content["inputs"])),
-                        ("{{settings}}", pairs(content["settings"])), ("{{formulas}}", formulas), ("{{checks}}", checks), ("{{result}}", esc(content["result"])),
-                        ("{{status}}", esc(content["status"])), ("{{performance}}", pairs(content["performance"])),
-                        ("{{state}}", json.dumps(content, ensure_ascii=False).replace("</", "<\\/"))):
-        if mark not in page:
-            raise SystemExit(f"{TEMPLATE.name}에 {mark} 자리가 없다")
-        page = page.replace(mark, value)
-    return page
+    parts = re.split(r"<!--/?panel-->", TEMPLATE.read_text(encoding="utf-8"))
+    if len(parts) != 3:
+        raise SystemExit(f"{TEMPLATE.name}에 <!--panel--> … <!--/panel-->이 한 벌 있어야 한다")
+    head, panel, tail = parts
+    for key, label, _ in TABS:
+        if f'id="tab-{key}"' not in head or f'<label for="tab-{key}">{esc(label)}</label>' not in head:
+            raise SystemExit(f"{TEMPLATE.name}에 {label} 탭의 단추(tab-{key})가 없다")
+    panels = "".join(fill(panel, {
+        "{{key}}": esc(t["key"]), "{{example}}": esc(t["example"]), "{{inputs}}": pairs(t["inputs"]), "{{settings}}": pairs(t["settings"]),
+        "{{formulas}}": "".join(formula_row(f, t["values"]) for f in FORMULAS),
+        "{{checks}}": "".join(check_row(c, t["checks"].get(c.label, [])) for c in CHECKS),
+        "{{result}}": esc(t["result"]), "{{status}}": esc(t["status"]), "{{performance}}": pairs(t["performance"])}) for t in tabs)
+    page = fill(head + panels + tail, {"{{stamp}}": esc(content["stamp"])})
+    return fill(page, {"{{state}}": json.dumps(content, ensure_ascii=False).replace("</", "<\\/")})
 
 
 def state_of(page: str) -> dict[str, Any]:

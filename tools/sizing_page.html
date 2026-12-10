@@ -12,7 +12,14 @@ body { margin: 0; padding: 28px 20px 36px; font: 15px/1.55 "Segoe UI", "Malgun G
        color: var(--ink); background: #f6f7f9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 main { max-width: 940px; margin: 0 auto; }
 h1 { margin: 0; font-size: 26px; }
-.lead { margin: 4px 0 20px; font-size: 16px; }
+.lead { margin: 4px 0 16px; font-size: 16px; }
+input[name="tab"] { position: absolute; opacity: 0; pointer-events: none; }
+input[name="tab"] + label { display: inline-block; margin: 0 6px 14px 0; padding: 6px 24px; border: 1px solid var(--line); border-radius: 999px;
+                            background: #fff; font-weight: 600; color: var(--dim); cursor: pointer; }
+input[name="tab"]:checked + label { background: var(--box); border-color: var(--box); color: #fff; }
+input[name="tab"]:focus-visible + label { outline: 2px solid var(--in); outline-offset: 2px; }
+.panel { display: none; }
+#tab-direct:checked ~ .panel.direct, #tab-geared:checked ~ .panel.geared { display: block; }
 section { border-radius: 12px; padding: 16px 22px 18px; }
 .io { background: #fff; border: 1px solid var(--line); }
 h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: .14em; }
@@ -37,7 +44,12 @@ h3 { margin: 12px 0 4px; font-size: 14px; }
 .calc li { display: grid; grid-template-columns: 13.5em minmax(0, 1fr) auto; gap: 0 14px; padding: 5px 0; border-top: 1px solid var(--box-line); }
 .calc .v { text-align: right; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
 .calc .off .f { opacity: .6; }
-.calc .off .v { font-weight: 400; color: var(--box-dim); }
+.calc .off .v { font-weight: 400; color: var(--box-dim); white-space: normal; max-width: 15em; }
+.check li { padding: 8px 0 9px; }
+.check .got, .check .why { grid-column: 2 / -1; }
+.check .got { margin-top: 3px; font-variant-numeric: tabular-nums; }
+.check .got i { display: inline-block; min-width: 5.8em; font-style: normal; font-size: 13px; color: var(--box-dim); }
+.check .why { margin-top: 4px; font-size: 13px; color: var(--box-dim); }
 .note { margin: 8px 0 0; font-size: 13px; color: var(--box-dim); }
 .pick { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--box-line); font-weight: 600; }
 
@@ -49,6 +61,7 @@ footer { margin-top: 16px; font-size: 12.5px; color: var(--dim); }
 @media (max-width: 640px) {
   .calc li { grid-template-columns: minmax(0, 1fr) auto; }
   .calc .f { grid-column: 1 / -1; grid-row: 2; }
+  .check .got, .check .why { grid-column: 1 / -1; }
 }
 </style>
 </head>
@@ -57,6 +70,10 @@ footer { margin-top: 16px; font-size: 12.5px; color: var(--dim); }
 <h1>멀티턴 사이징</h1>
 <p class="lead">master만 잘 갖춰져 있으면, 밸브 한 줄을 넣는 것으로 사이징이 됩니다.</p>
 
+<input type="radio" name="tab" id="tab-direct" checked><label for="tab-direct">직결</label>
+<input type="radio" name="tab" id="tab-geared"><label for="tab-geared">Gearbox</label>
+<!--panel-->
+<div class="panel {{key}}">
 <section class="io input">
 <h2>INPUT <small>밸브 한 줄 — 예시: {{example}}</small></h2>
 <div class="kvs">{{inputs}}</div>
@@ -72,7 +89,7 @@ footer { margin-top: 16px; font-size: 12.5px; color: var(--dim); }
 <h3>Calculation <small><span class="i">파란 이름</span>은 Input에서, <span class="m">초록 이름</span>은 master에서 오는 값 — master의 조합(모델 × 속도 [× 기어])마다 같은 식</small></h3>
 <ol class="calc">{{formulas}}</ol>
 <p class="note">정격 = 직결은 액추에이터 토크, 기어 조합은 밸브 쪽 정격. 기어비 · MA는 기어 조합에만 들어갑니다.</p>
-<h3>Check <small>계산한 값을 요구 · master의 한도와 견주는 판정 — 경고 이름마다 한 줄</small></h3>
+<h3>Check <small>계산한 값을 요구 · master의 한도와 견주는 판정 — 경고 이름마다 견주는 식, 이 예시의 값, 뜻</small></h3>
 <ol class="calc check">{{checks}}</ol>
 <p class="note">OK · Check · Input missing은 통과이고(Check는 확인할 것이 남음) Not evaluable · Fail은 탈락입니다. — 는 이 예시에서 줄이 나오지 않은 판정입니다.</p>
 <p class="pick">→ 판정을 통과한 조합 가운데 순위 가격이 가장 낮은 것이 결과</p>
@@ -85,6 +102,8 @@ footer { margin-top: 16px; font-size: 12.5px; color: var(--dim); }
 <strong>{{result}}</strong><span class="st">{{status}}</span>
 <div class="kvs">{{performance}}</div>
 </section>
+</div>
+<!--/panel-->
 
 <footer>{{stamp}}의 master로 만든 페이지입니다. 예시는 지어낸 값이고 숫자는 프로그램이 계산한 그대로입니다.</footer>
 </main>
