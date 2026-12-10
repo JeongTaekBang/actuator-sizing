@@ -41,6 +41,7 @@ source:
 | [V5](#v5-mode의-onoff--inching--modulating은-무엇이-다른가) | ON/OFF · INCHING · MODULATING | 끝에서 끝으로만 / 중간에 조금씩 / 계속 맞춘다 |
 | [V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가) | Lift · Pitch · Start · TPI와 Turns | Turns = Lift ÷ 리드, 리드 = Pitch × Start. Turns를 비우고 Stroke length · Stem pitch · Stem starts를 적으면 도구가 계산한다 |
 | [V7](#v7-인치당-5초는-무엇인가) | 인치당 5초 | 작동시간이 사양에 없을 때의 기본값. 밸브 크기 1인치마다 5초 |
+| [V8](#v8-duty가-modulating이면-사이징-로직이-달라지나--iq는-s4-계열이-따로-있던데) | Duty가 Modulating이면 사이징 로직이 달라지나 | 흐름은 같다. 판정에서 모듈레이팅 정격(MA는 최대 토크의 50 %) ≥ 모듈레이팅 요구를 하나 더 본다. Rotork는 계열(IQM)을 따로 두고, MA는 같은 계열을 낮춰 본다 |
 | [A1](#a1-motor-powerkw는-무슨-뜻인가) | Motor Power(kW) | 모터의 정격 출력. 토크 × 속도의 크기다 |
 | [A2](#a2-iq3는-크기-이름뿐인데-ma는-왜-kw를-따로-적나) | IQ3는 이름뿐인데 MA는 왜 kW를 적나 | MA01은 몸체 이름이라 그 안의 모터를 따로 적는다 |
 | [A3](#a3-액추에이터-torque-180은-어디서-오나) | 액추에이터 Torque 180 | 토크표의 한 칸(크기 · kW · Hz · rpm) |
@@ -194,6 +195,32 @@ source:
 - 이 두 줄은 요구(≤ 60 s)가 있어서 이 값은 참고다. 요구가 기본값보다 훨씬 빠르다는 것을 보여 준다.
 - 우리 도구는 Stroke time이 빈 줄에 이 값을 넣어 주지 않는다. 쓰려면 계산해서 Q열에 적는다.
 - 근거: ISG p.60 · p.71 · p.72 · [V4](#v4-required-operating-time-10120초는-어떻게-쓰이나)
+
+### V8. Duty가 Modulating이면 사이징 로직이 달라지나 — IQ는 S4 계열이 따로 있던데
+> **짧은 답** — 흐름(입력 → 계산 → 판정 → 순위)은 같다. 달라지는 것은 판정에서 정격을 하나 더 본다는 것이다: 모듈레이팅 정격(MA는 최대 토크의 50 %) ≥ 모듈레이팅 요구. Rotork는 모듈레이팅용 계열을 따로 두고 SST가 Duty로 계열을 거르지만, NOAH MA는 계열이 하나라 같은 액추에이터를 낮춘 정격으로 본다.
+
+- **Rotork(SST)** — Duty는 필수 입력이고 고를 수 있는 계열을 거른다. 계열 이름에 IQ와 IQM, IQT와 IQTM이 따로 있다 — M이 붙은 것이 모듈레이팅용이다(해석: 계열 이름과 SST의 액추에이터 값 `ModulatingDuty`에서). 모듈레이팅 듀티의 정격은 S4 – 25 % – 1,200 starts/h다([V5](#v5-mode의-onoff--inching--modulating은-무엇이-다른가)). 결과에는 Rated modulating torque와 % of Modulating이 따로 나온다.
+- **NOAH MA(우리 원본)** — 계열 행이 하나다. 듀티 정격의 글은 "S2-15분 (ON-OFF), S4-35% 최대토크 대비 50% (MODULATING)"이고([M1](#m1-한-칸에-값이-여럿이면-세로줄로-적나--듀티-정격-s2--s4-ip67--ip68)), 판정이 읽는 숫자는 `modulating_torque_pct` = 50이다. 계열을 바꾸지 않고 같은 토크표를 절반으로 본다.
+- **Duty가 Modulating인 줄에서 엔진이 달리 하는 것**
+
+| 무엇 | Isolating | Modulating |
+|---|---|---|
+| 안전율 | Turn type × Duty 표의 Isolating 행 | 같은 표의 Modulating 행 (Seating % · Modulating % · Included %) |
+| Low torque | 요구 토크 ≤ 정격 | 그대로 + **모듈레이팅 요구 ≤ 모듈레이팅 정격**. 모듈레이팅 정격 = 액추에이터 토크 × 계열 비율(기어 조합은 기어로 올린 값). 모듈레이팅 요구 = Modulating torque × (1 + Modulating %) ÷ (1 + Included %)이고, 줄에 Modulating torque가 없으면 시팅 요구다. 비율이 빈 칸이면 Check |
+| Low thrust | 요구 추력 ≤ 추력 한도 | 그대로 + Modulating thrust를 적은 줄은 모듈레이팅 요구 추력 ≤ 추력 한도 — 넘으면 Fail, 넘지 않아도 Check(원본에 모듈레이팅 추력 정격이 없다) |
+| 옵션 | 없다 | PCU가 붙고 Item name의 제어 자리가 MODULATING이 된다([M3](#m3-기본-제어-표기가-on-off뿐인데-modulating은-어디에-적나)) |
+
+- **같은 것** — 작동시간 · 치수 · 플랜지 · 전원 · MAST · 순위. Starts도 Duty와 상관없다: 줄에 Starts / hour를 적었을 때만 `max_starts_per_hour`와 견준다. 듀티 정격의 글(S2 · S4)은 판정이 읽지 않는다.
+- **돌려 본 것** — 한 페이지 자료([MULTITURN_SIZING.html](MULTITURN_SIZING.html))의 예시 줄(`EXAMPLE-1` — Valve required torque 250 N·m · thrust 60 kN)에서 Duty만 바꿨다(원본 `master/`, 2026-12-10):
+
+| 줄의 Duty | 고른 조합 | Rated torque | % of Seating | 모듈레이팅 정격 | % of Modulating | 붙은 옵션 |
+|---|---|---|---|---|---|---|
+| Isolating | MA02 0.75kW 34rpm | 254 N·m | 102 % | 보지 않는다 | — | 없다 |
+| Modulating | MA02 1.5kW 34rpm | 510 N·m | 204 % | 510 × 50 % = 255.0 N·m | 102 % | PCU |
+
+  같은 크기에서 kW가 한 단계 올랐다 — 절반으로 본 정격이 요구 250 N·m를 채워야 하기 때문이다. 속도(34 rpm) · 작동시간(70.6 s)은 같다.
+- **한계** — `modulating_torque_pct` · `max_starts_per_hour`는 계열에 값 하나다. Rotork처럼 모듈레이팅용 토크표를 따로 두지 않으므로, 크기 · 속도마다 비율이 다르거나 ON-OFF와 모듈레이팅의 starts/h가 다르면 지금 열로는 담지 못한다(확인필요).
+- 근거: [sst.md](sst.md)(사용 안내서 5쪽 · 7쪽 · 계열 이름 · 결과 열) · ISG p.15–16 · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `ModulatingTorque` · `ModulatingThrust` · `Starts` · [sizing/domain/requirement.py](../sizing/domain/requirement.py)의 `safety` · [sizing/domain/configuration.py](../sizing/domain/configuration.py)의 `duty=Modulating` · 원본 `master/sizing.xlsx`의 MA 행 · 엔진 실행(2026-12-10, 원본 `master/`)
 
 볼트에서 더 읽기: [[전동 액추에이터]] · [[Inside Sales Guide (Electric Powered Actuators)]]
 
@@ -1158,3 +1185,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-10 — M6(Flanges 시트를 ISO 5210 표로 채웠다 — F20만 규격에 없는 이름)을 적었다. M4의 빈 칸 수를 681 · 342로 고쳤다. 물음 43개.
 - 2026-12-10 — M7(기어박스와 밸브를 붙일 때의 P.C.D — 도구는 플랜지 이름으로 견준다)을 적었다. 물음 44개.
 - 2026-12-10 — M8(플랜지의 규격 한도를 조합의 출력과 견주는 판정 Flange rating — 넘으면 Check, 볼트 원의 mm는 이름으로 견준다)을 적었다. M4(읽지 않는 열 열둘 → 열 개, 빈 칸 692 · 353) · M6 · M7의 "한도는 읽지 않는다"와 T의 경고 이름 수(17개)를 고쳤다. 물음 45개.
+- 2026-12-10 — V8(Duty가 Modulating이면 달라지는 것 — 모듈레이팅 정격을 하나 더 본다 · Rotork는 계열이 따로, MA는 같은 계열을 50 %로)을 적었다. 물음 46개.
