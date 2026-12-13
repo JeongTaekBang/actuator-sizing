@@ -637,14 +637,14 @@ Check(확인필요)로 남습니다. 이 문서는 세 가지를 적습니다.</
 <li><strong>무엇인가</strong> — 액추에이터를 올리는 기어 입력 플랜지의 이름(ISO 5210)과 입력축의 지름입니다.</li>
 <li><strong>사이징에서</strong> — 그 기어가 그 액추에이터에 붙는가를 봅니다(Adaption). 입력 플랜지가 액추에이터 모델의 출력 플랜지(<code>Actuators.flange</code>)와 같고, 입력축 지름이 Key 베이스 보어의 최소–최대(<code>Actuators.key_bore_min_mm</code> · <code>key_bore_max_mm</code>) 안이면 붙는 조합(OK)입니다. 어긋나면 그 조합은 후보에서 빠집니다.</li>
 <li><strong>없으면</strong> — 하나라도 비면 그 기어의 모든 조합이 Check "원본에 없는 값: 기어 입력 플랜지 · 입력축"으로 남습니다. 붙지 않는 조합이 걸러지지 않아 Matched · Alternatives가 길어지고, 붙는지를 사람이 도면으로 봐야 합니다.</li>
-<li><strong>물을 것</strong> (삼보) — 품명별 입력 플랜지와 입력축 지름.</li>
+<li><strong>물을 것</strong> (삼보) — 품명별 입력 플랜지와 입력축 지름. 카탈로그 p.20은 플랜지를 고르는 목록으로, 축을 최대 지름(Max. ΦD)으로 적습니다 — 최대 지름을 그대로 적으면 삼보가 더 가는 축으로 붙일 수 있는 조합까지 걸러지므로, 실제로 만드는 축 지름을 물어 적습니다.</li>
 </ul>
 </div></div><div class="detail" id="d-Gearboxes.input_shaft_mm" hidden><h3><code>Gearboxes.input_shaft_mm</code> <small>sizing.xlsx</small></h3><p><b>뜻</b> 입력축 지름 (mm)</p><p><b>쓰이는 곳</b> Adaption — Key 베이스 보어 최소–최대 안이어야 붙습니다</p><p><b>비어 있으면</b> 그 기어의 조합이 <span class="st">⚠ Check</span></p><p><b>지금</b> <span class="meter" data-tip="채운 칸 0 · 빈 칸 52 (52행)
 빈 행: SBWG-BFM, SBWG-0M, SBWG-00M, SBWG-00-1SM, SBWG-01M, SBWG-01-1SM …"><i style="width:0.0%"></i></span><span class="fig">0 / 52</span> — 빈 행: SBWG-BFM, SBWG-0M, SBWG-00M, SBWG-00-1SM, SBWG-01M, SBWG-01-1SM …</p><p><b>이 열을 읽는 결과</b> <button class="go" data-go-item="i31">Adaption</button></p><div class="note"><h4><code>input_flange</code> · <code>input_shaft_mm</code> — 기어의 입력 쪽 (액추에이터가 붙는 곳)</h4><ul>
 <li><strong>무엇인가</strong> — 액추에이터를 올리는 기어 입력 플랜지의 이름(ISO 5210)과 입력축의 지름입니다.</li>
 <li><strong>사이징에서</strong> — 그 기어가 그 액추에이터에 붙는가를 봅니다(Adaption). 입력 플랜지가 액추에이터 모델의 출력 플랜지(<code>Actuators.flange</code>)와 같고, 입력축 지름이 Key 베이스 보어의 최소–최대(<code>Actuators.key_bore_min_mm</code> · <code>key_bore_max_mm</code>) 안이면 붙는 조합(OK)입니다. 어긋나면 그 조합은 후보에서 빠집니다.</li>
 <li><strong>없으면</strong> — 하나라도 비면 그 기어의 모든 조합이 Check "원본에 없는 값: 기어 입력 플랜지 · 입력축"으로 남습니다. 붙지 않는 조합이 걸러지지 않아 Matched · Alternatives가 길어지고, 붙는지를 사람이 도면으로 봐야 합니다.</li>
-<li><strong>물을 것</strong> (삼보) — 품명별 입력 플랜지와 입력축 지름.</li>
+<li><strong>물을 것</strong> (삼보) — 품명별 입력 플랜지와 입력축 지름. 카탈로그 p.20은 플랜지를 고르는 목록으로, 축을 최대 지름(Max. ΦD)으로 적습니다 — 최대 지름을 그대로 적으면 삼보가 더 가는 축으로 붙일 수 있는 조합까지 걸러지므로, 실제로 만드는 축 지름을 물어 적습니다.</li>
 </ul>
 </div></div><div class="detail" id="d-Gearboxes.output_flanges" hidden><h3><code>Gearboxes.output_flanges</code> <small>sizing.xlsx</small></h3><p><b>뜻</b> 출력 플랜지. 여럿이면 세로줄로 나눕니다</p><p><b>쓰이는 곳</b> Adaption(줄의 Flange와 견줍니다) · Flange name</p><p><b>비어 있으면</b> Flange를 적은 줄이 <span class="st">⚠ Check</span> "출력 플랜지 미확인"</p><p><b>지금</b> <span class="meter" data-tip="채운 칸 52 · 빈 칸 0 (52행)"><i style="width:100.0%"></i></span><span class="fig">52 / 52</span></p><p><b>이 열을 읽는 결과</b> <button class="go" data-go-item="i17">Flange name</button> <button class="go" data-go-item="i31">Adaption</button> <button class="go" data-go-item="i32">Flange rating</button></p><div class="note"><h4><code>output_flanges</code> — 기어 출력 플랜지</h4><ul>
 <li><strong>무엇인가</strong> — 기어가 밸브에 붙는 플랜지의 이름입니다. 여럿으로 나오면 세로줄로 나눠 모두 적습니다(<code>F14|F16</code>).</li>
@@ -2165,7 +2165,7 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 <li><strong>무엇인가</strong> — 액추에이터를 올리는 기어 입력 플랜지의 이름(ISO 5210)과 입력축의 지름입니다.</li>
 <li><strong>사이징에서</strong> — 그 기어가 그 액추에이터에 붙는가를 봅니다(Adaption). 입력 플랜지가 액추에이터 모델의 출력 플랜지(<code>Actuators.flange</code>)와 같고, 입력축 지름이 Key 베이스 보어의 최소–최대(<code>Actuators.key_bore_min_mm</code> · <code>key_bore_max_mm</code>) 안이면 붙는 조합(OK)입니다. 어긋나면 그 조합은 후보에서 빠집니다.</li>
 <li><strong>없으면</strong> — 하나라도 비면 그 기어의 모든 조합이 Check "원본에 없는 값: 기어 입력 플랜지 · 입력축"으로 남습니다. 붙지 않는 조합이 걸러지지 않아 Matched · Alternatives가 길어지고, 붙는지를 사람이 도면으로 봐야 합니다.</li>
-<li><strong>물을 것</strong> (삼보) — 품명별 입력 플랜지와 입력축 지름.</li>
+<li><strong>물을 것</strong> (삼보) — 품명별 입력 플랜지와 입력축 지름. 카탈로그 p.20은 플랜지를 고르는 목록으로, 축을 최대 지름(Max. ΦD)으로 적습니다 — 최대 지름을 그대로 적으면 삼보가 더 가는 축으로 붙일 수 있는 조합까지 걸러지므로, 실제로 만드는 축 지름을 물어 적습니다.</li>
 </ul>
 
 <h4 id="output_flanges-기어-출력-플랜지"><code>output_flanges</code> — 기어 출력 플랜지</h4>
