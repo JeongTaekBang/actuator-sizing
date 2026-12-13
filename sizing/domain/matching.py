@@ -23,8 +23,10 @@ from sizing.domain.catalog import ActuatorModel, Catalog
 from sizing.domain.combination import Combination, DirectDrive, GearedDrive
 from sizing.domain.evaluation import Check, CheckName, Evaluation, LineResult, Performance, TraceLine
 from sizing.domain.ranking import Ranking
-from sizing.domain.requirement import Requirement, ValveLine
+from sizing.domain.requirement import RANGE_TURN_TYPES, Requirement, ValveLine
 from sizing.domain.rules import STEPS, Evaluating, Step
+
+MULTI_TURN = RANGE_TURN_TYPES["Multi"]  # 엔진이 다루는 액추에이터 계열의 회전 형식 — 밸브에 바로 달거나 기어 입력축을 돌린다
 
 PriceFn = Callable[[Any], float | None]
 
@@ -53,9 +55,11 @@ class Matcher:
         return tuple(req.settings.actuator_ranges) or self.catalog.default_ranges()
 
     def _models(self, req: Requirement) -> list[tuple[ActuatorModel, str]]:
-        """고른 계열의 모델과 결과 이름에 붙일 플랜지 (같은 크기에 모델이 둘 이상일 때만 — 예: 플랜지가 둘인 크기)."""
+        """고른 계열의 모델과 결과 이름에 붙일 플랜지 (같은 크기에 모델이 둘 이상일 때만 — 예: 플랜지가 둘인 크기).
+        계열의 회전 형식(원본 ActuatorRanges.turn_type)이 Multi-turn인 모델만 후보다 — 직결(DirectDrive)도 기어 조합(GearedDrive)도
+        multi-turn 액추에이터로 계산한다. 그 밖의 형식 · 빈 칸(미확인)인 계열은 후보가 되지 않고, 원본 점검이 경고로 알린다."""
         return [(m, m.flange if len(self.catalog.models_of(m.size)) > 1 else "")
-                for m in self.catalog.models_in(self.ranges(req))]
+                for m in self.catalog.models_in(self.ranges(req)) if m.turn_type == MULTI_TURN]
 
     def candidates(self, req: Requirement) -> tuple[list[Combination], Counter]:
         s = req.settings

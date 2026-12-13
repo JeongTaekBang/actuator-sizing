@@ -88,17 +88,60 @@ def test_a_child_row_whose_parent_cell_is_blank_is_an_error(sheet, column, blank
 @pytest.mark.parametrize("sheet, column, value", [
     ("ActuatorSpeeds", "rpm", 0.0), ("ActuatorSpeeds", "max_torque_nm", -75.0), ("ActuatorSpeeds", "motor_kw", 0.0),
     ("Gearboxes", "ratio", 0.0), ("Gearboxes", "mech_advantage", -1.0), ("Gearboxes", "max_output_torque_nm", 0.0),
-    ("ActuatorRanges", "stall_factor", 0.0),
+    ("ActuatorRanges", "stall_factor", 0.0), ("ActuatorRanges", "max_starts_per_hour", 0.0), ("ActuatorRanges", "max_turns", -1.0),
+    ("ActuatorSizes", "weight_kg", 0.0), ("ActuatorSizes", "hw_side_ratio", 0.0),
+    ("Actuators", "thrust_max_kn", 0.0), ("Actuators", "key_bore_max_mm", -5.0), ("Actuators", "key_max_torque_nm", 0.0),
+    ("Gearboxes", "bore_max_mm", 0.0), ("Gearboxes", "max_thrust_kn", 0.0), ("Gearboxes", "weight_kg", -1.0),
+    ("Flanges", "max_torque_nm", 0.0), ("Flanges", "pcd_mm", 0.0),
 ])
 def test_a_value_that_must_be_positive_is_an_error_when_it_is_not(sheet, column, value) -> None:
     """rpm · kW · 토크 · 기어 비 · MA는 0보다 커야 한다 — 0이면 작동시간 나눗셈이 깨지거나 그 행이 틀린 판정을 낸다.
-    없는 값은 N/A, 모르는 값은 빈 칸이다(둘은 오류가 아니다)."""
+    한도 · 치수 · 무게도 그렇다: 0인 한도는 무엇이든 떨어뜨리고, 0인 무게는 결과물에 실제 값으로 실린다.
+    어느 열이 그런지는 열 정의(schema의 above)에 있다. 없는 값은 N/A, 모르는 값은 빈 칸이다(둘은 오류가 아니다)."""
     out = issues(sizing={sheet: [{**SIZING[sheet][0], column: value}] + SIZING[sheet][1:]})
     errs = [i for i in out["sizing"] + out["prices"] if i.level == ERROR]
     assert [(i.sheet, i.row, i.column) for i in errs] == [(sheet, FIRST_DATA_ROW, column)] and "0보다 커야 한다" in errs[0].message
     for fine in () if column in schema.SIZING.sheet(sheet).key else (None, NA):          # 키 열이 빈 것은 읽을 때 오류다
         quiet = issues(sizing={sheet: [{**SIZING[sheet][0], column: fine}] + SIZING[sheet][1:]})
         assert not [i for i in quiet["sizing"] if i.level == ERROR and i.column == column]
+
+
+def test_every_measured_number_column_has_a_lower_limit() -> None:
+    """원본의 숫자 열은 범위를 정의에 적는다 — 새 숫자 열을 더하면서 범위를 빠뜨리지 않는다.
+    범위가 없는 것은 음수가 실제 값인 주위온도와, 0 이하 · 1 미만을 경고로만 알리는 가격 · 마진뿐이다(_values)."""
+    free = {(s.name, c.key) for b in schema.WORKBOOKS for s in b.sheets for c in s.columns
+            if c.dtype == "number" and c.above is None and c.at_least is None}
+    assert free == {("ActuatorRanges", "ambient_min_c"), ("ActuatorRanges", "ambient_max_c"), ("ActuatorPrices", "price_krw"),
+                    ("OptionPrices", "price_krw"), ("GearboxPrices", "cost_krw"), ("GearboxPrices", "markup")}
+
+
+def _errors(sheet: str, **values) -> list[tuple[str, str]]:
+    out = issues(sizing={sheet: [{**SIZING[sheet][0], **values}] + SIZING[sheet][1:]})["sizing"]
+    return [(i.column, i.message) for i in out if i.level == ERROR]
+
+
+def test_a_minimum_is_at_least_zero_and_not_above_its_maximum() -> None:
+    """스템 · 보어 최소의 0은 실제 값이다(아래 한도 없음) — 0 미만만 오류. 한 행의 최소가 최대보다 크면 오류다:
+    그 베이스에는 어떤 스템도 맞지 않는다. 한쪽이 빈 칸 · N/A면 비교하지 않는다. 주위온도는 음수가 실제 값이고 순서만 본다."""
+    assert _errors("Actuators", thrust_stem_min_mm=0.0, thrust_stem_max_mm=40.0, key_bore_min_mm=0.0, key_bore_max_mm=30.0) == []
+    assert _errors("Actuators", key_bore_min_mm=-1.0) == [("key_bore_min_mm", "MA01|F10: -1 — 0 이상이어야 한다")]
+    assert _errors("Actuators", key_bore_min_mm=35.0, key_bore_max_mm=30.0) == [
+        ("key_bore_min_mm", "MA01|F10: key_bore_min_mm 35 > key_bore_max_mm 30 — 최소가 최대보다 크다")]
+    assert [c for c, _ in _errors("Actuators", thrust_stem_min_mm=41.0, thrust_stem_max_mm=40.0)] == ["thrust_stem_min_mm"]
+    assert _errors("Actuators", thrust_stem_min_mm=40.0, thrust_stem_max_mm=40.0) == []            # 같으면 된다
+    assert _errors("Actuators", key_bore_min_mm=35.0, key_bore_max_mm=NA) == _errors("Actuators", key_bore_min_mm=35.0) == []
+    assert _errors("ActuatorRanges", ambient_min_c=-20.0, ambient_max_c=60.0) == []
+    assert _errors("ActuatorRanges", ambient_min_c=60.0, ambient_max_c=-20.0) == [
+        ("ambient_min_c", "MA: ambient_min_c 60 > ambient_max_c -20 — 최소가 최대보다 크다")]
+
+
+@pytest.mark.parametrize("kind, said", [("Part-turn", "회전 형식이 Part-turn다"), ("Linear", "회전 형식이 Linear다"),
+                                        (None, "회전 형식이 비었다"), (NA, "회전 형식이 N/A다")])
+def test_a_range_that_is_not_multi_turn_is_a_warning(kind, said) -> None:
+    """엔진은 Multi-turn 계열만 후보로 쓴다(Matcher._models) — 그 밖의 형식 · 빈 칸인 계열이 말없이 빠지지 않게 경고한다."""
+    out = issues(sizing={"ActuatorRanges": [{**SIZING["ActuatorRanges"][0], "turn_type": kind}]})["sizing"]
+    assert [(i.level, i.sheet, i.row, i.column) for i in out] == [(WARN, "ActuatorRanges", FIRST_DATA_ROW, "turn_type")]
+    assert out[0].message == f"MA: {said} — 이 계열의 액추에이터는 후보가 되지 않는다 (Multi-turn만 다룬다)"
 
 
 def test_supply_lists_hold_numbers_and_allowed_values() -> None:
@@ -108,10 +151,13 @@ def test_supply_lists_hold_numbers_and_allowed_values() -> None:
     options = SIZING["Options"] + [{"option": "HV600", "available_for": ("MA",), "added_when": "supply=option"}]
     out = issues(sizing={"ActuatorRanges": [rng], "Options": options},
                  prices={"OptionPrices": PRICES["OptionPrices"] + [{"option": "HV600", "applies_to": "*", "price_krw": 1}]})["sizing"]
-    assert [(i.level, i.column) for i in out] == [(ERROR, "volts_std"), (ERROR, "volts_option"), (ERROR, "phases")]
-    assert "MA: 전압이 숫자가 아니다: 380,440 — '|'로 나눠 적는다 (예: 380|440)" in out[0].message
-    assert "고전압" in out[1].message and "600" not in out[1].message.split("—")[0]
-    assert "허용값이 아니다: 3상 (허용: 3, 1, DC" in out[2].message
+    assert [(i.level, i.column) for i in out] == [(ERROR, "phases"), (ERROR, "volts_std"), (ERROR, "volts_option")]
+    assert "MA: 허용값이 아니다: 3상 (허용: 3, 1 — '|'로 나눈다)" in out[0].message
+    assert "MA: 0보다 큰 숫자가 아닌 항목: 380,440 — '|'로 나눠 적는다 (예: 380|440)" in out[1].message
+    assert "고전압" in out[2].message and "600" not in out[2].message.split("—")[0]
+    zero = issues(sizing={"ActuatorRanges": [{**SIZING["ActuatorRanges"][0], "volts_std": ("0", "380"), "phases": ("3", "DC")}]})["sizing"]
+    assert [(i.column, i.message.split(" — ")[0]) for i in zero] == [                      # 0 V는 전압이 아니다 · DC는 요구할 수 없는 상이다
+        ("phases", "MA: 허용값이 아니다: DC (허용: 3, 1"), ("volts_std", "MA: 0보다 큰 숫자가 아닌 항목: 0")]
 
 
 def test_option_price_rows_and_customer_multipliers() -> None:
@@ -204,9 +250,12 @@ def test_broken_workbook_is_skipped_not_reported_as_broken_references() -> None:
 
 
 def test_blanks_are_counted_by_sheet_and_column() -> None:
-    """빈 칸 = 미확인 — 시트 · 열별로 센다. 키 열 · 설명 열 · N/A · 찬 칸은 세지 않는다."""
+    """빈 칸 = 미확인 — 시트 · 열별로 센다. 키 열 · 설명 열 · N/A · 찬 칸은 세지 않는다.
+    칸마다 그 열의 쓰임이 붙는다 — 판정에 쓰는 열 · 결과에 보이기만 하는 열 · 지금 읽지 않는 열(열 정의의 use)."""
     cells = {(c.sheet, c.column): c for c in blanks(master().values())}
     assert cells[("ActuatorRanges", "ip")].count == 1 and cells[("ActuatorRanges", "ip")].keys == ["MA"]
+    assert [cells[at].use for at in (("Gearboxes", "max_input_rpm"), ("Gearboxes", "weight_kg"), ("ActuatorRanges", "ip"))] == [
+        schema.RULE, schema.DISPLAY, schema.UNREAD]
     assert ("Gearboxes", "max_input_rpm") in cells and ("GearboxRanges", "ip") in cells
     for not_counted in (("ActuatorSizes", "weight_kg"), ("ActuatorSizes", "size"), ("Options", "condition"),
                         ("GearboxRanges", "maker"), ("Gearboxes", "max_thrust_kn"), ("Options", "added_when")):

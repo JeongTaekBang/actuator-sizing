@@ -25,6 +25,10 @@ def test_master_is_ready_as_soon_as_it_reads_without_errors() -> None:
     assert [w["about"] for w in s.master_status()] == ["", "Price list: NOAH 가격 BACK DATA · 2024-02-15 · KRW"]
     blanks = {(c["sheet"], c["column"]): c for c in s.blank_cells()}                    # 빈 칸(미확인)은 시트 · 열별로
     assert blanks[("ActuatorSizes", "weight_kg")]["count"] == 3 and blanks[("ActuatorSizes", "weight_kg")]["keys"] == "MA01, MA02, MA03"
+    uses = [c["use"] for c in s.blank_cells()]                                          # 판정에 쓰는 열 → 보이기만 하는 열 → 읽지 않는 열
+    assert uses == sorted(uses, key=["rule", "display", "none"].index) and set(uses) == {"rule", "display", "none"}
+    assert {c["use"]: c["used_for"] for c in s.blank_cells()} == {"rule": "Sizing", "display": "Display only", "none": "Not read"}
+    assert blanks[("ActuatorSizes", "weight_kg")]["use"] == "display"
     assert s.data_ready and s.data_state == "✓" and s.match_blocked() is None
 
 

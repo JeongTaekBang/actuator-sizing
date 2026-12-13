@@ -354,6 +354,24 @@ def part(**line) -> Requirement:
     return Requirement(ValveLine(**{**base, **line}), settings)
 
 
+def test_only_a_multi_turn_range_gives_candidates() -> None:
+    """계열의 회전 형식(원본 ActuatorRanges.turn_type)이 Multi-turn인 모델만 후보다 — 직결도 기어 조합도 multi-turn
+    액추에이터로 계산한다(작동시간 = 회전수 ÷ rpm, 기어 입력축을 돌린다). 그 밖의 형식 · 빈 칸(미확인) · N/A인 계열은
+    후보가 되지 않는다 — 원본 점검이 경고로 알린다(checks._turn_types)."""
+    def labels(data: dict, r: Requirement) -> set[str]:
+        res = Matcher(Catalog(data)).match(r)
+        return {m.label.split()[0] for m in res.matches + res.rejected}
+
+    assert labels(SIZING, req()) == {"MA01", "MA02"} and labels(WORM, part()) == {"MA01"}      # 웜 입력 플랜지는 F10뿐이다 (MA01)
+    for kind in ("Part-turn", "Linear", None, NA):
+        other = [actuator_range(turn_type=kind)]
+        assert labels({**SIZING, "ActuatorRanges": other}, req()) == set(), kind                 # 직결
+        assert labels({**WORM, "ActuatorRanges": other}, part()) == set(), kind                  # 기어 입력
+    mixed = {**WORM, "ActuatorRanges": [actuator_range("MA"), actuator_range("QA", turn_type="Part-turn")],
+             "ActuatorSizes": [size("MA01"), size("MA02", "QA")]}
+    assert labels(mixed, req()) == {"MA01"} and labels(mixed, part()) == {"MA01"}               # MA02(QA)만 빠진다 — MA 계열은 그대로
+
+
 def test_worm_combination_values() -> None:
     res = Matcher(Catalog(WORM)).match(part())
     m = by_label(res, "MA01 0.4kW 19rpm / SBWG-01-1SM")

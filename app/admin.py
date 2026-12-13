@@ -43,8 +43,13 @@ def page(session: SizingSession, refresh_chrome: Callable[[], None]) -> None:
         blanks = session.blank_cells()
         if blanks:
             with ui.card().classes("w-full q-mb-md"):
-                with ui.expansion(f"Blank cells (unknown) — {sum(c['count'] for c in blanks)}", icon="help_outline").classes("w-full"):
-                    table((("sheet", "Sheet"), ("column", "Column"), ("count", "Blank"), ("keys", "Rows (first few)")), blanks)
+                by_use: dict[str, int] = {}
+                for c in blanks:
+                    by_use[c["used_for"]] = by_use.get(c["used_for"], 0) + c["count"]
+                split = " · ".join(f"{name} {n}" for name, n in by_use.items())
+                with ui.expansion(f"Blank cells (unknown) — {split}", icon="help_outline").classes("w-full"):
+                    table((("used_for", "Used for"), ("sheet", "Sheet"), ("column", "Column"), ("count", "Blank"),
+                           ("keys", "Rows (first few)")), blanks)
 
     def reload() -> None:
         session.reload_master()

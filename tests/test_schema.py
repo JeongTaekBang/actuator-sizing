@@ -1,5 +1,6 @@
 """원본 엑셀 정의(sizing/master/schema.py)와 빈 양식 도구를 점검한다 — 평범한 표, 파일 2 · 시트 13."""
 
+import ast
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, fields, is_dataclass
 from pathlib import Path
@@ -11,13 +12,16 @@ from openpyxl import load_workbook
 from sizing.domain.catalog import (
     GEARBOX_RANGE_VALUES, GEARBOX_TYPES, RANGE_VALUES, SIZE_VALUES, ActuatorModel, Catalog, Gearbox,
 )
+from sizing.domain import requirement
 from sizing.domain.configuration import TRIGGERS, OptionCatalog
+from sizing.master import schema
 from sizing.master.schema import (
-    FIRST_DATA_ROW, GEAR_TYPES, GEARBOX_RANGES, GEARBOXES, HEADER_ROW, LABEL_ROW, OPTION_TRIGGERS, PRICES, SIZING, WORKBOOKS,
-    Column, Sheet,
+    DISPLAY, FIRST_DATA_ROW, GEAR_TYPES, GEARBOX_RANGES, GEARBOXES, HEADER_ROW, LABEL_ROW, OPTION_TRIGGERS, PRICES, RULE, SIZING, UNREAD,
+    WORKBOOKS, Column, Sheet,
 )
 from tools import make_master_templates
 
+ROOT = Path(__file__).resolve().parents[1]
 ALL_SHEETS = [s for book in WORKBOOKS for s in book.sheets]
 SHEETS = {s.name: s for s in ALL_SHEETS}
 
@@ -70,6 +74,17 @@ def test_engine_values_follow_the_schema() -> None:
     """엔진(catalog.py · configuration.py)이 아는 종류 · 조건 = 원본 정의의 허용값."""
     assert {cls.gear_type for cls in GEARBOX_TYPES} == set(GEAR_TYPES)
     assert set(TRIGGERS) == set(OPTION_TRIGGERS)
+
+
+def test_values_the_input_can_ask_for_are_defined_once() -> None:
+    """상 · 주파수 · 회전 형식의 허용값은 요구의 정의(requirement.py) 하나다 — 원본에만 있는 값(요구할 수 없는 상)이나
+    요구에만 있는 값이 생기지 않는다. 계열의 회전 형식 이름(Multi-turn …)은 요구의 Turn type(Multi …)마다 하나씩이다."""
+    ranges, speeds = SHEETS["ActuatorRanges"], SHEETS["ActuatorSpeeds"]
+    assert ranges.column("phases").allowed is speeds.column("phase").allowed is requirement.PHASES
+    assert ranges.column("frequencies").allowed is speeds.column("frequency_hz").allowed is requirement.FREQUENCIES
+    assert tuple(requirement.RANGE_TURN_TYPES) == requirement.TURN_TYPES
+    assert ranges.column("turn_type").allowed == tuple(requirement.RANGE_TURN_TYPES.values()) == ("Multi-turn", "Part-turn", "Linear")
+    assert not {"PHASES", "FREQS"} & {n for n, v in vars(schema).items() if isinstance(v, tuple) and v is not requirement.PHASES}
 
 
 # 시트 → 그 시트의 행으로 만든 엔진 객체.
@@ -187,8 +202,47 @@ def test_sheet_definition_is_consistent(sheet: Sheet) -> None:
     assert len(keys) == len(set(keys)), "열 키가 겹친다"
     assert sheet.key and keys[:len(sheet.key)] == sheet.key, "키 열이 맨 앞에 있다"
     for col in sheet.columns:
-        assert (col.dtype == "enum") == bool(col.allowed), f"{col.key}: 허용값은 enum 열에만 있다"
+        assert bool(col.allowed) if col.dtype == "enum" else (not col.allowed or col.dtype == "list"), \
+            f"{col.key}: 허용값은 고르는 칸(enum)에 꼭, 목록 칸(list)에는 항목의 허용값으로만 있다"
         assert not (col.info and col.key in sheet.key), f"{col.key}: 키 열은 설명 열이 아니다"
+        assert not col.number_items or col.dtype == "list", f"{col.key}: 숫자 항목은 목록 칸에만 있다"
+        assert (col.above is None and col.at_least is None) or col.dtype == "number" or col.number_items, \
+            f"{col.key}: 값의 범위는 숫자 칸 · 숫자 목록 칸에만 있다"
+        assert col.use == RULE or not (col.info or col.key in sheet.key), f"{col.key}: 키 열 · 설명 열에는 쓰임을 따로 적지 않는다"
+    for low, high in sheet.ordered:
+        assert sheet.column(low).dtype == sheet.column(high).dtype == "number", f"{low} ≤ {high}: 숫자 칸끼리 비교한다"
+
+
+def _names_read(folders: tuple[str, ...] = ("sizing", "app")) -> set[str]:
+    """코드가 읽는 이름 — 속성으로 읽은 이름(`x.weight_kg`)과 글자 그대로 적은 이름(`r.get(\"weight_kg\")`).
+    원본을 정의 · 점검하는 sizing/master는 보지 않는다(모든 열 이름이 거기 있다). 클래스의 칸 선언은 읽는 것이 아니다.
+    이름을 지어서 읽는 곳(`getattr(self, f"hw_{kind}_ratio")`)은 잡지 못한다 — 그런 열은 쓰임을 RULE · DISPLAY로 적어 둔다."""
+    names: set[str] = set()
+    for folder in folders:
+        for path in (ROOT / folder).rglob("*.py"):
+            if path.parent == ROOT / "sizing" / "master":
+                continue
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.Attribute):
+                    names.add(node.attr)
+                elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    names.add(node.value)
+    return names
+
+
+def test_a_column_marked_unread_is_read_nowhere() -> None:
+    """열의 쓰임(use)은 빈 칸을 나눠 세는 기준이다 — '지금 읽지 않는다'고 적은 열을 코드가 읽기 시작하면 그 표시를 고친다
+    (판정에 쓰면 RULE, 결과에 보이기만 하면 DISPLAY). 읽지 않는 열 · 보이기만 하는 열이 무엇인지도 여기에 못박는다."""
+    marked = {use: {f"{s.name}.{c.key}" for s in ALL_SHEETS for c in s.columns if c.use == use} for use in (DISPLAY, UNREAD)}
+    assert marked[UNREAD] == {"ActuatorRanges.duty_rating", "ActuatorRanges.ip", "ActuatorRanges.ambient_min_c",
+                              "ActuatorRanges.ambient_max_c", "ActuatorSizes.hw_side_diameter_mm", "ActuatorSizes.hw_top_diameter_mm",
+                              "ActuatorSpeeds.rated_torque_nm", "GearboxRanges.ip", "Flanges.pcd_mm"}
+    assert marked[DISPLAY] == {"ActuatorRanges.hw_standard", "ActuatorSizes.weight_kg", "ActuatorSizes.hw_side_ratio",
+                               "ActuatorSizes.hw_top_ratio", "Gearboxes.weight_kg", "Meta.value"}
+    read = _names_read()
+    assert "max_torque_nm" in read and "thrust_max_kn" in read                       # 읽는 열은 잡힌다 (속성 · 글자)
+    still_read = sorted(name for name in marked[UNREAD] if name.split(".")[1] in read)
+    assert not still_read, f"읽지 않는다고 적은 열을 코드가 읽는다 — schema의 use를 고친다: {still_read}"
 
 
 def test_no_combination_values_stored() -> None:

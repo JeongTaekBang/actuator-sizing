@@ -16,9 +16,11 @@ from sizing.domain.pricing import PriceBook
 from sizing.domain.values import known
 from sizing.master import checks
 from sizing.master.reader import LoadedWorkbook, read_workbook
-from sizing.master.schema import WORKBOOKS
+from sizing.master.schema import DISPLAY, RULE, UNREAD, WORKBOOKS
 
 PRICE_LIST = ("name", "date", "currency")  # prices.xlsx Meta — 어느 가격표인가
+# 빈 칸을 나눠 보이는 순서와 화면 글 — 그 열을 어디에 쓰는가 (schema.Column.use)
+BLANK_USES = {RULE: "Sizing", DISPLAY: "Display only", UNREAD: "Not read"}
 
 
 class MasterData:
@@ -73,9 +75,12 @@ class MasterData:
         return out
 
     def blank_cells(self) -> list[dict[str, Any]]:
-        """빈 칸(미확인) — 시트 · 열별 개수와 그 행(앞 몇 개). 채우면 ⚠ 미확인 판정이 줄어든다."""
-        return [{"sheet": c.sheet, "column": c.column, "count": c.count, "keys": ", ".join(c.keys)}
-                for c in checks.blanks(self.loaded.values())]
+        """빈 칸(미확인) — 시트 · 열별 개수와 그 행(앞 몇 개), 그 열의 쓰임(use · 화면 글 used_for). 판정에 쓰는 열이 먼저,
+        결과에 보이기만 하는 열, 지금 읽지 않는 열의 순서다 — 채우면 ⚠ 미확인 판정이 줄어드는 것은 앞의 것이다."""
+        order = list(BLANK_USES)
+        cells = sorted(checks.blanks(self.loaded.values()), key=lambda c: order.index(c.use))   # 같은 쓰임 안에서는 시트 · 열 순서 그대로
+        return [{"sheet": c.sheet, "column": c.column, "count": c.count, "keys": ", ".join(c.keys), "use": c.use,
+                 "used_for": BLANK_USES[c.use]} for c in cells]
 
     @property
     def ready(self) -> bool:

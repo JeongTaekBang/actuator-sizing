@@ -19,11 +19,15 @@ from __future__ import annotations
 import argparse
 import sys
 from collections import Counter
+from itertools import groupby
 from pathlib import Path
 
 from sizing.service import SizingSession
+from sizing.service.master import BLANK_USES
 
 TEMPLATE_NAME = "valve_input.xlsx"
+# check가 빈 칸을 나눠 적는 말 — 그 열을 어디에 쓰는가 (session.blank_cells의 use, 순서는 서비스가 정한다)
+BLANK_TITLES = dict(zip(BLANK_USES, ("판정에 쓰는 열", "결과에 보이기만 하는 열", "지금 읽지 않는 열")))
 
 
 def _master_problems(session: SizingSession) -> list[str]:
@@ -157,8 +161,11 @@ def check(args: argparse.Namespace) -> int:
     blanks = session.blank_cells()
     if blanks:
         print(f"빈 칸(미확인) {sum(c['count'] for c in blanks)}개 — 시트.열  개수  (행)")
-        for cell in blanks:
-            print(f"    {cell['sheet']}.{cell['column']}  {cell['count']}  ({cell['keys']})")
+        for use, group in groupby(blanks, key=lambda c: c["use"]):      # 판정에 쓰는 열이 먼저 온다 (session.blank_cells의 순서)
+            cells = list(group)
+            print(f"  {BLANK_TITLES[use]} {sum(c['count'] for c in cells)}개")
+            for cell in cells:
+                print(f"    {cell['sheet']}.{cell['column']}  {cell['count']}  ({cell['keys']})")
     print(f"오류 {errors}개" if errors else "오류 없음")
     return 1 if errors else 0
 

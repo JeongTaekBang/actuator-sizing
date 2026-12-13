@@ -8,6 +8,9 @@
 - 시트마다 1행 열 키, 2행 짧은 설명 · 단위, 3행부터 값. 출처 · 메모 열은 두지 않는다.
 - 값: 빈 칸 = 미확인, `N/A` = 해당 없음, `0` = 실제 0. 셋을 섞지 않는다.
 - 시트 사이 관계는 열의 `ref`로 선언한다. 무결성 점검(checks.py) · 빈 양식(tools/make_master_templates.py)이 이 선언에서 나온다.
+- 값의 범위(0보다 크다 · 0 이상 · 최소 ≤ 최대)와 목록 칸의 항목(허용값 · 숫자)도 열 · 시트에 선언한다 — 점검이 열 이름을 따로 적어 두지 않는다.
+- 고르는 칸의 허용값 가운데 요구(입력)와 같은 것(상 · 주파수 · 회전 형식)은 요구의 정의(sizing/domain/requirement.py)에서 가져온다.
+- 열마다 프로그램이 그 값을 어디에 쓰는지(`use`)를 적는다 — 판정에 쓴다 · 결과에 보이기만 한다 · 지금 읽지 않는다. 빈 칸을 이 구분으로 나눠 센다.
 """
 
 from __future__ import annotations
@@ -15,7 +18,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from sizing.domain.requirement import FREQUENCIES, PHASES, RANGE_TURN_TYPES
+
 DType = Literal["text", "number", "enum", "list"]
+Use = Literal["rule", "display", "none"]
+RULE, DISPLAY, UNREAD = "rule", "display", "none"   # 판정 · 후보 · 가격에 쓴다 / 결과에 보이기만 한다 / 지금 읽지 않는다
 
 NOT_APPLICABLE = "N/A"
 LIST_SEP = "|"
@@ -41,9 +48,13 @@ class Column:
     label: str
     dtype: DType = "text"
     unit: str = ""
-    allowed: tuple[str, ...] = ()
+    allowed: tuple[str, ...] = ()   # 고르는 칸(enum)의 허용값. 목록 칸(list)이면 항목마다의 허용값
     ref: Ref | None = None
     info: bool = False  # 설명 · 표기 열 — 판정에 쓰지 않는다. 비어 있어도 빈 칸(미확인)으로 세지 않는다
+    above: float | None = None      # 값(숫자 목록이면 항목)이 이 값보다 커야 한다 — 아니면 오류
+    at_least: float | None = None   # 값이 이 값 이상이어야 한다 — 아니면 오류
+    number_items: bool = False      # 목록 칸의 항목이 숫자다 (예: 전압)
+    use: Use = RULE                 # 이 값을 어디에 쓰는가 — 빈 칸(미확인)을 이 구분으로 나눠 센다
 
     @property
     def header_label(self) -> str:
@@ -57,6 +68,7 @@ class Sheet:
     title: str
     key: tuple[str, ...]
     columns: tuple[Column, ...]
+    ordered: tuple[tuple[str, str], ...] = ()   # (작은 쪽 열, 큰 쪽 열) — 한 행에서 작은 쪽 ≤ 큰 쪽이어야 한다. 아니면 오류
 
     @property
     def keys(self) -> tuple[str, ...]:
@@ -85,24 +97,31 @@ class Workbook:
 
 # ── 열 만들기 도우미 ──────────────────────────────────────────────
 
-def num(name: str, label: str, unit: str = "") -> Column:
-    return Column(name, label, "number", unit)
+def num(name: str, label: str, unit: str = "", *, above: float | None = None, at_least: float | None = None, use: Use = RULE) -> Column:
+    return Column(name, label, "number", unit, above=above, at_least=at_least, use=use)
 
 
-def text(name: str, label: str, ref: Ref | None = None) -> Column:
-    return Column(name, label, ref=ref)
+def pos(name: str, label: str, unit: str = "", *, use: Use = RULE) -> Column:
+    """0보다 커야 하는 수 — 0 이하는 오류다(없는 값은 N/A, 모르는 값은 빈 칸으로 적는다)."""
+    return num(name, label, unit, above=0, use=use)
+
+
+def text(name: str, label: str, ref: Ref | None = None, *, use: Use = RULE) -> Column:
+    return Column(name, label, ref=ref, use=use)
 
 
 def info(name: str, label: str) -> Column:
     return Column(name, label, info=True)
 
 
-def enum(name: str, label: str, allowed: tuple[str, ...], unit: str = "") -> Column:
-    return Column(name, label, "enum", unit, allowed)
+def enum(name: str, label: str, allowed: tuple[str, ...], unit: str = "", *, use: Use = RULE) -> Column:
+    return Column(name, label, "enum", unit, allowed, use=use)
 
 
-def listed(name: str, label: str, ref: Ref | None = None) -> Column:
-    return Column(name, label + f" ('{LIST_SEP}'로 나눈다)", "list", ref=ref)
+def listed(name: str, label: str, ref: Ref | None = None, *, allowed: tuple[str, ...] = (), numbers: bool = False) -> Column:
+    """목록 칸 — allowed: 항목마다의 허용값, numbers: 항목이 0보다 큰 숫자다."""
+    return Column(name, label + f" ('{LIST_SEP}'로 나눈다)", "list", allowed=allowed, ref=ref, number_items=numbers,
+                  above=0 if numbers else None)
 
 
 def parent(target: str) -> Ref:
@@ -116,12 +135,10 @@ def lookup(*targets: str, allow: tuple[str, ...] = ()) -> Ref:
 
 
 YN = ("Y", "N")
-PHASES = ("3", "1", "DC")
-FREQS = ("50", "60")
 FLANGE_STANDARDS = ("ISO5210", "ISO5211")
 GEAR_TYPES = ("worm", "bevel")
 HANDWHEEL_TYPES = ("top", "side")
-TURN_TYPES = ("Multi-turn", "Part-turn", "Linear")
+TURN_TYPES = tuple(RANGE_TURN_TYPES.values())   # Multi-turn · Part-turn · Linear
 OPTION_GROUPS = ("control", "signal", "fieldbus", "enclosure", "indicator", "power", "mechanical", "coating", "other")
 OPTION_TRIGGERS = ("duty=Modulating", "enclosure=Explosionproof", "supply=option")
 
@@ -138,27 +155,28 @@ ACTUATOR_RANGES = Sheet(
         text("range", "계열 (예: MA)"),
         info("maker", "제조사"),
         info("name_external", "외부 이름 (예: Noah MA)"),
-        enum("turn_type", "회전 형식", TURN_TYPES),
+        enum("turn_type", "회전 형식", TURN_TYPES),   # Multi-turn인 계열만 후보가 된다 (Matcher._models — 직결 · 기어 입력)
         enum("default_selected", "새 배치에서 고른다 (Y · N)", YN),
         info("description", "설명"),
-        listed("phases", "상 (3 · 1 · DC)"),
-        listed("frequencies", "주파수 Hz (50 · 60)"),
-        listed("volts_std", "표준 전압 V"),
-        listed("volts_option", "옵션 전압 V — 이 전압이면 옵션(Options.added_when = supply=option)이 붙는다"),
-        text("duty_rating", "듀티 정격 (예: S2-15분)"),
-        text("ip", "외함 등급 (예: IP68)"),
-        num("ambient_min_c", "주위온도 최저", "°C"),
-        num("ambient_max_c", "주위온도 최고", "°C"),
+        listed("phases", "상 (3 · 1)", allowed=PHASES),
+        listed("frequencies", "주파수 Hz (50 · 60)", allowed=FREQUENCIES),
+        listed("volts_std", "표준 전압 V", numbers=True),
+        listed("volts_option", "옵션 전압 V — 이 전압이면 옵션(Options.added_when = supply=option)이 붙는다", numbers=True),
+        text("duty_rating", "듀티 정격 (예: S2-15분)", use=UNREAD),
+        text("ip", "외함 등급 (예: IP68)", use=UNREAD),
+        num("ambient_min_c", "주위온도 최저", "°C", use=UNREAD),
+        num("ambient_max_c", "주위온도 최고", "°C", use=UNREAD),
         enum("exp", "방폭(Ex d) Y · N", YN),
-        num("max_starts_per_hour", "최대 starts/h", "/h"),
-        num("max_turns", "최대 출력 회전수 (Limited turns)", "turns"),
-        num("modulating_torque_pct", "모듈레이팅 정격 — 최대 토크 대비", "%"),
-        num("stall_factor", "stall 배수 (모터 최대 토크 × 배수, MAST 비교)", "×"),
-        enum("hw_standard", "표준 핸들 (top · side)", HANDWHEEL_TYPES),
+        pos("max_starts_per_hour", "최대 starts/h", "/h"),
+        pos("max_turns", "최대 출력 회전수 (Limited turns)", "turns"),
+        pos("modulating_torque_pct", "모듈레이팅 정격 — 최대 토크 대비", "%"),
+        pos("stall_factor", "stall 배수 (모터 최대 토크 × 배수, MAST 비교)", "×"),
+        enum("hw_standard", "표준 핸들 (top · side)", HANDWHEEL_TYPES, use=DISPLAY),
         info("default_control", "Item name 제어 표기 기본값 (예: ON-OFF)"),
-        num("tcb_gate_mm_min", "완충 베이스(TCB) 추천 동작 속도 — gate 밸브", "mm/min"),
-        num("tcb_globe_mm_min", "완충 베이스(TCB) 추천 동작 속도 — globe 밸브", "mm/min"),
+        pos("tcb_gate_mm_min", "완충 베이스(TCB) 추천 동작 속도 — gate 밸브", "mm/min"),
+        pos("tcb_globe_mm_min", "완충 베이스(TCB) 추천 동작 속도 — globe 밸브", "mm/min"),
     ),
+    ordered=(("ambient_min_c", "ambient_max_c"),),
 )
 
 ACTUATOR_SIZES = Sheet(
@@ -167,11 +185,11 @@ ACTUATOR_SIZES = Sheet(
     (
         text("size", "크기 (예: MA01)"),
         text("range", "계열", parent("ActuatorRanges.range")),
-        num("weight_kg", "무게", "kg"),
-        num("hw_side_ratio", "사이드 핸들 비 (없으면 N/A)", ":1"),
-        num("hw_side_diameter_mm", "사이드 핸들 지름", "mm"),
-        num("hw_top_ratio", "탑 핸들 비 (없으면 N/A)", ":1"),
-        num("hw_top_diameter_mm", "탑 핸들 지름", "mm"),
+        pos("weight_kg", "무게", "kg", use=DISPLAY),
+        pos("hw_side_ratio", "사이드 핸들 비 (없으면 N/A)", ":1", use=DISPLAY),
+        pos("hw_side_diameter_mm", "사이드 핸들 지름", "mm", use=UNREAD),
+        pos("hw_top_ratio", "탑 핸들 비 (없으면 N/A)", ":1", use=DISPLAY),
+        pos("hw_top_diameter_mm", "탑 핸들 지름", "mm", use=UNREAD),
     ),
 )
 
@@ -181,14 +199,15 @@ ACTUATORS = Sheet(
     (
         text("size", "크기", SIZE),
         text("flange", "출력 플랜지 (ISO 5210)", FLANGE),
-        num("thrust_max_kn", "Thrust 베이스 최대 추력", "kN"),
-        num("thrust_stem_max_mm", "Thrust 베이스 스템 최대", "mm"),
-        num("thrust_stem_min_mm", "Thrust 베이스 스템 최소", "mm"),
-        num("thrust_max_torque_nm", "Thrust 베이스 최대 토크", "N·m"),
-        num("key_bore_max_mm", "Key 베이스 보어 최대", "mm"),
-        num("key_bore_min_mm", "Key 베이스 보어 최소", "mm"),
-        num("key_max_torque_nm", "Key 베이스 최대 토크", "N·m"),
+        pos("thrust_max_kn", "Thrust 베이스 최대 추력", "kN"),
+        pos("thrust_stem_max_mm", "Thrust 베이스 스템 최대", "mm"),
+        num("thrust_stem_min_mm", "Thrust 베이스 스템 최소", "mm", at_least=0),
+        pos("thrust_max_torque_nm", "Thrust 베이스 최대 토크", "N·m"),
+        pos("key_bore_max_mm", "Key 베이스 보어 최대", "mm"),
+        num("key_bore_min_mm", "Key 베이스 보어 최소", "mm", at_least=0),
+        pos("key_max_torque_nm", "Key 베이스 최대 토크", "N·m"),
     ),
+    ordered=(("thrust_stem_min_mm", "thrust_stem_max_mm"), ("key_bore_min_mm", "key_bore_max_mm")),
 )
 
 ACTUATOR_SPEEDS = Sheet(
@@ -197,11 +216,11 @@ ACTUATOR_SPEEDS = Sheet(
     (
         text("size", "크기", SIZE),
         enum("phase", "상", PHASES),
-        num("motor_kw", "모터 출력", "kW"),
-        enum("frequency_hz", "주파수", FREQS, "Hz"),
-        num("rpm", "출력 회전수", "rpm"),
-        num("max_torque_nm", "최대 토크", "N·m"),
-        num("rated_torque_nm", "정격 토크", "N·m"),
+        pos("motor_kw", "모터 출력", "kW"),
+        enum("frequency_hz", "주파수", FREQUENCIES, "Hz"),
+        pos("rpm", "출력 회전수", "rpm"),
+        pos("max_torque_nm", "최대 토크", "N·m"),
+        pos("rated_torque_nm", "정격 토크", "N·m", use=UNREAD),
     ),
 )
 
@@ -213,7 +232,7 @@ GEARBOX_RANGES = Sheet(
         info("maker", "제조사"),
         enum("gear_type", "종류 (worm = part-turn, bevel = multi-turn)", GEAR_TYPES),
         info("input_type", "입력 형식 (예: M = M·O·V 입력 플랜지)"),
-        text("ip", "외함 등급"),
+        text("ip", "외함 등급", use=UNREAD),
         enum("exp", "방폭 Y · N", YN),
         info("description", "설명"),
     ),
@@ -225,18 +244,18 @@ GEARBOXES = Sheet(
     (
         text("gearbox", "기어박스 (품명)"),
         text("series", "계열", parent("GearboxRanges.series")),
-        num("ratio", "기어비", ":1"),
-        num("mech_advantage", "기계적 이득 (MA)"),
-        num("max_input_torque_nm", "최대 입력 토크", "N·m"),
-        num("max_output_torque_nm", "최대 출력 토크", "N·m"),
-        num("max_thrust_kn", "최대 추력 — 베벨. 웜은 N/A", "kN"),
-        num("max_input_rpm", "최대 입력 회전수", "rpm"),
+        pos("ratio", "기어비", ":1"),
+        pos("mech_advantage", "기계적 이득 (MA)"),
+        pos("max_input_torque_nm", "최대 입력 토크", "N·m"),
+        pos("max_output_torque_nm", "최대 출력 토크", "N·m"),
+        pos("max_thrust_kn", "최대 추력 — 베벨. 웜은 N/A", "kN"),
+        pos("max_input_rpm", "최대 입력 회전수", "rpm"),
         listed("input_flanges", "입력 플랜지 (ISO 5210) — 붙는 것 모두", FLANGE),
-        num("input_shaft_max_mm", "입력축 최대 지름 (Max ΦD)", "mm"),
+        pos("input_shaft_max_mm", "입력축 최대 지름 (Max ΦD)", "mm"),
         listed("output_flanges", "출력 플랜지", FLANGE),
-        num("bore_max_mm", "키 보어 최대 (웜 보어 · 베벨 KEY)", "mm"),
-        num("stem_max_mm", "TW 나사 스템 최대 (rising stem) — 베벨. 웜은 N/A", "mm"),
-        num("weight_kg", "무게", "kg"),
+        pos("bore_max_mm", "키 보어 최대 (웜 보어 · 베벨 KEY)", "mm"),
+        pos("stem_max_mm", "TW 나사 스템 최대 (rising stem) — 베벨. 웜은 N/A", "mm"),
+        pos("weight_kg", "무게", "kg", use=DISPLAY),
     ),
 )
 
@@ -246,9 +265,9 @@ FLANGES = Sheet(
     (
         enum("standard", "규격", FLANGE_STANDARDS),
         text("flange", "플랜지 (예: F10)"),
-        num("max_torque_nm", "최대 토크", "N·m"),
-        num("max_thrust_kn", "최대 추력 (ISO 5211은 N/A)", "kN"),
-        num("pcd_mm", "P.C.D", "mm"),
+        pos("max_torque_nm", "최대 토크", "N·m"),
+        pos("max_thrust_kn", "최대 추력 (ISO 5211은 N/A)", "kN"),
+        pos("pcd_mm", "P.C.D", "mm", use=UNREAD),
         info("bolts", "볼트 (예: 4-M10)"),
     ),
 )
@@ -282,7 +301,7 @@ PRICE_META = Sheet(
     ("item",),
     (
         text("item", "항목 (name · currency · date · basis)"),
-        text("value", "값"),
+        text("value", "값", use=DISPLAY),
     ),
 )
 
@@ -291,7 +310,7 @@ ACTUATOR_PRICES = Sheet(
     ("size", "motor_kw"),
     (
         text("size", "크기", lookup("ActuatorSizes.size")),
-        num("motor_kw", "모터 출력", "kW"),
+        pos("motor_kw", "모터 출력", "kW"),
         num("price_krw", "가격", "원"),
     ),
 )
@@ -321,7 +340,7 @@ CUSTOMERS = Sheet(
     ("customer",),
     (
         text("customer", "고객 (* = 기본)"),
-        num("multiplier", "배수"),
+        pos("multiplier", "배수"),
     ),
 )
 

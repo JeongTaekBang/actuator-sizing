@@ -14,10 +14,12 @@ from typing import Any
 from sizing.domain.units import KINDS, Quantity, factor, from_unit, to_unit, unit_name
 
 TURN_TYPES = ("Multi", "Part", "Linear")
+# 요구의 Turn type → 그 밸브에 바로 다는 액추에이터 계열의 회전 형식 — 원본 ActuatorRanges.turn_type의 허용값이 여기서 나온다
+RANGE_TURN_TYPES = dict(zip(TURN_TYPES, ("Multi-turn", "Part-turn", "Linear")))
 DUTIES = ("Isolating", "Modulating")
 ENCLOSURES = ("Watertight", "Explosionproof")
-PHASES = ("3", "1")
-FREQUENCIES = ("50", "60")
+PHASES = ("3", "1")          # 원본의 상(ActuatorRanges.phases · ActuatorSpeeds.phase) 허용값도 이것이다 — 요구할 수 없는 상은 원본에 두지 않는다
+FREQUENCIES = ("50", "60")   # 원본의 주파수 허용값도 이것이다
 REQUIRES_GEARBOX = ("Any", "Yes", "No")
 COUPLING_TYPES = ("thrust", "non-thrust")
 # Coupling type 이름 → thrust · non-thrust. 이 도구의 두 이름과 SST 목록(docs/sst.md 사용 안내서 6쪽)에서 뜻이 분명한 것만 안다.

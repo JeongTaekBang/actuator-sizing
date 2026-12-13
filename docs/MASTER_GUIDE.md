@@ -158,7 +158,7 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | Rim pull | Batch settings에 Max rim pull을 적었을 때 핸드휠 림풀과 비교합니다 | 비교할 열이 원본에 아직 없습니다 | 늘 Check "핸드휠 림풀 값이 원본에 없어 비교하지 못했다" |
 | Thrust compensation base | 직결 thrust 줄에서 스템 속도(Stroke length ÷ 작동시간)가 완충 베이스(TCB) 추천 속도 이상이면 Check | `ActuatorRanges.tcb_gate_mm_min` · `tcb_globe_mm_min` | 비교하지 않습니다 |
 
-"비교하지 않습니다"인 값은 비어 있어도 경고가 나오지 않습니다 — 조용히 넘어갑니다. 빠뜨리지 않게 Data Admin의 Blank cells에서 봅니다.
+"비교하지 않습니다"인 값은 비어 있어도 경고가 나오지 않습니다 — 조용히 넘어갑니다. 빠뜨리지 않게 Data Admin의 Blank cells에서 봅니다 — 판정에 쓰는 열의 빈 칸이 `Sizing`으로 맨 위에 따로 모여 있습니다.
 
 ### 3.4 Product options · Item name · 가격
 
@@ -178,10 +178,12 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 
 ### 3.5 적어 두지만 지금은 판정에 쓰지 않는 값
 
-아래 열은 원본에 자리가 있고 Blank cells에도 세지만, 지금 프로그램은 판정 · 계산에 쓰지 않습니다. 급하지 않습니다.
+아래 열은 원본에 자리가 있지만, 지금 프로그램은 판정 · 계산 · 결과물 어디에서도 읽지 않습니다. 급하지 않습니다.
+Blank cells는 이 열들의 빈 칸을 `Not read`로 따로 셉니다 — 판정에 쓰는 열(`Sizing`) · 결과에 보이기만 하는 열(`Display only`,
+무게 · 핸들 비 · 표준 핸들 · 가격표 이름)의 빈 칸과 섞이지 않습니다.
 
 - `ActuatorSpeeds.rated_torque_nm` (정격 토크) — 점검에서 "정격 ≤ 최대"만 봅니다. 사이징은 최대 토크로 합니다.
-- `ActuatorRanges`의 `turn_type` · `duty_rating` · `ip` · `ambient_min_c` · `ambient_max_c`, `GearboxRanges.ip`
+- `ActuatorRanges`의 `duty_rating` · `ip` · `ambient_min_c` · `ambient_max_c`, `GearboxRanges.ip`
 - `ActuatorSizes`의 `hw_side_diameter_mm` · `hw_top_diameter_mm`
 - `Flanges`의 `pcd_mm` · `bolts` — 볼트 원은 플랜지 이름으로 비교합니다(이름이 볼트 원과 볼트를 정합니다). 이 두 열은 치수만 적힌 밸브 자료에서 플랜지 이름을 찾을 때 사람이 보는 표입니다.
 - 설명 열(제조사 · 설명 · 입력 형식) — 빈 칸으로 세지도 않습니다.
@@ -191,7 +193,7 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 시트마다 열을 엑셀의 차례대로 적습니다. **굵은 열**이 키입니다. "설명"이라고 적은 열은 비어 있어도 Blank cells에 세지 않습니다.
 
 "비어 있으면" 칸의 "결과는 달라지지 않습니다"는 지금 프로그램이 그 열을 판정 · 계산 · 결과물 어디에서도 읽지 않는다는 뜻입니다(3.5절).
-채워도 비워도 결과가 같고, 비어 있으면 Data Admin의 Blank cells(빈 칸 수)에 잡히는 것이 전부입니다.
+채워도 비워도 결과가 같고, 비어 있으면 Data Admin의 Blank cells에 `Not read`로 따로 잡히는 것이 전부입니다.
 
 표 아래의 **풀이**는 결과 · 경고가 읽는 열을 하나씩(짝인 열은 묶어서) 네 줄로 풉니다. 값을 달라고 할 때 "왜 필요한가"는 '사이징에서'와 '없으면'을 그대로 전하면 됩니다.
 
@@ -211,17 +213,17 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | **`range`** | 계열 이름 (예: MA) | 줄의 Actuator ranges에서 고르는 이름. 크기 · 옵션 · 옵션 가격이 이 이름을 가리킵니다 | 키 — 비울 수 없습니다 |
 | `maker` | 제조사 | 설명 | 세지 않습니다 |
 | `name_external` | 밖에 보이는 계열 이름 (예: Noah MA) | Range name · 판정 글 | `range` 값을 씁니다 |
-| `turn_type` | 회전 형식 (Multi-turn · Part-turn · Linear) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
+| `turn_type` | 회전 형식 (Multi-turn · Part-turn · Linear) | `Multi-turn`인 계열의 액추에이터만 후보가 됩니다 — 밸브에 바로 달거나(직결) 기어의 입력축을 돌립니다 | 그 계열의 액추에이터가 모두 후보에서 빠집니다 — 경고 "회전 형식이 비었다" |
 | `default_selected` | 새 배치에서 이 계열을 고르는가 (Y · N) | 줄의 Actuator ranges를 비웠을 때 쓰는 계열 | 고르지 않는 것으로 봅니다. Y인 계열이 하나도 없으면 모든 계열을 씁니다 |
 | `description` | 설명 | 계열을 고르는 목록 · "후보가 없다" 알림 글 | 세지 않습니다 |
-| `phases` | 상 (3 · 1 · DC). 여럿이면 세로줄로 나눕니다 | Power supply | Check "가능 여부 미확인" |
+| `phases` | 상 (3 · 1). 여럿이면 세로줄로 나눕니다 | Power supply | Check "가능 여부 미확인" |
 | `frequencies` | 주파수 Hz (50 · 60). 여럿이면 세로줄로 나눕니다 | Power supply | Check "가능 여부 미확인" |
 | `volts_std` | 표준 전압 (V). 세로줄로 나눕니다 | Power supply — 이 목록의 전압은 "표준" | 어느 목록에도 없는 전압이 Check가 됩니다 |
 | `volts_option` | 옵션 전압 (V). 세로줄로 나눕니다. 없으면 `N/A` | Power supply — 이 목록의 전압은 "옵션 전압"이고, `added_when`이 `supply=option`인 옵션이 기본으로 붙습니다 | 표준 목록에 없는 전압이 Check가 됩니다 |
-| `duty_rating` | 듀티 정격 (예: S2-15분). 글 칸입니다 — 정격이 둘이면 한 칸에 글로 같이 적습니다 (예: S2-15분 (ON-OFF), S4-35% (MODULATING)) | 지금 판정에 쓰지 않습니다. 판정이 읽는 숫자는 `modulating_torque_pct` · `max_starts_per_hour`에 따로 적습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
-| `ip` | 외함 등급 (예: IP68). 글 칸입니다 — 등급이 둘이면 한 칸에 글로 같이 적습니다 | 지금 판정에 쓰지 않습니다. Enclosure는 `exp`만 봅니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
-| `ambient_min_c` | 주위온도 최저 (°C) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
-| `ambient_max_c` | 주위온도 최고 (°C) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
+| `duty_rating` | 듀티 정격 (예: S2-15분). 글 칸입니다 — 정격이 둘이면 한 칸에 글로 같이 적습니다 (예: S2-15분 (ON-OFF), S4-35% (MODULATING)) | 지금 판정에 쓰지 않습니다. 판정이 읽는 숫자는 `modulating_torque_pct` · `max_starts_per_hour`에 따로 적습니다 | 결과는 달라지지 않습니다 — Blank cells의 `Not read`에 따로 셉니다 |
+| `ip` | 외함 등급 (예: IP68). 글 칸입니다 — 등급이 둘이면 한 칸에 글로 같이 적습니다 | 지금 판정에 쓰지 않습니다. Enclosure는 `exp`만 봅니다 | 결과는 달라지지 않습니다 — Blank cells의 `Not read`에 따로 셉니다 |
+| `ambient_min_c` | 주위온도 최저 (°C) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 `Not read`에 따로 셉니다 |
+| `ambient_max_c` | 주위온도 최고 (°C) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 `Not read`에 따로 셉니다 |
 | `exp` | 방폭(Ex d)으로 나오는가 (Y · N) | Enclosure | Explosionproof 줄이 Check |
 | `max_starts_per_hour` | 최대 starts/h | Starts · 결과의 Max starts per hour | Starts / hour를 적은 줄이 Check |
 | `max_turns` | 최대 출력 회전수 (turns) | Limited turns | 비교하지 않습니다 |
@@ -241,7 +243,7 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 
 #### `phases` · `frequencies` · `volts_std` · `volts_option` — 계열이 받는 전원
 
-- **무엇인가** — 이 계열로 만들 수 있는 전원의 목록 넷입니다: 상(3 · 1 · DC), 주파수(50 · 60 Hz), 표준 전압, 옵션 전압. 값이 여럿이면 세로줄로 나눕니다(`380|400|440`). 옵션 전압이 없는 계열은 `volts_option`에 `N/A`를 적습니다.
+- **무엇인가** — 이 계열로 만들 수 있는 전원의 목록 넷입니다: 상(3 · 1), 주파수(50 · 60 Hz), 표준 전압, 옵션 전압. 값이 여럿이면 세로줄로 나눕니다(`380|400|440`). 옵션 전압이 없는 계열은 `volts_option`에 `N/A`를 적습니다.
 - **사이징에서** — 줄의 전원(전압-상-Hz, 예: 380-3-60)을 이 목록과 비교합니다(Power supply). 상이나 Hz가 목록에 없으면 Fail "전원 사양에 없다"이고, 계열 값이라 그 계열의 조합이 모두 빠집니다. 전압이 표준 목록에 있으면 OK, 옵션 목록에 있으면 OK "옵션 전압"이고 `Options.added_when`이 `supply=option`인 옵션이 기본으로 붙습니다. 두 목록이 다 차 있는데 어느 쪽에도 없는 전압은 Fail입니다.
 - **없으면** — 상 · 주파수 목록이 비면 전압을 적은 모든 줄이 Check "가능 여부 미확인"입니다. 전압 목록 하나가 비면, 찬 목록에 없는 전압이 Fail이 아니라 Check로 남습니다 — 만들 수 없는 전압의 줄에도 후보가 나옵니다.
 - **물을 것** (NOAH 기술) — 계열이 받는 상 · 주파수, 그대로 나오는 전압(표준)과 추가 사양으로 나오는 전압(옵션). 크기마다 다르면 그것도 묻습니다 — 지금 열은 계열에 목록 하나입니다.
@@ -312,9 +314,9 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | `range` | 계열 — `ActuatorRanges`에 있는 이름 | 계열 값(전원 · 방폭 …)을 이 행에서 찾습니다 | 오류 — [Match]가 막힙니다 |
 | `weight_kg` | 무게 (kg) | Weight (Actuator · Total) | Weight가 빕니다 |
 | `hw_side_ratio` | 사이드 핸들 비 (:1). 사이드 핸들이 없으면 `N/A` | 그 크기에 있는 핸들 · Handwheel ratio | 핸들은 있는 것으로 보고 Ratio만 빕니다 |
-| `hw_side_diameter_mm` | 사이드 핸들 지름 (mm) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
+| `hw_side_diameter_mm` | 사이드 핸들 지름 (mm) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 `Not read`에 따로 셉니다 |
 | `hw_top_ratio` | 탑 핸들 비 (:1). 탑 핸들이 없으면 `N/A` | 그 크기에 있는 핸들 · Handwheel ratio | 핸들은 있는 것으로 보고 Ratio만 빕니다 |
-| `hw_top_diameter_mm` | 탑 핸들 지름 (mm) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
+| `hw_top_diameter_mm` | 탑 핸들 지름 (mm) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 `Not read`에 따로 셉니다 |
 
 #### `range` — 이 크기가 속한 계열
 
@@ -396,12 +398,12 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 | 열 | 뜻 (단위) | 쓰이는 곳 | 비어 있으면 |
 |---|---|---|---|
 | **`size`** | 크기 — `ActuatorSizes`에 있는 이름 | 그 크기의 속도 행 | 키 — 없는 크기를 가리키면 오류 |
-| **`phase`** | 상 (3 · 1 · DC) | 줄의 Phase와 같은 행만 후보가 됩니다 | 키 |
+| **`phase`** | 상 (3 · 1) | 줄의 Phase와 같은 행만 후보가 됩니다 | 키 |
 | **`motor_kw`** | 모터 출력 (kW) | Matching result 이름 · 가격 행(`ActuatorPrices`)을 찾는 키 | 키 |
 | **`frequency_hz`** | 주파수 (50 · 60 Hz) | 줄의 Frequency와 같은 행만 후보가 됩니다 | 키 |
 | **`rpm`** | 출력 회전수 (rpm) | Stroke time · Output RPM · Gearbox RPM | 키. 0 이하는 오류 |
 | `max_torque_nm` | 최대 토크 (N·m) | Rated Torque · Low torque · MAST의 stall · 토크 스위치 설정 % | 그 조합이 Not evaluable |
-| `rated_torque_nm` | 정격 토크 (N·m) | 지금 판정에 쓰지 않습니다 (점검: 정격 ≤ 최대) | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
+| `rated_torque_nm` | 정격 토크 (N·m) | 지금 판정에 쓰지 않습니다 (점검: 정격 ≤ 최대) | 결과는 달라지지 않습니다 — Blank cells의 `Not read`에 따로 셉니다 |
 
 #### `size` · `phase` · `motor_kw` · `frequency_hz` — 토크표의 한 칸을 가리키는 값
 
@@ -434,7 +436,7 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 | `maker` | 제조사 | 설명 | 세지 않습니다 |
 | `gear_type` | 종류 (worm = part-turn 밸브, bevel = multi-turn 밸브) | 어느 밸브의 후보가 되는지와 계산 방식(입력 회전수 · 추력 · 스템)을 정합니다 | 그 계열의 기어는 후보가 되지 않습니다 (경고) |
 | `input_type` | 입력 형식 | 설명 | 세지 않습니다 |
-| `ip` | 외함 등급 | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
+| `ip` | 외함 등급 | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 `Not read`에 따로 셉니다 |
 | `exp` | 방폭으로 나오는가 (Y · N) | Enclosure — 기어 조합 | Explosionproof 줄의 기어 조합이 Check |
 | `description` | 설명 | 설명 | 세지 않습니다 |
 
@@ -564,7 +566,7 @@ ISO 5211 행의 P.C.D · 볼트는 F07–F16만 적혀 있습니다 — 나머�
 | **`flange`** | 플랜지 이름 (예: F10) | `Actuators.flange` · `Gearboxes.input_flanges` · `output_flanges`가 가리키는 이름 | 키 — 비울 수 없습니다 |
 | `max_torque_nm` | 규격이 정한 최대 토크 (N·m) | Flange rating — 조합의 정격 토크와 비교합니다 | 그 플랜지는 토크를 비교하지 않습니다 (경고가 나오지 않습니다) |
 | `max_thrust_kn` | 규격이 정한 최대 추력 (kN). ISO 5211은 `N/A` | Flange rating — 추력이 있는 Multi-turn 줄의 Resultant thrust와 비교합니다 | 그 플랜지는 추력을 비교하지 않습니다 (경고가 나오지 않습니다) |
-| `pcd_mm` | P.C.D (mm) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
+| `pcd_mm` | P.C.D (mm) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 `Not read`에 따로 셉니다 |
 | `bolts` | 볼트 (예: 4-M10) | 설명 | 세지 않습니다 |
 
 #### `max_torque_nm` · `max_thrust_kn` — 규격이 정한 플랜지의 한도 (N·m · kN)
@@ -728,7 +730,11 @@ ISO 5211 행의 P.C.D · 볼트는 F07–F16만 적혀 있습니다 — 나머�
 | 3 | 계열 값: `ActuatorRanges.max_starts_per_hour` · `stall_factor` · `max_turns`, `GearboxRanges.exp` (3행), `Gearboxes.max_input_rpm` (52종) | Starts · Enclosure(기어)는 Check, MAST는 1.5–2배의 띠, Limited turns · Gearbox RPM은 비교하지 않습니다 | 판정이 OK · Fail로 갈립니다 | NOAH 기술 · 삼보 |
 | 4 | 무게 · 핸들: `ActuatorSizes.weight_kg` (6행) · `hw_side_ratio` (MA04–06), `Gearboxes.weight_kg` (52종) | 결과와 데이터시트의 Weight · Handwheel ratio가 빕니다. 두 카탈로그에 없는 값입니다 | 그 칸이 찹니다 | NOAH 기술 · 삼보 |
 | 5 | `Flanges`의 F20 행 — F20은 ISO 5210 · ISO 5211의 표에 없는 이름이라 규격으로는 채우지 못합니다 | 베벨 3종(SB-V2M · SB-V3M · SB-V2HM)과 웜 6종(SBWG-03M · 03-1SM · 35M · 35-1SM · 04M · 04-1SM)의 출력 플랜지 F20이 `Flanges`에 없다는 경고. F20은 Flange rating도 비교하지 않습니다 | F20이 어떤 플랜지인지(볼트 원 · 볼트 · 한도) 알면 행을 더하고, 경고가 사라집니다 | 삼보 |
-| 6 | 판정에 쓰지 않는 값: `ActuatorSpeeds.rated_torque_nm` (333칸), 핸들 지름 `ActuatorSizes.hw_side_diameter_mm` · `hw_top_diameter_mm`, `Flanges.pcd_mm` (ISO 5211의 11행) | Blank cells의 수만 늘립니다 | 결과는 달라지지 않습니다 — 급하지 않습니다 | NOAH 기술 · ISO 5211의 치수 표 |
+| 6 | 판정에 쓰지 않는 값: `ActuatorSpeeds.rated_torque_nm` (333칸), 핸들 지름 `ActuatorSizes.hw_side_diameter_mm` · `hw_top_diameter_mm`, `Flanges.pcd_mm` (ISO 5211의 11행) | Blank cells의 `Not read`에 따로 셉니다 | 결과는 달라지지 않습니다 — 급하지 않습니다 | NOAH 기술 · ISO 5211의 치수 표 |
+
+Blank cells(와 `python -m sizing check`)는 빈 칸을 이 표의 순서대로 세 묶음으로 나눠 보입니다 — 지금 494칸 가운데
+`Sizing`(판정에 쓰는 열 — 차례 1 · 3) 80칸 · `Display only`(결과에 보이기만 하는 열 — 차례 4와 가격표의 basis 행) 62칸 · `Not read`(지금 읽지 않는 열 — 차례 6) 352칸입니다.
+차례 2 · 5의 가격 행 · 플랜지 행은 빈 칸이 아니라 없는 행이라 경고로 나옵니다.
 
 원본에 아직 없는 것 — 값이 정해지면 행을 더합니다 (6절).
 
@@ -780,7 +786,7 @@ ISO 5211 행의 P.C.D · 볼트는 F07–F16만 적혀 있습니다 — 나머�
 | ⚠ File changed since it was read | 읽은 뒤 파일이 바뀌었습니다 | [Reload] |
 | ✗ 와 [오류] 줄 | 읽지 못했거나 틀린 값이 있습니다. **[Match]가 막힙니다** | 줄에 적힌 시트 · 행 · 열을 고칩니다 |
 | [경고] 줄 | 읽었지만 볼 것이 있습니다. [Match]는 됩니다 | 뜻을 보고 채우거나 그대로 둡니다 |
-| Blank cells (unknown) | 빈 칸(미확인)을 시트 · 열별로 센 것 | 5절의 차례로 채웁니다 |
+| Blank cells (unknown) — Sizing n · Display only n · Not read n | 빈 칸(미확인)을 시트 · 열별로 센 것. 그 열을 어디에 쓰는지(Used for)로 세 묶음입니다: `Sizing`(판정 · 후보 · 가격에 씁니다) · `Display only`(결과와 데이터시트에 보이기만 합니다) · `Not read`(지금 읽지 않습니다 — 3.5절) | `Sizing`부터, 5절의 차례로 채웁니다 |
 
 **자주 보는 오류**
 
@@ -790,10 +796,12 @@ ISO 5211 행의 P.C.D · 볼트는 F07–F16만 적혀 있습니다 — 나머�
 | 2행은 설명 · 단위 행이다 | 값을 2행에 적었습니다 — 3행부터 적습니다 |
 | 키가 비었거나 N/A다 · 키가 n행과 겹친다 | 굵은 열이 비었거나 같은 행이 둘입니다 |
 | 숫자가 아니다 | 숫자 칸에 글자가 있습니다 (단위 글자 · 쉼표 …) |
-| 허용값이 아니다 | 고르는 칸에 2행에 없는 값이 있습니다 |
+| 허용값이 아니다 | 고르는 칸에 2행에 없는 값이 있습니다. 상 · 주파수 목록의 항목도 허용값(3 · 1, 50 · 60)만 됩니다 |
 | '…'이 …에 없다 — 이름이 틀렸거나 그 행이 빠졌다 | 가리키는 이름이 위 시트에 없습니다 (오타 · 빠진 행) |
-| 0보다 커야 한다 | rpm · kW · 토크 · 기어비 · MA · 배수에 0 이하가 있습니다 — 없는 값은 `N/A`, 모르는 값은 빈 칸 |
-| 전압이 숫자가 아니다 | 전압 목록을 쉼표로 나눴습니다 — 세로줄로 나눕니다 |
+| 0보다 커야 한다 | 숫자 칸(rpm · kW · 토크 · 추력 · 치수 · 무게 · 기어비 · MA · 배수 …)에 0 이하가 있습니다 — 없는 값은 `N/A`, 모르는 값은 빈 칸. 주위온도와 가격만 이 검사를 받지 않습니다 |
+| 0 이상이어야 한다 | 스템 · 보어 최소(`thrust_stem_min_mm` · `key_bore_min_mm`)에 음수가 있습니다 — 아래 한도가 없으면 `0` |
+| 최소가 최대보다 크다 | 같은 행의 스템 · 보어 · 주위온도 최소가 최대보다 큽니다 — 두 칸을 바꿔 적었는지 봅니다 |
+| 0보다 큰 숫자가 아닌 항목 | 전압 목록을 쉼표로 나눴거나 글자 · 0 이하가 있습니다 — 세로줄로 나눕니다 (`380|440`) |
 | 파일을 열 수 없다 | 엑셀이 저장하는 중이거나 동기화 중입니다 — 잠시 뒤 [Reload]. 계속되면 엑셀에서 그 파일을 닫습니다 |
 
 **자주 보는 경고**
@@ -801,6 +809,7 @@ ISO 5211 행의 P.C.D · 볼트는 F07–F16만 적혀 있습니다 — 나머�
 | 경고 글 | 뜻 |
 |---|---|
 | Actuators 행이 없는 크기 | 그 크기는 후보가 되지 않습니다 |
+| 회전 형식이 … — 이 계열의 액추에이터는 후보가 되지 않는다 | `ActuatorRanges.turn_type`이 `Multi-turn`이 아니거나 비었습니다. 프로그램은 Multi-turn 액추에이터만 다룹니다 |
 | …Prices 행이 없는 액추에이터 · 기어박스 · 옵션 | 그것이 든 조합의 Rank price · 단가가 미확인입니다 |
 | '…'이 Flanges.flange에 없다 | 플랜지 이름이 기준표에 없습니다 — 오타이거나 `Flanges`에 행이 없습니다 |
 | … 기어에는 없는 값이다 — N/A로 적는다 | 웜기어의 추력 · 스템 칸이 빈 칸입니다 |

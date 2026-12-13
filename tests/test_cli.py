@@ -157,6 +157,9 @@ def test_check_reports_the_master(tmp_path: Path, capsys) -> None:
     assert main(["check"]) == 0
     out = capsys.readouterr().out
     assert "✓ sizing.xlsx" in out and "ActuatorSpeeds 45" in out and "오류 없음" in out
+    groups = [line.strip() for line in out.splitlines() if line.startswith("  ") and not line.startswith("    ")]
+    assert "빈 칸(미확인) 71개" in out                                                  # 빈 칸은 그 열의 쓰임대로 나눠 적는다 — 채울 것이 먼저
+    assert groups[-3:] == ["판정에 쓰는 열 39개", "결과에 보이기만 하는 열 12개", "지금 읽지 않는 열 20개"]
     assert main(["check", "--master", str(tmp_path / "no-master")]) == 1
     assert "파일이 없다" in capsys.readouterr().out
 

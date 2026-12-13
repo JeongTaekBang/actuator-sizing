@@ -4,9 +4,12 @@
 - **관계**(Column.ref): 값이 가리키는 시트 열에 있어야 한다. 부모 행이 없는 자식 행은 **오류**([Match]를 막는다 — 오타 하나가
   조용히 "후보 없음"이 되지 않게), 기준표 · 가격처럼 나중에 채워질 수 있는 것은 **경고**. 수준은 스키마의 `Ref.must`가 정한다.
   부모를 가리키는 칸이 빈 자식 행도 **오류**다(그 행은 말없이 후보에서 빠진다).
-- **0보다 커야 하는 값**(`POSITIVE`: rpm · kW · 토크 · 기어 비 · MA · 고객 배수 …): 0 이하면 **오류** — 나눗셈이 깨지거나 그 행이
-  무엇이든 통과 · 탈락한다. 없는 값은 N/A, 모르는 값은 빈 칸으로 적는다.
-- **전원 목록**: 전압 항목은 숫자, 상 · 주파수 항목은 허용값이어야 한다 — 아니면 **오류**(`380,440`처럼 쉼표로 나눈 칸).
+- **값의 범위**(열 정의의 `above` · `at_least` — rpm · kW · 토크 · 한도 · 치수 · 무게 · 기어 비 · MA · 고객 배수 …): 0 이하(스템 · 보어
+  최소는 0 미만)면 **오류** — 나눗셈이 깨지거나 그 행이 무엇이든 통과 · 탈락하고, 결과물에 0이 실제 값으로 실린다. 없는 값은 N/A,
+  모르는 값은 빈 칸으로 적는다. 한 행의 최소 > 최대(시트 정의의 `ordered` — 스템 · 보어 · 주위온도)도 **오류**다.
+- **목록 칸의 항목**(열 정의의 `allowed` · `number_items`): 전압 항목은 숫자, 상 · 주파수 항목은 허용값이어야 한다 — 아니면
+  **오류**(`380,440`처럼 쉼표로 나눈 칸).
+- **계열의 회전 형식**: 엔진은 Multi-turn 액추에이터만 다룬다(직결 · 기어 입력). 그 밖의 형식 · 빈 칸인 계열은 후보가 되지 않는다 — 경고.
 - **모델 행**: 크기마다 모델 행(Actuators)이 있어야 한다 — 없으면 그 크기는 후보가 되지 않는다. 경고.
 - **가격 행**: 토크표의 (크기, kW)마다 · 기어마다 · 옵션마다 가격 행이 있어야 하고, 가격 행의 (크기, kW)는 토크표에 있어야 한다 — 경고.
   고객 배수 표에 기본(`*`) 행이 없어도 경고다(이름이 없는 고객의 단가가 미확인이 된다).
@@ -14,19 +17,22 @@
 - **값 규칙**: 정격 ≤ 최대 토크, kW가 크면 토크 · 가격도 크거나 같다, 기어 MA < 비, 최대 입력 × MA ≈ 최대 출력,
   베벨 TW ≥ KEY, 기어 배율 ≥ 1, 가격 > 0 — 경고.
 - **옵션 전압**: 옵션 전압이 있는 계열이 있으면 그 전압에 붙는 옵션(Options.added_when = supply=option)이 있어야 한다 — 경고.
-- **빈 칸** = 미확인. 시트 · 열별로 센다. 키 열 · 설명 열과 N/A는 세지 않는다.
+- **빈 칸** = 미확인. 시트 · 열별로 세고, 그 열을 어디에 쓰는지(열 정의의 `use` — 판정 · 표시만 · 읽지 않음)를 같이 낸다.
+  키 열 · 설명 열과 N/A는 세지 않는다.
 
 읽기 오류가 있는 원본은 점검하지 않는다(빈 표로 보면 모든 관계가 끊긴 것으로 나온다). 그 원본을 가리키는 관계도 건너뛴다.
 """
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 from sizing.domain.catalog import GEARBOX_TYPES
+from sizing.domain.matching import MULTI_TURN
 from sizing.domain.values import known, text_of
 from sizing.master import schema
 from sizing.master.reader import Issue, LoadedWorkbook
@@ -34,14 +40,6 @@ from sizing.master.reader import Issue, LoadedWorkbook
 ERROR, WARN = "오류", "경고"
 IO_TOL = 0.02        # 최대 입력 × MA ≈ 최대 출력 (삼보는 입력 = 출력 ÷ MA로 인쇄한다)
 SHOWN = 12  # 묶은 경고 한 줄에 보이는 행 수
-# 0보다 커야 하는 값 (시트 → 열). 빈 칸 · N/A는 보지 않는다
-POSITIVE: dict[str, tuple[str, ...]] = {
-    "ActuatorRanges": ("modulating_torque_pct", "stall_factor"),
-    "ActuatorSpeeds": ("motor_kw", "rpm", "max_torque_nm", "rated_torque_nm"),
-    "Gearboxes": ("ratio", "mech_advantage", "max_input_torque_nm", "max_output_torque_nm", "max_input_rpm"),
-    "Customers": ("multiplier",),
-}
-SUPPLY_LISTS = (("phases", schema.PHASES), ("frequencies", schema.FREQS))  # ActuatorRanges 목록 칸 → 허용값
 
 
 @dataclass
@@ -50,6 +48,7 @@ class BlankCells:
     column: str
     count: int
     keys: list[str] = field(default_factory=list)  # 빈 칸이 있는 행의 키 (앞 몇 개)
+    use: str = schema.RULE  # 그 열을 어디에 쓰는가 (schema.Column.use) — 판정 · 표시만 · 읽지 않음
 
 
 def _num(v: Any) -> float | None:
@@ -186,40 +185,64 @@ def _gear_types(m: _Master) -> None:
 
 
 # ── 값 규칙 ──────────────────────────────────────────────────────
-def _positive(m: _Master) -> None:
-    """0보다 커야 하는 값 — 0 이하는 오류다. rpm 0은 작동시간 나눗셈을 깨고, 비 · MA · 토크 · 배수 0은 틀린 판정 · 단가를 낸다."""
-    for sheet_name, columns in POSITIVE.items():
-        if not m.has(sheet_name):
-            continue
-        sheet = m.where[sheet_name][1]
+def _limits(m: _Master) -> None:
+    """값의 범위 — 열 정의의 above(보다 커야 한다) · at_least(이상이어야 한다), 시트 정의의 ordered(최소 ≤ 최대). 어기면 오류다.
+    rpm 0은 작동시간 나눗셈을 깨고, 비 · MA · 토크 · 한도 · 배수 0은 틀린 판정 · 단가를 낸다. 0인 무게는 결과물에 실제 값으로 실린다."""
+    for sheet_name, (_, sheet) in m.where.items():
+        bounded = [c for c in sheet.columns if c.dtype == "number" and (c.above is not None or c.at_least is not None)]
         for n, r in m.rows(sheet_name):
-            for col in columns:
-                v = _num(r.get(col))
-                if v is not None and v <= 0:
-                    m.add(ERROR, sheet_name, n, col, f"{key_of(sheet, r)}: {v:g} — 0보다 커야 한다 (없는 값은 N/A, 모르는 값은 빈 칸)")
+            for col in bounded:
+                v = _num(r.get(col.key))
+                if v is None:
+                    continue
+                if col.above is not None and v <= col.above:
+                    m.add(ERROR, sheet_name, n, col.key,
+                          f"{key_of(sheet, r)}: {v:g} — {col.above:g}보다 커야 한다 (없는 값은 N/A, 모르는 값은 빈 칸)")
+                elif col.at_least is not None and v < col.at_least:
+                    m.add(ERROR, sheet_name, n, col.key, f"{key_of(sheet, r)}: {v:g} — {col.at_least:g} 이상이어야 한다")
+            for low, high in sheet.ordered:
+                a, b = _num(r.get(low)), _num(r.get(high))
+                if a is not None and b is not None and a > b:
+                    m.add(ERROR, sheet_name, n, low, f"{key_of(sheet, r)}: {low} {a:g} > {high} {b:g} — 최소가 최대보다 크다")
 
 
-def _voltage(text: Any) -> float | None:
+def _item_number(value: Any, above: float | None) -> float | None:
     try:
-        v = float(text)
+        v = float(value)
     except (TypeError, ValueError):
         return None
-    return v if 0 < v < float("inf") else None
+    return v if math.isfinite(v) and (above is None or v > above) else None
 
 
-def _supply_lists(m: _Master) -> None:
-    """계열의 전원 목록 — 전압 항목은 숫자, 상 · 주파수 항목은 허용값. 틀리면 그 계열 전체가 "사양에 없다"로 떨어지거나 멈춘다."""
+def _list_items(m: _Master) -> None:
+    """목록 칸의 항목 — 열 정의가 숫자라고 한 항목(전압)은 숫자, 허용값을 정한 항목(상 · 주파수)은 허용값. 어기면 오류다:
+    틀리면 그 계열 전체가 "사양에 없다"로 떨어지거나 멈춘다."""
+    for sheet_name, (_, sheet) in m.where.items():
+        for col in (c for c in sheet.columns if c.dtype == "list" and (c.number_items or c.allowed)):
+            for n, r in m.rows(sheet_name):
+                values = _items(r.get(col.key))
+                if col.number_items:
+                    bad = [text_of(v) for v in values if _item_number(v, col.above) is None]
+                    if bad:
+                        what = "숫자가 아닌 항목" if col.above is None else f"{col.above:g}보다 큰 숫자가 아닌 항목"
+                        m.add(ERROR, sheet_name, n, col.key, f"{key_of(sheet, r)}: {what}: {', '.join(bad)} — "
+                              f"'{schema.LIST_SEP}'로 나눠 적는다 (예: 380{schema.LIST_SEP}440)")
+                else:
+                    bad = [text_of(v) for v in values if v not in col.allowed]
+                    if bad:
+                        m.add(ERROR, sheet_name, n, col.key, f"{key_of(sheet, r)}: 허용값이 아니다: {', '.join(bad)} "
+                              f"(허용: {', '.join(col.allowed)} — '{schema.LIST_SEP}'로 나눈다)")
+
+
+def _turn_types(m: _Master) -> None:
+    """엔진은 Multi-turn 액추에이터만 다룬다 — 밸브에 바로 달거나(Multi-turn 밸브) 기어 입력축을 돌린다(웜 · 베벨).
+    그 밖의 형식 · 빈 칸인 계열의 모델은 후보가 되지 않는다(Matcher._models). 말없이 빠지지 않게 알린다."""
     for n, r in m.rows("ActuatorRanges"):
-        for col in ("volts_std", "volts_option"):
-            bad = [text_of(v) for v in _items(r.get(col)) if _voltage(v) is None]
-            if bad:
-                m.add(ERROR, "ActuatorRanges", n, col, f"{r['range']}: 전압이 숫자가 아니다: {', '.join(bad)} — "
-                      f"'{schema.LIST_SEP}'로 나눠 적는다 (예: 380{schema.LIST_SEP}440)")
-        for col, allowed in SUPPLY_LISTS:
-            bad = [text_of(v) for v in _items(r.get(col)) if v not in allowed]
-            if bad:
-                m.add(ERROR, "ActuatorRanges", n, col, f"{r['range']}: 허용값이 아니다: {', '.join(bad)} "
-                      f"(허용: {', '.join(allowed)} — '{schema.LIST_SEP}'로 나눈다)")
+        kind = r.get("turn_type")
+        if kind != MULTI_TURN:
+            what = "회전 형식이 비었다" if kind is None else f"회전 형식이 {text_of(kind)}다"
+            m.add(WARN, "ActuatorRanges", n, "turn_type", f"{r['range']}: {what} — 이 계열의 액추에이터는 후보가 되지 않는다 "
+                  f"({MULTI_TURN}만 다룬다)")
 
 
 def _values(m: _Master) -> None:
@@ -285,15 +308,16 @@ def check(books: Mapping[str, LoadedWorkbook]) -> dict[str, list[Issue]]:
     _models(m)
     _price_rows(m)
     _gear_types(m)
-    _positive(m)
-    _supply_lists(m)
+    _limits(m)
+    _list_items(m)
+    _turn_types(m)
     _values(m)
     _option_voltage(m)
     return m.issues
 
 
 def blanks(loaded: Iterable[LoadedWorkbook], sample: int = 5) -> list[BlankCells]:
-    """빈 칸(미확인) — 시트 · 열별. 키 열 · 설명 열과 N/A는 세지 않는다."""
+    """빈 칸(미확인) — 시트 · 열별, 그 열의 쓰임(use)과 함께. 키 열 · 설명 열과 N/A는 세지 않는다."""
     out: list[BlankCells] = []
     for lw in loaded:
         for sheet in lw.book.sheets:
@@ -303,7 +327,7 @@ def blanks(loaded: Iterable[LoadedWorkbook], sample: int = 5) -> list[BlankCells
                     continue
                 empty = [r for r in rows if r.get(col.key) is None]
                 if empty:
-                    out.append(BlankCells(sheet.name, col.key, len(empty), [key_of(sheet, r) for r in empty[:sample]]))
+                    out.append(BlankCells(sheet.name, col.key, len(empty), [key_of(sheet, r) for r in empty[:sample]], col.use))
     return out
 
 
