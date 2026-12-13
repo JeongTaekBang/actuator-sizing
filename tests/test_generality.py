@@ -42,11 +42,11 @@ def tables() -> dict:
                               {"series": "XB", "maker": "Gearco", "gear_type": "bevel", "ip": "IP67", "exp": "N"}],
             "Gearboxes": [{"gearbox": "XW-1", "series": "XW", "ratio": 40, "mech_advantage": 12, "max_input_torque_nm": 100,
                            "max_output_torque_nm": 1200, "max_thrust_kn": NA, "max_input_rpm": 200,
-                           "input_flange": "F12", "input_shaft_mm": 20, "output_flanges": ("F12",), "bore_max_mm": 40,
+                           "input_flanges": ("F12",), "input_shaft_max_mm": 20, "output_flanges": ("F12",), "bore_max_mm": 40,
                            "stem_max_mm": NA, "weight_kg": 15},
                           {"gearbox": "XB-1", "series": "XB", "ratio": 3, "mech_advantage": 2.8, "max_input_torque_nm": 300,
                            "max_output_torque_nm": 840, "max_thrust_kn": 150, "max_input_rpm": 200,
-                           "input_flange": "F12", "input_shaft_mm": 20, "output_flanges": ("F16",), "bore_max_mm": 45,
+                           "input_flanges": ("F12",), "input_shaft_max_mm": 20, "output_flanges": ("F16",), "bore_max_mm": 45,
                            "stem_max_mm": 50, "weight_kg": 25}],
             "Flanges": [{"standard": "ISO5210", "flange": f, "max_torque_nm": t, "max_thrust_kn": k}
                         for f, t, k in (("F10", 100, 40), ("F12", 250, 70), ("F14", 400, 100), ("F16", 700, 150))],

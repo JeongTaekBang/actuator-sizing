@@ -320,9 +320,11 @@ WORM = {
     **SIZING,
     "ActuatorSpeeds": SIZING["ActuatorSpeeds"] + [speed("MA01", 0.4, 146, 101)],
     "GearboxRanges": [gearbox_range("SBWG", "worm")],
-    "Gearboxes": [  # SBWG-01-1SM 입력 F10 · 축 25 → MA01(F10, 보어 20–30)에 맞고 MA02(F14)에는 안 맞는다. SBWG-0M 입력은 미확인
+    "Gearboxes": [  # 시험 값: SBWG-01-1SM 입력 플랜지 F10만 · 축 최대 25 → MA01(F10, 보어 20–30)에 맞고 MA02(F14)에는 안 맞는다.
+                    # SBWG-0M 입력은 미확인
         gearbox("SBWG-01-1SM", "SBWG", ratio=88, mech_advantage=27.8, max_input_torque_nm=71.8, max_output_torque_nm=2000,
-                output_flanges=("F14", "F16"), bore_max_mm=60, weight_kg=40, input_flange="F10", input_shaft_mm=25),
+                output_flanges=("F14", "F16"), bore_max_mm=60, weight_kg=40, input_flanges=("F10",),
+                input_shaft_max_mm=25),
         gearbox("SBWG-0M", "SBWG", ratio=36, mech_advantage=13.4, max_input_torque_nm=58.1, max_output_torque_nm=780,
                 output_flanges=("F10",), bore_max_mm=None),
     ],
@@ -447,14 +449,19 @@ def test_worm_five_second_minimum_and_screening() -> None:
 
 
 def test_gear_input_mates_the_key_base() -> None:
-    """짝(조합 표 대신 계산): 기어 입력 플랜지 = 모델 출력 플랜지이고 입력축이 key 보어 안이면 붙는다 (ActuatorModel.mates).
-    사유에는 견준 값이 실린다 — 맞으면 OK 줄, 값이 비면 원본에 없는 값을 알리는 Check."""
+    """짝(조합 표 대신 계산): 모델 출력 플랜지가 기어 입력 플랜지(여럿) 안이고 입력축 최대 지름이 key 보어 안이면 붙는다
+    (ActuatorModel.mates). 사유에는 견준 값이 실린다 — 맞으면 OK 줄, 값이 비면 원본에 없는 값을 알리는 Check,
+    입력축 최대가 보어 최대를 넘으면 더 가는 축이 되는지 묻는 Check(거르지 않는다)."""
     res = Matcher(Catalog(WORM)).match(part(seating_torque_nm=500.0, stroke_time_s=40.0))   # 20–60 s
     labels = {m.label for m in res.matches + res.rejected}
-    assert "MA02 0.75kW 19rpm / SBWG-01-1SM" not in labels and res.screened["붙일 수 없는 조합"] >= 1   # F14 ≠ F10 → 거른다
+    assert "MA02 0.75kW 19rpm / SBWG-01-1SM" not in labels and res.screened["붙일 수 없는 조합"] >= 1   # F14 ∉ (F10) → 거른다
     fits = by_label(Matcher(Catalog(WORM)).match(part()), "MA01 0.4kW 19rpm / SBWG-01-1SM")   # 69.5 s ∈ 30–90 s
-    assert adaption(fits) == [(Status.OK, "SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 25 mm, MA01 F10 NON-THRUST 허용 20–30 mm")]
+    assert adaption(fits) == [(Status.OK, "SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 최대 25 mm, MA01 F10 NON-THRUST 허용 20–30 mm")]
     assert not [c for c in fits.warnings if c.name == "Adaption"]                       # 맞으면 경고로 세지 않는다
+    thick = Catalog({**WORM, "Gearboxes": [{**WORM["Gearboxes"][0], "input_flanges": ("F10", "F14"), "input_shaft_max_mm": 35}]})
+    asked = by_label(Matcher(thick).match(part()), "MA01 0.4kW 19rpm / SBWG-01-1SM")       # 최대 35 > 보어 최대 30 — 남는다
+    assert adaption(asked) == [(Status.CHECK, "SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 최대 35 mm > MA01 F10 NON-THRUST"
+                                              " 최대 30 mm — 축을 30 mm 이하로 낼 수 있는지 확인필요")]
     assert adaption(by_label(res, "MA01 0.4kW 19rpm / SBWG-0M")) == [                   # 기어 입력 값이 비면 확인필요
         (Status.CHECK, "SBWG-0M 입력 플랜지 미확인(MA01 쪽은 F10) · 입력축 미확인(MA01 F10 NON-THRUST 허용 20–30 mm)"
                        " — 원본에 없는 값: 기어 입력 플랜지 · 입력축")]
@@ -473,28 +480,34 @@ def test_adaption_reason_carries_the_compared_values() -> None:
         return adaption(matcher.evaluate(GearedDrive(model, speed_19, None, gearbox), part()))
 
     base = "MA01 F10 NON-THRUST"
-    assert reason(ma01, replace(gear, input_flange="F14")) == [
-        (Status.FAIL, f"SBWG-01-1SM 입력 플랜지 F14 ≠ MA01 F10 · 입력축 25 mm, {base} 허용 20–30 mm — 붙일 수 없다")]
-    assert reason(ma01, replace(gear, input_shaft_mm=32)) == [
-        (Status.FAIL, f"SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 32 mm > {base} 최대 30 mm — 붙일 수 없다")]
-    assert reason(ma01, replace(gear, input_shaft_mm=18)) == [
-        (Status.FAIL, f"SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 18 mm < {base} 최소 20 mm — 붙일 수 없다")]
+    assert reason(ma01, replace(gear, input_flanges=("F14", "F16"))) == [
+        (Status.FAIL, f"SBWG-01-1SM 입력 플랜지 F14, F16 ≠ MA01 F10 · 입력축 최대 25 mm, {base} 허용 20–30 mm — 붙일 수 없다")]
+    assert reason(ma01, replace(gear, input_shaft_max_mm=18)) == [
+        (Status.FAIL, f"SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 최대 18 mm < {base} 최소 20 mm — 붙일 수 없다")]
     no_min = Catalog({**WORM, "Actuators": [{**WORM["Actuators"][0], "key_bore_min_mm": None}]}).models_of("MA01")[0]
     assert reason(no_min, gear) == [
-        (Status.CHECK, f"SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 25 mm ≤ {base} 최대 30 mm — 원본에 없는 값: 베이스 보어 최소")]
+        (Status.CHECK, f"SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 최대 25 mm ≤ {base} 최대 30 mm — 원본에 없는 값: 베이스 보어 최소")]
+    assert reason(no_min, replace(gear, input_flanges=None, input_shaft_max_mm=32)) == [      # 빈 값과 굵은 축을 같이 알린다
+        (Status.CHECK, f"SBWG-01-1SM 입력 플랜지 미확인(MA01 쪽은 F10) · 입력축 최대 32 mm > {base} 최대 30 mm"
+                       " — 원본에 없는 값: 기어 입력 플랜지, 베이스 보어 최소; 축을 30 mm 이하로 낼 수 있는지 확인필요")]
     inch = Requirement(part().line, Settings(turn_type="Part", voltage_v=380.0, units=Units(length="in")))
     shown = adaption(matcher.evaluate(GearedDrive(ma01, speed_19, None, gear), inch))
-    assert shown == [(Status.OK, f"SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 0.984 in, {base} 허용 0.787–1.181 in")]   # Batch 단위
+    assert shown == [(Status.OK, f"SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 최대 0.984 in, {base} 허용 0.787–1.181 in")]   # Batch 단위
 
 
 def test_mating_rules() -> None:
+    """기어 입력은 삼보 카탈로그 p.20의 꼴이다 — 붙는 플랜지 여럿, 입력축 최대 지름(Max ΦD). 보어는 축에 맞춰 가공한다."""
     cat = Catalog(WORM)
     ma01 = cat.models_of("MA01")[0]
     gear = cat.gearboxes["SBWG-01-1SM"]
     assert ma01.mates(gear) == MATE_OK
-    assert ma01.mates(replace(gear, input_shaft_mm=32)) == MATE_NO                               # 축 32 > 보어 30
-    assert ma01.mates(replace(gear, input_shaft_mm=18)) == MATE_NO                               # 축 18 < 보어 최소 20
-    assert ma01.mates(replace(gear, input_flange="F14")) == MATE_NO                              # 플랜지가 다르다
+    assert ma01.mates(replace(gear, input_flanges=("F14", "F10", "F16"))) == MATE_OK             # 여럿 가운데 하나면 붙는다
+    assert ma01.mates(replace(gear, input_flanges=("F14",))) == MATE_NO                          # 모델 플랜지가 없다
+    assert ma01.mates(replace(gear, input_flanges=())) == MATE_NO                                # N/A = 붙는 플랜지가 없다
+    assert ma01.mates(replace(gear, input_shaft_max_mm=30)) == MATE_OK                           # 최대 30 = 보어 최대 30
+    assert ma01.mates(replace(gear, input_shaft_max_mm=32)) == MATE_UNKNOWN                      # 최대 32 > 보어 30 — 더 가는 축은 확인필요
+    assert ma01.mates(replace(gear, input_shaft_max_mm=18)) == MATE_NO                           # 가장 굵은 축 18 < 보어 최소 20
+    assert ma01.mates(replace(gear, input_flanges=None)) == MATE_UNKNOWN                         # 플랜지가 비면 미확인
     no_min = Catalog({**WORM, "Actuators": [{**WORM["Actuators"][0], "key_bore_min_mm": None}]}).models_of("MA01")[0]
     assert no_min.mates(gear) == MATE_UNKNOWN                                                    # 보어 최소가 비면 미확인
 
@@ -900,7 +913,8 @@ def test_a_requirement_exactly_met_is_met() -> None:
                                [speed("MA01", 0.4, 20, 300)]),
                       "GearboxRanges": [gearbox_range("SBWG", "worm")],
                       "Gearboxes": [gearbox("G1", "SBWG", ratio=40, mech_advantage=1.0, max_input_torque_nm=400,
-                                            max_output_torque_nm=187, input_flange="F10", input_shaft_mm=25, bore_max_mm=60)]})
+                                            max_output_torque_nm=187, input_flanges=("F10",), input_shaft_max_mm=25,
+                                            bore_max_mm=60)]})
     res = Matcher(geared).match(Requirement(ValveLine(line_id="P", seating_torque_nm=170.0, stroke_time_s=30.0),
                                             Settings(turn_type="Part", safety=sf, voltage_v=380.0)))
     assert not res.screened.get("토크 부족") and [m.label for m in res.matches] == ["MA01 0.4kW 20rpm / G1"]

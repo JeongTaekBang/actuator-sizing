@@ -147,11 +147,13 @@ CHECKS: tuple[Check, ...] = (  # 판정 — 경고 이름마다 한 줄
           "한도를 벗어나면 Fail(Match torque only면 Check)이고, master에 한도가 빈 칸이면 Check입니다.",
           "Coupling dimension을 적은 줄에만"),
     Check("Adaption",
-          "[ms:Gearboxes.input_flange|기어 입력 플랜지] = [ms:Actuators.flange|모델 플랜지]  ·  [ms:Gearboxes.input_shaft_mm|기어 입력축] ∈ "
-          "[ms:Actuators.key_bore_min_mm|Key 베이스 보어 최소] – [ms:Actuators.key_bore_max_mm|최대]  ·  "
+          "[ms:Actuators.flange|모델 플랜지] ∈ [ms:Gearboxes.input_flanges|기어 입력 플랜지]  ·  "
+          "[ms:Actuators.key_bore_min_mm|Key 베이스 보어 최소] ≤ [ms:Gearboxes.input_shaft_max_mm|기어 입력축 최대] ≤ "
+          "[ms:Actuators.key_bore_max_mm|최대]  ·  "
           "[in:Flange] = [ms:Actuators.flange|모델 플랜지] 또는 [ms:Gearboxes.output_flanges|기어 출력 플랜지]",
-          "서로 붙는가를 봅니다 — 액추에이터와 기어(기어 입력 플랜지 · 입력축), 조합과 밸브(줄에 적은 Flange). "
-          "맞지 않으면 Fail이고(밸브 쪽 플랜지는 Adaption allowed면 어댑터로 붙이는 Check), master에 견줄 값이 빈 칸이면 Check입니다.",
+          "서로 붙는가를 봅니다 — 액추에이터와 기어(기어가 받는 입력 플랜지 · 입력축 최대 지름), 조합과 밸브(줄에 적은 Flange). "
+          "맞지 않으면 Fail이고(밸브 쪽 플랜지는 Adaption allowed면 어댑터로 붙이는 Check), master에 견줄 값이 빈 칸이면 Check입니다. "
+          "기어 입력축 최대가 보어 최대보다 굵으면 더 가는 축이 되는지 확인하라는 Check입니다.",
           "기어 조합 또는 Flange를 적은 줄에만"),
     Check("Flange rating",
           "정격 ≤ [ms:Flanges.max_torque_nm|플랜지 최대 토크]  ·  Resultant thrust ≤ [ms:Flanges.max_thrust_kn|플랜지 최대 추력]",

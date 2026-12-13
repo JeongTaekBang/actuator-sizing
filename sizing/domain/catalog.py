@@ -286,16 +286,22 @@ class ActuatorModel:
         return self.thrust_base if coupling_type == "thrust" else self.key_base
 
     def mates(self, gearbox: Gearbox) -> str:
-        """기어 입력(M·O·V)이 이 모델의 key 베이스에 맞는가 — 입력 플랜지 = 모델 출력 플랜지이고 입력축이 key 보어
-        최소 – 최대 안이면 맞다(MATE_OK). 어긋나면 MATE_NO. 값이 하나라도 비면 MATE_UNKNOWN(⚠ 미확인).
+        """기어 입력(M·O·V)이 이 모델의 key 베이스에 맞는가. 기어 쪽 값은 삼보 카탈로그 p.20(M·O·V Type Selection Chart)의
+        꼴이다 — 붙일 수 있는 입력 플랜지 여럿과 입력축 최대 지름(Max ΦD). 액추에이터의 보어는 축에 맞춰 가공한다(최소 – 최대,
+        ISG p.90–91: 기어 입력축 지름에 맞춰 가공해 낸다).
+        - 모델 플랜지가 기어의 입력 플랜지에 없으면 붙지 않는다(MATE_NO).
+        - 기어의 가장 굵은 축(최대 지름)도 보어 최소에 못 미치면 붙지 않는다(MATE_NO).
+        - 최대 지름이 보어 최소 – 최대 안이면 맞다(MATE_OK).
+        - 최대 지름이 보어 최대를 넘으면 기어가 더 가는 축으로 나와야 붙는다 — 카탈로그는 최대만 적어 그 축이 되는지를 모른다:
+          MATE_UNKNOWN(⚠ 확인필요). 값이 하나라도 비어도 MATE_UNKNOWN.
         어댑터 · 플레이트로 붙는 예외 표는 아직 없다 — 예외가 생기면 그때 더한다."""
-        flange, shaft = gearbox.input_flange, gearbox.shaft
+        flanges, shaft = gearbox.input_flanges, gearbox.shaft_max
         bore_max, bore_min = self.key_base.dim_max, self.key_base.dim_min
-        if known(flange) and flange != self.flange:
+        if flanges is not None and self.flange not in flanges:
             return MATE_NO
-        if shaft is not None and ((bore_max is not None and shaft > bore_max) or (bore_min is not None and shaft < bore_min)):
+        if shaft is not None and bore_min is not None and shaft < bore_min:
             return MATE_NO
-        if not known(flange) or None in (shaft, bore_max, bore_min):
+        if flanges is None or None in (shaft, bore_max, bore_min) or shaft > bore_max:
             return MATE_UNKNOWN
         return MATE_OK
 
@@ -361,8 +367,8 @@ class Gearbox(ABC):
     max_input_torque_nm: Any
     max_output_torque_nm: Any
     max_input_rpm: Any
-    input_flange: Any
-    input_shaft_mm: Any
+    input_flanges: tuple[str, ...] | None       # 액추에이터를 붙이는 입력 플랜지 모두. None = 미확인(빈 칸), () = 없다(N/A)
+    input_shaft_max_mm: Any                     # 입력축 최대 지름 (삼보 M·O·V Max ΦD)
     output_flanges: tuple[str, ...] | None      # None = 미확인(빈 칸), () = 없다(N/A)
     bore_max_mm: Any
     weight_kg: Any
@@ -375,10 +381,10 @@ class Gearbox(ABC):
     @classmethod
     def from_row(cls, r: Row, gearbox_range: GearboxRange | None) -> Gearbox:
         """하위 클래스(웜 · 베벨)가 더한 칸도 이름이 같은 열에서 같이 온다.
-        출력 플랜지: 값이면 튜플, N/A는 빈 튜플(없다), 빈 칸은 None(미확인) — 둘을 섞지 않는다."""
-        out = listed(r.get("output_flanges"))
+        입력 · 출력 플랜지: 값이면 튜플, N/A는 빈 튜플(없다), 빈 칸은 None(미확인) — 둘을 섞지 않는다."""
+        inp, out = listed(r.get("input_flanges")), listed(r.get("output_flanges"))
         return from_columns(cls, r, name=r["gearbox"], gearbox_range=gearbox_range,
-                            output_flanges=() if out is NA else out)
+                            input_flanges=() if inp is NA else inp, output_flanges=() if out is NA else out)
 
     @classmethod
     def own_columns(cls) -> tuple[str, ...]:
@@ -411,8 +417,9 @@ class Gearbox(ABC):
         return num(self.ratio)
 
     @cached_property
-    def shaft(self) -> float | None:
-        return num(self.input_shaft_mm)
+    def shaft_max(self) -> float | None:
+        """입력축 최대 지름 (계산에 쓰는 수)."""
+        return num(self.input_shaft_max_mm)
 
     @abstractmethod
     def input_turns(self, valve_turns: float | None) -> float | None:

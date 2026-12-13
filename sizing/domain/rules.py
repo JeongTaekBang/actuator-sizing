@@ -526,8 +526,9 @@ class RimPull(Rule):
 
 class Pairing(Rule):
     """기어 입력이 액추에이터 key 베이스에 맞는가 — 액추에이터와 기어박스 사이다(밸브 쪽은 OutputFlange · StemDimension).
-    맞는지는 ActuatorModel.mates가 정하고, 사유에는 견준 값을 적는다: 기어 입력 플랜지 ↔ 모델 플랜지, 기어 입력축 ↔ key 베이스
-    보어 최소 – 최대. 값이 비면 ⚠ 미확인이고 원본에 없는 값을 알린다. 맞으면 값을 적은 OK 줄을 낸다.
+    맞는지는 ActuatorModel.mates가 정하고, 사유에는 견준 값을 적는다: 기어 입력 플랜지(여럿) ↔ 모델 플랜지, 기어 입력축 최대
+    지름 ↔ key 베이스 보어 최소 – 최대. 값이 비면 ⚠ 미확인이고 원본에 없는 값을 알린다. 입력축 최대가 보어 최대를 넘으면
+    더 가는 축이 되는지를 ⚠ 확인필요로 묻는다(삼보 카탈로그 p.20은 최대만 적는다). 맞으면 값을 적은 OK 줄을 낸다.
     맞지 않는 조합은 평가 전에 걸러진다(GearedDrive.screen) — 여기의 ❌는 그 거르기를 거치지 않은 평가에서만 난다."""
 
     name = CheckName.ADAPTION
@@ -540,25 +541,30 @@ class Pairing(Rule):
         if mate == MATE_NO:
             ctx.check(self.name, Status.FAIL, f"{message} — 붙일 수 없다")
         elif mate == MATE_UNKNOWN:
-            gear = [n for n, there in (("입력 플랜지", known(g.input_flange)), ("입력축", g.shaft is not None)) if not there]
+            gear = [n for n, there in (("입력 플랜지", g.input_flanges is not None), ("입력축", g.shaft_max is not None)) if not there]
             bore = [n for n, v in (("최소", base.dim_min), ("최대", base.dim_max)) if v is None]
             missing = (["기어 " + " · ".join(gear)] if gear else []) + (["베이스 보어 " + " · ".join(bore)] if bore else [])
-            ctx.check(self.name, Status.CHECK, f"{message} — 원본에 없는 값: {', '.join(missing)}")
+            asks = [f"원본에 없는 값: {', '.join(missing)}"] if missing else []
+            if g.shaft_max is not None and base.dim_max is not None and g.shaft_max > base.dim_max:
+                asks.append(f"축을 {ctx.length.plain(base.dim_max)} {ctx.length.name} 이하로 낼 수 있는지 확인필요")
+            ctx.check(self.name, Status.CHECK, f"{message} — {'; '.join(asks)}")
         else:
             ctx.check(self.name, Status.OK, message)
 
     @staticmethod
     def _flange(ctx: Evaluating) -> str:
-        """기어 입력 플랜지 ↔ 모델 플랜지."""
-        size, own, flange = ctx.combo.speed.size, ctx.combo.model.flange, ctx.combo.gearbox.input_flange
-        if not known(flange):
+        """기어 입력 플랜지(여럿) ↔ 모델 플랜지 — 모델 플랜지가 그 안에 있으면 그 플랜지로 붙는다."""
+        size, own, flanges = ctx.combo.speed.size, ctx.combo.model.flange, ctx.combo.gearbox.input_flanges
+        if flanges is None:
             return f"입력 플랜지 미확인({size} 쪽은 {own})"
-        return f"입력 플랜지 {flange} {'=' if flange == own else '≠'} {size} {own}"
+        if own in flanges:
+            return f"입력 플랜지 {own} = {size} {own}"
+        return f"입력 플랜지 {', '.join(flanges) or '없음'} ≠ {size} {own}"
 
     @staticmethod
     def _shaft(ctx: Evaluating) -> str:
-        """기어 입력축 ↔ key 베이스 보어 최소 – 최대. 치수는 그 줄의 Batch 단위다."""
-        base, shaft, d = ctx.combo.base, ctx.combo.gearbox.shaft, ctx.length
+        """기어 입력축 최대 지름 ↔ key 베이스 보어 최소 – 최대. 치수는 그 줄의 Batch 단위다."""
+        base, shaft, d = ctx.combo.base, ctx.combo.gearbox.shaft_max, ctx.length
         mx, mn = base.dim_max, base.dim_min
 
         def size(v: float) -> str:
@@ -575,14 +581,14 @@ class Pairing(Rule):
         if shaft is None:
             return f"입력축 미확인({allowed})"
         if mx is not None and shaft > mx:      # 견주는 잣대는 ActuatorModel.mates와 같다
-            return f"입력축 {size(shaft)} > {base.name} 최대 {size(mx)}"
+            return f"입력축 최대 {size(shaft)} > {base.name} 최대 {size(mx)}"
         if mn is not None and shaft < mn:
-            return f"입력축 {size(shaft)} < {base.name} 최소 {size(mn)}"
+            return f"입력축 최대 {size(shaft)} < {base.name} 최소 {size(mn)}"
         if mx is not None and mn is None:
-            return f"입력축 {size(shaft)} ≤ {allowed}"
+            return f"입력축 최대 {size(shaft)} ≤ {allowed}"
         if mn is not None and mx is None:
-            return f"입력축 {size(shaft)} ≥ {allowed}"
-        return f"입력축 {size(shaft)}, {allowed}"
+            return f"입력축 최대 {size(shaft)} ≥ {allowed}"
+        return f"입력축 최대 {size(shaft)}, {allowed}"
 
 
 class BaseDimension(Rule):

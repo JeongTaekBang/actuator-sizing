@@ -147,7 +147,7 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | Limited turns | 액추에이터가 도는 회전수가 계열의 최대 출력 회전수를 넘으면 Check | `ActuatorRanges.max_turns` | 견주지 않습니다 (경고가 나오지 않습니다) |
 | Coupling type | 줄의 Coupling type이 아는 이름인가 | 원본을 보지 않습니다 (입력만) | — |
 | Coupling dimension | 밸브 스템 · 축 치수가 베이스(직결) 또는 기어의 한도 안인가 | 직결 thrust: `Actuators.thrust_stem_max_mm` · `thrust_stem_min_mm`. 직결 non-thrust: `key_bore_max_mm` · `key_bore_min_mm`. 베벨 thrust: `Gearboxes.stem_max_mm`. 웜 · 베벨 non-thrust: `Gearboxes.bore_max_mm` | 치수를 적은 줄에서 Check "최대 치수 미확인" · "최소 치수 미확인" · "… 미확인" |
-| Adaption | ① 기어 입력이 액추에이터에 붙는가: 기어 입력 플랜지 = 모델 출력 플랜지, 기어 입력축이 Key 베이스 보어 최소–최대 안. ② 줄의 Flange가 조합의 출력 플랜지와 같은가 | ① `Gearboxes.input_flange` · `input_shaft_mm` · `Actuators.flange` · `key_bore_max_mm` · `key_bore_min_mm`. ② `Actuators.flange` · `Gearboxes.output_flanges` | ① 하나라도 비면 모든 기어 조합이 Check "원본에 없는 값: …". 다 차면 맞는 조합은 OK, 붙지 않는 조합은 후보에서 빠집니다. ② Flange를 적은 줄에서 Check "출력 플랜지 미확인" |
+| Adaption | ① 기어 입력이 액추에이터에 붙는가: 모델 출력 플랜지가 기어 입력 플랜지 목록에 있는가, 기어 입력축 최대 지름이 Key 베이스 보어 최소–최대 안인가. ② 줄의 Flange가 조합의 출력 플랜지와 같은가 | ① `Gearboxes.input_flanges` · `input_shaft_max_mm` · `Actuators.flange` · `key_bore_max_mm` · `key_bore_min_mm`. ② `Actuators.flange` · `Gearboxes.output_flanges` | ① 하나라도 비면 그 조합이 Check "원본에 없는 값: …". 다 차면 맞는 조합은 OK, 목록에 없는 플랜지의 조합은 후보에서 빠지고, 입력축 최대가 보어 최대보다 굵은 조합은 Check "축을 … 이하로 낼 수 있는지 확인필요". ② Flange를 적은 줄에서 Check "출력 플랜지 미확인" |
 | Flange rating | 밸브 쪽 플랜지의 규격 한도와 조합의 출력 — 정격 토크 ≤ 최대 토크, 추력이 있는 Multi-turn 줄은 Resultant thrust ≤ 최대 추력. Multi-turn 줄은 규격이 ISO5210인 행, Part-turn 줄은 ISO5211인 행과 견줍니다. 줄에 Flange를 적었으면 그 플랜지 하나, 적지 않았으면 조합이 내는 플랜지마다 한 줄입니다. 넘으면 Check입니다 — 떨어뜨리지 않습니다 | `Flanges.max_torque_nm` · `max_thrust_kn` · `Actuators.flange` · `Gearboxes.output_flanges` | 한도가 비었거나 그 규격에 그 이름의 행이 없으면 그 플랜지는 견주지 않습니다. 기어의 출력 플랜지가 비면 Flange를 적은 줄에서만 견줍니다 |
 | Gearbox | 기어에 필요한 입력 토크 ≤ 기어 최대 입력. 액추에이터 최대 토크가 기어 최대 입력보다 크면 Check (토크 스위치 설정) | `Gearboxes.max_input_torque_nm` · `mech_advantage` | Check "최대 입력 토크 미확인" |
 | Gearbox RPM | 액추에이터 rpm이 기어의 최대 입력 회전수를 넘으면 Check | `Gearboxes.max_input_rpm` | 견주지 않습니다 |
@@ -357,7 +357,7 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 #### `flange` — 출력 플랜지 (ISO 5210)
 
 - **무엇인가** — 그 모델이 밸브(또는 기어)에 붙는 장착 플랜지의 이름입니다(예: F10). `Flanges`에 적힌 이름을 글자 그대로 적습니다. 한 크기가 플랜지 둘로 나오면 행도 둘입니다.
-- **사이징에서** — 네 곳에서 씁니다. ① 직결 줄에 Flange를 적었으면 이 값과 같은지 봅니다(Adaption) — 다르면 Fail이고, Adaption allowed나 Match torque only를 켠 줄은 Check입니다. ② 기어 조합에서는 기어의 입력 플랜지(`Gearboxes.input_flange`)가 이 값과 같아야 붙는 조합입니다 — 다르면 후보에서 빠집니다. ③ 직결 결과의 Flange name에 나옵니다. ④ 직결 줄에서 이 플랜지의 규격 한도(`Flanges.max_torque_nm` · `max_thrust_kn`)를 조합의 정격 토크 · Resultant thrust와 견줍니다(Flange rating) — 줄에 Flange를 적었으면 그 플랜지의 한도와 견줍니다.
+- **사이징에서** — 네 곳에서 씁니다. ① 직결 줄에 Flange를 적었으면 이 값과 같은지 봅니다(Adaption) — 다르면 Fail이고, Adaption allowed나 Match torque only를 켠 줄은 Check입니다. ② 기어 조합에서는 이 값이 기어의 입력 플랜지 목록(`Gearboxes.input_flanges`)에 있어야 붙는 조합입니다 — 없으면 후보에서 빠집니다. ③ 직결 결과의 Flange name에 나옵니다. ④ 직결 줄에서 이 플랜지의 규격 한도(`Flanges.max_torque_nm` · `max_thrust_kn`)를 조합의 정격 토크 · Resultant thrust와 견줍니다(Flange rating) — 줄에 Flange를 적었으면 그 플랜지의 한도와 견줍니다.
 - **없으면** — 키라서 비울 수 없습니다. 모델 행이 없는 크기는 토크표와 가격이 있어도 후보가 되지 않습니다.
 - **물을 것** (NOAH 기술) — 크기마다 나오는 출력 플랜지(둘 이상이면 모두).
 
@@ -385,7 +385,7 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 #### `key_bore_max_mm` · `key_bore_min_mm` — Key 베이스 보어 (mm)
 
 - **무엇인가** — 보어와 키로 축을 돌리는 Key 베이스(non-thrust)에 낼 수 있는 축 구멍 지름의 최대 · 최소입니다. 아래 한도가 없으면 최소에 `0`을 적습니다.
-- **사이징에서** — 두 곳에서 씁니다. ① 추력이 없는 직결 줄에 Coupling dimension(축 지름)을 적으면 `최소 ≤ 축 ≤ 최대`를 봅니다(Coupling dimension) — 벗어나면 Fail입니다(Match torque only를 켠 줄은 Check). ② 기어 조합은 늘 Key 베이스로 기어 입력축을 돌리므로, 기어 입력축(`Gearboxes.input_shaft_mm`)이 이 구간 안이어야 붙는 조합입니다(Adaption) — 벗어나면 후보에서 빠집니다.
+- **사이징에서** — 두 곳에서 씁니다. ① 추력이 없는 직결 줄에 Coupling dimension(축 지름)을 적으면 `최소 ≤ 축 ≤ 최대`를 봅니다(Coupling dimension) — 벗어나면 Fail입니다(Match torque only를 켠 줄은 Check). ② 기어 조합은 늘 Key 베이스로 기어 입력축을 돌리므로, 기어 입력축 최대 지름(`Gearboxes.input_shaft_max_mm`)을 이 구간과 견줍니다(Adaption) — 안이면 붙는 조합이고, 최소에 못 미치면 후보에서 빠지고, 최대를 넘으면 더 가는 축이 되는지 확인하라는 Check입니다.
 - **없으면** — ①은 Check "최대 치수 미확인" · "최소 치수 미확인"입니다. ②는 하나만 비어도 그 모델의 모든 기어 조합이 Check "원본에 없는 값: 베이스 보어 …"로 남습니다 — 기어 쪽 값이 다 차 있어도 OK가 되지 못합니다.
 - **물을 것** (NOAH 기술) — 크기 · 플랜지별 Key 베이스 보어의 최대. 최소는 묻지 않습니다 — 보어는 축이나 기어 입력축에 맞춰 깎으므로 아래 한도가 없습니다. 최소에는 `0`을 적습니다.
 
@@ -466,8 +466,8 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 | `max_output_torque_nm` | 최대 출력 토크 (N·m) | Rated Torque의 상한 · Gearbox Torque | 그 기어의 조합이 Not evaluable |
 | `max_thrust_kn` | 최대 추력 (kN) — 베벨. 웜은 `N/A` | Low thrust · Resultant thrust · Rated Thrust | 추력이 있는 줄의 베벨 조합이 Not evaluable |
 | `max_input_rpm` | 최대 입력 회전수 (rpm) | Gearbox RPM | 견주지 않습니다 |
-| `input_flange` | 입력 플랜지 (ISO 5210) | Adaption — 액추에이터 모델의 출력 플랜지와 같아야 붙습니다 | 그 기어의 조합이 Check |
-| `input_shaft_mm` | 입력축 지름 (mm) | Adaption — Key 베이스 보어 최소–최대 안이어야 붙습니다 | 그 기어의 조합이 Check |
+| `input_flanges` | 입력 플랜지 (ISO 5210) — 붙는 것 모두. 여럿이면 세로줄로 나눕니다 | Adaption — 액추에이터 모델의 출력 플랜지가 이 목록에 있어야 붙습니다 | 그 기어의 조합이 Check |
+| `input_shaft_max_mm` | 입력축 최대 지름 (mm) — 카탈로그의 Max. ΦD | Adaption — Key 베이스 보어 최소–최대와 견줍니다 | 그 기어의 조합이 Check |
 | `output_flanges` | 출력 플랜지. 여럿이면 세로줄로 나눕니다 | Adaption(줄의 Flange와 견줍니다) · Flange name | Flange를 적은 줄이 Check "출력 플랜지 미확인" |
 | `bore_max_mm` | 키 보어 최대 (mm) — 웜의 보어, 베벨의 KEY | Coupling dimension (웜 · 베벨 non-thrust) · Couplings Max dim | 치수를 적은 줄이 Check |
 | `stem_max_mm` | TW 나사 스템 최대 (mm) — 베벨. 웜은 `N/A` | Coupling dimension (베벨 thrust) · Couplings Max dim | 치수를 적은 줄이 Check |
@@ -522,12 +522,12 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 - **없으면** — 견주지 않습니다. 경고가 나오지 않아, 빠른 액추에이터를 단 조합이 기어의 한도를 넘는지 화면으로는 알 수 없습니다.
 - **물을 것** (삼보) — 품명별 최대 허용 입력 회전수.
 
-#### `input_flange` · `input_shaft_mm` — 기어의 입력 쪽 (액추에이터가 붙는 곳)
+#### `input_flanges` · `input_shaft_max_mm` — 기어의 입력 쪽 (액추에이터가 붙는 곳)
 
-- **무엇인가** — 액추에이터를 올리는 기어 입력 플랜지의 이름(ISO 5210)과 입력축의 지름입니다.
-- **사이징에서** — 그 기어가 그 액추에이터에 붙는가를 봅니다(Adaption). 입력 플랜지가 액추에이터 모델의 출력 플랜지(`Actuators.flange`)와 같고, 입력축 지름이 Key 베이스 보어의 최소–최대(`Actuators.key_bore_min_mm` · `key_bore_max_mm`) 안이면 붙는 조합(OK)입니다. 어긋나면 그 조합은 후보에서 빠집니다.
+- **무엇인가** — 액추에이터를 올릴 수 있는 기어 입력 플랜지(ISO 5210)의 이름 모두와, 기어가 낼 수 있는 입력축의 가장 굵은 지름입니다. 삼보 카탈로그 p.20(M·O·V Type Selection Chart)이 이 꼴로 적습니다 — 플랜지는 F10 · F14 · F16 · F25 · F30 · F35 · F40 가운데 붙는 것(Support Type은 F30까지), 축은 Max. ΦD. 그대로 옮겨 적습니다(예: `F10|F14|F16|F25|F30|F35|F40`, `35`).
+- **사이징에서** — 그 기어가 그 액추에이터에 붙는가를 봅니다(Adaption). 액추에이터 모델의 출력 플랜지(`Actuators.flange`)가 이 목록에 없으면 그 조합은 후보에서 빠집니다. 입력축 최대 지름은 Key 베이스 보어(`Actuators.key_bore_min_mm` · `key_bore_max_mm`)와 견줍니다 — 보어는 축에 맞춰 깎으므로 최대 지름이 보어 최대 안이면 붙는 조합(OK)입니다. 보어 최대보다 굵으면 기어가 더 가는 축으로 나와야 붙는데, 카탈로그는 최대만 적어 Check "축을 … 이하로 낼 수 있는지 확인필요"로 남기고 후보에서 빼지 않습니다. 가장 굵은 축도 보어 최소에 못 미치면 후보에서 빠집니다.
 - **없으면** — 하나라도 비면 그 기어의 모든 조합이 Check "원본에 없는 값: 기어 입력 플랜지 · 입력축"으로 남습니다. 붙지 않는 조합이 걸러지지 않아 Matched · Alternatives가 길어지고, 붙는지를 사람이 도면으로 봐야 합니다.
-- **물을 것** (삼보) — 품명별 입력 플랜지와 입력축 지름. 카탈로그 p.20은 플랜지를 고르는 목록으로, 축을 최대 지름(Max. ΦD)으로 적습니다 — 최대 지름을 그대로 적으면 삼보가 더 가는 축으로 붙일 수 있는 조합까지 걸러지므로, 실제로 만드는 축 지름을 물어 적습니다.
+- **물을 것** (삼보) — 카탈로그 p.20에 없는 기어의 입력 플랜지와 입력축 최대 지름. 그리고 입력축을 Max. ΦD보다 가늘게 만들어 주는지 — 그러면 보어가 작은 액추에이터에도 붙어 위의 Check가 풀립니다.
 
 #### `output_flanges` — 기어 출력 플랜지
 
@@ -561,7 +561,7 @@ ISO 5211 행의 P.C.D · 볼트는 F07–F16만 적혀 있습니다 — 나머�
 | 열 | 뜻 (단위) | 쓰이는 곳 | 비어 있으면 |
 |---|---|---|---|
 | **`standard`** | 규격 (ISO5210 · ISO5211) | 키 | 키 — 비울 수 없습니다 |
-| **`flange`** | 플랜지 이름 (예: F10) | `Actuators.flange` · `Gearboxes.input_flange` · `output_flanges`가 가리키는 이름 | 키 — 비울 수 없습니다 |
+| **`flange`** | 플랜지 이름 (예: F10) | `Actuators.flange` · `Gearboxes.input_flanges` · `output_flanges`가 가리키는 이름 | 키 — 비울 수 없습니다 |
 | `max_torque_nm` | 규격이 정한 최대 토크 (N·m) | Flange rating — 조합의 정격 토크와 견줍니다 | 그 플랜지는 토크를 견주지 않습니다 (경고가 나오지 않습니다) |
 | `max_thrust_kn` | 규격이 정한 최대 추력 (kN). ISO 5211은 `N/A` | Flange rating — 추력이 있는 Multi-turn 줄의 Resultant thrust와 견줍니다 | 그 플랜지는 추력을 견주지 않습니다 (경고가 나오지 않습니다) |
 | `pcd_mm` | P.C.D (mm) | 지금 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다 |
@@ -723,7 +723,7 @@ Flange rating은 요구 · 정격 토크가 플랜지의 규격 한도를 넘는
 
 | 차례 | 채울 것 (시트.열) | 지금 | 채우면 | 아는 곳 |
 |---|---|---|---|---|
-| 1 | 기어의 입력 쪽: `Gearboxes.input_flange` · `input_shaft_mm` (52종) | 모든 기어 조합의 Adaption이 Check | 붙는 조합은 OK가 되고, 붙지 않는 조합은 후보에서 빠져 Matched가 짧아집니다. 삼보 카탈로그는 입력 플랜지를 F10–F40 가운데 고르는 목록, 입력축을 최대 지름으로 적어 이 두 열에 그대로 옮기지 못했습니다 — 기어마다 실제로 붙는 플랜지 · 축을 물어야 합니다 | 삼보 |
+| 1 | 기어의 입력 쪽: `Gearboxes.input_flanges` · `input_shaft_max_mm` (52종) | 모든 기어 조합의 Adaption이 Check | 붙는 조합은 OK가 되고, 붙지 않는 조합은 후보에서 빠져 Matched가 짧아집니다 | 삼보 카탈로그 p.20 |
 | 2 | 가격: 기어 14종의 `GearboxPrices` 행, 옵션 EXP · HV600의 `OptionPrices` 행, `Meta.value`의 basis 행 | 그 기어가 든 조합은 Rank price가 비어 순위가 뒤로 밀리고, 그 옵션이 붙은 줄은 단가가 미확인 | 순위와 단가가 나옵니다 | NOAH 영업 |
 | 3 | 계열 값: `ActuatorRanges.max_starts_per_hour` · `stall_factor` · `max_turns`, `GearboxRanges.exp` (3행), `Gearboxes.max_input_rpm` (52종) | Starts · Enclosure(기어)는 Check, MAST는 1.5–2배의 띠, Limited turns · Gearbox RPM은 견주지 않습니다 | 판정이 OK · Fail로 갈립니다 | NOAH 기술 · 삼보 |
 | 4 | 무게 · 핸들: `ActuatorSizes.weight_kg` (6행) · `hw_side_ratio` (MA04–06), `Gearboxes.weight_kg` (52종) | 결과와 데이터시트의 Weight · Handwheel ratio가 빕니다. 두 카탈로그에 없는 값입니다 | 그 칸이 찹니다 | NOAH 기술 · 삼보 |
