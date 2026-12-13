@@ -344,7 +344,12 @@ class ModulatingTorque(Rule):
 
 class Thrust(Rule):
     """요구 추력 ≤ 추력 한도(직결 thrust 베이스 또는 베벨기어), resultant thrust (ISG p.67–72 · p.84–85, SST로 확인).
-    추력 0 kN은 실제 0(추력 요구 없음)이다. 웜기어는 밸브 추력을 받지 않는다."""
+    추력 0 kN은 실제 0(추력 요구 없음)이다. 웜기어는 밸브 추력을 받지 않는다.
+
+    Coupling type(줄 · Batch settings)이 thrust인데 추력 값이 없으면(빈 칸 · 0) 한도와 비교하지 못한다 — 떨어뜨리지 않고
+    ⚠ 확인필요로 알린다. 나사 스템 밸브인데 밸브메이커가 추력을 주지 않은 줄이 그렇다:
+    결과는 내고, 추력을 보지 않았다는 것을 남긴다(사용자 결정 2026-12-13). Coupling type이 자동이면 추력이 없는 줄은
+    non-thrust로 보므로 이 줄이 나오지 않는다."""
 
     name = CheckName.LOW_THRUST
 
@@ -358,6 +363,9 @@ class Thrust(Rule):
         ctx.perf["rated_thrust"] = capacity
         need = req.required_seating_thrust_kn
         if not need:  # 빈 칸(미확인) 또는 실제 0 kN(추력 요구 없음) — 0을 '요구 있음'으로 보지 않는다
+            if req.coupling_type == "thrust":  # thrust라고 정한 줄인데 비교할 추력이 없다
+                limit = blank if capacity is None else f"{where} 최대 {k.plain(capacity)} {k.name}"
+                ctx.check(self.name, Status.CHECK, f"Valve required thrust가 없다 — 추력으로 거르지 않았다 ({limit})")
             return
         if req.coupling_type != "thrust":
             ctx.check(self.name, Status.FAIL, "추력 요구가 있는데 non-thrust 베이스다")
@@ -594,21 +602,27 @@ class Pairing(Rule):
 class BaseDimension(Rule):
     """밸브 스템 · 축이 액추에이터 베이스의 최소 – 최대 안인가 (SST Coupling Max/Min dimension) — thrust 베이스 스템,
     key 베이스 보어. 최대를 넘거나 최소에 못 미치면 ❌. 최소가 빈 칸이면 최대 안이어도 ⚠(미확인) — 기어 짝 맞추기
-    (ActuatorModel.mates)와 같다. 아래 한도가 없는 베이스는 원본에 0을 적는다."""
+    (ActuatorModel.mates)와 같다. 아래 한도가 없는 베이스는 원본에 0을 적는다.
+
+    thrust 베이스인데 스템 지름(Coupling dimension)이 빈 칸이면 비교하지 못한다 — 떨어뜨리지 않고 ⚠ 확인필요로 알리고
+    베이스가 받는 최대를 적는다(사용자 결정 2026-12-13 — 그 값을 견적 조건으로 쓴다). non-thrust 베이스의 빈 칸은 말하지 않는다."""
 
     name = CheckName.COUPLING_DIMENSION
     kinds = ("direct",)
 
     def apply(self, ctx: Evaluating) -> None:
         dim = ctx.req.line.coupling_dimension_mm
-        if dim is None:
-            return
         base = ctx.combo.base
         mx, mn = base.dim_max, base.dim_min
+        d = ctx.length
+        if dim is None:
+            if base.kind == "thrust":
+                limit = f"{base.name} 최대 치수 미확인" if mx is None else f"{base.name} 최대 {d.plain(mx)} {d.name}"
+                ctx.check(self.name, Status.CHECK, f"Coupling dimension이 없다 — 스템 지름으로 거르지 않았다 ({limit})")
+            return
         if mx is None:
             ctx.check(self.name, Status.CHECK, f"{base.name} 최대 치수 미확인")
             return
-        d = ctx.length
         ok = at_most(dim, mx) and (mn is None or at_least(dim, mn))
         if ok and mn is None:
             ctx.check(self.name, Status.CHECK, f"{d.plain(dim)} {d.name} ≤ {base.name} 최대 {d.plain(mx)} {d.name} — 최소 치수 미확인")
@@ -659,24 +673,30 @@ class ThrustCompensationBase(Rule):
 
 class StemDimension(Rule):
     """밸브 스템 ≤ 기어 출력 — 기어 종류가 정한다: 베벨 rising stem = TW(나사 스템 최대), 그 밖 = 키 보어
-    (삼보 카탈로그 2020 p.184–191 · 194–202)."""
+    (삼보 카탈로그 2020 p.184–191 · 194–202).
+
+    나사 스템을 받는 조합(베벨기어 · Coupling type thrust)인데 스템 지름이 빈 칸이면 비교하지 못한다 — 떨어뜨리지 않고
+    ⚠ 확인필요로 알리고 기어가 받는 최대를 적는다(BaseDimension과 같다 — 사용자 결정 2026-12-13)."""
 
     name = CheckName.COUPLING_DIMENSION
     kinds = ("geared",)
 
     def apply(self, ctx: Evaluating) -> None:
         dim = ctx.req.line.coupling_dimension_mm
-        if dim is None:
-            return
         g = ctx.combo.gearbox
-        limit, what, _coupling = g.stem_limit(ctx.req.coupling_type)
+        limit, what, coupling = g.stem_limit(ctx.req.coupling_type)
         limit = num(limit)
+        d = ctx.length
+        if dim is None:
+            if coupling == "thrust":
+                known_limit = f"{g.name} {what} 미확인" if limit is None else f"{g.name} {what} {d.plain(limit)} {d.name}"
+                ctx.check(self.name, Status.CHECK, f"Coupling dimension이 없다 — 스템 지름으로 거르지 않았다 ({known_limit})")
+            return
         if limit is None:
             ctx.check(self.name, Status.CHECK, f"{g.name} {what} 미확인")
             return
         ok = at_most(dim, limit)
         status = Status.OK if ok else (Status.CHECK if ctx.req.settings.match_torque_only else Status.FAIL)
-        d = ctx.length
         ctx.check(self.name, status, f"{d.plain(dim)} {d.name} {'≤' if ok else '>'} {g.name} {what} {d.plain(limit)} {d.name}")
 
 

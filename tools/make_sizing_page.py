@@ -124,8 +124,9 @@ CHECKS: tuple[Check, ...] = (  # 판정 — 경고 이름마다 한 줄
           uses=("요구 토크", "액추에이터 토크", "밸브 쪽 정격 (CbRatedTorque)", "모듈레이팅 정격")),
     Check("Low thrust", f"{LIMIT} ≥ 요구 추력",
           "스템을 밀고 당기는 힘(추력)을 thrust 베이스 — 기어 조합은 기어 — 가 받아낼 수 있는가를 봅니다. "
-          "한도보다 크거나 추력을 받지 못하는 베이스이면 Fail, 한도가 master에 빈 칸이면 Not evaluable입니다.",
-          "추력을 적은 줄에만", uses=("요구 추력", "모듈레이팅 요구 추력")),
+          "한도보다 크거나 추력을 받지 못하는 베이스이면 Fail, 한도가 master에 빈 칸이면 Not evaluable입니다. "
+          "Coupling type이 thrust인데 추력을 적지 않은 줄은 비교하지 않고 Check로 알립니다 — 사유에 한도를 적습니다.",
+          "추력을 적었거나 Coupling type이 thrust인 줄에만", uses=("요구 추력", "모듈레이팅 요구 추력")),
     Check("Resultant thrust", f"Resultant thrust ≤ {LIMIT}",
           "토크 스위치를 정격까지 올려 쓰면 스템에 걸리는 추력(Resultant thrust)이 한도를 넘는가를 봅니다. "
           "넘으면 Check입니다 — 탈락은 아니고, 설정 토크를 낮춰 씁니다.",
@@ -144,8 +145,9 @@ CHECKS: tuple[Check, ...] = (  # 판정 — 경고 이름마다 한 줄
           "[ms:Actuators.thrust_stem_min_mm|베이스 스템 최소] ≤ [in:Coupling dimension] ≤ [ms:Actuators.thrust_stem_max_mm|베이스 스템 최대]  ·  "
           "기어 조합은 ≤ [ms:Gearboxes.stem_max_mm|기어 스템 최대]  ·  non-thrust는 보어 한도",
           "밸브 스템(축)의 굵기가 베이스 — 기어 조합은 기어 — 의 구멍에 맞는가를 봅니다. "
-          "한도를 벗어나면 Fail(Match torque only면 Check)이고, master에 한도가 빈 칸이면 Check입니다.",
-          "Coupling dimension을 적은 줄에만"),
+          "한도를 벗어나면 Fail(Match torque only면 Check)이고, master에 한도가 빈 칸이면 Check입니다. "
+          "Coupling이 thrust인데 Coupling dimension을 적지 않은 줄은 비교하지 않고 Check로 알립니다 — 사유에 스템 최대를 적습니다.",
+          "Coupling dimension을 적었거나 Coupling이 thrust인 줄에만"),
     Check("Adaption",
           "[ms:Actuators.flange|모델 플랜지] ∈ [ms:Gearboxes.input_flanges|기어 입력 플랜지]  ·  "
           "[ms:Actuators.key_bore_min_mm|Key 베이스 보어 최소] ≤ [ms:Gearboxes.input_shaft_max_mm|기어 입력축 최대] ≤ "

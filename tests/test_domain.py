@@ -947,6 +947,52 @@ def test_a_blank_base_minimum_is_unknown() -> None:
     assert [s for s, _ in dimension(20, dim=15.0)] == [Status.FAIL]
 
 
+def test_a_thrust_coupling_without_thrust_or_stem_is_flagged_not_dropped(catalog) -> None:
+    """Coupling type이 thrust인데 추력 값(빈 칸 · 0)이나 스템 지름이 없으면 비교하지 못했다는 ⚠ 한 줄씩 — 떨어뜨리지 않는다(2026-12-13).
+    밸브메이커가 추력 · 스템을 주지 않은 나사 스템 밸브다: 결과는 내고, 보지 않았다는 것을 한도와 함께 남긴다.
+    자동(추력이 없으면 non-thrust)인 줄과 값을 적은 줄에는 나오지 않는다."""
+    def judged(r, label="MA02 0.75kW 19rpm", cat=None):
+        m = by_label(Matcher(cat or catalog).match(r), label)
+        return m.status, [(c.name, c.status, c.message) for c in m.checks if c.name in ("Low thrust", "Coupling dimension")]
+    no_thrust = ("Low thrust", Status.CHECK, "Valve required thrust가 없다 — 추력으로 거르지 않았다 (베이스 최대 125 kN)")
+    no_stem = ("Coupling dimension", Status.CHECK, "Coupling dimension이 없다 — 스템 지름으로 거르지 않았다 (MA02 F14 THRUST 최대 58 mm)")
+    stem_ok = ("Coupling dimension", Status.CHECK, "40 mm ≤ MA02 F14 THRUST 최대 58 mm — 최소 치수 미확인")   # 고정본의 최소가 빈 칸이다
+
+    assert judged(req(coupling_type="thrust")) == (Status.CHECK, [no_thrust, no_stem])                       # 둘 다 없다
+    assert judged(req(coupling_type="thrust", seating_thrust_kn=0.0)) == (Status.CHECK, [no_thrust, no_stem])  # 0도 비교할 값이 없다
+    assert judged(req(coupling_type="thrust", coupling_dimension_mm=40.0))[1] == [no_thrust, stem_ok]        # 스템은 적었다
+    with_thrust = judged(req(seating_thrust_kn=50.0))                                                        # 추력은 적었다 (자동 → thrust)
+    assert with_thrust == (Status.CHECK, [("Low thrust", Status.OK, "베이스 125 ≥ 60.0 kN"), no_stem])
+    by_setting = req()                                                                                       # Batch settings로 thrust
+    assert judged(Requirement(by_setting.line, by_setting.settings.with_(coupling_type="thrust"))) == (Status.CHECK, [no_thrust, no_stem])
+    assert judged(req()) == (Status.OK, [])                                                                  # 자동 · 추력 없음 → non-thrust, 말이 없다
+    assert judged(req(coupling_type="non-thrust")) == (Status.OK, [])
+
+    # 추력 한도 · 스템 최대가 원본에 비었으면 그 말을 적는다
+    blank = Catalog(sizing([model("MA02", "F14", key_bore_max_mm=46, key_max_torque_nm=415)], [speed("MA02", 0.75, 19, 390)]))
+    assert [m for _n, _s, m in judged(req(coupling_type="thrust"), cat=blank)[1]] == [
+        "Valve required thrust가 없다 — 추력으로 거르지 않았다 (MA02 베이스 최대 추력이 비었다)",
+        "Coupling dimension이 없다 — 스템 지름으로 거르지 않았다 (MA02 F14 THRUST 최대 치수 미확인)"]
+
+    # 베벨기어 조합은 기어의 한도를 적는다. 추력 · 스템을 비워도 조합은 남는다
+    bevel = Catalog(BEVEL)
+    geared = judged(multi("Yes", seating_thrust_kn=None, coupling_dimension_mm=None), "MA01 0.4kW 43rpm / SB-V1M", bevel)
+    assert geared[1] == [
+        ("Low thrust", Status.CHECK, "Valve required thrust가 없다 — 추력으로 거르지 않았다 (SB-V1M 최대 141 kN)"),
+        ("Coupling dimension", Status.CHECK, "Coupling dimension이 없다 — 스템 지름으로 거르지 않았다 (SB-V1M 나사 스템 최대(TW) 55 mm)")]
+    assert geared[0].selectable
+    key = judged(multi("Yes", seating_thrust_kn=None, coupling_type="non-thrust", coupling_dimension_mm=None), "MA01 0.4kW 43rpm / SB-V1M", bevel)
+    assert key[1] == []                                                                                      # non-thrust라고 한 줄은 말이 없다
+
+
+def test_a_part_turn_line_says_nothing_about_thrust_or_stem() -> None:
+    """Part-turn(웜기어) 줄은 Batch settings의 Coupling type이 thrust여도 추력 · 스템 지름이 없다는 줄을 내지 않는다 — 웜기어는 추력을 받지 않는다."""
+    r = part(seating_torque_nm=500.0, stroke_time_s=40.0, coupling_dimension_mm=None)
+    for setting in (None, "thrust"):
+        m = Matcher(Catalog(WORM)).match(Requirement(r.line, r.settings.with_(coupling_type=setting))).best
+        assert not [c for c in m.checks if c.name in ("Low thrust", "Coupling dimension")]
+
+
 def test_the_modulating_trace_shows_the_gear_input_limit_when_it_decides() -> None:
     """계산 근거의 식이 값과 맞는다 — 액추에이터 모듈레이팅 토크가 기어 최대 입력을 넘으면 식에 그 한도가 보인다."""
     r = part(seating_torque_nm=500.0, stroke_time_s=40.0)

@@ -141,12 +141,12 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | Warning | 무엇을 비교하나 | 보는 원본 열 | 비면 |
 |---|---|---|---|
 | Low torque | 요구 토크 ≤ 밸브 쪽 정격 토크. Duty가 Modulating이면 모듈레이팅 요구 ≤ 모듈레이팅 정격도 봅니다 | `ActuatorSpeeds.max_torque_nm` · `Actuators.thrust_max_torque_nm` · `key_max_torque_nm` · `Gearboxes.mech_advantage` · `max_input_torque_nm` · `max_output_torque_nm` · `ActuatorRanges.modulating_torque_pct` | 모터 최대 토크 · 기어 MA · 최대 출력 · 비: Not evaluable. 베이스 최대 토크: Check "최대 토크 미확인 — 모터 최대 토크로 봤다". 모듈레이팅 비율: Check "모듈레이팅 정격 비율 미확인" |
-| Low thrust | 요구 추력 ≤ 추력 한도 (직결 = Thrust 베이스, 베벨기어 조합 = 기어. 웜기어는 추력을 받지 않습니다) | `Actuators.thrust_max_kn` · `Gearboxes.max_thrust_kn` | 추력 요구가 있는 줄에서 Not evaluable "최대 추력이 비었다" |
+| Low thrust | 요구 추력 ≤ 추력 한도 (직결 = Thrust 베이스, 베벨기어 조합 = 기어. 웜기어는 추력을 받지 않습니다). Coupling type이 thrust인데 추력 값이 없는 줄은 비교하지 않고 Check로 알리며 사유에 이 한도를 적습니다 | `Actuators.thrust_max_kn` · `Gearboxes.max_thrust_kn` | 추력 요구가 있는 줄에서 Not evaluable "최대 추력이 비었다" |
 | Resultant thrust | 토크 스위치를 정격까지 쓸 때의 추력이 추력 한도를 넘으면 Check | `Actuators.thrust_max_kn` · `Gearboxes.max_thrust_kn` (Low thrust와 같습니다) | 비교하지 않습니다 |
 | Stroke time | 작동시간이 요구 시간의 허용 구간 안인가. 웜기어 조합은 5초 이상인가 | `ActuatorSpeeds.rpm` · `Gearboxes.ratio` | rpm은 키라 비울 수 없습니다. 기어비: Not evaluable |
 | Limited turns | 액추에이터가 도는 회전수가 계열의 최대 출력 회전수를 넘으면 Check | `ActuatorRanges.max_turns` | 비교하지 않습니다 (경고가 나오지 않습니다) |
 | Coupling type | 줄의 Coupling type이 아는 이름인가 | 원본을 보지 않습니다 (입력만) | — |
-| Coupling dimension | 밸브 스템 · 축 치수가 베이스(직결) 또는 기어의 한도 안인가 | 직결 thrust: `Actuators.thrust_stem_max_mm` · `thrust_stem_min_mm`. 직결 non-thrust: `key_bore_max_mm` · `key_bore_min_mm`. 베벨 thrust: `Gearboxes.stem_max_mm`. 웜 · 베벨 non-thrust: `Gearboxes.bore_max_mm` | 치수를 적은 줄에서 Check "최대 치수 미확인" · "최소 치수 미확인" · "… 미확인" |
+| Coupling dimension | 밸브 스템 · 축 치수가 베이스(직결) 또는 기어의 한도 안인가. Coupling이 thrust인데 스템 지름이 없는 줄은 비교하지 않고 Check로 알리며 사유에 스템 최대를 적습니다 | 직결 thrust: `Actuators.thrust_stem_max_mm` · `thrust_stem_min_mm`. 직결 non-thrust: `key_bore_max_mm` · `key_bore_min_mm`. 베벨 thrust: `Gearboxes.stem_max_mm`. 웜 · 베벨 non-thrust: `Gearboxes.bore_max_mm` | 치수를 적은 줄에서 Check "최대 치수 미확인" · "최소 치수 미확인" · "… 미확인" |
 | Adaption | ① 기어 입력이 액추에이터에 붙는가: 모델 출력 플랜지가 기어 입력 플랜지 목록에 있는가, 기어 입력축 최대 지름이 Key 베이스 보어 최소–최대 안인가. ② 줄의 Flange가 조합의 출력 플랜지와 같은가 | ① `Gearboxes.input_flanges` · `input_shaft_max_mm` · `Actuators.flange` · `key_bore_max_mm` · `key_bore_min_mm`. ② `Actuators.flange` · `Gearboxes.output_flanges` | ① 하나라도 비면 그 조합이 Check "원본에 없는 값: …". 다 차면 맞는 조합은 OK, 목록에 없는 플랜지의 조합은 후보에서 빠지고, 입력축 최대가 보어 최대보다 굵은 조합은 Check "축을 … 이하로 낼 수 있는지 확인필요". ② Flange를 적은 줄에서 Check "출력 플랜지 미확인" |
 | Flange rating | 밸브 쪽 플랜지의 규격 한도와 조합의 출력 — 정격 토크 ≤ 최대 토크, 추력이 있는 Multi-turn 줄은 Resultant thrust ≤ 최대 추력. Multi-turn 줄은 규격이 ISO5210인 행, Part-turn 줄은 ISO5211인 행과 비교합니다. 줄에 Flange를 적었으면 그 플랜지 하나, 적지 않았으면 조합이 내는 플랜지마다 한 줄입니다. 넘으면 Check입니다 — 떨어뜨리지 않습니다 | `Flanges.max_torque_nm` · `max_thrust_kn` · `Actuators.flange` · `Gearboxes.output_flanges` | 한도가 비었거나 그 규격에 그 이름의 행이 없으면 그 플랜지는 비교하지 않습니다. 기어의 출력 플랜지가 비면 Flange를 적은 줄에서만 비교합니다 |
 | Gearbox | 기어에 필요한 입력 토크 ≤ 기어 최대 입력. 액추에이터 최대 토크가 기어 최대 입력보다 크면 Check (토크 스위치 설정) | `Gearboxes.max_input_torque_nm` · `mech_advantage` | Check "최대 입력 토크 미확인" |
@@ -364,14 +364,14 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 #### `thrust_max_kn` — Thrust 베이스 최대 추력 (kN)
 
 - **무엇인가** — 나사 스템을 받는 Thrust 베이스가 견디는 축 방향 힘(추력)의 한도입니다.
-- **사이징에서** — 추력이 있는 직결 줄에서 `요구 추력 ≤ 이 값`을 봅니다(Low thrust) — 모자라면 Fail입니다. 요구 추력은 줄의 밸브 추력에 안전율을 넣은 값입니다. 또 토크 스위치를 정격까지 쓸 때 나오는 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크를 낮춘다"입니다(Resultant thrust). 결과의 Rated Thrust · % Seating thrust도 이 값에서 나옵니다. 기어 조합에서는 쓰지 않습니다 — 추력은 기어가 받습니다.
+- **사이징에서** — 추력이 있는 직결 줄에서 `요구 추력 ≤ 이 값`을 봅니다(Low thrust) — 모자라면 Fail입니다. 요구 추력은 줄의 밸브 추력에 안전율을 넣은 값입니다. 또 토크 스위치를 정격까지 쓸 때 나오는 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크를 낮춘다"입니다(Resultant thrust). 결과의 Rated Thrust · % Seating thrust도 이 값에서 나옵니다. 기어 조합에서는 쓰지 않습니다 — 추력은 기어가 받습니다. Coupling type을 thrust로 정했는데 추력 값이 없는 줄(밸브메이커가 추력을 주지 않은 줄)은 비교하지 않고 Check "Valve required thrust가 없다 — 추력으로 거르지 않았다 (베이스 최대 … kN)"로 이 값을 보입니다.
 - **없으면** — 추력을 적은 직결 줄에서 그 모델이 Not evaluable "베이스 최대 추력이 비었다"입니다 — 고를 수 없습니다.
 - **물을 것** (NOAH 기술) — 크기 · 플랜지별 Thrust 베이스의 최대 허용 추력.
 
 #### `thrust_stem_max_mm` · `thrust_stem_min_mm` — Thrust 베이스가 받는 스템 지름 (mm)
 
 - **무엇인가** — 나사 스템을 받는 Thrust 베이스에 끼울 수 있는 밸브 스템 지름의 최대 · 최소입니다. 아래 한도가 없으면 최소에 `0`을 적습니다.
-- **사이징에서** — 추력이 있는 직결 줄에 Coupling dimension(스템 지름)을 적으면 `최소 ≤ 스템 ≤ 최대`를 봅니다(Coupling dimension). 벗어나면 Fail로 그 모델이 빠집니다(Match torque only를 켠 줄은 Check). 결과의 Couplings Max dim에 최대가 나옵니다.
+- **사이징에서** — 추력이 있는 직결 줄에 Coupling dimension(스템 지름)을 적으면 `최소 ≤ 스템 ≤ 최대`를 봅니다(Coupling dimension). 벗어나면 Fail로 그 모델이 빠집니다(Match torque only를 켠 줄은 Check). 결과의 Couplings Max dim에 최대가 나옵니다. 스템 지름을 적지 않은 thrust 줄은 비교하지 않고 Check "Coupling dimension이 없다 — 스템 지름으로 거르지 않았다 (… 최대 … mm)"로 최대를 보입니다.
 - **없으면** — 최대가 비면 Check "최대 치수 미확인", 최대 안인데 최소가 비면 Check "최소 치수 미확인"입니다. 스템이 들어가는지 도면으로 따로 봐야 합니다.
 - **물을 것** (NOAH 기술) — 크기 · 플랜지마다 Thrust 베이스에 가공할 수 있는 스템 지름의 최대. 최소는 묻지 않습니다 — 스템 너트는 가공하지 않은 채 와서 스템에 맞춰 깎으므로 아래 한도가 없습니다. 최소에는 `0`을 적습니다.
 
@@ -511,7 +511,7 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 #### `max_thrust_kn` — 기어 최대 추력 (kN)
 
 - **무엇인가** — 베벨기어가 받는 밸브 스템 추력의 한도입니다. 웜기어는 추력을 받지 않으므로 `N/A`를 적습니다.
-- **사이징에서** — 베벨기어 조합에서는 밸브 추력을 액추에이터 베이스가 아니라 기어가 받습니다. 추력이 있는 줄에서 `요구 추력 ≤ 이 값`을 보고(Low thrust) 모자라면 Fail입니다 — 토크가 남아도 그 기어는 빠집니다. 토크 스위치를 정격까지 쓸 때 나오는 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크를 낮춘다"입니다(Resultant thrust). 결과의 Rated Thrust · Gearbox Thrust에 나옵니다.
+- **사이징에서** — 베벨기어 조합에서는 밸브 추력을 액추에이터 베이스가 아니라 기어가 받습니다. 추력이 있는 줄에서 `요구 추력 ≤ 이 값`을 보고(Low thrust) 모자라면 Fail입니다 — 토크가 남아도 그 기어는 빠집니다. 토크 스위치를 정격까지 쓸 때 나오는 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크를 낮춘다"입니다(Resultant thrust). 결과의 Rated Thrust · Gearbox Thrust에 나옵니다. Coupling type을 thrust로 정했는데 추력 값이 없는 줄은 비교하지 않고 Check로 이 값을 보입니다.
 - **없으면** — 추력을 적은 줄에서 그 베벨기어의 조합이 Not evaluable "… 최대 추력이 비었다"입니다 — 고를 수 없습니다.
 - **물을 것** (삼보) — 베벨기어 품명별 최대 허용 추력.
 
@@ -539,7 +539,7 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 #### `bore_max_mm` · `stem_max_mm` — 기어가 받는 밸브 축 · 스템 (mm)
 
 - **무엇인가** — `bore_max_mm`은 키로 돌리는 축 구멍의 최대 지름입니다(웜기어의 보어, 베벨기어의 KEY 형). `stem_max_mm`은 베벨기어가 받는 나사 스템(TW 형)의 최대 지름이고, 웜기어는 `N/A`입니다.
-- **사이징에서** — 기어 조합에서 줄에 Coupling dimension을 적으면 `밸브 치수 ≤ 이 값`을 봅니다(Coupling dimension). 추력이 있는 줄의 베벨기어는 `stem_max_mm`, 웜기어와 추력이 없는 줄의 베벨기어는 `bore_max_mm`과 비교합니다. 넘으면 Fail입니다(Match torque only를 켠 줄은 Check). 결과의 Couplings Max dim에 나옵니다.
+- **사이징에서** — 기어 조합에서 줄에 Coupling dimension을 적으면 `밸브 치수 ≤ 이 값`을 봅니다(Coupling dimension). 추력이 있는 줄의 베벨기어는 `stem_max_mm`, 웜기어와 추력이 없는 줄의 베벨기어는 `bore_max_mm`과 비교합니다. 넘으면 Fail입니다(Match torque only를 켠 줄은 Check). 결과의 Couplings Max dim에 나옵니다. Coupling이 thrust인 베벨기어 줄에 스템 지름이 없으면 비교하지 않고 Check로 `stem_max_mm`을 보입니다.
 - **없으면** — 치수를 적은 줄에서 그 기어의 조합이 Check "… 미확인"입니다. 밸브 축 · 스템이 들어가는지 도면으로 따로 봐야 합니다.
 - **물을 것** (삼보) — 품명별 최대 보어(키)와, 베벨기어는 나사 스템(TW)의 최대 지름.
 
