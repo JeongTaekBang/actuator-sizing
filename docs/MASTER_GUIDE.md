@@ -715,20 +715,20 @@ ISO 5211 행의 P.C.D · 볼트는 F07–F16만 적혀 있습니다 — 나머�
 
 지금 들어 있는 것: MA 계열 1 · 크기 MA01–MA06 · 모델 7(MA01–03 · MA04 F25 · MA04 F30 · MA05 F35 · MA06 F40) · 토크표 378칸 · 삼보 기어 52종(웜 SBWG · 베벨 SB-V · SB-VH — 출력 플랜지 · 보어 · 스템까지) · 플랜지 28(ISO 5210 F05–F60 열둘 · ISO 5211 F03–F100 열여섯) · 옵션 3(PCU · EXP · HV600).
 2026-12-13에 NOAH MA 카탈로그와 삼보 카탈로그 2020으로 MA04–06 모델 행, Thrust 베이스 최대 토크(베이스 표의 최대토크 — Key 베이스와 같은 값), 기어의 밸브 쪽 값을 채웠습니다 — 무엇을 어디서 옮겼고 무엇을 넣지 않았는지는 `docs/reports/2026-12-13_master_catalog_fill.md`에 있습니다.
-예시(`templates\example_batch.xlsx`)의 세 줄이 OK가 아니라 Check로 나오는 까닭은 아래의 빈 칸입니다.
-둘째 줄의 Flange rating만 다릅니다 — 웜기어 조합의 정격 토크가 출력 플랜지의 규격 한도를 넘는다는 계산의 결과라, 빈 칸을 채워도 남습니다.
+같은 날 베이스의 스템 · 보어 최소에는 아래 한도가 없어 `0`을 적었습니다.
+예시(`templates\example_batch.xlsx`)의 첫 줄(직결)은 OK입니다. 둘째 · 셋째 줄(웜 · 베벨)이 Check로 나오는 까닭은 아래 1의 빈 칸(기어의 입력 쪽)과 Flange rating입니다.
+Flange rating은 요구 · 정격 토크가 플랜지의 규격 한도를 넘는다는 계산의 결과라, 빈 칸을 채워도 남습니다.
 
 채우면 풀리는 것이 큰 차례입니다. "아는 곳"은 그 값을 물을 곳입니다.
 
 | 차례 | 채울 것 (시트.열) | 지금 | 채우면 | 아는 곳 |
 |---|---|---|---|---|
-| 1 | 기어의 입력 쪽: `Gearboxes.input_flange` · `input_shaft_mm` (52종)과 `Actuators.key_bore_min_mm` (7행) | 모든 기어 조합의 Adaption이 Check | 붙는 조합은 OK가 되고, 붙지 않는 조합은 후보에서 빠져 Matched가 짧아집니다. 삼보 카탈로그는 입력 플랜지를 F10–F40 가운데 고르는 목록, 입력축을 최대 지름으로 적어 이 두 열에 그대로 옮기지 못했습니다 — 기어마다 실제로 붙는 플랜지 · 축을 물어야 합니다 | 삼보 (기어 입력). 보어 최소는 묻지 않습니다 — 아래 한도가 없어 `0`을 적습니다 |
-| 2 | 직결 Thrust 베이스: `Actuators.thrust_stem_min_mm` (7행) | 스템 치수를 적은 직결 thrust 줄의 Coupling dimension이 Check | OK가 됩니다. 아래 한도가 없는 베이스는 `0`을 적습니다 | 묻지 않습니다 — 아래 한도가 없습니다 |
-| 3 | 가격: 기어 14종의 `GearboxPrices` 행, 옵션 EXP · HV600의 `OptionPrices` 행, `Meta.value`의 basis 행 | 그 기어가 든 조합은 Rank price가 비어 순위가 뒤로 밀리고, 그 옵션이 붙은 줄은 단가가 미확인 | 순위와 단가가 나옵니다 | NOAH 영업 |
-| 4 | 계열 값: `ActuatorRanges.max_starts_per_hour` · `stall_factor` · `max_turns`, `GearboxRanges.exp` (3행), `Gearboxes.max_input_rpm` (52종) | Starts · Enclosure(기어)는 Check, MAST는 1.5–2배의 띠, Limited turns · Gearbox RPM은 견주지 않습니다 | 판정이 OK · Fail로 갈립니다 | NOAH 기술 · 삼보 |
-| 5 | 무게 · 핸들: `ActuatorSizes.weight_kg` (6행) · `hw_side_ratio` (MA04–06), `Gearboxes.weight_kg` (52종) | 결과와 데이터시트의 Weight · Handwheel ratio가 빕니다. 두 카탈로그에 없는 값입니다 | 그 칸이 찹니다 | NOAH 기술 · 삼보 |
-| 6 | `Flanges`의 F20 행 — F20은 ISO 5210 · ISO 5211의 표에 없는 이름이라 규격으로는 채우지 못합니다 | 베벨 3종(SB-V2M · SB-V3M · SB-V2HM)과 웜 6종(SBWG-03M · 03-1SM · 35M · 35-1SM · 04M · 04-1SM)의 출력 플랜지 F20이 `Flanges`에 없다는 경고. F20은 Flange rating도 견주지 않습니다 | F20이 어떤 플랜지인지(볼트 원 · 볼트 · 한도) 알면 행을 더하고, 경고가 사라집니다 | 삼보 |
-| 7 | 판정에 쓰지 않는 값: `ActuatorSpeeds.rated_torque_nm` (333칸), 핸들 지름 `ActuatorSizes.hw_side_diameter_mm` · `hw_top_diameter_mm`, `Flanges.pcd_mm` (ISO 5211의 11행) | Blank cells의 수만 늘립니다 | 결과는 달라지지 않습니다 — 급하지 않습니다 | NOAH 기술 · ISO 5211의 치수 표 |
+| 1 | 기어의 입력 쪽: `Gearboxes.input_flange` · `input_shaft_mm` (52종) | 모든 기어 조합의 Adaption이 Check | 붙는 조합은 OK가 되고, 붙지 않는 조합은 후보에서 빠져 Matched가 짧아집니다. 삼보 카탈로그는 입력 플랜지를 F10–F40 가운데 고르는 목록, 입력축을 최대 지름으로 적어 이 두 열에 그대로 옮기지 못했습니다 — 기어마다 실제로 붙는 플랜지 · 축을 물어야 합니다 | 삼보 |
+| 2 | 가격: 기어 14종의 `GearboxPrices` 행, 옵션 EXP · HV600의 `OptionPrices` 행, `Meta.value`의 basis 행 | 그 기어가 든 조합은 Rank price가 비어 순위가 뒤로 밀리고, 그 옵션이 붙은 줄은 단가가 미확인 | 순위와 단가가 나옵니다 | NOAH 영업 |
+| 3 | 계열 값: `ActuatorRanges.max_starts_per_hour` · `stall_factor` · `max_turns`, `GearboxRanges.exp` (3행), `Gearboxes.max_input_rpm` (52종) | Starts · Enclosure(기어)는 Check, MAST는 1.5–2배의 띠, Limited turns · Gearbox RPM은 견주지 않습니다 | 판정이 OK · Fail로 갈립니다 | NOAH 기술 · 삼보 |
+| 4 | 무게 · 핸들: `ActuatorSizes.weight_kg` (6행) · `hw_side_ratio` (MA04–06), `Gearboxes.weight_kg` (52종) | 결과와 데이터시트의 Weight · Handwheel ratio가 빕니다. 두 카탈로그에 없는 값입니다 | 그 칸이 찹니다 | NOAH 기술 · 삼보 |
+| 5 | `Flanges`의 F20 행 — F20은 ISO 5210 · ISO 5211의 표에 없는 이름이라 규격으로는 채우지 못합니다 | 베벨 3종(SB-V2M · SB-V3M · SB-V2HM)과 웜 6종(SBWG-03M · 03-1SM · 35M · 35-1SM · 04M · 04-1SM)의 출력 플랜지 F20이 `Flanges`에 없다는 경고. F20은 Flange rating도 견주지 않습니다 | F20이 어떤 플랜지인지(볼트 원 · 볼트 · 한도) 알면 행을 더하고, 경고가 사라집니다 | 삼보 |
+| 6 | 판정에 쓰지 않는 값: `ActuatorSpeeds.rated_torque_nm` (333칸), 핸들 지름 `ActuatorSizes.hw_side_diameter_mm` · `hw_top_diameter_mm`, `Flanges.pcd_mm` (ISO 5211의 11행) | Blank cells의 수만 늘립니다 | 결과는 달라지지 않습니다 — 급하지 않습니다 | NOAH 기술 · ISO 5211의 치수 표 |
 
 원본에 아직 없는 것 — 값이 정해지면 행을 더합니다 (6절).
 
