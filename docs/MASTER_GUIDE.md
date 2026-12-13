@@ -377,7 +377,7 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 
 #### `thrust_max_torque_nm` · `key_max_torque_nm` — 베이스 최대 토크 (N·m)
 
-- **무엇인가** — 베이스 표에 "최대 토크"로 적힌 값입니다. 원본에는 Thrust 베이스와 Key 베이스에 한 칸씩 있고, NOAH MA 카탈로그 베이스 표(p.8)에는 모델 · 플랜지마다 한 값입니다 — 지금은 Key 베이스 칸에만 적었습니다. 이 값이 베이스로 전달할 수 있는 토크의 한도를 뜻하는지는 아직 확인하지 못했습니다.
+- **무엇인가** — 베이스 표에 "최대 토크"로 적힌 값입니다. 원본에는 Thrust 베이스와 Key 베이스에 한 칸씩 있고, NOAH MA 카탈로그 베이스 표(p.8)에는 모델 · 플랜지마다 한 값입니다 — 두 칸에 같은 값을 적었습니다(2026-12-13). 이 값이 베이스로 전달할 수 있는 토크의 한도를 뜻하는지는 아직 확인하지 못했습니다.
 - **사이징에서** — 액추에이터 토크를 `모터 최대 토크와 이 값 중 작은 값`으로 봅니다(Rated Torque · Low torque). 직결 thrust 줄은 Thrust 베이스 값, 직결 non-thrust 줄과 모든 기어 조합은 Key 베이스 값을 씁니다. 보기: 모터 최대 200 N·m에 베이스 최대 150 N·m면 150 N·m로 계산합니다. 뜻이 확인되지 않았으므로, 이 값으로 깎으면 모자라고 모터 최대 토크로는 되는 조합은 Fail이 아니라 Check "베이스 '최대토크'의 뜻 확인필요"로 둡니다.
 - **없으면** — 그 베이스를 쓰는 모든 줄에 Check "최대 토크 미확인 — 모터 최대 토크로 봤다"가 남습니다.
 - **물을 것** (NOAH 기술) — 베이스 표의 "최대 토크"가 그 베이스로 전달할 수 있는 토크의 한도인지, 그 크기 액추에이터의 최대 토크를 적은 것인지. 답을 알아야 이 값으로 깎는 계산이 맞는지 정할 수 있습니다.
@@ -714,7 +714,7 @@ ISO 5211 행의 P.C.D · 볼트는 F07–F16만 적혀 있습니다 — 나머�
 (배포판으로 받은 이 문서의 끝에는 그 배포판을 만들 때의 점검 결과가 붙어 있습니다).
 
 지금 들어 있는 것: MA 계열 1 · 크기 MA01–MA06 · 모델 7(MA01–03 · MA04 F25 · MA04 F30 · MA05 F35 · MA06 F40) · 토크표 378칸 · 삼보 기어 52종(웜 SBWG · 베벨 SB-V · SB-VH — 출력 플랜지 · 보어 · 스템까지) · 플랜지 28(ISO 5210 F05–F60 열둘 · ISO 5211 F03–F100 열여섯) · 옵션 3(PCU · EXP · HV600).
-2026-12-13에 NOAH MA 카탈로그와 삼보 카탈로그 2020으로 MA04–06 모델 행과 기어의 밸브 쪽 값을 채웠습니다 — 무엇을 어디서 옮겼고 무엇을 넣지 않았는지는 `docs/reports/2026-12-13_master_catalog_fill.md`에 있습니다.
+2026-12-13에 NOAH MA 카탈로그와 삼보 카탈로그 2020으로 MA04–06 모델 행, Thrust 베이스 최대 토크(베이스 표의 최대토크 — Key 베이스와 같은 값), 기어의 밸브 쪽 값을 채웠습니다 — 무엇을 어디서 옮겼고 무엇을 넣지 않았는지는 `docs/reports/2026-12-13_master_catalog_fill.md`에 있습니다.
 예시(`templates\example_batch.xlsx`)의 세 줄이 OK가 아니라 Check로 나오는 까닭은 아래의 빈 칸입니다.
 둘째 줄의 Flange rating만 다릅니다 — 웜기어 조합의 정격 토크가 출력 플랜지의 규격 한도를 넘는다는 계산의 결과라, 빈 칸을 채워도 남습니다.
 
@@ -723,7 +723,7 @@ ISO 5211 행의 P.C.D · 볼트는 F07–F16만 적혀 있습니다 — 나머�
 | 차례 | 채울 것 (시트.열) | 지금 | 채우면 | 아는 곳 |
 |---|---|---|---|---|
 | 1 | 기어의 입력 쪽: `Gearboxes.input_flange` · `input_shaft_mm` (52종)과 `Actuators.key_bore_min_mm` (7행) | 모든 기어 조합의 Adaption이 Check | 붙는 조합은 OK가 되고, 붙지 않는 조합은 후보에서 빠져 Matched가 짧아집니다. 삼보 카탈로그는 입력 플랜지를 F10–F40 가운데 고르는 목록, 입력축을 최대 지름으로 적어 이 두 열에 그대로 옮기지 못했습니다 — 기어마다 실제로 붙는 플랜지 · 축을 물어야 합니다 | 삼보 (기어 입력) · NOAH 기술 (보어 최소) |
-| 2 | 직결 Thrust 베이스: `Actuators.thrust_max_torque_nm` · `thrust_stem_min_mm` (7행) | 직결 thrust 줄마다 Low torque Check, 스템 치수를 적은 줄은 Coupling dimension Check | OK가 됩니다. 아래 한도가 없는 베이스는 `0`을 적습니다 | NOAH 기술 |
+| 2 | 직결 Thrust 베이스: `Actuators.thrust_stem_min_mm` (7행) | 스템 치수를 적은 직결 thrust 줄의 Coupling dimension이 Check | OK가 됩니다. 아래 한도가 없는 베이스는 `0`을 적습니다 | NOAH 기술 |
 | 3 | 가격: 기어 14종의 `GearboxPrices` 행, 옵션 EXP · HV600의 `OptionPrices` 행, `Meta.value`의 basis 행 | 그 기어가 든 조합은 Rank price가 비어 순위가 뒤로 밀리고, 그 옵션이 붙은 줄은 단가가 미확인 | 순위와 단가가 나옵니다 | NOAH 영업 |
 | 4 | 계열 값: `ActuatorRanges.max_starts_per_hour` · `stall_factor` · `max_turns`, `GearboxRanges.exp` (3행), `Gearboxes.max_input_rpm` (52종) | Starts · Enclosure(기어)는 Check, MAST는 1.5–2배의 띠, Limited turns · Gearbox RPM은 견주지 않습니다 | 판정이 OK · Fail로 갈립니다 | NOAH 기술 · 삼보 |
 | 5 | 무게 · 핸들: `ActuatorSizes.weight_kg` (6행) · `hw_side_ratio` (MA04–06), `Gearboxes.weight_kg` (52종) | 결과와 데이터시트의 Weight · Handwheel ratio가 빕니다. 두 카탈로그에 없는 값입니다 | 그 칸이 찹니다 | NOAH 기술 · 삼보 |
