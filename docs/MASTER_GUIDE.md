@@ -531,7 +531,7 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 
 #### `output_flanges` — 기어 출력 플랜지
 
-- **무엇인가** — 기어가 밸브에 붙는 플랜지의 이름입니다. 여럿으로 나오면 세로줄로 나눠 모두 적습니다(`F14|F16`).
+- **무엇인가** — 기어가 밸브에 붙는 플랜지의 이름입니다. 여럿으로 나오면 세로줄로 나눠 모두 적습니다(`F14|F16`). 여기 적은 이름은 줄 · Batch settings의 Flange 칸에서 고를 수 있는 이름이 됩니다(모델의 `flange`와 함께).
 - **사이징에서** — 줄에 Flange를 적었으면 이 목록에 있는지 봅니다(Adaption). 없으면 Fail이고, Adaption allowed를 켠 줄은 Check "어댑터가 필요하다", Match torque only를 켠 줄도 Check입니다. 기어 조합 결과의 Flange name에 나옵니다. Flange를 적지 않은 줄에서는 이 목록의 플랜지마다 규격 한도를 조합의 정격 토크 · Resultant thrust와 비교합니다(Flange rating).
 - **없으면** — Flange를 적은 줄에서 그 기어의 조합이 Check "출력 플랜지 미확인"입니다. Flange를 적지 않은 줄에서는 그 기어의 Flange rating을 비교하지 않습니다(경고가 나오지 않습니다).
 - **물을 것** (삼보) — 품명별 밸브 쪽 플랜지(고를 수 있는 것 모두).

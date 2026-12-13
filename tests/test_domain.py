@@ -299,6 +299,23 @@ def test_rank_price_and_ties(catalog) -> None:
     assert res.matches[0].rank_price == 1883000
 
 
+def test_in_a_same_price_tie_the_combination_that_meets_the_torque_comes_first() -> None:
+    """한 크기에 모델이 둘이고(플랜지 F25 · F30 — 베이스 최대 토크만 다르다) 가격이 같다: 정격이 요구 토크를 채운 쪽이 먼저다.
+    못 채운 쪽은 베이스 '최대토크'의 뜻이 확인필요라 ⚠로 남은 것이다 — 양쪽의 ⚠ 수가 같아도(여기서는 하나씩) 앞에 서지 않는다.
+    순위 숫자는 가격이 정하므로 넷 다 "=1"이고, 채운 것끼리 · 못 채운 것끼리는 요구 시간에 가까운 순서다."""
+    twins = sizing(
+        [model("MA04", "F25", key_bore_max_mm=95, key_bore_min_mm=0, key_max_torque_nm=1750),
+         model("MA04", "F30", key_bore_max_mm=95, key_max_torque_nm=3920)],             # 보어 최소가 빈 칸 → Coupling dimension ⚠
+        [speed("MA04", 7.5, 34, 3000), speed("MA04", 7.5, 19, 3000)],
+    )
+    res = Matcher(Catalog(twins), lambda m: 7000000).match(req(seating_torque_nm=2000.0, coupling_dimension_mm=50.0))   # 요구 2400 N·m
+    assert [(m.label, m.rank, m.performance.rated_torque) for m in res.matches] == [
+        ("MA04(F30) 7.5kW 19rpm", "=1", 3000), ("MA04(F30) 7.5kW 34rpm", "=1", 3000),    # 80 s 요구 — 19 rpm 94.7 s가 34 rpm 52.9 s보다 가깝다
+        ("MA04(F25) 7.5kW 19rpm", "=1", 1750), ("MA04(F25) 7.5kW 34rpm", "=1", 1750)]
+    assert {m.status for m in res.matches} == {Status.CHECK}
+    assert [sum(c.status.severity for c in m.checks) for m in res.matches] == [1, 1, 1, 1]   # ⚠ 수로는 가릴 수 없는 동순위다
+
+
 def test_configuration_defaults_and_price(catalog) -> None:
     prices = PriceBook(PRICES)
     m = by_label(Matcher(catalog).match(req()), "MA02 0.75kW 19rpm")

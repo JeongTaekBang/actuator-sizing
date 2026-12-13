@@ -642,7 +642,7 @@ Check(확인필요)로 남습니다. 이 문서는 세 가지를 적습니다.</
 <li><strong>물을 것</strong> (삼보) — 카탈로그 p.20에 없는 기어의 입력 플랜지와 입력축 최대 지름. 그리고 입력축을 Max. ΦD보다 가늘게 만들어 주는지 — 그러면 보어가 작은 액추에이터에도 붙어 위의 Check가 풀립니다.</li>
 </ul>
 </div></div><div class="detail" id="d-Gearboxes.output_flanges" hidden><h3><code>Gearboxes.output_flanges</code> <small>sizing.xlsx</small></h3><p><b>뜻</b> 출력 플랜지. 여럿이면 세로줄로 나눕니다</p><p><b>쓰이는 곳</b> Adaption(줄의 Flange와 비교합니다) · Flange name</p><p><b>비어 있으면</b> Flange를 적은 줄이 <span class="st">⚠ Check</span> "출력 플랜지 미확인"</p><p><b>지금</b> <span class="meter" data-tip="채운 칸 52 · 빈 칸 0 (52행)"><i style="width:100.0%"></i></span><span class="fig">52 / 52</span></p><p><b>이 열을 읽는 결과</b> <button class="go" data-go-item="i17">Flange name</button> <button class="go" data-go-item="i31">Adaption</button> <button class="go" data-go-item="i32">Flange rating</button></p><div class="note"><h4><code>output_flanges</code> — 기어 출력 플랜지</h4><ul>
-<li><strong>무엇인가</strong> — 기어가 밸브에 붙는 플랜지의 이름입니다. 여럿으로 나오면 세로줄로 나눠 모두 적습니다(<code>F14|F16</code>).</li>
+<li><strong>무엇인가</strong> — 기어가 밸브에 붙는 플랜지의 이름입니다. 여럿으로 나오면 세로줄로 나눠 모두 적습니다(<code>F14|F16</code>). 여기 적은 이름은 줄 · Batch settings의 Flange 칸에서 고를 수 있는 이름이 됩니다(모델의 <code>flange</code>와 함께).</li>
 <li><strong>사이징에서</strong> — 줄에 Flange를 적었으면 이 목록에 있는지 봅니다(Adaption). 없으면 Fail이고, Adaption allowed를 켠 줄은 Check "어댑터가 필요하다", Match torque only를 켠 줄도 Check입니다. 기어 조합 결과의 Flange name에 나옵니다. Flange를 적지 않은 줄에서는 이 목록의 플랜지마다 규격 한도를 조합의 정격 토크 · Resultant thrust와 비교합니다(Flange rating).</li>
 <li><strong>없으면</strong> — Flange를 적은 줄에서 그 기어의 조합이 Check "출력 플랜지 미확인"입니다. Flange를 적지 않은 줄에서는 그 기어의 Flange rating을 비교하지 않습니다(경고가 나오지 않습니다).</li>
 <li><strong>물을 것</strong> (삼보) — 품명별 밸브 쪽 플랜지(고를 수 있는 것 모두).</li>
@@ -2161,7 +2161,7 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 <h4 id="output_flanges-기어-출력-플랜지"><code>output_flanges</code> — 기어 출력 플랜지</h4>
 
 <ul>
-<li><strong>무엇인가</strong> — 기어가 밸브에 붙는 플랜지의 이름입니다. 여럿으로 나오면 세로줄로 나눠 모두 적습니다(<code>F14|F16</code>).</li>
+<li><strong>무엇인가</strong> — 기어가 밸브에 붙는 플랜지의 이름입니다. 여럿으로 나오면 세로줄로 나눠 모두 적습니다(<code>F14|F16</code>). 여기 적은 이름은 줄 · Batch settings의 Flange 칸에서 고를 수 있는 이름이 됩니다(모델의 <code>flange</code>와 함께).</li>
 <li><strong>사이징에서</strong> — 줄에 Flange를 적었으면 이 목록에 있는지 봅니다(Adaption). 없으면 Fail이고, Adaption allowed를 켠 줄은 Check "어댑터가 필요하다", Match torque only를 켠 줄도 Check입니다. 기어 조합 결과의 Flange name에 나옵니다. Flange를 적지 않은 줄에서는 이 목록의 플랜지마다 규격 한도를 조합의 정격 토크 · Resultant thrust와 비교합니다(Flange rating).</li>
 <li><strong>없으면</strong> — Flange를 적은 줄에서 그 기어의 조합이 Check "출력 플랜지 미확인"입니다. Flange를 적지 않은 줄에서는 그 기어의 Flange rating을 비교하지 않습니다(경고가 나오지 않습니다).</li>
 <li><strong>물을 것</strong> (삼보) — 품명별 밸브 쪽 플랜지(고를 수 있는 것 모두).</li>

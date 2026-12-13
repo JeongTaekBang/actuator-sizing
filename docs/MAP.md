@@ -105,7 +105,7 @@ flowchart TB
     BEV & WRM --> SCR["미리 거르기 (짝 · 토크 · 추력 · 최소 시간 · 시간 구간, 이유별로 센다)"]
     DIR & SCR --> EV["규칙 차례(STEPS) → 판정 + 계산 근거 + 성능 값 (Evaluation)"]
     EV --> OK{"판정"}
-    OK -->|"OK · Check · Input missing"| RANK["순위 (Ranking): 순위 가격 오름차순 · 동순위 =n<br/>Any면 직결 먼저 · 같은 가격은 요구 시간에 가까운 것"]
+    OK -->|"OK · Check · Input missing"| RANK["순위 (Ranking): 순위 가격 오름차순 · 동순위 =n<br/>Any면 직결 먼저 · 같은 가격은 요구 토크를 채운 것 → 요구 시간에 가까운 것"]
     OK -->|"Fail · Not evaluable"| REJ["Rejected (이유)"]
     RANK --> BEST["1순위 = Matching result (고르면 Alt.)"]
 ```
@@ -224,13 +224,13 @@ actuatorSizing/
 │                                 make_guide.py(원본 안내를 그림으로 → docs/MASTER_GUIDE.html · 틀은 guide_page.html) ·
 │                                 make_sizing_page.py(멀티턴 사이징 한 페이지 → docs/MULTITURN_SIZING.html · 틀은 sizing_page.html) · dist_readme.txt(받는 사람 안내)
 ├─ dist/                          배포판 zip · 받은 Python zip(cache) — 커밋하지 않는다(가격표가 들어 있다)
-└─ tests/                         시험 467개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
+└─ tests/                         시험 469개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
                                   fixtures/master_backdata(BACK DATA를 넣은 고정본) · fixtures/quotes/lines.csv(실견적에서 뽑은 줄)
 ```
 
 ---
 
-## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 467개 · 실견적 전부 세기는 `-m quotes` 4개)
+## 6. 시험 지도 — 무엇을 지키나 (`python -m pytest`, 469개 · 실견적 전부 세기는 `-m quotes` 4개)
 
 | 시험 | 지키는 것 |
 |---|---|

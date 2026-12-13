@@ -569,7 +569,12 @@ class Catalog:
         return sorted({v for m in self.models_in(ranges) for v in m.supply.voltages()})
 
     def output_flanges(self) -> list[str]:
-        return sorted({m.flange for m in self.models})
+        """밸브 쪽 출력 플랜지 이름 모두 — 줄의 Flange 칸에서 고르는 값이다. 직결은 모델의 플랜지, 기어 조합은 기어의 출력 플랜지다
+        (웜기어의 F05 · F07 · F12 …처럼 액추에이터에는 없는 이름이 있다). 출력 플랜지가 빈 칸 · N/A인 기어는 더할 것이 없다."""
+        names = {m.flange for m in self.models}
+        for g in self.gearboxes.values():
+            names.update(g.output_flanges or ())
+        return sorted(names)
 
 
 __all__ = ["Catalog", "ActuatorRange", "Range", "ActuatorSize", "ActuatorModel", "Base", "Handwheel", "SupplyRange", "Speed",

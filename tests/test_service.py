@@ -869,6 +869,20 @@ def test_edit_cell_routes_valve_values_and_line_inputs(ready: SizingSession) -> 
             ready.edit_cell("1", field, value)
 
 
+def test_the_flange_input_takes_a_gear_output_flange(ready: SizingSession) -> None:
+    """Flange 칸에서 고르는 이름 = 직결 모델의 플랜지 + 기어의 출력 플랜지. 기어에만 있는 이름(F12 · F07)도 받고, 그 플랜지를 내는
+    기어 조합이 나온다 — 모델의 플랜지만 받으면 웜기어 줄에 밸브 플랜지를 적을 때 '원본에 없다'로 Match가 막힌다."""
+    flanges = ready.settings_choices()["flanges"]
+    assert "F12" not in {m.flange for m in ready.catalog.models} and {"F07", "F12", "F14"} <= set(flanges)
+    part = {"A": 1, "B": "BV-201", "C": 1, "D": "Butterfly", "I": 540, "Q": 60, "S": 50, "U": 50, "BH": "Part", "BP": "F12"}
+    assert ready.import_batch(batch_bytes([part]), "worm.xlsx") == []                 # 입력 엑셀의 Flange 열
+    ready.match()
+    best = ready.chosen("1")
+    assert best.gearbox.name == "SBWG-00M" and "F12 = SBWG-00M 플랜지" in [c.message for c in best.checks]
+    ready.edit_cell("1", "output_flange", "F07")                                      # 격자 칸도 같은 목록을 본다
+    assert ready.settings_for("1").output_flange == "F07"
+
+
 def test_line_detail_has_the_sst_panels_and_ours(ready: SizingSession) -> None:
     """고른 줄의 아래 패널: Matched · Product options(핸들 · 커플링 · 전원 + 옵션) · 성능 패널 넷 · Warnings · 계산 근거 ·
     Item & price. Match 전에는 Not sized다."""
