@@ -513,7 +513,7 @@ Check(확인필요)로 남습니다. 이 문서는 세 가지를 적습니다.</
 </ul>
 </div></div><div class="detail" id="d-Actuators.thrust_max_torque_nm" hidden><h3><code>Actuators.thrust_max_torque_nm</code> <small>sizing.xlsx</small></h3><p><b>뜻</b> Thrust 베이스 최대 토크 (N·m)</p><p><b>쓰이는 곳</b> Low torque — 직결 thrust 줄의 정격 = 모터 최대 토크와 이 값 중 작은 값</p><p><b>비어 있으면</b> <span class="st">⚠ Check</span> "최대 토크 미확인 — 모터 최대 토크로 봤다"</p><p><b>지금</b> <span class="meter" data-tip="채운 칸 0 · 빈 칸 7 (7행)
 빈 행: MA01|F10, MA02|F14, MA03|F16, MA04|F25, MA04|F30, MA05|F35 …"><i style="width:0.0%"></i></span><span class="fig">0 / 7</span> — 빈 행: MA01|F10, MA02|F14, MA03|F16, MA04|F25, MA04|F30, MA05|F35 …</p><p><b>이 열을 읽는 결과</b> <button class="go" data-go-item="i8">Rated Torque</button> <button class="go" data-go-item="i11">% Seating torque · % Modulating torque · % Seating thrust</button> <button class="go" data-go-item="i24">Low torque</button></p><div class="note"><h4><code>thrust_max_torque_nm</code> · <code>key_max_torque_nm</code> — 베이스 최대 토크 (N·m)</h4><ul>
-<li><strong>무엇인가</strong> — 베이스 표에 "최대 토크"로 적힌 값입니다. Thrust 베이스와 Key 베이스에 하나씩 있습니다. 이 값이 베이스로 전달할 수 있는 토크의 한도를 뜻하는지는 아직 확인하지 못했습니다.</li>
+<li><strong>무엇인가</strong> — 베이스 표에 "최대 토크"로 적힌 값입니다. 원본에는 Thrust 베이스와 Key 베이스에 한 칸씩 있고, NOAH MA 카탈로그 베이스 표(p.8)에는 모델 · 플랜지마다 한 값입니다 — 지금은 Key 베이스 칸에만 적었습니다. 이 값이 베이스로 전달할 수 있는 토크의 한도를 뜻하는지는 아직 확인하지 못했습니다.</li>
 <li><strong>사이징에서</strong> — 액추에이터 토크를 <code>모터 최대 토크와 이 값 중 작은 값</code>으로 봅니다(Rated Torque · Low torque). 직결 thrust 줄은 Thrust 베이스 값, 직결 non-thrust 줄과 모든 기어 조합은 Key 베이스 값을 씁니다. 보기: 모터 최대 200 N·m에 베이스 최대 150 N·m면 150 N·m로 계산합니다. 뜻이 확인되지 않았으므로, 이 값으로 깎으면 모자라고 모터 최대 토크로는 되는 조합은 Fail이 아니라 Check "베이스 '최대토크'의 뜻 확인필요"로 둡니다.</li>
 <li><strong>없으면</strong> — 그 베이스를 쓰는 모든 줄에 Check "최대 토크 미확인 — 모터 최대 토크로 봤다"가 남습니다.</li>
 <li><strong>물을 것</strong> (NOAH 기술) — 베이스 표의 "최대 토크"가 그 베이스로 전달할 수 있는 토크의 한도인지, 그 크기 액추에이터의 최대 토크를 적은 것인지. 답을 알아야 이 값으로 깎는 계산이 맞는지 정할 수 있습니다.</li>
@@ -532,7 +532,7 @@ Check(확인필요)로 남습니다. 이 문서는 세 가지를 적습니다.</
 <li><strong>물을 것</strong> (NOAH 기술) — 크기 · 플랜지별 Key 베이스 보어의 가공 범위(최대와 최소).</li>
 </ul>
 </div></div><div class="detail" id="d-Actuators.key_max_torque_nm" hidden><h3><code>Actuators.key_max_torque_nm</code> <small>sizing.xlsx</small></h3><p><b>뜻</b> Key 베이스 최대 토크 (N·m)</p><p><b>쓰이는 곳</b> Low torque — 직결 non-thrust 줄과 모든 기어 조합의 액추에이터 토크 = 모터 최대 토크와 이 값 중 작은 값</p><p><b>비어 있으면</b> <span class="st">⚠ Check</span> "최대 토크 미확인 — 모터 최대 토크로 봤다"</p><p><b>지금</b> <span class="meter" data-tip="채운 칸 7 · 빈 칸 0 (7행)"><i style="width:100.0%"></i></span><span class="fig">7 / 7</span></p><p><b>이 열을 읽는 결과</b> <button class="go" data-go-item="i8">Rated Torque</button> <button class="go" data-go-item="i11">% Seating torque · % Modulating torque · % Seating thrust</button> <button class="go" data-go-item="i24">Low torque</button></p><div class="note"><h4><code>thrust_max_torque_nm</code> · <code>key_max_torque_nm</code> — 베이스 최대 토크 (N·m)</h4><ul>
-<li><strong>무엇인가</strong> — 베이스 표에 "최대 토크"로 적힌 값입니다. Thrust 베이스와 Key 베이스에 하나씩 있습니다. 이 값이 베이스로 전달할 수 있는 토크의 한도를 뜻하는지는 아직 확인하지 못했습니다.</li>
+<li><strong>무엇인가</strong> — 베이스 표에 "최대 토크"로 적힌 값입니다. 원본에는 Thrust 베이스와 Key 베이스에 한 칸씩 있고, NOAH MA 카탈로그 베이스 표(p.8)에는 모델 · 플랜지마다 한 값입니다 — 지금은 Key 베이스 칸에만 적었습니다. 이 값이 베이스로 전달할 수 있는 토크의 한도를 뜻하는지는 아직 확인하지 못했습니다.</li>
 <li><strong>사이징에서</strong> — 액추에이터 토크를 <code>모터 최대 토크와 이 값 중 작은 값</code>으로 봅니다(Rated Torque · Low torque). 직결 thrust 줄은 Thrust 베이스 값, 직결 non-thrust 줄과 모든 기어 조합은 Key 베이스 값을 씁니다. 보기: 모터 최대 200 N·m에 베이스 최대 150 N·m면 150 N·m로 계산합니다. 뜻이 확인되지 않았으므로, 이 값으로 깎으면 모자라고 모터 최대 토크로는 되는 조합은 Fail이 아니라 Check "베이스 '최대토크'의 뜻 확인필요"로 둡니다.</li>
 <li><strong>없으면</strong> — 그 베이스를 쓰는 모든 줄에 Check "최대 토크 미확인 — 모터 최대 토크로 봤다"가 남습니다.</li>
 <li><strong>물을 것</strong> (NOAH 기술) — 베이스 표의 "최대 토크"가 그 베이스로 전달할 수 있는 토크의 한도인지, 그 크기 액추에이터의 최대 토크를 적은 것인지. 답을 알아야 이 값으로 깎는 계산이 맞는지 정할 수 있습니다.</li>
@@ -1823,7 +1823,7 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 <h4 id="thrust_max_torque_nm-key_max_torque_nm-베이스-최대-토크-nm"><code>thrust_max_torque_nm</code> · <code>key_max_torque_nm</code> — 베이스 최대 토크 (N·m)</h4>
 
 <ul>
-<li><strong>무엇인가</strong> — 베이스 표에 "최대 토크"로 적힌 값입니다. Thrust 베이스와 Key 베이스에 하나씩 있습니다. 이 값이 베이스로 전달할 수 있는 토크의 한도를 뜻하는지는 아직 확인하지 못했습니다.</li>
+<li><strong>무엇인가</strong> — 베이스 표에 "최대 토크"로 적힌 값입니다. 원본에는 Thrust 베이스와 Key 베이스에 한 칸씩 있고, NOAH MA 카탈로그 베이스 표(p.8)에는 모델 · 플랜지마다 한 값입니다 — 지금은 Key 베이스 칸에만 적었습니다. 이 값이 베이스로 전달할 수 있는 토크의 한도를 뜻하는지는 아직 확인하지 못했습니다.</li>
 <li><strong>사이징에서</strong> — 액추에이터 토크를 <code>모터 최대 토크와 이 값 중 작은 값</code>으로 봅니다(Rated Torque · Low torque). 직결 thrust 줄은 Thrust 베이스 값, 직결 non-thrust 줄과 모든 기어 조합은 Key 베이스 값을 씁니다. 보기: 모터 최대 200 N·m에 베이스 최대 150 N·m면 150 N·m로 계산합니다. 뜻이 확인되지 않았으므로, 이 값으로 깎으면 모자라고 모터 최대 토크로는 되는 조합은 Fail이 아니라 Check "베이스 '최대토크'의 뜻 확인필요"로 둡니다.</li>
 <li><strong>없으면</strong> — 그 베이스를 쓰는 모든 줄에 Check "최대 토크 미확인 — 모터 최대 토크로 봤다"가 남습니다.</li>
 <li><strong>물을 것</strong> (NOAH 기술) — 베이스 표의 "최대 토크"가 그 베이스로 전달할 수 있는 토크의 한도인지, 그 크기 액추에이터의 최대 토크를 적은 것인지. 답을 알아야 이 값으로 깎는 계산이 맞는지 정할 수 있습니다.</li>
