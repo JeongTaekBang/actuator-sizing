@@ -5,7 +5,7 @@ tags:
   - 배움
   - 확인필요
 created: 2026-12-07
-updated: 2026-12-10
+updated: 2026-12-13
 source:
   - "Inside Sales Guide PUB000-120-00 (ISG) p.11, 15–16, 56–57, 60, 69–72, 79–80, 84, 86, 97–98, 102 — 볼트 3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md"
   - "원본 master/sizing.xlsx — ActuatorRanges · Actuators · ActuatorSpeeds · Gearboxes (2026-12-07 읽음)"
@@ -13,6 +13,7 @@ source:
   - "입력 양식 templates/valve_input.xlsx · example_batch.xlsx · 견적서 양식 templates/quotation.xlsx (2026-12-07 · 12-08 읽음)"
   - "볼트 3_Resources/제품/Noah MA.md · Noah MS.md · IQ3.md · 기어박스.md"
   - "원본 정의 sizing/master/schema.py · 원본 안내 docs/MASTER_GUIDE.md · 엔진 실행 (2026-12-09, 원본 master/) — 갈래 M"
+  - "NOAH MA 카탈로그 국문(2026-01) · 영문(2026-05)의 Base 표 · 엔진 실행 (2026-12-13, 원본 master/, 명령줄 run) — T4 · T9"
 ---
 
 # 배움 노트 — 사이징을 이해하려고 묻고 답한 것
@@ -68,11 +69,12 @@ source:
 | [T1](#t1-우리-기어-표에-이-값들이-있나) | 우리 기어 표에 이 값들이 있나 | 네 값은 `Gearboxes` 시트에 있고, Turns to close는 엔진이 계산한다 |
 | [T2](#t2-엔진은-이-줄에-무엇을-내나) | 엔진은 이 줄에 무엇을 내나 | 같은 조합이 Matched 안, 1순위는 한 단계 작은 모터 |
 | [T3](#t3-데이터시트의-sst-표로-견적서의-detail-시트를-대체할-수-있나) | 데이터시트로 견적서 Detail을 대체할 수 있나 | 그대로는 안 된다 — Detail은 가격표이기도 하다. SST 열은 `{{line.열 키}}`로 Detail에 실을 수 있다 |
-| [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가) | Lift · Pitch · TPI 칸이 없다 — 멀티턴에 맞지 않나 | 맞는다. Lift는 Stroke length 칸이고, 2026-12-07부터 Stem pitch · Stem starts 칸으로 Turns가 계산된다. 막히는 곳은 원본의 MA04–06 행이다 |
+| [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가) | Lift · Pitch · TPI 칸이 없다 — 멀티턴에 맞지 않나 | 맞는다. Lift는 Stroke length 칸이고, 2026-12-07부터 Stem pitch · Stem starts 칸으로 Turns가 계산된다. 막히던 원본의 MA04–06 행은 2026-12-13에 들어갔다 |
 | [T5](#t5-결과-카드에-완충형-베이스-정보가-왜-안-보였나) | 결과 카드에 완충형 베이스 정보가 왜 안 보였나 | 스템이 추천 속도보다 느린 줄이라서다. 2026-12-08부터 견준 값이 Coupling 카드와 Calculation에 늘 나온다 |
 | [T6](#t6-경고를-보려면-줄마다-눌러야-하나--전체-줄을-경고-이름별로-보는-화면) | 경고를 보려면 줄마다 눌러야 하나 | 2026-12-08부터 격자의 열 보기 `Warnings`가 전체 줄 × 경고 이름을 한 표로 보인다(RQM Warnings 탭의 꼴). 노란 칸에 마우스를 올리면 사유 글이 뜬다 |
 | [T7](#t7-줄이-많으면-격자가-너무-작다--크게-보고-엑셀로-받는-법) | 줄이 많으면 격자가 너무 작다 | 2026-12-08부터 [Expand]가 격자를 창 전체로 펼치고(지어낸 60줄 · 창 1600 × 900에서 11줄 → 24줄) [Export]가 지금 보는 표를 엑셀로 낸다(경고 사유는 둘째 시트) |
 | [T8](#t8-low-torque-판정의-식은-무슨-뜻인가) | Low torque 판정의 식은 무슨 뜻인가 | 정격 ≥ 요구 토크는 통과 조건이고, Low torque는 못 채웠을 때의 경고 이름이다(토크가 모자란다). 정격 = 토크 스위치 100 %에서 밸브 쪽에 내는 토크 |
+| [T9](#t9-멀티턴인데-coupling-dimension스템-지름-없이-추력만-주고-사이징을-요구하면-대응할-수-있나) | 멀티턴인데 스템 지름 없이 추력만 주고 사이징을 요구하면 | 사이징은 된다(토크 · 추력 · 작동시간). 스템이 베이스에 들어가는지는 보지 않고 Check도 내지 않는다 — 스템이 굵으면 붙지 않는 작은 크기가 1순위일 수 있다. 데이터시트의 Coupling max dimension을 견적 조건으로 적는다 |
 | [M1](#m1-한-칸에-값이-여럿이면-세로줄로-적나--듀티-정격-s2--s4-ip67--ip68) | 한 칸에 값이 여럿이면 세로줄(`\|`)로 적나 — 듀티 정격 · IP | 아니다. 세로줄로 나누는 열은 일곱뿐이다. 듀티 정격 · 외함 등급은 글 칸이라 글로 같이 적고, 지금 판정에 쓰이지 않는다 |
 | [M2](#m2-표준-핸들-열이-있는데-다른-핸들이-옵션이면-어디에-적나) | 표준 핸들 열이 있는데 다른 핸들이 옵션이면 | 표준은 계열 행에 하나만. 옵션인 핸들은 크기 행의 핸들 비가 `N/A`가 아니면 Product options에서 고른다. 골라도 Item name · 원가는 그대로다 |
 | [M3](#m3-기본-제어-표기가-on-off뿐인데-modulating은-어디에-적나) | 기본 제어 표기가 ON-OFF뿐인데 MODULATING은 | 계열 행에 적지 않는다. 옵션 PCU의 표기(`Options.item_name_token`)에 있고, Duty가 Modulating인 줄에 PCU가 붙으면서 바뀐다 |
@@ -515,7 +517,8 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **글 읽는 법**: "기어 이름 + 플랜지 쪽 · 축 쪽 (— 맺음말)"이다. 플랜지 쪽은 `=`(같다) · `≠`(다르다), 축 쪽은 "허용 최소–최대"(안이다) · `>` 최대 · `<` 최소로 적는다. 치수는 그 줄의 Batch 단위다(in이면 in으로).
 - **Fail은 화면에 거의 나오지 않는다.** 붙일 수 없는 조합은 평가하기 전에 걸러져서 Matched · Rejected에 들지 않고 걸러진 수로만 센다. 값을 채운 뒤 조합이 줄면 이 거르기 때문이다.
 - **지금 원본**: 기어 52개 모두 `input_flange` · `input_shaft_mm`가 빈 칸이고, `Actuators` 세 행의 `key_bore_min_mm`도 빈 칸이다(`key_bore_max_mm`는 있다 — MA01은 30). 그래서 기어 조합에는 모두 이 Check가 붙는다. 그 칸들을 채우면 OK 줄에 값이 보이거나, 붙지 않는 조합이 걸러진다.
-- **밸브 쪽은 다른 판정이다.** Flange 요구가 있을 때의 출력 플랜지([B1](#b1-batch-settings의-adaption-allowed는-무엇인가) — 경고 이름이 같은 "Adaption"이다)와, Coupling dimension을 기어 보어 최대와 견주는 판정이다. SBWG-35-1SM은 `output_flanges` · `bore_max_mm`도 빈 칸이라 Coupling 카드의 Max dim이 —로 보인다.
+  (2026-12-13) 삼보 카탈로그 p.20(M · O · V 선정표)은 입력 플랜지를 F10–F40 가운데 액추에이터에 맞춰 고르는 목록으로, 입력축을 최대 지름으로 적는다 — 기어마다 하나인 이 두 열에 그대로 옮기면 더 가는 축으로 붙일 수 있는 조합까지 걸러져서 넣지 않았다(DESIGN 열린 질문 2). 이 Check는 그대로 남는다.
+- **밸브 쪽은 다른 판정이다.** Flange 요구가 있을 때의 출력 플랜지([B1](#b1-batch-settings의-adaption-allowed는-무엇인가) — 경고 이름이 같은 "Adaption"이다)와, Coupling dimension을 기어 보어 최대와 견주는 판정이다. SBWG-35-1SM은 `output_flanges` · `bore_max_mm`도 빈 칸이라 Coupling 카드의 Max dim이 —로 보였다 — 2026-12-13에 삼보 카탈로그로 채웠다(F25 · F20 · F16, 보어 80 mm).
 - 근거: [sizing/domain/rules.py](../sizing/domain/rules.py)의 `Pairing` · [sizing/domain/catalog.py](../sizing/domain/catalog.py)의 `ActuatorModel.mates` · [tests/test_domain.py](../tests/test_domain.py)의 `test_adaption_reason_carries_the_compared_values` · 원본 `Gearboxes` · `Actuators`(2026-12-07 읽음)
 
 볼트에서 더 읽기: [[기어박스]]
@@ -756,8 +759,9 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
 - DN450 줄은 시트와 같다. 작동시간 · 정격 토크가 같고, 시트의 70 %는 필요 설정 65.5 %를 올려 적은 값으로 읽힌다(해석).
 - DN550 줄이 다른 까닭은 원본이다. `Actuators` 시트에 MA04–06 행(출력 플랜지 · 베이스)이 없어 후보가 되지 않는다. 카탈로그의 국문 · 영문 Base 표가 MA04부터 서로 달라 확인이 먼저다(DESIGN 열린 질문 11). 추력 33,582 kgf(329.1 kN)는 MA03 Thrust 베이스 160 kN을 넘고 스템 72 mm도 최대 67 mm를 넘어서, MA03 직결은 떨어지고 베벨 조합만 남는다.
+  (2026-12-13) 영문 카탈로그대로 MA04–06 행(MA04 F25 · F30, MA05 F35, MA06 F40)을 넣었다 — 이 줄의 추력 · 스템은 MA04 F30 Thrust 베이스(395 kN · 스템 최대 110 mm)가 받는 값이라, 이제 MA04 직결이 후보가 된다.
 - **멀티턴에서 빈 곳**:
-  1. 원본 — MA04–06 모델 행. 큰 추력의 줄은 이것이 없으면 NOAH 선정이 나오지 않는다.
+  1. (닫음 2026-12-13) 원본 — MA04–06 모델 행. 큰 추력의 줄은 이것이 없으면 NOAH 선정이 나오지 않았다. 영문 카탈로그의 Base 표대로 넣었다.
   2. (닫음 2026-12-07) 입력 — Stem pitch · Stem starts 칸이 생겨 Turns를 비우면 계산된다.
   3. (닫음 2026-12-07) 점검 — Linear speed를 내고, 완충 베이스(TCB)는 Check로 알린다. 옵션 · 가격으로 넣지는 않는다.
   4. 기본값 — 작동시간이 빈 줄에 "인치당 5초"를 넣어 주지 않는다.
@@ -887,6 +891,33 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **돌려 본 것** — 한 페이지 자료의 예시 줄(`EXAMPLE-1`, 원본 `master/`, 2026-12-10): 요구 토크 250.0 N·m, 고른 조합 MA02 0.75kW 34rpm의 정격 254 N·m → `254 ≥ 250.0 N·m` OK, % of Seating 102 %. 같은 이름의 Check가 한 줄 더 있다 — `MA02 F14 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다`. 그래서 페이지의 Low torque 줄은 ⚠ Check로 보인다(한 판정에 줄이 여럿이면 가장 무거운 것을 싣는다) — 그 줄 아래에 엔진이 낸 두 줄과 뜻이 같이 보인다.
 - **이름** — RQM의 Warnings 탭 이름 그대로다([rqm.md](rqm.md)). 경고 이름은 모두 "무엇이 걸렸나"를 가리킨다(Low thrust · Limited turns …).
 - 근거: [sizing/domain/rules.py](../sizing/domain/rules.py)의 `SeatingTorque` · `ModulatingTorque` · 액추에이터 토크를 내는 걸음 · [sst.md](sst.md)(사용 안내서 7쪽 — 안전율 식) · ISG p.54–55 · [rqm.md](rqm.md) · 엔진 실행(2026-12-10, 원본 `master/`)
+
+### T9. 멀티턴인데 Coupling dimension(스템 지름) 없이 추력만 주고 사이징을 요구하면 대응할 수 있나
+> **짧은 답** — 사이징은 된다. 토크 · 추력 · Resultant thrust · 작동시간은 그대로 보고, 커플링은 추력이 있으니 Thrust 베이스로 정해진다. 다만 스템이 베이스(기어면 기어 출력)에 들어가는지는 **보지 않고, Check도 내지 않는다** — Coupling dimension 판정 줄이 아예 없다. 그래서 스템이 굵으면 붙지 않는 작은 크기가 1순위로 나올 수 있다. 데이터시트의 `Coupling max dimension`(고른 베이스가 받는 스템 최대)을 견적 조건으로 적어 보내면 된다.
+
+- **엔진이 하는 일**
+  - Coupling type이 비면 추력이 있는 줄은 thrust(나사 스템을 받는 Thrust 베이스), 없는 줄은 non-thrust(Key 베이스)로 정한다.
+  - Coupling dimension이 비면 판정 `Coupling dimension`(직결: Thrust 베이스 스템 최대 · 최소 또는 Key 베이스 보어, 기어: 베벨 TW · 보어)이 줄을 내지 않는다 — 견줄 값이 없으니 OK도 Check도 아니다. Warnings 보기에서는 빈 칸(견주지 않았다)이다.
+  - Input missing에도 들지 않는다. 꼭 넣을 값은 Valve required torque와 Turns뿐이다.
+  - SST는 Coupling type을 비우면 어떤 커플링이든 결과에 낸다([sst.md](sst.md) 화면 6번). Coupling dimension을 비웠을 때 SST가 무엇을 하는지는 확인하지 못했다(확인필요). ISG는 사이징 도구에 스템 지름과 Turns를 넣으라고 한다([T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가)).
+- **돌려 본 것** — 지어낸 게이트 밸브 세 쌍을 스템 지름이 있을 때와 없을 때로 (원본 `master/` 2026-12-13, 380 V 3상 60 Hz, 시간 −50 % · +50 %, 명령줄 `run`):
+
+| 줄 | 요구 토크 · 추력 · Turns · 시간 | 스템 | Matching result | 데이터시트 Coupling max dimension |
+|---|---|---|---|---|
+| A1 | 500 N·m · 100 kN · 30 · 60 s | 40 mm | MA02 1.5kW 34rpm | 58 mm |
+| A2 | 같다 | 없다 | MA02 1.5kW 34rpm | 58 mm |
+| B1 | 120 N·m · 50 kN · 20 · 40 s | 45 mm | MA02 0.75kW 34rpm | 58 mm |
+| B2 | 같다 | 없다 | MA01 0.4kW 34rpm | 40 mm |
+| C1 | 2,500 N·m · 260 kN · 60 · 120 s | 120 mm | MA05 11kW 34rpm | 158 mm |
+| C2 | 같다 | 없다 | MA04(F30) 7.5kW 34rpm | 110 mm |
+
+  - 스템이 그 크기의 베이스에 들어가면(A) 결과가 같다. 들어가지 않으면(B · C) 스템을 적은 줄은 베이스가 받는 크기로 올라가고, 적지 않은 줄은 작은 크기가 그대로 1순위다 — B2의 MA01은 스템 40 mm까지만 받는다.
+  - 여섯 줄 모두 ⚠ Check지만 스템 때문이 아니다. 원본의 빈 칸(Thrust 베이스 최대 토크 · 최소 치수)과 Flange rating 때문이다 — 원본이 차면 B2 · C2 같은 줄이 ✓로 나올 수 있다.
+- **대응**
+  1. 견적에 조건을 적는다 — 데이터시트의 `Coupling type`(Thrust Base - Threaded)과 `Coupling max dimension`으로 "스템 지름 40 mm 이하"처럼.
+  2. 고객에게 스템 지름을 받으면 그 줄의 `Coupling dimension [mm]`에 적고 다시 Match한다. 크기가 바뀌면 그 견적이 바뀐다.
+  3. (열림) 도구가 알리게 하기 — 추력이 있는 multi-turn 줄에 Coupling dimension이 비면 Check 한 줄("스템 지름이 없다 — 베이스가 받는 스템 최대 40 mm")을 낸다. 떨어뜨리지 않는다. 판단 규칙을 더하는 일이라 정한 뒤에 넣는다([열어 둔 결정](#열어-둔-결정)).
+- 근거: [sizing/domain/rules.py](../sizing/domain/rules.py)의 `BaseDimension` · `StemDimension` · [sizing/domain/requirement.py](../sizing/domain/requirement.py)의 `coupling_type` · [sizing/domain/matching.py](../sizing/domain/matching.py)의 `input_issues` · [sst.md](sst.md) · 엔진 실행(2026-12-13, 원본 `master/`)
 
 ## M. 원본 (master 엑셀)
 원본을 채우다가 생긴 물음이다. 열마다의 뜻 · 쓰이는 곳 · 비었을 때의 동작은 [MASTER_GUIDE.md](MASTER_GUIDE.md)에 있다.
@@ -1088,8 +1119,8 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **`Flanges.pcd_mm`을 엔진이 읽지 않는데 괜찮은가**: 괜찮다. 이름이 같으면 볼트 원이 같다는 규격의 약속에 기대기 때문이다. `pcd_mm` · `bolts`는 사람이 보는 표다 — 밸브 자료에 F 이름 없이 "P.C.D 140, 4-M16"처럼 치수만 적혀 오면 `Flanges` 시트에서 이름(F14)을 찾아 Flange에 적는다.
 - **사람이 할 일**: 밸브 자료의 플랜지를 줄의 Flange에 적는다(입력 양식에는 `Flange` 열을 더해 적는다). 적지 않으면 도구는 플랜지를 보지 않는다 — 그때는 결과의 Flange name(조합이 내는 플랜지)을 밸브 자료와 사람이 견줘야 한다.
 - **지금 원본에서 모자란 것**
-  - 기어 52종 가운데 44종의 `output_flanges`가 빈 칸이다. Flange를 적어도 그 기어의 조합은 Check "출력 플랜지 미확인"으로 남는다(원본 안내 5절의 4번 — 삼보에 묻는다).
-  - 베벨 셋의 F20은 규격의 표에 없는 이름이라 볼트 원을 모른다. 밸브 자료가 "F20"이라고 적혀 오면 이름으로 견줄 수 있지만, 치수로 적혀 오면 F20인지 알 길이 없다([M6](#m6-flanges-시트는-iso-규격으로-채울-수-있나)).
+  - (닫음 2026-12-13) 기어 52종 가운데 44종의 `output_flanges`가 빈 칸이었다 — 삼보 카탈로그 2020의 Technical Data로 채워 이제 52종 모두 있다. Flange를 적은 줄은 기어 조합도 맞는지 판정된다.
+  - 베벨 셋과 웜 여섯(2026-12-13부터)의 F20은 규격의 표에 없는 이름이라 볼트 원을 모른다. 밸브 자료가 "F20"이라고 적혀 오면 이름으로 견줄 수 있지만, 치수로 적혀 오면 F20인지 알 길이 없다([M6](#m6-flanges-시트는-iso-규격으로-채울-수-있나)).
 - **P.C.D가 맞아도 따로 봐야 하는 것**
   - 스템 · 축이 들어가는가 — 볼트가 맞아도 스템이 굵으면 붙지 않는다. 도구는 Coupling dimension을 기어의 `bore_max_mm` · `stem_max_mm`와 따로 견준다.
   - 그 플랜지가 토크 · 추력을 견디는가 — 규격은 플랜지마다 한도를 정한다(M6의 표). 도구가 Flange rating으로 견준다 — 이 물음을 적은 뒤에 더했다([M8](#m8-플랜지-이름만-견준다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나)).
@@ -1119,7 +1150,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | 정격은 넘고 요구는 한도 안 | Check | `F10: 정격 138 > 한도 100 ≥ 요구 60.0 N·m (ISO 5210) — 설정 토크를 낮추거나 밸브메이커에 정격을 알린다` — 직결 MA01 0.75kW |
 | 요구부터 한도를 넘는다 | Check | `F07: 요구 400.0 > 한도 250 N·m (ISO 5211) — 밸브 플랜지를 밸브메이커에 확인한다` — 웜 SBWG-0M의 F07 |
 | 토크와 추력을 함께 | 한 줄에 | `F25: 정격 407 ≤ 한도 1200 N·m · Resultant thrust 81.3 ≤ 한도 200 kN (ISO 5210)` — 베벨 SB-V2HM의 F25 |
-| 한도를 모른다 | 줄이 없다 | F20(규격의 표에 없는 이름) · 출력 플랜지가 빈 칸인 기어 44종(줄에 Flange를 적으면 그 플랜지로 견준다) |
+| 한도를 모른다 | 줄이 없다 | F20(규격의 표에 없는 이름). 출력 플랜지가 빈 칸이던 기어 44종은 2026-12-13에 채웠다 |
 
 - **왜 Fail이 아닌가**: 제조사 정격이 제 플랜지의 규격 값보다 큰 일이 흔하다. 원본에서 세면 이렇다.
 
@@ -1163,12 +1194,13 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | SST가 Batch 표의 Linear speed 열에 넣는 값 | 6월 파일에서는 빈 칸이었다. 도구는 Stroke length ÷ 작동시간을 넣는다 | A5 |
 | MA의 stall 배수 — MAST와 견줄 때 정격의 몇 배로 보나 | ISG는 intelligent 1.5배 · non-intelligent 2배(p.56–57, Rotork 제품 이름으로 적혀 있다). 원본 `stall_factor`가 빈 칸이라 도구는 1.5–2배 띠로 본다 | X4 |
 | SST가 MAST 값으로 무엇을 하는가 | 입력 열(MAST torque · thrust)과 결과 열 `Rated stall torque`가 있다는 것까지만 봤다 | X4 |
-| MA04–06의 출력 플랜지 · 베이스 값 | 카탈로그 국문 · 영문 표가 다르다(DESIGN 열린 질문 11) | T4 |
+| MA04–06의 출력 플랜지 · 베이스 값 | 카탈로그 국문 · 영문 표가 다르다(DESIGN 열린 질문 11). 2026-12-13에 영문대로 넣었다 — 영문의 모델 번호(MA011–014 …)가 크기마다의 모터 수와 맞고, F30 · F35 · F40의 최대 토크가 MA04 · MA05 · MA06 토크표의 최대와 같다. 국문 표가 한 칸씩 밀린 것인지 NOAH 기술에 확인이 남았다 | T4 |
 | MA의 최대 starts/h — ON-OFF 정격과 모듈레이팅 정격에서 다른가 | 원본 `max_starts_per_hour`는 계열에 값 하나이고 지금 빈 칸이다. 다르면 지금 열로는 나눠 적지 못한다 | M1 |
 | 표준이 아닌 핸들을 고르면 값이 달라지나 | 원본에 핸들 가격을 적는 자리가 없다. 도구는 핸들을 바꿔도 원가를 바꾸지 않는다 | M2 |
 | MA의 표준 핸들이 크기마다 같은가 | 원본은 계열에 `side` 하나로 적었다. MA01 · MA02에는 탑 핸들(비 1)도 있다 | M2 |
 | SST의 입력 Flange rated torque가 무엇을 하는가 | 입력 칸이 있다는 것까지만 봤다. 도구는 규격의 표와 견주는 Flange rating을 따로 낸다 | M8 |
 | 제조사 정격이 제 플랜지의 규격 한도보다 큰 까닭 | 모른다(볼트 등급 따위일 수 있다 — 짐작). 그래서 넘는 조합은 Check로 남는다 | M8 |
+| SST가 Coupling dimension이 빈 줄을 어떻게 다루는가 | Coupling type을 비우면 어떤 커플링이든 결과에 낸다는 것까지 봤다. 우리 도구는 견주지 않고 판정 줄도 내지 않는다 | T9 |
 
 ## 열어 둔 결정
 - (닫음 2026-12-07) 결과(Output performance 카드 · 계산 표 · 견적서 이름)에 토크 스위치 설정 — 필요 설정과 상한 — 을 보인다. 판정 · 순위는 바꾸지 않는 표시 값이다 → [S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나).
@@ -1182,6 +1214,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - (닫음 2026-12-08) 격자를 창 전체로 펼치는 [Expand]와 지금 보는 표를 엑셀로 받는 [Export]를 더했다. 접힌 높이 · 판정 · 데이터시트 · 견적서는 그대로다. 명령줄의 격자 내보내기 · 체크한 줄만 내보내기는 넣지 않았다 → [T7](#t7-줄이-많으면-격자가-너무-작다--크게-보고-엑셀로-받는-법).
 - (열림 2026-12-07) SST 표 꼴의 엑셀을 입력으로 읽는 기능은 남겨 두었다(이미 채운 파일 · SST에서 내보낸 파일). 걷어낼지는 정하지 않았다 → [X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나).
 - (닫음 2026-12-07) `turns_to_close` 열을 없애고 엔진이 기어비 ÷ 4로 계산한다 — [G5](#g5-turns-to-close는-왜-기어-표에-있나).
+- (열림 2026-12-13) 추력이 있는 multi-turn 줄에 Coupling dimension이 비면 Check 한 줄로 알릴지 — 지금은 견주지 않고 말이 없다. 떨어뜨리지는 않는다 → [T9](#t9-멀티턴인데-coupling-dimension스템-지름-없이-추력만-주고-사이징을-요구하면-대응할-수-있나).
 
 ## 바뀐 기록
 - 2026-12-07 — 처음 씀. 물음 19개(V 5 · A 3 · S 4 · G 5 · T 2).
@@ -1212,3 +1245,5 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-10 — V8(Duty가 Modulating이면 달라지는 것 — 모듈레이팅 정격을 하나 더 본다 · Rotork는 계열이 따로, MA는 같은 계열을 50 %로)을 적었다. 물음 46개.
 - 2026-12-10 — T8(Low torque 판정의 식 — 요구 토크 ≤ 정격은 통과 조건, 이름은 못 채웠을 때의 경고 이름 · 결과 넷)을 적었다. 물음 47개.
 - 2026-12-10 — 한 페이지 자료가 탭 둘(직결 · Gearbox)이 되고 판정마다 값 · 뜻을 싣게 된 대로 T8의 식 차례(정격 ≥ 요구 토크)와 페이지 풀이를 고쳤다.
+- 2026-12-13 — T9(멀티턴인데 스템 지름 없이 추력만 주는 사이징 요청 — 사이징은 되고, 스템이 베이스에 들어가는지는 보지 않는다 · 견적 조건으로 Coupling max dimension)를 적었다. MA04–06 모델 행을 넣은 대로 T4와 아직 모르는 것의 MA04–06 줄을 고쳤다. 물음 48개.
+- 2026-12-13 — 기어 52종의 출력 플랜지 · 보어 · 스템을 삼보 카탈로그로 채운 대로 G6 · M7 · M8의 "빈 칸" 줄을 고쳤다.
