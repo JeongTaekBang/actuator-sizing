@@ -461,7 +461,7 @@ def _table_layout(ws: Any, issues: list[str], errors: list[str]) -> _Layout:
 
 
 def _name(head: Any) -> str:
-    """머리 글 · 이름표 → 견주는 이름. 단위 꼬리([N.m])와 끝의 ':'를 떼고, 대소문자 · 빈칸 · 뺄셈표(− · -)를 가리지 않는다."""
+    """머리 글 · 이름표 → 비교하는 이름. 단위 꼬리([N.m])와 끝의 ':'를 떼고, 대소문자 · 빈칸 · 뺄셈표(− · -)를 가리지 않는다."""
     return "".join(str(head or "").partition("[")[0].split()).lower().replace("−", "-").rstrip(":")
 
 

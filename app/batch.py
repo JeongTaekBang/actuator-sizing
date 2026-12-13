@@ -25,7 +25,7 @@ from sizing.service import VIEWS, SizingSession
 EDITORS = {"number": "agNumberCellEditor", "choice": "agSelectCellEditor", "text": "agTextCellEditor", "list": "agTextCellEditor"}
 DATA_TYPES = {"number": "number", "choice": "text", "text": "text", "list": "text", "flag": "boolean"}
 PRIMARY = "no-caps unelevated color=teal-9"
-# 경고 열 — 그 칸이 충족이 아닌 줄(서비스가 준 `_warned`)인가, 사유 글(`_why`), 정렬(경고가 있는 줄 > 견줘서 맞은 줄 > 견주지 않은 빈 칸)
+# 경고 열 — 그 칸이 충족이 아닌 줄(서비스가 준 `_warned`)인가, 사유 글(`_why`), 정렬(경고가 있는 줄 > 비교해서 맞은 줄 > 비교하지 않은 빈 칸)
 WARNED = "data && data._warned && data._warned.indexOf('FIELD') >= 0"
 WARNING_TOOLTIP = "(p) => p.data && p.data._why ? p.data._why[p.colDef.field] : null"
 WARNED_ORDER = ("(a, b, x, y) => { const rank = (v, n) => n && n.data && n.data._warned && n.data._warned.indexOf('FIELD') >= 0 "

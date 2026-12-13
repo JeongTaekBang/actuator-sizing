@@ -266,8 +266,8 @@ def input_form(row: dict[str, Any], settings: Settings, units: Units, choices: d
 
 def line_warnings(res: LineResult | None, m: Evaluation | None) -> dict[str, tuple[Status, str]]:
     """한 줄의 경고 칸 — {칸 이름: (판정, 사유 글)}. 입력에서 빠진 것(Input 열)과 고른 조합의 판정을 이름으로 묶은 것이다.
-    같은 이름의 판정이 여럿이면(MAST 토크 · 추력) 나쁜 쪽의 판정을 보이고 사유는 줄마다 모두 적는다. 그 줄에서 견주지 않은 이름은
-    없다(빈 칸 = 견주지 않았다). Match 전의 줄은 비어 있고, 맞는 조합이 없는 줄은 입력에서 빠진 것만 있다."""
+    같은 이름의 판정이 여럿이면(MAST 토크 · 추력) 나쁜 쪽의 판정을 보이고 사유는 줄마다 모두 적는다. 그 줄에서 비교하지 않은 이름은
+    없다(빈 칸 = 비교하지 않았다). Match 전의 줄은 비어 있고, 맞는 조합이 없는 줄은 입력에서 빠진 것만 있다."""
     if res is None:
         return {}
     found: dict[str, tuple[Status, str]] = {}
@@ -369,9 +369,9 @@ def _shown(v: Any, unit: str = "", digits: int = 1) -> str:
 
 
 def _tcb(m: Evaluation) -> str:
-    """Coupling 카드의 Thrust compensation base 칸 — 스템 속도와 완충 베이스 추천 속도를 견준 값(계산 근거의 그 줄, mm/min).
+    """Coupling 카드의 Thrust compensation base 칸 — 스템 속도와 완충 베이스 추천 속도를 비교한 값(계산 근거의 그 줄, mm/min).
     추천 속도 이상이라 확인을 알린 줄은 ⚠ Check를 앞에 붙인다. 밸브 추력을 액추에이터 베이스가 받지 않는 조합(기어 · non-thrust 베이스)은
-    N/A(해당 없음), 견줄 값이 없는 줄(Stroke length · 원본의 추천 속도가 빈 칸)은 —(미확인)."""
+    N/A(해당 없음), 비교할 값이 없는 줄(Stroke length · 원본의 추천 속도가 빈 칸)은 —(미확인)."""
     if m.gearbox or m.base.kind != "thrust":
         return str(NA)
     compared = next((t.result for t in m.trace if t.label == CheckName.TCB), None)

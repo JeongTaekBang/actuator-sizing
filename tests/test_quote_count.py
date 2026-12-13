@@ -1,4 +1,4 @@
-"""실견적 9건 · 510줄(서로 다른 줄 186)을 엔진과 견준 수 — 완전성의 잣대다. 예제는 시험에서만 쓴다.
+"""실견적 9건 · 510줄(서로 다른 줄 186)을 엔진과 비교한 수 — 완전성의 잣대다. 예제는 시험에서만 쓴다.
 
 줄은 tests/fixtures/quotes/lines.csv, 세는 방법 · 조건(A · B · C · G) · 결과의 뜻은 tests/quote_lines_all.py에 있다.
 원본은 고정본 tests/fixtures/master_backdata다 — 사람이 master/를 고쳐도 이 숫자는 움직이지 않는다.

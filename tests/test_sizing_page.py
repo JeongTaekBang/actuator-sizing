@@ -1,6 +1,6 @@
 """멀티턴 사이징 한 페이지(docs/MULTITURN_SIZING.html, tools/make_sizing_page.py) — 탭 둘(직결 · Gearbox), 탭마다 Input → Sizing(master + 계산식 + 판정) → Result.
 
-숫자는 손으로 적지 않는다: 고정 원본(tests/fixtures/master_backdata)으로 예시 두 줄을 사이징해 페이지를 만들고, 같은 줄을 따로 사이징한 값과 견준다.
+숫자는 손으로 적지 않는다: 고정 원본(tests/fixtures/master_backdata)으로 예시 두 줄을 사이징해 페이지를 만들고, 같은 줄을 따로 사이징한 값과 비교한다.
 식 · 뜻의 글은 사람이 쓴다(숫자를 넣은 식은 엔진의 것이다) — 시험은 빠진 줄 · 없는 이름 · 실리면 안 되는 것(가격 · 출처)만 잡는다."""
 
 from __future__ import annotations
@@ -71,7 +71,7 @@ class Row(NamedTuple):
 
 
 def checks(text: str) -> list[Row]:
-    """판정의 줄 — 이름 · 견주는 식 · 결과, 그 아래에 수식 · 결과 · 뜻."""
+    """판정의 줄 — 이름 · 비교하는 식 · 결과, 그 아래에 수식 · 결과 · 뜻."""
     block = re.search(r'<ol class="calc check">(.*?)</ol>', text, re.S).group(1)
     found = re.findall(r'<li class="(on|off)"><b>([^<]*)</b><span class="f">.*?</span><span class="v">([^<]*)</span>(.*?)'
                        r'<i class="k">뜻</i><span class="why">([^<]*)</span></li>', block)
@@ -171,8 +171,8 @@ def test_every_check_line_of_the_engine_is_in_the_box_with_its_values_and_every_
 
 
 def test_every_check_shows_the_formulas_behind_its_values_with_the_engines_numbers_and_their_meaning() -> None:
-    """판정 줄에는 견주는 값을 낸 수식이 같이 있다(`Check.uses`의 차례대로): 식, 엔진이 숫자를 넣은 식 → 결과, 그 수식의 뜻.
-    그 예시에 없는 수식(직결의 밸브 쪽 정격 …)은 숫자 자리에 어느 때 나오는지를 적는다. 계산 없이 견주는 판정에는 수식 묶음이 없다."""
+    """판정 줄에는 비교하는 값을 낸 수식이 같이 있다(`Check.uses`의 차례대로): 식, 엔진이 숫자를 넣은 식 → 결과, 그 수식의 뜻.
+    그 예시에 없는 수식(직결의 밸브 쪽 정격 …)은 숫자 자리에 어느 때 나오는지를 적는다. 계산 없이 비교하는 판정에는 수식 묶음이 없다."""
     content, page = built()
     formulas = {f.label: f for f in tool.FORMULAS}
     assert sum(1 for c in tool.CHECKS if c.uses) >= 8 and all(formulas[name].why for c in tool.CHECKS for name in c.uses)
@@ -243,7 +243,7 @@ def test_the_page_carries_no_price_no_source_and_opens_alone() -> None:
 
 def test_the_page_in_docs_is_what_the_tool_makes_from_its_stored_content() -> None:
     """docs/MULTITURN_SIZING.html은 지금의 틀 · 식으로 만든 것과 같다 — 틀이나 도구를 고치면 `python -X utf8 tools/make_sizing_page.py`로 다시 만든다.
-    숫자는 만든 날의 원본 것이라, 페이지에 담긴 내용 그대로 다시 만들어 견준다."""
+    숫자는 만든 날의 원본 것이라, 페이지에 담긴 내용 그대로 다시 만들어 비교한다."""
     state = tool.state_of(PAGE)
     assert tool.build(state) == PAGE, "다시 만든다: python -X utf8 tools/make_sizing_page.py"
     assert [t["key"] for t in state["tabs"]] == KEYS

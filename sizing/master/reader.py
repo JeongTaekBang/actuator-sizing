@@ -74,7 +74,7 @@ class LoadedWorkbook:
 
 
 def _key_value(value: Any) -> Any:
-    """겹친 키를 찾을 때 견주는 값 — N/A는 글자로."""
+    """겹친 키를 찾을 때 비교하는 값 — N/A는 글자로."""
     return NOT_APPLICABLE if value is NA else value
 
 

@@ -7,9 +7,9 @@
 아래에 Result.
 
 - 숫자: 탭마다 예시 한 줄(`templates/example_batch.xlsx`의 직결 줄 · 베벨기어 줄 — 지어낸 값)을 원본 폴더로 사이징해 받는다(`collect`). 손으로 옮기지 않는다.
-- 식: `FORMULAS` — 엔진이 계산 근거에 붙이는 이름마다 한 줄 · `CHECKS` — 경고 이름마다 한 줄(견주는 것 + 뜻). 엔진이 이 표에 없는 이름을 내거나,
+- 식: `FORMULAS` — 엔진이 계산 근거에 붙이는 이름마다 한 줄 · `CHECKS` — 경고 이름마다 한 줄(비교하는 것 + 뜻). 엔진이 이 표에 없는 이름을 내거나,
   적은 입력 이름 · `시트.열`이 정의에 없으면 멈춘다 — 규칙에 계산 · 경고가 생기면 여기에 한 줄을 더한다.
-- 판정의 줄: 견주는 식 → 그 값을 낸 수식(`Check.uses` — 식, 엔진이 숫자를 넣은 식과 결과, 그 수식의 뜻) → 엔진이 그 판정에 낸 줄(결과 + 사유 글 — 하나도 빼지 않는다)
+- 판정의 줄: 비교하는 식 → 그 값을 낸 수식(`Check.uses` — 식, 엔진이 숫자를 넣은 식과 결과, 그 수식의 뜻) → 엔진이 그 판정에 낸 줄(결과 + 사유 글 — 하나도 빼지 않는다)
   → 판정의 뜻. 뜻은 사람이 쓴다(규칙 본문을 읽고).
 - 틀: `tools/sizing_page.html` — 상자 셋은 `<!--panel-->` 사이에 한 벌만 있고, 탭마다 채운다.
 
@@ -104,9 +104,9 @@ FORMULAS: tuple[Formula, ...] = (  # 읽는 차례 — 입력만으로 정해지
 
 
 class Check(NamedTuple):
-    """판정 한 줄. label = 경고 이름, formula = 견주는 것(이름 적는 법은 Formula와 같다 · 차례는 엔진의 사유 글과 같게),
+    """판정 한 줄. label = 경고 이름, formula = 비교하는 것(이름 적는 법은 Formula와 같다 · 차례는 엔진의 사유 글과 같게),
     why = 뜻 — 무엇을 보는 판정이고 걸리면 어떻게 되는가(규칙 본문 `sizing/domain/rules.py`대로), when = 어느 때에만 줄이 나오는가,
-    uses = 견주는 값을 낸 수식(FORMULAS의 이름) — 판정 줄에 그 식 · 숫자를 넣은 식 · 수식의 뜻을 같이 싣는다(계산 없이 견주는 판정은 비운다)."""
+    uses = 비교하는 값을 낸 수식(FORMULAS의 이름) — 판정 줄에 그 식 · 숫자를 넣은 식 · 수식의 뜻을 같이 싣는다(계산 없이 비교하는 판정은 비운다)."""
 
     label: str
     formula: str
@@ -152,7 +152,7 @@ CHECKS: tuple[Check, ...] = (  # 판정 — 경고 이름마다 한 줄
           "[ms:Actuators.key_bore_max_mm|최대]  ·  "
           "[in:Flange] = [ms:Actuators.flange|모델 플랜지] 또는 [ms:Gearboxes.output_flanges|기어 출력 플랜지]",
           "서로 붙는가를 봅니다 — 액추에이터와 기어(기어가 받는 입력 플랜지 · 입력축 최대 지름), 조합과 밸브(줄에 적은 Flange). "
-          "맞지 않으면 Fail이고(밸브 쪽 플랜지는 Adaption allowed면 어댑터로 붙이는 Check), master에 견줄 값이 빈 칸이면 Check입니다. "
+          "맞지 않으면 Fail이고(밸브 쪽 플랜지는 Adaption allowed면 어댑터로 붙이는 Check), master에 비교할 값이 빈 칸이면 Check입니다. "
           "기어 입력축 최대가 보어 최대보다 굵으면 더 가는 축이 되는지 확인하라는 Check입니다.",
           "기어 조합 또는 Flange를 적은 줄에만"),
     Check("Flange rating",
@@ -182,7 +182,7 @@ CHECKS: tuple[Check, ...] = (  # 판정 — 경고 이름마다 한 줄
           "MAST를 넘으면 Check입니다 — 탈락은 아니고, 토크 스위치 설정과 밸브메이커 확인이 남습니다.",
           "MAST를 적은 줄에만", uses=("Stall (MAST 비교)",)),
     Check("Rim pull", "핸드휠 림풀 ≤ Max rim pull",
-          "핸드휠을 손으로 돌리는 힘(림풀)이 Max rim pull 안인가를 보는 판정입니다. master에 핸드휠 림풀 값이 없어 견주지 못하고, Max rim pull을 정한 줄에 Check만 남깁니다.",
+          "핸드휠을 손으로 돌리는 힘(림풀)이 Max rim pull 안인가를 보는 판정입니다. master에 핸드휠 림풀 값이 없어 비교하지 못하고, Max rim pull을 정한 줄에 Check만 남깁니다.",
           "Max rim pull을 정했을 때만"),
     Check("Thrust compensation base",
           "Linear speed × 60 < [ms:ActuatorRanges.tcb_gate_mm_min|gate 추천 속도] 또는 [ms:ActuatorRanges.tcb_globe_mm_min|globe 추천 속도]",
@@ -326,7 +326,7 @@ def used_row(f: Formula, values: dict[str, str], exprs: dict[str, str]) -> str:
 
 
 def check_row(c: Check, lines: list[list[str]], values: dict[str, str], exprs: dict[str, str]) -> str:
-    """판정 한 줄 — 이름, 견주는 식, 오른쪽에 결과(줄이 여럿이면 가장 무거운 것). 그 아래에 차례로: 수식(견주는 값을 낸 식 · 숫자 · 수식의 뜻),
+    """판정 한 줄 — 이름, 비교하는 식, 오른쪽에 결과(줄이 여럿이면 가장 무거운 것). 그 아래에 차례로: 수식(비교하는 값을 낸 식 · 숫자 · 수식의 뜻),
     결과(엔진이 낸 줄 모두 — 결과 + 값이 든 사유 글), 뜻(판정의 뜻). 이 예시에서 줄이 나오지 않은 판정은 결과 자리에 어느 때 나오는지를 적는다."""
     by_text = {status.text: status for status in Status}
     by_label = {f.label: f for f in FORMULAS}
@@ -378,7 +378,7 @@ def build(content: dict[str, Any]) -> str:
 
 
 def state_of(page: str) -> dict[str, Any]:
-    """만들어진 페이지에 담긴 내용 — 같은 내용으로 다시 만들어 견줄 때 쓴다."""
+    """만들어진 페이지에 담긴 내용 — 같은 내용으로 다시 만들어 비교할 때 쓴다."""
     return json.loads(re.search(r'<script type="application/json" id="page-state">(.*?)</script>', page, re.S).group(1))
 
 

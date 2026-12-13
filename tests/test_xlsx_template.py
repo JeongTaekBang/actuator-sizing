@@ -156,7 +156,7 @@ def test_list_rows_that_differ_are_refused() -> None:
 def test_a_list_with_no_items_is_not_checked_but_other_names_are() -> None:
     wb = filled(options=[], **{"Quotation!B8": "{{option.nmae}} x {{option.qty}}", "Quotation!B7": "{{option.nmae}} x {{option.qty}}",
                                "Quotation!B9": "{{option.nmae}} x {{option.qty}}"})
-    assert wb["Quotation"]["B7"].value is None                                           # 항목이 없으면 이름을 견줄 것이 없다
+    assert wb["Quotation"]["B7"].value is None                                           # 항목이 없으면 이름을 비교할 것이 없다
     with pytest.raises(TemplateError, match=r"Quotation!G1: \{\{opton.name\}\} \(비슷한 이름: option.name\)"):
         filled(**{"Quotation!G1": "{{opton.name}}"})
 

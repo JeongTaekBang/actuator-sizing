@@ -1,7 +1,7 @@
 """값의 세 상태 — 빈 칸(미확인) · N/A(해당 없음) · 실제 값 (CLAUDE.md 데이터 규칙).
 
 빈 칸은 `None`, 해당 없음은 `NA`, 0은 0이다. 셋을 섞지 않는다.
-값과 한도를 견주는 법(`at_least` · `at_most`)도 여기 한 곳에 둔다 — 규칙과 평가 전 거르기가 같은 잣대를 쓴다.
+값과 한도를 비교하는 법(`at_least` · `at_most`)도 여기 한 곳에 둔다 — 규칙과 평가 전 거르기가 같은 잣대를 쓴다.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ def same(a: float, b: float) -> bool:
 
 
 def at_least(value: float, limit: float) -> bool:
-    """value ≥ limit. 요구와 한도를 견줄 때는 `>=` 대신 이것을 쓴다 — 딱 맞는 값이 끝자리 오차로 떨어지지 않게."""
+    """value ≥ limit. 요구와 한도를 비교할 때는 `>=` 대신 이것을 쓴다 — 딱 맞는 값이 끝자리 오차로 떨어지지 않게."""
     return value >= limit or same(value, limit)
 
 

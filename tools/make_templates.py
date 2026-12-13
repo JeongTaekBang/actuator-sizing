@@ -1,7 +1,7 @@
 """입력 양식 파일을 쓴다 — `templates/valve_input.xlsx`(빈 양식)와 `templates/example_batch.xlsx`(지어낸 예시 세 줄).
 
 빈 양식은 `sizing.batch.template_bytes()` 그대로다(앱의 양식 받기 · `python -m sizing template`과 같다). 예시는 직결 · 웜 · 베벨이
-한 번씩 나오게 지어낸 값이다 — 실주문 · 실견적 값이 아니다. 양식이 바뀌면 다시 돌려 두 파일을 같이 고친다(시험이 견준다).
+한 번씩 나오게 지어낸 값이다 — 실주문 · 실견적 값이 아니다. 양식이 바뀌면 다시 돌려 두 파일을 같이 고친다(시험이 비교한다).
 
     python -X utf8 tools/make_templates.py
 """
@@ -28,7 +28,7 @@ BLANK, EXAMPLE = "valve_input.xlsx", "example_batch.xlsx"
 EXAMPLE_SETTINGS = {"Quote Number": "EXAMPLE", "Customer": "Example customer", "Description": "Invented lines — direct, worm, bevel",
                     "Voltage [V]": 380, "Frequency [Hz]": 60, "Time − [%]": 50, "Time + [%]": 50}
 # 머리 이름 → 값. 첫 줄은 Turns를 비우고 Stroke length ÷ (Stem pitch × Stem starts)로 내게 했다(240 ÷ 6 = 40).
-# MAST는 첫 줄에만 적었다 — 비워 둔 줄은 견주지 않는다.
+# MAST는 첫 줄에만 적었다 — 비워 둔 줄은 비교하지 않는다.
 # Requires gearbox는 양식에 없는 열이다 — 그 줄만 다른 조건은 설정 이름으로 열을 더해 적는다.
 EXAMPLE_LINES = (
     {"Valve tag": "EXAMPLE-1", "Quantity": 2, "Type": "Gate", "Size": "DN100", "Class": "150", "Valve required torque": 250,

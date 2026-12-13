@@ -22,7 +22,7 @@ class CheckName:
     """AX2009 RQM Warnings 이름 (docs/rqm.md: Limited turns · Low torque · Rim pull …)과 SST 경고 이름(Gearbox RPM,
     docs/sst.md) — 판정 이름은 이것만 쓴다 (글자 그대로 화면 · 데이터시트에 나간다).
     Thrust compensation base는 RQM · SST에 없는 이름이다 — NOAH MA · MS의 완충 베이스(TCB) 옵션 이름 그대로다.
-    Flange rating도 RQM · SST에 없다 — 플랜지의 규격 한도(ISO 5210 · ISO 5211)를 조합의 출력과 견주는 판정이다(ISG p.66–67)."""
+    Flange rating도 RQM · SST에 없다 — 플랜지의 규격 한도(ISO 5210 · ISO 5211)를 조합의 출력과 비교하는 판정이다(ISG p.66–67)."""
 
     LOW_TORQUE = "Low torque"
     LOW_THRUST = "Low thrust"

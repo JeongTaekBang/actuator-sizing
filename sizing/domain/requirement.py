@@ -21,7 +21,7 @@ FREQUENCIES = ("50", "60")
 REQUIRES_GEARBOX = ("Any", "Yes", "No")
 COUPLING_TYPES = ("thrust", "non-thrust")
 # Coupling type 이름 → thrust · non-thrust. 이 도구의 두 이름과 SST 목록(docs/sst.md 사용 안내서 6쪽)에서 뜻이 분명한 것만 안다.
-# "Thrust Base - Key"는 thrust 베이스에 키 보어라 스템 치수를 어느 한도와 견줄지 확인하지 못했다 — 모르는 이름으로 둔다.
+# "Thrust Base - Key"는 thrust 베이스에 키 보어라 스템 치수를 어느 한도와 비교할지 확인하지 못했다 — 모르는 이름으로 둔다.
 COUPLING_KINDS = {"thrust": "thrust", "non-thrust": "non-thrust", "thrust base - threaded": "thrust",
                   "bore and rectangular key": "non-thrust", "bore and square key": "non-thrust",
                   "female square": "non-thrust", "flat head": "non-thrust", "male square": "non-thrust"}

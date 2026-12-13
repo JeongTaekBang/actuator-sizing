@@ -62,7 +62,7 @@ PAGE = make_guide.PAGE.read_text(encoding="utf-8")
 
 def test_every_result_of_the_map_reads_columns_that_exist() -> None:
     """지도의 결과(3절의 표)마다 "원본 열" 칸의 이름이 정의의 시트 · 열이다. 열을 읽지 않는 결과는 입력만 보는 Coupling type과
-    견줄 열이 아직 없는 Rim pull뿐이다. 정의에 없는 이름 · 어느 시트의 것인지 적지 않은 열은 멈춘다."""
+    비교할 열이 아직 없는 Rim pull뿐이다. 정의에 없는 이름 · 어느 시트의 것인지 적지 않은 열은 멈춘다."""
     guide = make_guide.read_guide(GUIDE)
     items = [item for group in guide["groups"] for item in group["items"]]
     assert len(items) > 45 and [item["name"] for item in items if not item["refs"]] == ["Coupling type", "Rim pull"]
@@ -75,7 +75,7 @@ def test_every_result_of_the_map_reads_columns_that_exist() -> None:
 
 def test_the_page_in_docs_is_what_the_tool_makes_from_the_guide_now() -> None:
     """docs/MASTER_GUIDE.html은 지금의 안내 글 · 정의 · 틀로 만든 것과 같다 — 안내를 고치면 `python -X utf8 tools/make_guide.py`로 다시 만든다.
-    원본의 숫자는 만든 날의 것이라, 페이지에 담긴 상태 그대로 다시 만들어 견준다."""
+    원본의 숫자는 만든 날의 것이라, 페이지에 담긴 상태 그대로 다시 만들어 비교한다."""
     assert make_guide.build(GUIDE, make_guide.state_of(PAGE)) == PAGE, "다시 만든다: python -X utf8 tools/make_guide.py"
 
 

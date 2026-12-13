@@ -11,7 +11,7 @@
 페이지의 틀(모양 · 누르는 동작)은 `tools/guide_page.html`이고 여기서는 내용을 끼워 넣는다. 안내의 "원본 열" 칸에 적힌 이름이 정의에 없으면
 멈춘다. 원본의 값은 읽어 세기만 한다 — 싣는 것은 시트 · 열 · 행의 이름과 개수, Data Admin이 보이는 점검 글뿐이고 PC의 폴더 경로는 싣지 않는다.
 숫자는 만든 날의 원본이다 — 안내 글을 고치면 다시 만든다
-(`tests/test_master_guide.py`가 견준다). 배포판(`tools/make_dist.py`)은 담긴 원본으로 같은 페이지를 만들고 끝에 그 배포판의 점검 결과를 붙인다.
+(`tests/test_master_guide.py`가 비교한다). 배포판(`tools/make_dist.py`)은 담긴 원본으로 같은 페이지를 만들고 끝에 그 배포판의 점검 결과를 붙인다.
 """
 
 from __future__ import annotations
@@ -506,7 +506,7 @@ def build(text: str, state: dict[str, Any], report: str = "") -> str:
 
 
 def state_of(page: str) -> dict[str, Any]:
-    """만들어진 페이지에 담긴 원본 상태 — 같은 상태로 다시 만들어 견줄 때 쓴다."""
+    """만들어진 페이지에 담긴 원본 상태 — 같은 상태로 다시 만들어 비교할 때 쓴다."""
     return json.loads(re.search(r'<script type="application/json" id="guide-state">(.*?)</script>', page, re.S).group(1))
 
 

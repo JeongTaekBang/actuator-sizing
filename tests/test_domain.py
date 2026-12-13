@@ -374,7 +374,7 @@ def tcb(evaluation) -> list[tuple[Status, str]]:
 
 
 def tcb_compared(evaluation) -> tuple[str, str] | None:
-    """계산 근거의 완충 베이스 줄 — (견준 값, 결과). 견주지 않은 조합은 None."""
+    """계산 근거의 완충 베이스 줄 — (비교한 값, 결과). 비교하지 않은 조합은 None."""
     return next(((t.expr, t.result) for t in evaluation.trace if t.label == "Thrust compensation base"), None)
 
 
@@ -391,8 +391,8 @@ def test_linear_speed_is_the_stroke_length_over_the_stroke_time(catalog: Catalog
 
 def test_a_fast_stem_asks_to_check_the_thrust_compensation_base() -> None:
     """완충 베이스(TCB) — 스템 속도가 계열의 추천 속도(gate 600 · globe 300 mm/min) 이상이면 ⚠, 미만이면 판정 줄이 없다("충족"도 없다).
-    직결 thrust 베이스 줄만 본다. Type이 Gate · Globe가 아니면 낮은 쪽과 견준다. 추천 속도가 원본에 없으면 보지 않는다.
-    견준 값은 이상이든 미만이든 계산 근거에 남는다 — 판정 줄이 없는 것이 느려서인지 보지 않아서인지 알 수 있다."""
+    직결 thrust 베이스 줄만 본다. Type이 Gate · Globe가 아니면 낮은 쪽과 비교한다. 추천 속도가 원본에 없으면 보지 않는다.
+    비교한 값은 이상이든 미만이든 계산 근거에 남는다 — 판정 줄이 없는 것이 느려서인지 보지 않아서인지 알 수 있다."""
     def fast(ranges: list[dict] | None = None, **line):
         """MA01 0.4kW 43rpm · 30 turns → 41.9 s. Stroke length 500 mm = 717 mm/min, 400 mm = 573 mm/min, 200 mm = 287 mm/min."""
         data = {**SIZING, "ActuatorRanges": ranges or [actuator_range(tcb_gate_mm_min=600.0, tcb_globe_mm_min=300.0)]}
@@ -405,16 +405,16 @@ def test_a_fast_stem_asks_to_check_the_thrust_compensation_base() -> None:
     assert tcb_compared(gate) == ("스템 속도 717 mm/min · Gate 추천 600 mm/min", "717 ≥ 600 mm/min")
     slow = fast(valve_type="Gate", stroke_length_mm=400.0)
     assert tcb(slow) == []                                                               # 573 < 600 — 판정 줄이 없다
-    assert tcb_compared(slow) == ("스템 속도 573 mm/min · Gate 추천 600 mm/min", "573 < 600 mm/min")   # 견준 값은 남는다
+    assert tcb_compared(slow) == ("스템 속도 573 mm/min · Gate 추천 600 mm/min", "573 < 600 mm/min")   # 비교한 값은 남는다
     near = fast(valve_type="Gate", stroke_length_mm=599.6 * (30 / 43))                   # 반올림하면 600 — 자리를 늘려 적는다
     assert tcb(near) == [] and tcb_compared(near)[1] == "599.6 < 600 mm/min"
     sluice = fast(valve_type="Sluice", stroke_length_mm=400.0)
-    assert tcb_compared(sluice) == ("스템 속도 573 mm/min · 300 mm/min (Type이 Gate · Globe가 아니어서 낮은 쪽 추천 속도와 견주었다)",
+    assert tcb_compared(sluice) == ("스템 속도 573 mm/min · 300 mm/min (Type이 Gate · Globe가 아니어서 낮은 쪽 추천 속도와 비교했다)",
                                     "573 ≥ 300 mm/min")
     assert tcb(fast(valve_type="Globe", stroke_length_mm=400.0)) == [
         (Status.CHECK, "스템 속도 573 mm/min ≥ Globe 추천 300 mm/min — 완충 베이스(TCB) 적용을 확인한다")]
     assert tcb(fast(valve_type="Sluice", stroke_length_mm=400.0)) == [
-        (Status.CHECK, "스템 속도 573 mm/min ≥ 300 mm/min (Type이 Gate · Globe가 아니어서 낮은 쪽 추천 속도와 견주었다) — "
+        (Status.CHECK, "스템 속도 573 mm/min ≥ 300 mm/min (Type이 Gate · Globe가 아니어서 낮은 쪽 추천 속도와 비교했다) — "
                        "완충 베이스(TCB) 적용을 확인한다")]
     assert tcb(fast(valve_type=None, stroke_length_mm=200.0)) == []                      # 287 < 300
     for unseen in (fast(valve_type="Gate", stroke_length_mm=None),                       # 스템 속도를 모른다
@@ -450,7 +450,7 @@ def test_worm_five_second_minimum_and_screening() -> None:
 
 def test_gear_input_mates_the_key_base() -> None:
     """짝(조합 표 대신 계산): 모델 출력 플랜지가 기어 입력 플랜지(여럿) 안이고 입력축 최대 지름이 key 보어 안이면 붙는다
-    (ActuatorModel.mates). 사유에는 견준 값이 실린다 — 맞으면 OK 줄, 값이 비면 원본에 없는 값을 알리는 Check,
+    (ActuatorModel.mates). 사유에는 비교한 값이 실린다 — 맞으면 OK 줄, 값이 비면 원본에 없는 값을 알리는 Check,
     입력축 최대가 보어 최대를 넘으면 더 가는 축이 되는지 묻는 Check(거르지 않는다)."""
     res = Matcher(Catalog(WORM)).match(part(seating_torque_nm=500.0, stroke_time_s=40.0))   # 20–60 s
     labels = {m.label for m in res.matches + res.rejected}
@@ -1022,7 +1022,7 @@ def test_flange_rating_compares_the_rated_torque_with_the_limit_of_the_standard(
 
 
 def test_flange_rating_says_nothing_when_the_limit_is_not_known() -> None:
-    """견줄 한도가 없으면 판정을 내지 않는다 — 플랜지 행이 없거나, 그 규격의 그 이름이 없거나, 한도가 빈 칸이거나, 조합의 플랜지를 모르거나."""
+    """비교할 한도가 없으면 판정을 내지 않는다 — 플랜지 행이 없거나, 그 규격의 그 이름이 없거나, 한도가 빈 칸이거나, 조합의 플랜지를 모르거나."""
     def lines(flanges: list[dict]) -> list:
         return flange_rating(by_label(Matcher(Catalog({**SIZING, "Flanges": flanges})).match(req()), "MA01 0.4kW 19rpm"))
     assert lines([]) == []
@@ -1035,7 +1035,7 @@ def test_flange_rating_says_nothing_when_the_limit_is_not_known() -> None:
 
 def test_flange_rating_looks_at_the_flange_of_the_line_or_at_every_flange_the_combination_offers() -> None:
     """줄에 Flange를 적었으면 그 플랜지(밸브의 플랜지) 하나, 적지 않았으면 조합이 내는 플랜지마다 한 줄 — 어느 것이 규격 안인지 보인다.
-    추력이 있는 줄은 Resultant thrust(정격 토크를 다 쓸 때의 추력)도 같은 줄에서 견준다."""
+    추력이 있는 줄은 Resultant thrust(정격 토크를 다 쓸 때의 추력)도 같은 줄에서 비교한다."""
     cat = Catalog({**BEVEL, "Flanges": FLANGE_LIMITS})
     offered = by_label(Matcher(cat).match(multi()), "MA01 0.4kW 43rpm / SB-V1M")           # 정격 333.3 N·m, 추력 100 × 333.3 ÷ 300 = 111.1 kN
     assert flange_rating(offered) == [
@@ -1053,7 +1053,7 @@ def test_flange_rating_looks_at_the_flange_of_the_line_or_at_every_flange_the_co
 
 
 def test_flange_rating_reads_the_part_turn_standard_for_a_part_turn_line() -> None:
-    """Part-turn 줄(웜기어 출력)은 ISO 5211의 한도와 견준다 — 같은 F10이라도 100 N·m가 아니라 500 N·m다."""
+    """Part-turn 줄(웜기어 출력)은 ISO 5211의 한도와 비교한다 — 같은 F10이라도 100 N·m가 아니라 500 N·m다."""
     cat = Catalog({**WORM, "Flanges": FLANGE_LIMITS})
     assert (cat.flanges[("ISO5210", "F10")].max_torque_nm, cat.flanges[("ISO5211", "F10")].max_torque_nm) == (100, 500)
     line = part(seating_torque_nm=400.0, stroke_time_s=30.0)                               # 비 36 ÷ 4 = 9 turns ÷ 19 rpm = 28.4 s

@@ -38,7 +38,7 @@ class SessionProduct(SessionMatch):
         return (auto - set(stored["remove"])) | set(stored["add"]) if stored else auto
 
     def set_options(self, line_id: str, codes: set[str]) -> None:
-        """그 줄의 옵션을 codes로 한다 — 자동 옵션과 견줘 더한 것 · 뺀 것만 적어 둔다(같으면 적지 않는다)."""
+        """그 줄의 옵션을 codes로 한다 — 자동 옵션과 비교해 더한 것 · 뺀 것만 적어 둔다(같으면 적지 않는다)."""
         self._store_options(line_id, set(codes) - self._auto_options(line_id), self._auto_options(line_id) - set(codes))
         self._changed()
 

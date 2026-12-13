@@ -669,7 +669,7 @@ def test_the_turns_cell_shows_the_turns_computed_from_the_stem(ready: SizingSess
 def test_linear_speed_and_the_thrust_compensation_base_reach_the_card_the_warnings_and_the_datasheet(ready: SizingSession) -> None:
     """Stroke length(Lift)가 있으면 Linear speed가 카드 · 데이터시트 AR열에 나온다. 스템 속도가 gate 추천 600 mm/min 이상이면
     Thrust compensation base ⚠가 Warnings에 든다(데이터시트 Table은 SST 양식이라 판정 줄을 싣지 않는다).
-    Coupling 카드의 Thrust compensation base 칸은 견준 값을 늘 보인다 — 느린 줄도(판정 줄은 없다), 견줄 값이 없으면 —, 기어 조합은 N/A.
+    Coupling 카드의 Thrust compensation base 칸은 비교한 값을 늘 보인다 — 느린 줄도(판정 줄은 없다), 비교할 값이 없으면 —, 기어 조합은 N/A.
     Type은 그 판정에 드는 칸이라 고치면 결과가 지워진다(Valve tag는 아니다)."""
     ready.import_batch(batch_bytes([{**GATE, "P": 500}, {**GATE, "A": 2, "B": "GV-102", "P": 400}, {**GATE, "A": 3, "B": "GV-103"},
                                     {**GATE, "A": 4, "B": "GV-104", "P": 500, "BU": "Yes"}]), "lift.xlsx")
@@ -701,9 +701,9 @@ def test_linear_speed_and_the_thrust_compensation_base_reach_the_card_the_warnin
 
 
 def test_mast_from_the_input_form_reaches_the_warnings_the_calculation_and_the_datasheet(ready: SizingSession) -> None:
-    """입력 양식의 MAST torque · MAST thrust 칸 — 적으면 stall과 견준 MAST 줄이 Warnings에 든다(stall이 MAST 안이면 ✅, 넘으면 ⚠).
+    """입력 양식의 MAST torque · MAST thrust 칸 — 적으면 stall과 비교한 MAST 줄이 Warnings에 든다(stall이 MAST 안이면 ✅, 넘으면 ⚠).
     MAST는 조합을 떨어뜨리지도 순위를 바꾸지도 않는다 — 세 줄의 Matching result가 같다. 계산 근거에 stall 줄이 남는다.
-    비워 둔 줄은 견주지 않는다(판정 줄도 stall 줄도 없다). 데이터시트 G · H열에는 적은 값이 되적힌다."""
+    비워 둔 줄은 비교하지 않는다(판정 줄도 stall 줄도 없다). 데이터시트 G · H열에는 적은 값이 되적힌다."""
     row = {"Valve tag": "GV-101", "Quantity": 2, "Type": "Gate", "Size": "8in", "Valve required torque": 500,
            "Valve required thrust": 100, "Coupling dimension": 40, "Turns": 30, "Stroke time": 60}
     rows = [{**row, "MAST torque": 2000, "MAST thrust": 400}, {**row, "Valve tag": "GV-102", "MAST torque": 900, "MAST thrust": 150},
@@ -730,7 +730,7 @@ def test_mast_from_the_input_form_reaches_the_warnings_the_calculation_and_the_d
 
 
 def test_the_warnings_view_shows_every_line_against_every_warning_name(ready: SizingSession) -> None:
-    """Warnings 보기 — 줄 × 경고 이름. 칸 = 고른 조합의 판정 아이콘(같은 이름이 둘이면 나쁜 쪽), 그 줄에서 견주지 않은 이름은 칸이 없다.
+    """Warnings 보기 — 줄 × 경고 이름. 칸 = 고른 조합의 판정 아이콘(같은 이름이 둘이면 나쁜 쪽), 그 줄에서 비교하지 않은 이름은 칸이 없다.
     `_why` = 사유 글(Result 탭 Warnings 표의 Reason 그대로 — 이름이 같은 판정은 줄을 바꿔 모두), `_warned` = 충족이 아닌 칸.
     입력에서 빠진 것은 Input 열이다. 맞는 조합이 없는 줄 · Match 전의 줄은 경고 칸이 없다. 경고 이름마다 그 경고가 있는 줄 수를 센다."""
     row = {"Valve tag": "GV-101", "Quantity": 2, "Type": "Gate", "Size": "8in", "Valve required torque": 500,

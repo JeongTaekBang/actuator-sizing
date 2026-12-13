@@ -57,23 +57,23 @@ source:
 | [S4](#s4-final-output-torque가-요구-토크보다-작다) | Final output이 요구보다 작다 | 65.8 %를 65 %로 내려 적은 결과다. 까닭은 모른다 |
 | [S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나) | 요구 토크를 채우는 설정 %를 계산할 수 있나 | 요구 ÷ MA ÷ 모터 최대 토크. 1순위(0.4 kW)는 78.9 %. 2026-12-07부터 결과에 보인다 |
 | [S6](#s6-설정-상한-92-는-무슨-뜻이고-모터-최대-150은-어느-값인가) | 설정 상한 92 %의 뜻 · 모터 최대 150의 출처 | 92 % = 138 ÷ 150. 150은 토크표(`ActuatorSpeeds`)의 최대 토크 칸이다 |
-| [S7](#s7-resultant-thrust는-무슨-뜻인가) | Resultant thrust의 뜻 | 정격 토크까지 낼 때 스템에 걸리는 추력 = 요구 추력 × (정격 토크 ÷ 요구 토크). 추력 한도와 견준다 |
+| [S7](#s7-resultant-thrust는-무슨-뜻인가) | Resultant thrust의 뜻 | 정격 토크까지 낼 때 스템에 걸리는 추력 = 요구 추력 × (정격 토크 ÷ 요구 토크). 추력 한도와 비교한다 |
 | [G1](#g1-part-turn은-025바퀴인데-turns-to-close는-왜-329인가) | 0.25바퀴인데 Turns to close는 32.9 | 0.25는 밸브, 32.9는 액추에이터가 도는 바퀴다 |
 | [G2](#g2-기어비와-mechanical-advantage는-왜-따로-있나) | 기어비와 MA | 회전은 기어비만큼, 토크는 MA만큼 는다 |
 | [G3](#g3-max-input--max-output-torque는-무엇을-막나) | Max input · Max output | 기어가 견디는 한도. 입력 × MA ≈ 출력 |
 | [G4](#g4-final-operating-time은-어떻게-나오나) | Final operating time | Turns to close ÷ rpm × 60 |
 | [G5](#g5-turns-to-close는-왜-기어-표에-있나) | Turns to close는 왜 기어 표에 있나 | 기어비 ÷ 4와 겹쳐서 2026-12-07에 열을 없앴다. 엔진이 계산한다 |
-| [G6](#g6-adaption-경고의-입력-플랜지--축-미확인은-어디와-어디-사이인가) | Adaption 경고 "입력 플랜지·축 미확인" | 액추에이터와 기어박스 사이다. 그 칸이 빈 기어(지금은 베벨 H형 11종)의 조합에 나온다. 사유에 견준 값과 빈 값의 이름이 적힌다 |
+| [G6](#g6-adaption-경고의-입력-플랜지--축-미확인은-어디와-어디-사이인가) | Adaption 경고 "입력 플랜지·축 미확인" | 액추에이터와 기어박스 사이다. 그 칸이 빈 기어(지금은 베벨 H형 11종)의 조합에 나온다. 사유에 비교한 값과 빈 값의 이름이 적힌다 |
 | [B1](#b1-batch-settings의-adaption-allowed는-무엇인가) | Batch settings의 Adaption allowed | 플랜지가 달라도 어댑터로 붙이는 조합을 결과에 남긴다. 기본 꺼짐 |
 | [X1](#x1-입력-양식-s열의-torque는-무엇이고-i열-valve-required-torque와-무슨-사이인가) | 입력 양식 S열의 Torque와 I열 | S열은 그 줄의 안전율(%)이다. 사이징 토크 = I열 × (1 + S %). 새 양식에서는 `Safety factor torque` 열을 더해 적는다 |
 | [X2](#x2-입력-양식에-왜-output-열까지-들어-있나) | 입력 양식에 왜 Output 열이 있나 | SST Batch Table 그대로였기 때문이다. 2026-12-07부터 입력 양식에는 없다 — SST 표는 데이터시트로만 낸다 |
 | [X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나) | 밸브 값만 적게 할 수 없나 · 데이터시트에는 SST 값이 다 나가나 | 된다 — 입력 양식은 밸브 값 16칸짜리 시트 `Valves`다. 데이터시트는 그대로 SST 표 A–BC 전부다 |
-| [X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나) | 양식에 MAST 칸이 없다 · 적으면 어떻게 쓰이나 | 2026-12-08부터 `MAST torque` · `MAST thrust` 두 칸이 있다. 적은 줄은 stall(정격의 1.5–2배)을 MAST와 견줘 Warnings에 `MAST` 줄을 낸다 — 떨어뜨리지 않는다 |
+| [X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나) | 양식에 MAST 칸이 없다 · 적으면 어떻게 쓰이나 | 2026-12-08부터 `MAST torque` · `MAST thrust` 두 칸이 있다. 적은 줄은 stall(정격의 1.5–2배)을 MAST와 비교해 Warnings에 `MAST` 줄을 낸다 — 떨어뜨리지 않는다 |
 | [T1](#t1-우리-기어-표에-이-값들이-있나) | 우리 기어 표에 이 값들이 있나 | 네 값은 `Gearboxes` 시트에 있고, Turns to close는 엔진이 계산한다 |
 | [T2](#t2-엔진은-이-줄에-무엇을-내나) | 엔진은 이 줄에 무엇을 내나 | 같은 조합이 Matched 안, 1순위는 한 단계 작은 모터 |
 | [T3](#t3-데이터시트의-sst-표로-견적서의-detail-시트를-대체할-수-있나) | 데이터시트로 견적서 Detail을 대체할 수 있나 | 그대로는 안 된다 — Detail은 가격표이기도 하다. SST 열은 `{{line.열 키}}`로 Detail에 실을 수 있다 |
 | [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가) | Lift · Pitch · TPI 칸이 없다 — 멀티턴에 맞지 않나 | 맞는다. Lift는 Stroke length 칸이고, 2026-12-07부터 Stem pitch · Stem starts 칸으로 Turns가 계산된다. 막히던 원본의 MA04–06 행은 2026-12-13에 들어갔다 |
-| [T5](#t5-결과-카드에-완충형-베이스-정보가-왜-안-보였나) | 결과 카드에 완충형 베이스 정보가 왜 안 보였나 | 스템이 추천 속도보다 느린 줄이라서다. 2026-12-08부터 견준 값이 Coupling 카드와 Calculation에 늘 나온다 |
+| [T5](#t5-결과-카드에-완충형-베이스-정보가-왜-안-보였나) | 결과 카드에 완충형 베이스 정보가 왜 안 보였나 | 스템이 추천 속도보다 느린 줄이라서다. 2026-12-08부터 비교한 값이 Coupling 카드와 Calculation에 늘 나온다 |
 | [T6](#t6-경고를-보려면-줄마다-눌러야-하나--전체-줄을-경고-이름별로-보는-화면) | 경고를 보려면 줄마다 눌러야 하나 | 2026-12-08부터 격자의 열 보기 `Warnings`가 전체 줄 × 경고 이름을 한 표로 보인다(RQM Warnings 탭의 꼴). 노란 칸에 마우스를 올리면 사유 글이 뜬다 |
 | [T7](#t7-줄이-많으면-격자가-너무-작다--크게-보고-엑셀로-받는-법) | 줄이 많으면 격자가 너무 작다 | 2026-12-08부터 [Expand]가 격자를 창 전체로 펼치고(지어낸 60줄 · 창 1600 × 900에서 11줄 → 24줄) [Export]가 지금 보는 표를 엑셀로 낸다(경고 사유는 둘째 시트) |
 | [T8](#t8-low-torque-판정의-식은-무슨-뜻인가) | Low torque 판정의 식은 무슨 뜻인가 | 정격 ≥ 요구 토크는 통과 조건이고, Low torque는 못 채웠을 때의 경고 이름이다(토크가 모자란다). 정격 = 토크 스위치 100 %에서 밸브 쪽에 내는 토크 |
@@ -82,10 +82,10 @@ source:
 | [M2](#m2-표준-핸들-열이-있는데-다른-핸들이-옵션이면-어디에-적나) | 표준 핸들 열이 있는데 다른 핸들이 옵션이면 | 표준은 계열 행에 하나만. 옵션인 핸들은 크기 행의 핸들 비가 `N/A`가 아니면 Product options에서 고른다. 골라도 Item name · 원가는 그대로다 |
 | [M3](#m3-기본-제어-표기가-on-off뿐인데-modulating은-어디에-적나) | 기본 제어 표기가 ON-OFF뿐인데 MODULATING은 | 계열 행에 적지 않는다. 옵션 PCU의 표기(`Options.item_name_token`)에 있고, Duty가 Modulating인 줄에 PCU가 붙으면서 바뀐다 |
 | [M4](#m4-비어-있으면-blank-cells에만-센다는-열은-엔진이-보지-않는-열인가) | 비어 있으면 Blank cells에만 센다는 열은 엔진이 보지 않는 열인가 | 그렇다. 열 개는 판정 · 계산 · 결과물 어디에서도 읽지 않아 채워도 결과가 같다. 빈 칸 692개 가운데 353개가 그 열이다. `Options.not_for`만 읽는 열이고, 빈 칸을 `N/A`처럼 본다 |
-| [M5](#m5-원본의-값-하나하나는-사이징에-어떻게-들어가나) | 원본의 값 하나하나는 사이징에 어떻게 들어가나 | 다섯 갈래다: 계산에 꼭 필요한 값(비면 Not evaluable) · 한도와 견주는 값(비면 Check) · 붙는 조합을 가리는 값 · 넘으면 알리기만 하는 값(비면 견주지 않는다) · 결과에 적기만 하는 값. 열마다의 풀이는 원본 안내 4절에 있다 |
+| [M5](#m5-원본의-값-하나하나는-사이징에-어떻게-들어가나) | 원본의 값 하나하나는 사이징에 어떻게 들어가나 | 다섯 갈래다: 계산에 꼭 필요한 값(비면 Not evaluable) · 한도와 비교하는 값(비면 Check) · 붙는 조합을 가리는 값 · 넘으면 알리기만 하는 값(비면 비교하지 않는다) · 결과에 적기만 하는 값. 열마다의 풀이는 원본 안내 4절에 있다 |
 | [M6](#m6-flanges-시트는-iso-규격으로-채울-수-있나) | Flanges 시트는 ISO 규격으로 채울 수 있나 | 그렇다. ISO 5210의 표(F05–F60 열둘 — 토크 · 추력 · 볼트 원 · 볼트)로 채웠다. F20만 두 규격의 표에 없는 이름이라 삼보에 묻는다. 그때는 엔진이 이 값들을 읽지 않아 결과가 그대로였다 — 한도는 같은 날 Flange rating이 읽기 시작했다(M8) |
-| [M7](#m7-기어박스와-밸브를-붙일-때-pcd를-본다던데-도구는-그것을-보나) | 기어박스와 밸브를 붙일 때 P.C.D를 본다던데, 도구는 그것을 보나 | 본다 — mm가 아니라 플랜지 이름으로. 이름(F10 · F14 …)이 곧 볼트 원과 볼트의 약속이다. 줄에 Flange를 적어야 견주고, 적지 않으면 보지 않는다. 기어는 출력 플랜지가 여럿이라 밸브 쪽을 알아야 하나를 고른다 |
-| [M8](#m8-플랜지-이름만-견준다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나) | 플랜지 이름만 견준다는데, 볼트 원의 mm와 플랜지의 토크와 추력 한도도 봐야 하지 않나 | 한도는 봐야 한다 — 판정 Flange rating을 더했다. 밸브 쪽 플랜지의 규격 한도를 조합의 정격 토크 · Resultant thrust와 견주고, 넘으면 Check다(떨어뜨리지 않는다). mm는 따로 견주지 않는다 — 이름이 볼트 원을 정한다 |
+| [M7](#m7-기어박스와-밸브를-붙일-때-pcd를-본다던데-도구는-그것을-보나) | 기어박스와 밸브를 붙일 때 P.C.D를 본다던데, 도구는 그것을 보나 | 본다 — mm가 아니라 플랜지 이름으로. 이름(F10 · F14 …)이 곧 볼트 원과 볼트의 약속이다. 줄에 Flange를 적어야 비교하고, 적지 않으면 보지 않는다. 기어는 출력 플랜지가 여럿이라 밸브 쪽을 알아야 하나를 고른다 |
+| [M8](#m8-플랜지-이름만-비교한다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나) | 플랜지 이름만 비교한다는데, 볼트 원의 mm와 플랜지의 토크와 추력 한도도 봐야 하지 않나 | 한도는 봐야 한다 — 판정 Flange rating을 더했다. 밸브 쪽 플랜지의 규격 한도를 조합의 정격 토크 · Resultant thrust와 비교하고, 넘으면 Check다(떨어뜨리지 않는다). mm는 따로 비교하지 않는다 — 이름이 볼트 원을 정한다 |
 | [M9](#m9-카탈로그를-다-넣었으니-사이징이-되나) | 카탈로그를 다 넣었으니 사이징이 되나 | 된다 — MA01–06 직결과 삼보 기어 조합까지 고르고 순위 · 데이터시트 · 견적서를 낸다. 다만 거의 모든 줄이 ⚠ Check다(원본의 빈 칸 — 최소 치수 · 기어 입력 …). Check는 떨어뜨리지 않고 사람이 볼 곳을 가리킨다. MS는 아직 없다 |
 | [M10](#m10-카탈로그-베이스-표에-최대토크--최대-추력이-있는데-thrust-베이스-최대-토크는-왜-비었나) | 카탈로그 베이스 표에 최대토크 · 최대 추력이 있는데, Thrust 베이스 최대 토크는 왜 비었나 | 표의 값은 다 원본에 있다. 최대토크는 모델마다 한 값이라 처음엔 Key 베이스 칸에만 적었고, 2026-12-13에 Thrust 베이스 칸에도 같은 값을 적었다(사용자 결정). 떨어진 조합은 없고 Check가 붙는 자리만 바뀌었다 |
 | [M11](#m11-기어박스의-입력플랜지--축이-비어-있는데-삼보-카탈로그에도-없나) | 기어박스의 입력(플랜지 · 축)이 비어 있는데, 삼보 카탈로그에도 없나 | 있다(p.20). 플랜지는 붙는 것 여럿, 축은 최대 지름이라 원본의 두 칸(값 하나씩)과 꼴이 달라 처음엔 비워 두었다 — 2026-12-13에 칸을 그 꼴로 바꿔 41종을 채웠다. H형 11종은 p.20에 없어 빈 칸이고, 보어보다 굵은 축은 Check다 |
@@ -222,7 +222,7 @@ source:
 | Low thrust | 요구 추력 ≤ 추력 한도 | 그대로 + Modulating thrust를 적은 줄은 모듈레이팅 요구 추력 ≤ 추력 한도 — 넘으면 Fail, 넘지 않아도 Check(원본에 모듈레이팅 추력 정격이 없다) |
 | 옵션 | 없다 | PCU가 붙고 Item name의 제어 자리가 MODULATING이 된다([M3](#m3-기본-제어-표기가-on-off뿐인데-modulating은-어디에-적나)) |
 
-- **같은 것** — 작동시간 · 치수 · 플랜지 · 전원 · MAST · 순위. Starts도 Duty와 상관없다: 줄에 Starts / hour를 적었을 때만 `max_starts_per_hour`와 견준다. 듀티 정격의 글(S2 · S4)은 판정이 읽지 않는다.
+- **같은 것** — 작동시간 · 치수 · 플랜지 · 전원 · MAST · 순위. Starts도 Duty와 상관없다: 줄에 Starts / hour를 적었을 때만 `max_starts_per_hour`와 비교한다. 듀티 정격의 글(S2 · S4)은 판정이 읽지 않는다.
 - **돌려 본 것** — 한 페이지 자료([MULTITURN_SIZING.html](MULTITURN_SIZING.html))의 예시 줄(`EXAMPLE-1` — Valve required torque 250 N·m · thrust 60 kN)에서 Duty만 바꿨다(원본 `master/`, 2026-12-10):
 
 | 줄의 Duty | 고른 조합 | Rated torque | % of Seating | 모듈레이팅 정격 | % of Modulating | 붙은 옵션 |
@@ -309,14 +309,14 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | GATE 150# DN450 | 405 mm | 40.5 s | 47.9 s | 8.46 mm/s (508 mm/min) | TRUE |
 
 - **시트의 식** (사용자가 시트에서 확인, 2026-12-07): 완충형 베이스 시간 확인 = Lift ÷ 10, 적용 유무 = Operating time(sec) > 완충형 베이스 시간 확인.
-- **10이 들어간 까닭**: 600 mm/min ÷ 60 = 10 mm/s다. Lift(mm) ÷ 10(mm/s)은 단위가 초가 되어 작동시간과 바로 견줄 수 있다. 카탈로그의 gate 기준 속도를 초 단위로 바꿔 넣은 상수로 읽힌다(해석 — 시트에 그 설명은 없다). 같은 식이면 globe(300 mm/min = 5 mm/s)는 Lift ÷ 5가 된다.
+- **10이 들어간 까닭**: 600 mm/min ÷ 60 = 10 mm/s다. Lift(mm) ÷ 10(mm/s)은 단위가 초가 되어 작동시간과 바로 비교할 수 있다. 카탈로그의 gate 기준 속도를 초 단위로 바꿔 넣은 상수로 읽힌다(해석 — 시트에 그 설명은 없다). 같은 식이면 globe(300 mm/min = 5 mm/s)는 Lift ÷ 5가 된다.
 - 그래서 적용 유무는 "스템 속도(Lift ÷ 작동시간)가 10 mm/s보다 느린가"와 같은 판별이다. 8.46 mm/s → TRUE, 11.33 mm/s → FALSE.
 - **FALSE가 "완충 베이스를 단다"이다** (사용자가 그렇게 읽었다, 2026-12-07). 칸 이름(적용 유무)만 보면 TRUE가 적용처럼 보이지만, 식은 "600 mm/min보다 느린가"를 묻는다. TRUE = 느려서 완충 베이스 없이 된다, FALSE = 600 mm/min 이상이라 단다. 카탈로그의 "고속 작동 때"라는 글과 맞는 쪽이 이것이다. 시트를 만든 쪽의 설명은 보지 못했고 카탈로그도 이상 · 이하를 적지 않아, 도구는 이것을 판정(충족 · 탈락)이 아니라 Check로만 낸다.
 - 옆 칸 "인치당 5초"는 다른 것이다 → [V7](#v7-인치당-5초는-무엇인가).
 - **우리 도구** (2026-12-07부터):
   - Stroke length가 있는 Multi-turn 줄은 스템 속도를 낸다 — Linear speed = Stroke length ÷ 작동시간. SST 표에 원래 있던 AR열(mm/sec)이고, Output performance 카드 · Calculation · 데이터시트에 나온다.
-  - 직결 Thrust 베이스 조합의 스템 속도가 계열의 추천 속도 이상이면 Warnings에 `Thrust compensation base` Check 한 줄이 나온다. 추천 속도는 원본 `ActuatorRanges`의 `tcb_gate_mm_min`(600) · `tcb_globe_mm_min`(300)이다. 조합을 떨어뜨리지 않고 순위도 바꾸지 않는다. 느리면 판정 줄이 없다 — 견준 값은 Coupling 카드의 `Thrust compensation base` 칸과 Calculation에 늘 나온다([T5](#t5-결과-카드에-완충형-베이스-정보가-왜-안-보였나)).
-  - 밸브 종류는 Type(D열) 글에서 읽는다(gate · globe, 대소문자 무시). 둘 다 아니면 낮은 쪽(300)과 견주고 그렇게 했다고 적는다. 기어 조합은 보지 않는다(추력을 기어박스가 받는다).
+  - 직결 Thrust 베이스 조합의 스템 속도가 계열의 추천 속도 이상이면 Warnings에 `Thrust compensation base` Check 한 줄이 나온다. 추천 속도는 원본 `ActuatorRanges`의 `tcb_gate_mm_min`(600) · `tcb_globe_mm_min`(300)이다. 조합을 떨어뜨리지 않고 순위도 바꾸지 않는다. 느리면 판정 줄이 없다 — 비교한 값은 Coupling 카드의 `Thrust compensation base` 칸과 Calculation에 늘 나온다([T5](#t5-결과-카드에-완충형-베이스-정보가-왜-안-보였나)).
+  - 밸브 종류는 Type(D열) 글에서 읽는다(gate · globe, 대소문자 무시). 둘 다 아니면 낮은 쪽(300)과 비교하고 그렇게 했다고 적는다. 기어 조합은 보지 않는다(추력을 기어박스가 받는다).
   - 옵션 · 가격으로는 넣지 않는다 — 원본 `Options`에 TCB 행이 없다(PCU · EXP · HV600 셋). Check를 보고 사람이 정한다.
   - Check는 화면의 Warnings 탭과 명령줄 출력에 나온다. 데이터시트의 SST 표에는 규칙 경고를 싣는 칸이 없어 Linear speed 값만 나온다.
 - **엔진에 돌려 본 것** — 시트의 두 스템과 속도를 그대로 두고 요구 토크 · 추력은 지어낸 값으로 넣었다. 시트의 TRUE · FALSE와 같은 쪽이 나온다:
@@ -351,7 +351,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
 - 100 %면 180 × 40.6 = 7,308 N·m이라 기어 최대 출력 6,100을 넘는다. 기어를 지키려면 150.4 ÷ 180 = 83.6 % 이하여야 한다.
 - 밸브 쪽에서도 스템이 견디는 토크(MAST)를 넘지 않아야 한다.
-- 견주어 보면: 0.4 kW(150 N·m)를 골랐다면 150 × 40.6 = 6,090이라 100 %여도 기어 한도 안이고, 설정은 78.9 %가 된다.
+- 비교해 보면: 0.4 kW(150 N·m)를 골랐다면 150 × 40.6 = 6,090이라 100 %여도 기어 한도 안이고, 설정은 78.9 %가 된다.
 - 근거: 원본 `Gearboxes` · ISG p.56
 
 ### S3. SST · Inside Sales Guide에는 왜 이 칸이 없나
@@ -429,7 +429,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 근거: 원본 `ActuatorSpeeds` · `Actuators` · `Gearboxes`(2026-12-07 읽음) · 엔진 실행(2026-12-07, 원본 `master/`) · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `TorqueSetting` · `ActuatorTorque`
 
 ### S7. Resultant thrust는 무슨 뜻인가
-> **짧은 답** — 고른 액추에이터가 정격 토크까지 낼 때 스템에 걸리는 추력이다. Resultant thrust = 밸브 요구 추력 × (정격 토크 ÷ 밸브 요구 토크). 밸브가 달라고 한 추력이 아니라 액추에이터가 실제로 낼 수 있는 추력이라서, 이 값을 베이스(기어 조합이면 기어)의 추력 한도와 견준다.
+> **짧은 답** — 고른 액추에이터가 정격 토크까지 낼 때 스템에 걸리는 추력이다. Resultant thrust = 밸브 요구 추력 × (정격 토크 ÷ 밸브 요구 토크). 밸브가 달라고 한 추력이 아니라 액추에이터가 실제로 낼 수 있는 추력이라서, 이 값을 베이스(기어 조합이면 기어)의 추력 한도와 비교한다.
 
 > [!tip] 쉽게 말하면 — 힘이 셋이다
 > 1. **필요한 힘** — 밸브를 닫는 데 드는 추력(요구 추력). 밸브메이커가 준다.
@@ -502,12 +502,12 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 베벨 기어에는 이 값이 없다. 베벨의 입력 회전은 밸브 회전수 × 기어비라서 밸브마다 다르다.
 - 세어 보니 원본의 웜 29행 모두 Turns to close = 기어비 ÷ 4였다(27행은 완전히 같고, 기어비 131.7인 2행만 32.9 ↔ 32.925). ISG도 이 값을 표에서 찾지 않고 기어비 ÷ 4로 계산한다.
 - "값은 한 번 둔다 · 계산은 코드로 한다"는 우리 규칙에 맞춰 `turns_to_close` 열을 뺐다. 사람이 채울 칸이 하나 줄었고, 두 값이 어긋나는지 보던 점검도 없어졌다.
-- 바꾸기 전후를 견줬다: 그 두 기어를 쓰는 조합의 작동시간만 0.076 % 늘고(103.9 → 104.0초), 순위 · 차례 · 판정은 그대로였다.
+- 바꾸기 전후를 비교했다: 그 두 기어를 쓰는 조합의 작동시간만 0.076 % 늘고(103.9 → 104.0초), 순위 · 차례 · 판정은 그대로였다.
 - 견적서 상세의 "Turns to close" 칸은 그대로 있고 계산한 값이 찍힌다.
 - 근거: [DESIGN.md](DESIGN.md)(2026-12-07 결정) · [sizing/domain/catalog.py](../sizing/domain/catalog.py)의 `WormGearbox` · ISG p.80 · p.86
 
 ### G6. Adaption 경고의 입력 플랜지 · 축 미확인은 어디와 어디 사이인가
-> **짧은 답** — 액추에이터와 기어박스 사이다. 밸브 쪽이 아니다. "미확인"은 원본에 기어의 입력 플랜지 · 입력축 값이 비어 "맞는지 모른다"는 뜻이다. 2026-12-07부터 사유에 견준 값과 빈 값의 이름이 적힌다. 2026-12-13에 기어 41종의 입력을 삼보 카탈로그 p.20으로 채웠다 — 빈 칸은 p.20에 없는 베벨 H형 11종뿐이다([M11](#m11-기어박스의-입력플랜지--축이-비어-있는데-삼보-카탈로그에도-없나)).
+> **짧은 답** — 액추에이터와 기어박스 사이다. 밸브 쪽이 아니다. "미확인"은 원본에 기어의 입력 플랜지 · 입력축 값이 비어 "맞는지 모른다"는 뜻이다. 2026-12-07부터 사유에 비교한 값과 빈 값의 이름이 적힌다. 2026-12-13에 기어 41종의 입력을 삼보 카탈로그 p.20으로 채웠다 — 빈 칸은 p.20에 없는 베벨 H형 11종뿐이다([M11](#m11-기어박스의-입력플랜지--축이-비어-있는데-삼보-카탈로그에도-없나)).
 
 - 기어 조합은 붙는 곳이 둘이다: 액추에이터 → 기어 입력(이 경고), 기어 출력 → 밸브.
 - **보는 것**: 기어의 `input_flanges`(붙는 입력 플랜지 모두)에 액추에이터 플랜지(MA01은 F10)가 있는가, 기어의 `input_shaft_max_mm`(입력축 최대 지름)가 액추에이터 Key 베이스 보어의 최소–최대(MA01은 0–30 mm — 최소는 2026-12-13에 0을 적었다) 안인가. 보어는 기어 입력축에 맞춰 깎는다(ISG p.90–91).
@@ -528,7 +528,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **글 읽는 법**: "기어 이름 + 플랜지 쪽 · 축 쪽 (— 맺음말)"이다. 플랜지 쪽은 `=`(기어의 목록에 액추에이터 플랜지가 있다) · `≠`(없다 — 기어의 목록을 적는다), 축 쪽은 "허용 최소–최대"(안이다) · `>` 최대(더 가는 축이 되는지 확인필요) · `<` 최소로 적는다. 치수는 그 줄의 Batch 단위다(in이면 in으로).
 - **Fail은 화면에 거의 나오지 않는다.** 붙일 수 없는 조합은 평가하기 전에 걸러져서 Matched · Rejected에 들지 않고 걸러진 수로만 센다. 값을 채운 뒤 조합이 줄면 이 거르기 때문이다.
 - **지금 원본**: 기어 41종(웜 기본 15 · 웜 -1S 14 · 베벨 기본 12)에 삼보 카탈로그 p.20의 입력 플랜지 목록 · 입력축 최대 지름을 적었다(2026-12-13). 그 기어의 조합은 OK이거나, 걸러지거나(-1S형은 플랜지가 F30까지라 MA05 F35 · MA06 F40이 빠진다), 축이 보어 최대보다 굵다는 Check다. 베벨 H형 11종은 p.20에 없어 빈 칸이고 그 조합에는 미확인 Check가 남는다. 모델 7 × 기어 52 = 364짝으로는 OK 206 · 굵은 축 Check 53 · 빈 칸 Check 77 · 걸러짐 28이다 → [M11](#m11-기어박스의-입력플랜지--축이-비어-있는데-삼보-카탈로그에도-없나).
-- **밸브 쪽은 다른 판정이다.** Flange 요구가 있을 때의 출력 플랜지([B1](#b1-batch-settings의-adaption-allowed는-무엇인가) — 경고 이름이 같은 "Adaption"이다)와, Coupling dimension을 기어 보어 최대와 견주는 판정이다. SBWG-35-1SM은 `output_flanges` · `bore_max_mm`도 빈 칸이라 Coupling 카드의 Max dim이 —로 보였다 — 2026-12-13에 삼보 카탈로그로 채웠다(F25 · F20 · F16, 보어 80 mm).
+- **밸브 쪽은 다른 판정이다.** Flange 요구가 있을 때의 출력 플랜지([B1](#b1-batch-settings의-adaption-allowed는-무엇인가) — 경고 이름이 같은 "Adaption"이다)와, Coupling dimension을 기어 보어 최대와 비교하는 판정이다. SBWG-35-1SM은 `output_flanges` · `bore_max_mm`도 빈 칸이라 Coupling 카드의 Max dim이 —로 보였다 — 2026-12-13에 삼보 카탈로그로 채웠다(F25 · F20 · F16, 보어 80 mm).
 - 근거: [sizing/domain/rules.py](../sizing/domain/rules.py)의 `Pairing` · [sizing/domain/catalog.py](../sizing/domain/catalog.py)의 `ActuatorModel.mates` · [tests/test_domain.py](../tests/test_domain.py)의 `test_adaption_reason_carries_the_compared_values` · 원본 `Gearboxes` · `Actuators`(2026-12-07 읽음)
 
 볼트에서 더 읽기: [[기어박스]]
@@ -542,7 +542,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
 - **전제**: Flange(Output flange) 요구가 있어야 뜻이 있다. Flange가 빈 칸(SST의 "All")이면 플랜지를 보지 않으므로 이 스위치는 아무 일도 하지 않는다.
 - **SST · RQM**: 체크하면 직접 붙는 결과에 더해, 권장 adaption 부품으로 출력 플랜지를 맞추는 결과도 보인다. 요구 속성 이름은 `a_allow_adaption`이고, Warnings 탭에 Adaption 열이 있다.
-- **견주는 플랜지**는 밸브에 붙는 쪽이다. 직결이면 액추에이터 모델의 플랜지, 기어 조합이면 기어박스의 출력 플랜지다.
+- **비교하는 플랜지**는 밸브에 붙는 쪽이다. 직결이면 액추에이터 모델의 플랜지, 기어 조합이면 기어박스의 출력 플랜지다.
 
 | Flange 요구 | 조합의 플랜지 | 꺼짐 (기본) | 켜짐 |
 |---|---|---|---|
@@ -638,7 +638,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | Valve tag · Quantity · Type · Size · Class | 밸브 이름 · 수량 · 종류 · 크기 · 등급. Type · Size · Class는 적어 두기만 한다([V2](#v2-class-150--dn600은-계산에-들어가나)) |
 | Turn type | Multi · Part · Linear. 빈 칸 = `Settings` 시트 값 |
 | Valve required torque · Valve required thrust | 요구 토크 · 추력. 단위는 머리 칸에서 고른다 |
-| MAST torque · MAST thrust | 밸브 스템이 견디는 토크 · 추력(밸브메이커 값). 비우면 견주지 않는다([X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나)) |
+| MAST torque · MAST thrust | 밸브 스템이 견디는 토크 · 추력(밸브메이커 값). 비우면 비교하지 않는다([X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나)) |
 | Coupling dimension | 스템 지름 |
 | Stroke length | Lift |
 | Stem pitch · Stem starts | 나사 피치(Stroke length와 같은 길이 단위) · 줄 수(한 줄 나사 = 1) |
@@ -651,21 +651,21 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **Line ID 열은 없다.** 줄 차례대로 1 · 2 · 3이 붙는다. 번호를 직접 정하려면 `Line ID` 열을 더한다.
 - **견적 머리말(Quote Number · Customer …)과 배치 공통 조건 · 안전율 표는 `Settings` 시트에 적는다.** 비워 두면 기본값이다.
 - **잘못 적으면 알린다** — 돌려 본 것(지어낸 줄, 2026-12-07 · 16칸 양식으로 12-08에 다시). 머리를 `Voltagee [V]`로 잘못 적으니 "Q2: 머리 'Voltagee [V]'는 아는 열 이름이 아니다 — 그 열의 값을 읽지 못한다"와 적을 수 있는 열 이름이 나왔고, 토크 칸에 글자를 적으니 "4행 G열 Valve required torque: 숫자로 읽을 수 없다"가 나왔다. 둘 다 [Match]를 막는다 — 값이 말없이 버려지거나 기본값이 되지 않는다.
-- **데이터시트는 SST Batch 표 A–BC 전부다.** 입력에 적은 밸브 값은 A–V에 되적히고(적지 않은 칸은 빈 칸), W–BC에 결과가 찬다. 양식 예제 세 줄을 옛 양식과 새 양식(14칸 때)으로 돌려 견주니 Matched 수(156 · 870 · 127)와 순위 · 조합 · 판정 줄이 모두 같았다. 데이터시트에서 다른 칸은 넷뿐이다 — 새 예제는 첫 줄의 Turns를 비우고 Lift 240 · Pitch 6 · Starts 1을 적어서 P7(Stroke length 240)과 AR7(Linear speed 3.4)이 찼고, Coupling type을 적지 않아서 M7 · M9가 비었다.
+- **데이터시트는 SST Batch 표 A–BC 전부다.** 입력에 적은 밸브 값은 A–V에 되적히고(적지 않은 칸은 빈 칸), W–BC에 결과가 찬다. 양식 예제 세 줄을 옛 양식과 새 양식(14칸 때)으로 돌려 비교하니 Matched 수(156 · 870 · 127)와 순위 · 조합 · 판정 줄이 모두 같았다. 데이터시트에서 다른 칸은 넷뿐이다 — 새 예제는 첫 줄의 Turns를 비우고 Lift 240 · Pitch 6 · Starts 1을 적어서 P7(Stroke length 240)과 AR7(Linear speed 3.4)이 찼고, Coupling type을 적지 않아서 M7 · M9가 비었다.
 - **돌려 본 줄** (지어낸 값, 원본 `master/`, 2026-12-07): 빈 양식에 게이트 한 줄(400 N·m · 90 kN · 스템 36 mm · Lift 300 · Pitch 6 · Starts 2 · 75 s)과 버터플라이 한 줄(Part · 600 N·m · 20 s)을 적어 돌렸다. 게이트는 Turns 25(= 300 ÷ 12)로 MA02 1.5kW 19rpm · 78.9 s · Linear speed 3.8 mm/sec, 버터플라이는 MA01 0.2kW 24.5rpm / SBWG-0M · 22.0 s가 나왔다.
 - **SST 표 꼴의 엑셀도 여전히 읽는다** — SST에서 내보낸 파일과 옛 양식으로 채워 둔 파일이다. 양식 · 화면 · 안내 글에는 더 나오지 않는다. 이 읽기를 걷어낼지는 정하지 않았다([열어 둔 결정](#열어-둔-결정)).
 - 근거: [sizing/batch.py](../sizing/batch.py)의 `TEMPLATE_COLUMNS` · `NAMED_COLUMNS` · `_valves_layout` · `read_batch` · [tests/test_batch.py](../tests/test_batch.py) · [DESIGN.md](DESIGN.md) 5절 · 엔진 실행(2026-12-07, 원본 `master/`)
 
 ### X4. 입력 양식에 MAST 값을 적을 칸이 없다 — 적으면 사이징에 어떻게 쓰이나
-> **짧은 답** — 2026-12-08부터 양식에 `MAST torque` · `MAST thrust` 두 칸이 있다(요구 토크 · 추력 바로 뒤 — 밸브 값 16칸). 사이징 쪽 판정은 전부터 있었다: MAST를 적은 줄은 그 조합의 stall 토크(정격의 1.5–2배)를 MAST와 견줘 Warnings에 `MAST` 줄을 낸다. 조합을 떨어뜨리거나 순위를 바꾸지는 않는다 — 넘으면 밸브메이커와 확인할 일이다.
+> **짧은 답** — 2026-12-08부터 양식에 `MAST torque` · `MAST thrust` 두 칸이 있다(요구 토크 · 추력 바로 뒤 — 밸브 값 16칸). 사이징 쪽 판정은 전부터 있었다: MAST를 적은 줄은 그 조합의 stall 토크(정격의 1.5–2배)를 MAST와 비교해 Warnings에 `MAST` 줄을 낸다. 조합을 떨어뜨리거나 순위를 바꾸지는 않는다 — 넘으면 밸브메이커와 확인할 일이다.
 
 - **MAST가 무엇인가.** Maximum Allowable Stem Torque(추력이면 Thrust)다. 밸브 스템이 부러지거나 휘지 않고 견디는 토크 · 추력이고, 스템이 아니라 시트 · 마운팅 쪽이 더 약하면 그쪽이 견디는 값이다. 밸브메이커가 준다(ISG p.56).
-- **왜 정격이 아니라 stall과 견주나.** 평소에는 토크 스위치가 설정 토크에서 모터를 끊는다. 스위치가 듣지 않는 고장이 나면 모터는 멈출 때까지 민다 — 그때의 토크가 stall이고, multi-turn은 정격의 140 % 이상이다. 그래서 ISG는 MAST와 견줄 값을 따로 정한다(p.56–57): intelligent(IQ · CKc)는 정격의 1.5배, non-intelligent는 2배, part-turn 액추에이터는 정격 그대로.
+- **왜 정격이 아니라 stall과 비교하나.** 평소에는 토크 스위치가 설정 토크에서 모터를 끊는다. 스위치가 듣지 않는 고장이 나면 모터는 멈출 때까지 민다 — 그때의 토크가 stall이고, multi-turn은 정격의 140 % 이상이다. 그래서 ISG는 MAST와 비교할 값을 따로 정한다(p.56–57): intelligent(IQ · CKc)는 정격의 1.5배, non-intelligent는 2배, part-turn 액추에이터는 정격 그대로.
 - **도구가 하는 것** ([sizing/domain/rules.py](../sizing/domain/rules.py)의 `Mast`):
   - stall = 모터 최대 토크(토크표 값) × 계열의 stall 배수. 기어 조합은 여기에 MA를 곱해 밸브 쪽 토크로 옮긴다.
   - MA는 그 배수가 원본에 없다(`ActuatorRanges.stall_factor` 빈 칸). 그래서 1.5–2배의 띠로 본다 — 2배로도 MAST 안이면 ✅, 아니면 ⚠ 확인필요다.
-  - `MAST thrust`는 stall 토크가 낼 추력과 견준다 = 밸브 추력 × stall ÷ 밸브 토크([S7](#s7-resultant-thrust는-무슨-뜻인가)의 Resultant thrust와 같은 비례다).
-  - 비워 둔 줄은 견주지 않는다 — `MAST` 줄도 stall 줄도 없다(빈 칸 = 미확인).
+  - `MAST thrust`는 stall 토크가 낼 추력과 비교한다 = 밸브 추력 × stall ÷ 밸브 토크([S7](#s7-resultant-thrust는-무슨-뜻인가)의 Resultant thrust와 같은 비례다).
+  - 비워 둔 줄은 비교하지 않는다 — `MAST` 줄도 stall 줄도 없다(빈 칸 = 미확인).
 - **돌려 본 줄** (지어낸 값, 원본 `master/`, 2026-12-08): 게이트 20 kgf·m · 4,500 kgf · Lift 300 · Pitch 6 · 60 s를 MAST만 바꿔 네 줄로 돌렸다. 넷 다 MA02 0.75kW 43rpm(정격 20.51 kgf·m)이고, stall은 30.8–41.0 kgf·m(20.51 × 1.5–2), stall 추력은 6,922–9,230 kgf다.
 
 | MAST 칸에 적은 값 | Warnings의 `MAST` 줄 |
@@ -675,7 +675,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | 35 kgf·m · 8,000 kgf (MAST가 띠 안) | ⚠ stall 30.77–41.02 kgf·m (1.5–2배, Noah MA 배수 미확인) — 2배이면 MAST 35 kgf·m를 넘는다 — 토크 스위치 설정과 밸브메이커 확인 (확인필요). 추력 줄도 같은 꼴이다(6922–9230 kgf, MAST 8000 kgf) |
 | 25 kgf·m · 6,000 kgf (1.5배로도 넘는다) | ⚠ stall 30.77–41.02 kgf·m (1.5–2배, Noah MA 배수 미확인) > MAST 25 kgf·m — 토크 스위치 설정과 밸브메이커 확인 (확인필요). 추력 줄은 6922–9230 kgf > MAST 6000 kgf |
 
-- **MAST는 고르는 데 끼지 않는다.** 네 줄의 Matching result와 대안 수(99)가 같다. 넘는 조합도 Matched에 남고, Alternatives에서 다른 조합을 골라 견줄 수 있다.
+- **MAST는 고르는 데 끼지 않는다.** 네 줄의 Matching result와 대안 수(99)가 같다. 넘는 조합도 Matched에 남고, Alternatives에서 다른 조합을 골라 비교할 수 있다.
 - **넘으면 무엇을 하나.** ISG의 답은 밸브메이커에 알리는 것이다(p.56) — 스템을 바꿔 MAST를 올리거나, 요구 토크에서 설계 안전율을 빼거나, class 압력이 아니라 운전 압력 기준으로 요구 토크를 다시 낸다([V2](#v2-class-150--dn600은-계산에-들어가나)). 안전율을 크게 걸수록 액추에이터가 커져 stall이 MAST에 가까워진다 — "요구 토크 × 안전율"과 MAST 사이가 사이징이 들어갈 자리다.
 - **어디에 보이나.** Result 탭의 Warnings(✅ 줄도 보인다) · Calculation의 `Stall (MAST 비교)` 줄 · 명령줄(⚠ 줄만) · 데이터시트 G · H열(적은 값이 되적힌다). 데이터시트의 `Rated stall torque`(AK열)는 빈 칸이다 — MA의 배수를 몰라 한 값으로 적을 수 없다. 화면에서는 격자의 MAST 묶음(Torque · Thrust)과 Input 탭의 Torque & thrust 묶음에 같은 칸이 전부터 있었다.
 - **단위.** MAST 칸에 값을 적으면 머리 단위를 요구 토크 · 추력과 같게 고른다. 다르면 "I2: 머리 'MAST torque [Nm]'의 단위가 G2(kgf.m)와 다르다 — Torque 단위는 한 가지로 적는다"로 [Match]를 막는다. 비워 둔 칸의 단위는 따지지 않는다(2026-12-08에 같이 고쳤다) — 요구 토크만 kgf.m로 바꾸고 MAST를 비워 둔 파일은 그대로 읽힌다.
@@ -746,7 +746,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | Type · Class · Size | `Type` · `Class` · `Size` | 적어 두기만 한다([V2](#v2-class-150--dn600은-계산에-들어가나)) |
 | Lift | `Stroke length` | 데이터시트 P열에 그대로 나온다. Turns(비었을 때) · Linear speed · 완충 베이스 확인에 쓴다 |
 | Diff. Press. · Temp | 없다 | 쓰지 않는다 |
-| Stem Dia | `Coupling dimension` | 베이스의 스템 최대와 견준다 |
+| Stem Dia | `Coupling dimension` | 베이스의 스템 최대와 비교한다 |
 | Rising / Rotating | `Coupling type` 열을 더해 적는다(`Thrust Base - Threaded` …) — 없으면 추력이 있는 줄은 thrust다 | 추력을 받는 베이스인지 정한다 |
 | Pitch · Start | `Stem pitch` · `Stem starts` | Turns가 비면 Stroke length ÷ (pitch × starts)([V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가)) |
 | Threads(TR · LH) · TPI | 없다 | TPI는 Stem pitch로 바꿔 적는다([V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가)). 나사 종류 · 방향은 쓰지 않는다 |
@@ -779,20 +779,20 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 근거: 엔진 실행(2026-12-07, 원본 `master/`) · [sizing/batch.py](../sizing/batch.py)의 `INPUT_COLUMNS` · `STEM_COLUMNS` · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `StrokeTime` · ISG p.72 · [DESIGN.md](DESIGN.md) 열린 질문 11 · `python -m sizing check`
 
 ### T5. 결과 카드에 완충형 베이스 정보가 왜 안 보였나
-> **짧은 답** — 그 줄의 스템 속도(508 mm/min)가 Gate 추천 속도 600 mm/min보다 느려서다. 도구는 추천 속도 이상일 때만 Warnings에 Check 한 줄을 냈고, 느리면 아무것도 내지 않았다. 2026-12-08부터는 견준 값이 Coupling 카드의 `Thrust compensation base` 칸과 Calculation에 늘 나온다.
+> **짧은 답** — 그 줄의 스템 속도(508 mm/min)가 Gate 추천 속도 600 mm/min보다 느려서다. 도구는 추천 속도 이상일 때만 Warnings에 Check 한 줄을 냈고, 느리면 아무것도 내지 않았다. 2026-12-08부터는 비교한 값이 Coupling 카드의 `Thrust compensation base` 칸과 Calculation에 늘 나온다.
 
 - **느린 줄에 "OK"를 내지 않는 까닭.** 카탈로그는 추천 속도만 적고 이상 · 이하를 적지 않는다([A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가)). "이상"으로 읽은 것이 확인필요라서, 미만이라고 "충족"으로 판정하지 않는다. 판정 줄(Warnings)은 지금도 이상일 때만 나온다.
-- **그런데 아무것도 없으면 구별이 안 된다** — 느려서 조용한 것인지, 견주지 못해서 조용한 것인지. 그래서 견준 값을 판정 없이 보이게 했다. 같은 스템(Lift 405 · Pitch 7 × 1)을 MA02 2.2kW 72.5rpm으로 돌린 결과(원본 `master/`, 2026-12-08):
+- **그런데 아무것도 없으면 구별이 안 된다** — 느려서 조용한 것인지, 비교하지 못해서 조용한 것인지. 그래서 비교한 값을 판정 없이 보이게 했다. 같은 스템(Lift 405 · Pitch 7 × 1)을 MA02 2.2kW 72.5rpm으로 돌린 결과(원본 `master/`, 2026-12-08):
 
 | 줄 | Coupling 카드의 `Thrust compensation base` | Warnings |
 |---|---|---|
 | 스템 속도가 추천 속도 미만 (Type Gate) | 508 < 600 mm/min | 줄이 없다 |
 | 추천 속도 이상 (같은 스템, Type Globe) | ⚠ Check — 508 ≥ 300 mm/min | 스템 속도 508 mm/min ≥ Globe 추천 300 mm/min — 완충 베이스(TCB) 적용을 확인한다 |
-| 견줄 값이 없다 (Stroke length 또는 원본의 추천 속도가 빈 칸) | — | 줄이 없다 |
+| 비교할 값이 없다 (Stroke length 또는 원본의 추천 속도가 빈 칸) | — | 줄이 없다 |
 | 기어 조합 · non-thrust 베이스 (추력을 액추에이터 베이스가 받지 않는다) | N/A | 줄이 없다 |
 
 - Calculation에는 Linear speed 아래에 `Thrust compensation base | 스템 속도 508 mm/min · Gate 추천 600 mm/min | 508 < 600 mm/min` 한 줄이 나온다.
-- **시트와 견주면** 같은 판별이다. 시트는 "완충형 베이스 시간 확인"(Lift ÷ 10 = 40.5 s)을 작동시간(47.9 s)과 견주고, 도구는 속도로 견준다 — 405 ÷ 47.9 = 8.46 mm/s = 508 mm/min < 600. 시트의 적용 유무 TRUE(느려서 달지 않는다)와 같은 쪽이다([A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가)).
+- **시트와 비교하면** 같은 판별이다. 시트는 "완충형 베이스 시간 확인"(Lift ÷ 10 = 40.5 s)을 작동시간(47.9 s)과 비교하고, 도구는 속도로 비교한다 — 405 ÷ 47.9 = 8.46 mm/s = 508 mm/min < 600. 시트의 적용 유무 TRUE(느려서 달지 않는다)와 같은 쪽이다([A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가)).
 - **고른 조합에 따라 달라진다.** 스템 속도 = Stroke length ÷ 작동시간이라 rpm이 다른 대안을 고르면 값이 바뀐다. 같은 줄의 1순위 MA02 1.5kW 56rpm은 392 mm/min이다.
 - 데이터시트(SST 표)에는 이 칸이 없다 — Linear speed(AR열)만 나간다.
 - 근거: [sizing/domain/rules.py](../sizing/domain/rules.py)의 `ThrustCompensationBase` · [sizing/service/views.py](../sizing/service/views.py)의 `_tcb` · 엔진 실행(2026-12-08, 원본 `master/`)
@@ -806,12 +806,12 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
 | 칸 | 뜻 |
 |---|---|
-| ✅ | 견줘서 맞다 |
-| ⚠ (노란 칸) | 확인할 것이 있다 — 넘는다, 또는 견줄 값이 원본에 없다 |
-| ❓ (노란 칸) | 입력이 빠져서 견주지 못했다 |
-| 빈 칸 | 그 줄에서는 견주지 않았다 — MAST를 적지 않은 줄의 `MAST`, 추력이 없는 줄의 `Low thrust`, 직결 줄의 `Adaption` |
+| ✅ | 비교해서 맞다 |
+| ⚠ (노란 칸) | 확인할 것이 있다 — 넘는다, 또는 비교할 값이 원본에 없다 |
+| ❓ (노란 칸) | 입력이 빠져서 비교하지 못했다 |
+| 빈 칸 | 그 줄에서는 비교하지 않았다 — MAST를 적지 않은 줄의 `MAST`, 추력이 없는 줄의 `Low thrust`, 직결 줄의 `Adaption` |
 
-- **빈 칸은 "문제없다"가 아니다.** 견줄 일이 없었다는 뜻이다. MAST를 적은 줄만 `MAST` 칸에 ✅ · ⚠가 생긴다([X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나)).
+- **빈 칸은 "문제없다"가 아니다.** 비교할 일이 없었다는 뜻이다. MAST를 적은 줄만 `MAST` 칸에 ✅ · ⚠가 생긴다([X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나)).
 - **마우스를 올리면 사유 글이 뜬다** — Result 탭 Warnings 표의 Reason 그대로다. 같은 이름의 판정이 둘이면(MAST 토크 · 추력) 칸에는 나쁜 쪽 아이콘이 서고 사유는 두 줄 다 나온다. 줄을 누르면 전처럼 아래 탭에 그 줄의 전부가 나온다.
 - **열 머리를 누르면 그 경고가 있는 줄이 위로 모인다.** 다시 누르면 반대, 한 번 더 누르면 원래 차례다.
 - **경고 이름별 줄 수**가 상태 칩 옆에 붙는다("Lines with  Low torque 6 · MAST 2") — 경고 열이 보이는 `Warnings` · `All` 보기에서만. 이 배치에 어떤 경고가 있는지 먼저 보고, 그 열을 눌러 줄을 모으면 된다.
@@ -831,7 +831,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
   칩은 "Lines with  Input 1 · Low torque 6 · Stroke time 1 · Coupling dimension 6 · Adaption 1 · MAST 2"였다.
 - **표로 보니 보이는 것.** `Low torque`와 `Coupling dimension`이 MA02 직결 여섯 줄에서 통째로 노랗다. 사유가 여섯 줄 다 같다 — "MA02 F14 THRUST 최대 토크 미확인 — 모터 최대 토크로 봤다" · "최소 치수 미확인". 줄 여섯의 문제가 아니라 원본의 빈 칸 둘(베이스의 최대 토크 · 최소 치수)이다. 한 열이 통째로 노라면 밸브 값보다 원본을 먼저 본다(이 두 빈 칸은 2026-12-13에 [M10](#m10-카탈로그-베이스-표에-최대토크--최대-추력이-있는데-thrust-베이스-최대-토크는-왜-비었나) · [M12](#m12-베이스의-스템--보어-최소는-필요-없다던데-맞나)대로 채웠다). 줄마다 다른 것은 `MAST`(3 · 4번 줄)와 `Input` · `Stroke time`(7번 줄)이다.
-- **RQM과 견주면.** RQM의 Warnings 탭은 줄마다 Limited turns · Low torque · Low thrust · Stroke time · Resultant thrust · Coupling dimension · Stroke length · Output speed · Rim pull · Adaption을 체크한다(ISG p.102). 우리 열은 도구가 내는 판정 이름 17개다. 여덟은 RQM과 이름이 같고, Stroke length · Output speed는 우리 판정 이름에 없다. 우리에만 있는 것은 Coupling type · Flange rating · Gearbox · Gearbox RPM · Power supply · Enclosure · Starts · MAST · Thrust compensation base다.
+- **RQM과 비교하면.** RQM의 Warnings 탭은 줄마다 Limited turns · Low torque · Low thrust · Stroke time · Resultant thrust · Coupling dimension · Stroke length · Output speed · Rim pull · Adaption을 체크한다(ISG p.102). 우리 열은 도구가 내는 판정 이름 17개다. 여덟은 RQM과 이름이 같고, Stroke length · Output speed는 우리 판정 이름에 없다. 우리에만 있는 것은 Coupling type · Flange rating · Gearbox · Gearbox RPM · Power supply · Enclosure · Starts · MAST · Thrust compensation base다.
 - **넣지 않은 것**: 경고별로 줄을 묶어 적는 목록 화면(열 하나를 눌러 정렬하면 같은 것을 본다) · 데이터시트와 견적서에 경고 싣기(SST 양식에 없는 칸이다).
 - 근거: ISG p.102 · [rqm.md](rqm.md)의 Warnings 탭 · [sizing/domain/evaluation.py](../sizing/domain/evaluation.py)의 `WARNING_NAMES` · [sizing/service/views.py](../sizing/service/views.py)의 `WARNING_COLUMNS` · `line_warnings` · `warning_counts` · [app/batch.py](../app/batch.py) · [tests/test_service.py](../tests/test_service.py) · 엔진 실행과 데모 화면(2026-12-08, 원본 `master/`)
 
@@ -862,7 +862,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | 2 — `Warning reasons` (경고 열이 실린 `Warnings` · `All`에서만) | Line ID · Valve tag · Matching result · Warning · Status · Reason — (줄, 경고 이름)마다 한 행 |
 
   - 값은 화면의 칸 그대로다(Batch 단위, 화면과 같은 반올림). 경고 칸은 아이콘(✅ · ⚠ · ❓)이고 충족이 아닌 칸은 노란 바탕, 덮어쓴 칸은 굵게, 계산해 보인 Turns는 흐리게다.
-  - 엑셀에는 툴팁이 없어서 사유 글은 둘째 시트에 있다 — Result 탭의 Reason 그대로이고 ✅ 줄도 실린다. `Status`를 ⚠ · ❓로 거르면 확인할 것만, `Warning`을 한 이름으로 거르면 그 경고를 견준 줄만 남는다. [T6](#t6-경고를-보려면-줄마다-눌러야-하나--전체-줄을-경고-이름별로-보는-화면)에서 넣지 않은 "경고별 목록"은 이 시트를 걸러서 본다.
+  - 엑셀에는 툴팁이 없어서 사유 글은 둘째 시트에 있다 — Result 탭의 Reason 그대로이고 ✅ 줄도 실린다. `Status`를 ⚠ · ❓로 거르면 확인할 것만, `Warning`을 한 이름으로 거르면 그 경고를 비교한 줄만 남는다. [T6](#t6-경고를-보려면-줄마다-눌러야-하나--전체-줄을-경고-이름별로-보는-화면)에서 넣지 않은 "경고별 목록"은 이 시트를 걸러서 본다.
   - 줄 차례는 Line ID 차례다. 화면에서 눌러 둔 정렬 · 체크는 실리지 않는다 — 정렬 · 거르기는 엑셀의 필터로 한다.
   - Match하지 않은 줄 · No match 줄도 실린다(Status 칸이 알리고 경고 칸은 비어 있다).
   - 격자에 없는 것은 파일에도 없다 — 원가 · 고객 배수는 실리지 않는다. Result · All 보기의 `Price (KRW)` 열은 화면처럼 실린다.
@@ -907,7 +907,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
 - **엔진이 하는 일**
   - Coupling type이 비면 추력이 있는 줄은 thrust(나사 스템을 받는 Thrust 베이스), 없는 줄은 non-thrust(Key 베이스)로 정한다.
-  - Coupling dimension이 비면 판정 `Coupling dimension`(직결: Thrust 베이스 스템 최대 · 최소 또는 Key 베이스 보어, 기어: 베벨 TW · 보어)이 줄을 내지 않는다 — 견줄 값이 없으니 OK도 Check도 아니다. Warnings 보기에서는 빈 칸(견주지 않았다)이다.
+  - Coupling dimension이 비면 판정 `Coupling dimension`(직결: Thrust 베이스 스템 최대 · 최소 또는 Key 베이스 보어, 기어: 베벨 TW · 보어)이 줄을 내지 않는다 — 비교할 값이 없으니 OK도 Check도 아니다. Warnings 보기에서는 빈 칸(비교하지 않았다)이다.
   - Input missing에도 들지 않는다. 꼭 넣을 값은 Valve required torque와 Turns뿐이다.
   - SST는 Coupling type을 비우면 어떤 커플링이든 결과에 낸다([sst.md](sst.md) 화면 6번). Coupling dimension을 비웠을 때 SST가 무엇을 하는지는 확인하지 못했다(확인필요). ISG는 사이징 도구에 스템 지름과 Turns를 넣으라고 한다([T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가)).
 - **돌려 본 것** — 지어낸 게이트 밸브 세 쌍을 스템 지름이 있을 때와 없을 때로 (원본 `master/` 2026-12-13, 380 V 3상 60 Hz, 시간 −50 % · +50 %, 명령줄 `run`):
@@ -922,7 +922,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | C2 | 같다 | 없다 | MA04(F30) 7.5kW 34rpm | 110 mm |
 
   - 스템이 그 크기의 베이스에 들어가면(A) 결과가 같다. 들어가지 않으면(B · C) 스템을 적은 줄은 베이스가 받는 크기로 올라가고, 적지 않은 줄은 작은 크기가 그대로 1순위다 — B2의 MA01은 스템 40 mm까지만 받는다.
-  - 이 표를 돌린 때는 여섯 줄 모두 ⚠ Check였고, 스템 때문이 아니었다 — 원본의 빈 칸(Thrust 베이스 최대 토크 · 최소 치수)과 Flange rating 때문이다. 두 빈 칸은 [M10](#m10-카탈로그-베이스-표에-최대토크--최대-추력이-있는데-thrust-베이스-최대-토크는-왜-비었나) · [M12](#m12-베이스의-스템--보어-최소는-필요-없다던데-맞나)대로 채웠다(2026-12-13). 1순위는 그대로이고, 지금은 C1만 ✓ OK다. A1 · A2에는 "베이스 '최대토크'의 뜻 확인필요"(MA02 F14 415 < 500 N·m)와 Flange rating이, B1 · B2 · C2에는 Flange rating이 남는다 — Flange rating은 요구 · 정격을 규격 한도와 견준 계산이라 원본을 채워도 ✓가 되지 않는다.
+  - 이 표를 돌린 때는 여섯 줄 모두 ⚠ Check였고, 스템 때문이 아니었다 — 원본의 빈 칸(Thrust 베이스 최대 토크 · 최소 치수)과 Flange rating 때문이다. 두 빈 칸은 [M10](#m10-카탈로그-베이스-표에-최대토크--최대-추력이-있는데-thrust-베이스-최대-토크는-왜-비었나) · [M12](#m12-베이스의-스템--보어-최소는-필요-없다던데-맞나)대로 채웠다(2026-12-13). 1순위는 그대로이고, 지금은 C1만 ✓ OK다. A1 · A2에는 "베이스 '최대토크'의 뜻 확인필요"(MA02 F14 415 < 500 N·m)와 Flange rating이, B1 · B2 · C2에는 Flange rating이 남는다 — Flange rating은 요구 · 정격을 규격 한도와 비교한 계산이라 원본을 채워도 ✓가 되지 않는다.
 - **대응**
   1. 견적에 조건을 적는다 — 데이터시트의 `Coupling type`(Thrust Base - Threaded)과 `Coupling max dimension`으로 "스템 지름 40 mm 이하"처럼.
   2. 고객에게 스템 지름을 받으면 그 줄의 `Coupling dimension [mm]`에 적고 다시 Match한다. 크기가 바뀌면 그 견적이 바뀐다.
@@ -935,7 +935,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 ### M1. 한 칸에 값이 여럿이면 세로줄로 적나 — 듀티 정격 S2 · S4, IP67 · IP68
 > **짧은 답** — 아니다. 세로줄(`|`)로 나누는 열은 일곱뿐이고, 듀티 정격(`duty_rating`) · 외함 등급(`ip`)은 글 칸이다. 정격이나 등급이 둘이면 한 칸에 글로 같이 적는다. 두 칸은 지금 판정에 쓰이지 않는다.
 
-- **세로줄이 뜻을 갖는 열** — 2행의 설명에 "('|'로 나눈다)"가 붙은 열이다. 프로그램이 값을 하나씩 꺼내 견준다(줄의 전압이 목록에 있는가 …).
+- **세로줄이 뜻을 갖는 열** — 2행의 설명에 "('|'로 나눈다)"가 붙은 열이다. 프로그램이 값을 하나씩 꺼내 비교한다(줄의 전압이 목록에 있는가 …).
 
 | 시트 | 열 |
 |---|---|
@@ -954,7 +954,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | 시간당 시동 횟수 | `max_starts_per_hour` | 빈 칸 — Starts / hour를 적은 줄이 Check |
 | 방폭으로 나오는가 | `exp` | Y |
 
-- **IP 등급은 견주지 않는다.** Enclosure 판정은 줄의 Enclosure type이 Explosionproof일 때 `exp`만 본다. IP67과 IP68 가운데 어느 것을 요구하는지 줄에 적는 칸도 없다.
+- **IP 등급은 비교하지 않는다.** Enclosure 판정은 줄의 Enclosure type이 Explosionproof일 때 `exp`만 본다. IP67과 IP68 가운데 어느 것을 요구하는지 줄에 적는 칸도 없다.
 - **한계** — `max_starts_per_hour`는 계열에 값 하나다. ON-OFF 정격과 모듈레이팅 정격의 starts/h가 다르면 지금 열로는 나눠 적지 못한다(확인필요).
 - 근거: [sizing/master/schema.py](../sizing/master/schema.py)의 `listed` · `ACTUATOR_RANGES` · [sizing/master/reader.py](../sizing/master/reader.py)의 `convert` · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `Starts` · 원본 `master/sizing.xlsx`의 MA 행(2026-12-09 읽음)
 
@@ -973,7 +973,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
 | | `Actuator handwheel` 목록 | Item name | 원가 | 데이터시트 Handwheel type (AG열) |
 |---|---|---|---|---|
-| 고르지 않음 (표준) | Side (standard) · Top — Side가 골라져 있다 | MA02/1.5kW/34RPM/ON-OFF | (견주는 바탕) | 빈 칸 |
+| 고르지 않음 (표준) | Side (standard) · Top — Side가 골라져 있다 | MA02/1.5kW/34RPM/ON-OFF | (비교하는 바탕) | 빈 칸 |
 | Top을 고름 | Side (standard) · Top — Top이 골라져 있다 | 달라지지 않는다 | 달라지지 않는다 | top |
 
 - **설명 칸이 아니다.** 고르는 칸(top · side)이고 비면 Blank cells에 센다. 다만 쓰이는 곳은 표시뿐이다 — 핸들 목록의 기본값과 결과의 Handwheel Type · Ratio. Warnings · 순위 · 가격은 읽지 않는다.
@@ -1006,12 +1006,12 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 ### M4. 비어 있으면 Blank cells에만 센다는 열은 엔진이 보지 않는 열인가
 > **짧은 답** — 그렇다. 안내의 "비어 있으면" 칸에 그 글이 붙은 열 열 개는 지금 프로그램이 판정 · 계산 · 결과물 어디에서도 읽지 않는다. 채워도 비워도 결과가 같고, 비어 있으면 Data Admin의 Blank cells(빈 칸 수)에 잡히는 것이 전부다. `Options.not_for` 하나만 다르다 — 읽는 열이고, 빈 칸을 "쓸 수 없는 크기가 없다"(`N/A`와 같은 결과)로 본다.
 
-- **"쓰이지 않는다"와 "견주지 않는다"는 다르다.**
+- **"쓰이지 않는다"와 "비교하지 않는다"는 다르다.**
 
 | 안내의 "비어 있으면" | 채우면 | 비면 |
 |---|---|---|
 | Check "…" · Not evaluable | 그 값으로 판정한다 | 그 판정이 OK가 되지 못하고 Warnings에 남는다 |
-| 견주지 않습니다 | 그 값으로 판정한다 | 그 판정을 하지 않고 조용히 넘어간다. Blank cells에서만 보인다 |
+| 비교하지 않습니다 | 그 값으로 판정한다 | 그 판정을 하지 않고 조용히 넘어간다. Blank cells에서만 보인다 |
 | 결과는 달라지지 않습니다 (옛 글: Blank cells에만 셉니다) | 읽지 않는다 — 결과가 같다 | 결과가 같다. Blank cells에서만 보인다 |
 | 세지 않습니다 | 설명 열이다 — 읽지 않는다 | Blank cells에도 넣지 않는다 |
 
@@ -1025,7 +1025,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | `GearboxRanges` | `ip` | 1 |
 | `Flanges` | `pcd_mm` | 11 |
 
-- **빈 칸 692개 가운데 353개가 이 열이다.** (처음 센 것은 684 · 345이고 열은 열둘이었다. 같은 날 `Flanges.pcd_mm` 세 칸을 ISO 5210 표로 채웠고([M6](#m6-flanges-시트는-iso-규격으로-채울-수-있나)), Flange rating 판정이 생기면서 `Flanges`의 한도 두 열이 읽는 열이 됐으며 ISO 5211 행 열여섯이 들어와 `pcd_mm`의 빈 칸이 11 늘었다([M8](#m8-플랜지-이름만-견준다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나)).) 채워도 결과는 달라지지 않는다. 판정이 읽는 열의 빈 칸은 나머지 339개이고, 채울 차례는 안내 5절의 1–8번이다(이 열들은 9번 — 급하지 않다).
+- **빈 칸 692개 가운데 353개가 이 열이다.** (처음 센 것은 684 · 345이고 열은 열둘이었다. 같은 날 `Flanges.pcd_mm` 세 칸을 ISO 5210 표로 채웠고([M6](#m6-flanges-시트는-iso-규격으로-채울-수-있나)), Flange rating 판정이 생기면서 `Flanges`의 한도 두 열이 읽는 열이 됐으며 ISO 5211 행 열여섯이 들어와 `pcd_mm`의 빈 칸이 11 늘었다([M8](#m8-플랜지-이름만-비교한다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나)).) 채워도 결과는 달라지지 않는다. 판정이 읽는 열의 빈 칸은 나머지 339개이고, 채울 차례는 안내 5절의 1–8번이다(이 열들은 9번 — 급하지 않다).
 - **왜 자리가 있나** — 사양을 적어 두는 칸이다. 그 값을 읽는 판정이 생기면 그때부터 쓰인다. 지금은 이렇게 대신한다.
 
 | 열 | 지금 그 일을 하는 것 |
@@ -1033,9 +1033,9 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | `ActuatorSpeeds.rated_torque_nm` | 사이징은 최대 토크(`max_torque_nm`)로 한다. 정격 칸은 점검이 "정격 ≤ 최대"만 본다 — 채운 행에서 정격이 더 크면 경고 |
 | `ActuatorRanges.turn_type` | 후보는 줄의 Turn type과 기어 종류(웜 = Part-turn · 베벨 = Multi-turn)로 정한다. 계열 행의 값은 읽지 않는다 |
 | `ip` · `duty_rating` | Enclosure는 `exp`만, 듀티는 `modulating_torque_pct` · `max_starts_per_hour`를 본다([M1](#m1-한-칸에-값이-여럿이면-세로줄로-적나--듀티-정격-s2--s4-ip67--ip68)) |
-| `ambient_min_c` · `ambient_max_c` | 주위온도를 견주는 판정이 없다. 줄에 주위온도를 적는 칸도 없다 |
-| `hw_side_diameter_mm` · `hw_top_diameter_mm` | Rim pull 판정은 Max rim pull을 적은 줄에서 늘 Check다 — 림풀을 견줄 열이 원본에 아직 없다. 핸들 지름은 그 판정이 읽지 않는다 |
-| `Flanges.pcd_mm` | 볼트 원은 플랜지 이름으로 견준다([M7](#m7-기어박스와-밸브를-붙일-때-pcd를-본다던데-도구는-그것을-보나)) — 이 칸은 사람이 치수로 이름을 찾는 표다. 한도 두 열(`max_torque_nm` · `max_thrust_kn`)은 Flange rating이 읽는다([M8](#m8-플랜지-이름만-견준다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나)) |
+| `ambient_min_c` · `ambient_max_c` | 주위온도를 비교하는 판정이 없다. 줄에 주위온도를 적는 칸도 없다 |
+| `hw_side_diameter_mm` · `hw_top_diameter_mm` | Rim pull 판정은 Max rim pull을 적은 줄에서 늘 Check다 — 림풀을 비교할 열이 원본에 아직 없다. 핸들 지름은 그 판정이 읽지 않는다 |
+| `Flanges.pcd_mm` | 볼트 원은 플랜지 이름으로 비교한다([M7](#m7-기어박스와-밸브를-붙일-때-pcd를-본다던데-도구는-그것을-보나)) — 이 칸은 사람이 치수로 이름을 찾는 표다. 한도 두 열(`max_torque_nm` · `max_thrust_kn`)은 Flange rating이 읽는다([M8](#m8-플랜지-이름만-비교한다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나)) |
 
 - **`Options.not_for`는 읽는 열이다.** 크기를 적으면 그 크기에서 옵션을 "쓸 수 없다"로 판정한다. 빈 칸과 `N/A`는 결과가 같다 — 쓸 수 없는 크기가 없는 것으로 보고 `available_for`로 정한다. 다른 것은 뜻과 세는 것뿐이다: 빈 칸 = 아직 모른다(Blank cells에 센다) · `N/A` = 없다고 확인했다(세지 않는다). 지금 원본의 `not_for`에는 빈 칸이 없다.
 - **안내의 글을 풀어 적었다(2026-12-10).** "Blank cells에만 셉니다"를 "결과는 달라지지 않습니다 — Blank cells의 빈 칸 수만 늘어납니다"로 바꾸고, 4절 머리에 그 뜻을 한 번 적었다.
@@ -1051,9 +1051,9 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | 갈래 | 그 값이 하는 일 | 비면 | 열 (보기) |
 |---|---|---|---|
 | 계산에 꼭 필요한 값 | 정격 토크 · 작동시간 · 추력 한도를 낸다 | Not evaluable — 그 조합을 고를 수 없다 | `ActuatorSpeeds.max_torque_nm` · `Gearboxes.ratio` · `mech_advantage` · `max_output_torque_nm` · 추력이 있는 줄의 `Actuators.thrust_max_kn` · `Gearboxes.max_thrust_kn` |
-| 한도와 견주는 값 | 요구 ≤ 한도를 본다 — 넘으면 Fail | Check "… 미확인" — 고를 수 있지만 사람이 따로 확인한다 | `ActuatorRanges.max_starts_per_hour` · `modulating_torque_pct` · 전원 네 열 · `exp` · `Actuators`의 스템 · 보어 · `Gearboxes.max_input_torque_nm` · `output_flanges` · `bore_max_mm` · `stem_max_mm` |
+| 한도와 비교하는 값 | 요구 ≤ 한도를 본다 — 넘으면 Fail | Check "… 미확인" — 고를 수 있지만 사람이 따로 확인한다 | `ActuatorRanges.max_starts_per_hour` · `modulating_torque_pct` · 전원 네 열 · `exp` · `Actuators`의 스템 · 보어 · `Gearboxes.max_input_torque_nm` · `output_flanges` · `bore_max_mm` · `stem_max_mm` |
 | 붙는 조합을 가리는 값 | 기어 입력이 액추에이터에 맞지 않는 조합을 후보에서 뺀다 | 그 기어의 조합이 Check — 걸러지지 않는다 | `Gearboxes.input_flanges` · `input_shaft_max_mm` · `Actuators.flange` · `key_bore_max_mm` · `key_bore_min_mm` |
-| 넘으면 알리기만 하는 값 | 넘으면 Check — 조합을 빼지 않는다 | 견주지 않는다 — 경고 없이 넘어간다 (`stall_factor`만 1.5–2배의 띠로 본다) | `ActuatorRanges.max_turns` · `tcb_gate_mm_min` · `tcb_globe_mm_min` · `stall_factor` · `Gearboxes.max_input_rpm` |
+| 넘으면 알리기만 하는 값 | 넘으면 Check — 조합을 빼지 않는다 | 비교하지 않는다 — 경고 없이 넘어간다 (`stall_factor`만 1.5–2배의 띠로 본다) | `ActuatorRanges.max_turns` · `tcb_gate_mm_min` · `tcb_globe_mm_min` · `stall_factor` · `Gearboxes.max_input_rpm` |
 | 결과에 적기만 하는 값 | 데이터시트 · 품명 · 가격에 나온다 | 그 칸이 빈다 (가격이 비면 순위가 뒤로 밀린다) | `weight_kg` · 핸들 비 · `name_external` · `default_control` · 가격 시트 |
 
 - **베이스 최대 토크(`Actuators.thrust_max_torque_nm` · `key_max_torque_nm`)는 따로다** — 액추에이터 토크를 깎는 값인데 뜻이 확인필요라, 비어도 Check이고 깎아서 모자라도(모터 최대 토크로는 되면) Fail이 아니라 Check다([A4](#a4-계산식의-138은-끼워-넣은-숫자인가)).
@@ -1094,15 +1094,15 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
 - **적혀 있던 값은 규격 표와 어긋나지 않았다** — 아홉 행의 토크 · 추력과 여섯 행의 볼트 원 · 볼트가 모두 같았다.
 - **F20은 규격으로 채우지 못한다.** ISO 5210의 표는 열두 행(F05–F60), ISO 5211의 표는 열여섯 행(F03–F100)이고 어느 쪽에도 F20이 없다. 원본에서 F20을 쓰는 곳은 삼보 베벨기어 셋(SB-V2M · SB-V3M · SB-V2HM)의 출력 플랜지다 — 그 이름이 무엇인지(볼트 원 · 볼트 · 한도)는 삼보에 묻는다. 점검의 경고 "'F20'이 Flanges.flange에 없다"는 그대로 남는다.
-- **ISO 5211(part-turn)의 행은 넣지 않았다.** 이 시트는 지금 이름의 기준표로만 쓴다 — 모델 · 기어 행에 적은 플랜지 이름이 여기에 있는지만 본다. 웜기어의 출력 플랜지는 ISO 5211의 이름이지만 F05 · F07 · F10 … 은 두 규격에 다 있는 이름이라 경고가 나지 않는다. 같은 이름이라도 한도는 규격마다 다르다(F10: ISO 5210은 100 N·m · 40 kN, ISO 5211은 500 N·m) — 한도를 읽는 판정이 생기면 그때 ISO 5211 행을 넣고 어느 규격의 행을 볼지 정한다. → 같은 날 Flange rating 판정을 더하면서 ISO 5211의 열여섯 행(F03–F100)을 넣었다([M8](#m8-플랜지-이름만-견준다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나)).
-- **결과는 달라지지 않는다(이 물음을 적은 때의 말이다).** 그때는 `max_torque_nm` · `max_thrust_kn` · `pcd_mm` · `bolts`를 엔진이 읽지 않았다. 한도 두 열은 같은 날 Flange rating이 읽기 시작했고([M8](#m8-플랜지-이름만-견준다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나)), `pcd_mm` · `bolts`는 지금도 읽지 않는다([M4](#m4-비어-있으면-blank-cells에만-센다는-열은-엔진이-보지-않는-열인가)). 달라진 것은 Blank cells의 수(684 → 681)와, F40 · F48 · F60을 모델 · 기어 행에 적어도 "Flanges에 없다" 경고가 나지 않는다는 것이다.
+- **ISO 5211(part-turn)의 행은 넣지 않았다.** 이 시트는 지금 이름의 기준표로만 쓴다 — 모델 · 기어 행에 적은 플랜지 이름이 여기에 있는지만 본다. 웜기어의 출력 플랜지는 ISO 5211의 이름이지만 F05 · F07 · F10 … 은 두 규격에 다 있는 이름이라 경고가 나지 않는다. 같은 이름이라도 한도는 규격마다 다르다(F10: ISO 5210은 100 N·m · 40 kN, ISO 5211은 500 N·m) — 한도를 읽는 판정이 생기면 그때 ISO 5211 행을 넣고 어느 규격의 행을 볼지 정한다. → 같은 날 Flange rating 판정을 더하면서 ISO 5211의 열여섯 행(F03–F100)을 넣었다([M8](#m8-플랜지-이름만-비교한다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나)).
+- **결과는 달라지지 않는다(이 물음을 적은 때의 말이다).** 그때는 `max_torque_nm` · `max_thrust_kn` · `pcd_mm` · `bolts`를 엔진이 읽지 않았다. 한도 두 열은 같은 날 Flange rating이 읽기 시작했고([M8](#m8-플랜지-이름만-비교한다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나)), `pcd_mm` · `bolts`는 지금도 읽지 않는다([M4](#m4-비어-있으면-blank-cells에만-센다는-열은-엔진이-보지-않는-열인가)). 달라진 것은 Blank cells의 수(684 → 681)와, F40 · F48 · F60을 모델 · 기어 행에 적어도 "Flanges에 없다" 경고가 나지 않는다는 것이다.
 - **규격으로 채울 수 있는 것은 이 시트뿐이다.** 나머지 빈 칸은 제품마다 다른 값이다(베이스 치수 · 기어의 입력 쪽 · 무게 · starts/h …) — 안내 5절의 "아는 곳"에 묻는다.
 - 근거: 볼트 `3_Resources/표준인증/ISO 5210.md`(플랜지별 최대 토크 · 추력 표와 플랜지 치수 표 — 규격 Table 1 · 2와 대조한 것) · `ISO 5211.md`(플랜지별 최대 토크 표) · 원본 `Flanges` · `Gearboxes.output_flanges` · `python -m sizing check`(2026-12-10: Flanges 12행 · 빈 칸 681 · 경고 4)
 
 ---
 
 ### M7. 기어박스와 밸브를 붙일 때 P.C.D를 본다던데, 도구는 그것을 보나
-> **짧은 답** — 본다. 다만 mm를 재서 보는 것이 아니라 **플랜지 이름**으로 본다. 플랜지 이름(F10 · F14 …)이 곧 볼트 원(P.C.D)과 볼트의 약속이라, 이름이 같으면 P.C.D도 같다. 줄에 Flange를 적으면 조합의 밸브 쪽 플랜지와 견주고, 적지 않으면 보지 않는다.
+> **짧은 답** — 본다. 다만 mm를 재서 보는 것이 아니라 **플랜지 이름**으로 본다. 플랜지 이름(F10 · F14 …)이 곧 볼트 원(P.C.D)과 볼트의 약속이라, 이름이 같으면 P.C.D도 같다. 줄에 Flange를 적으면 조합의 밸브 쪽 플랜지와 비교하고, 적지 않으면 보지 않는다.
 
 - **P.C.D가 무엇인가**: 볼트 구멍의 중심을 이은 원의 지름이다. 밸브 윗면의 구멍과 기어박스 밑면의 구멍이 같은 원 위에, 같은 수 · 같은 굵기로 있어야 볼트가 들어간다. 다르면 직접 붙지 않고, 사이에 어댑터 판을 끼워야 한다.
 - **이름이 곧 P.C.D다**: 규격이 이름마다 볼트 원과 볼트를 정해 두었다. 그래서 "P.C.D를 본다"와 "플랜지가 같은지 본다"는 같은 말이다. 표 전체는 [M6](#m6-flanges-시트는-iso-규격으로-채울-수-있나)에 있다.
@@ -1116,7 +1116,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | F16 | 165 | 4-M20 |
 | F25 | 254 | 8-M16 |
 
-- **도구가 하는 일** (Warnings의 Adaption — [B1](#b1-batch-settings의-adaption-allowed는-무엇인가)): 줄의 Flange를 조합의 밸브 쪽 플랜지와 이름으로 견준다. 밸브 쪽 플랜지는 직결이면 액추에이터 모델의 플랜지(`Actuators.flange`), 기어 조합이면 기어의 출력 플랜지(`Gearboxes.output_flanges`)다.
+- **도구가 하는 일** (Warnings의 Adaption — [B1](#b1-batch-settings의-adaption-allowed는-무엇인가)): 줄의 Flange를 조합의 밸브 쪽 플랜지와 이름으로 비교한다. 밸브 쪽 플랜지는 직결이면 액추에이터 모델의 플랜지(`Actuators.flange`), 기어 조합이면 기어의 출력 플랜지(`Gearboxes.output_flanges`)다.
 
 | 줄의 Flange | 조합의 밸브 쪽 플랜지 | 판정 |
 |---|---|---|
@@ -1127,25 +1127,25 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
 - **기어박스에서 이 말이 나오는 까닭**: 직결은 액추에이터 모델마다 플랜지가 하나로 정해져 있다(MA01은 F10). 기어박스는 같은 품명에 출력 플랜지가 여럿이다 — 지금 원본에 값이 있는 8종이 모두 둘이나 셋이다(SBWG-0M은 F10 · F07, SB-V4M은 F35 · F30 · F25). 그 가운데 밸브의 플랜지에 맞는 하나를 골라 주문해야 하므로, 기어 조합일 때는 밸브 쪽 플랜지(P.C.D)를 꼭 알아야 한다.
 - **`Flanges.pcd_mm`을 엔진이 읽지 않는데 괜찮은가**: 괜찮다. 이름이 같으면 볼트 원이 같다는 규격의 약속에 기대기 때문이다. `pcd_mm` · `bolts`는 사람이 보는 표다 — 밸브 자료에 F 이름 없이 "P.C.D 140, 4-M16"처럼 치수만 적혀 오면 `Flanges` 시트에서 이름(F14)을 찾아 Flange에 적는다.
-- **사람이 할 일**: 밸브 자료의 플랜지를 줄의 Flange에 적는다(입력 양식에는 `Flange` 열을 더해 적는다). 적지 않으면 도구는 플랜지를 보지 않는다 — 그때는 결과의 Flange name(조합이 내는 플랜지)을 밸브 자료와 사람이 견줘야 한다.
+- **사람이 할 일**: 밸브 자료의 플랜지를 줄의 Flange에 적는다(입력 양식에는 `Flange` 열을 더해 적는다). 적지 않으면 도구는 플랜지를 보지 않는다 — 그때는 결과의 Flange name(조합이 내는 플랜지)을 밸브 자료와 사람이 비교해야 한다.
 - **지금 원본에서 모자란 것**
   - (닫음 2026-12-13) 기어 52종 가운데 44종의 `output_flanges`가 빈 칸이었다 — 삼보 카탈로그 2020의 Technical Data로 채워 이제 52종 모두 있다. Flange를 적은 줄은 기어 조합도 맞는지 판정된다.
-  - 베벨 셋과 웜 여섯(2026-12-13부터)의 F20은 규격의 표에 없는 이름이라 볼트 원을 모른다. 밸브 자료가 "F20"이라고 적혀 오면 이름으로 견줄 수 있지만, 치수로 적혀 오면 F20인지 알 길이 없다([M6](#m6-flanges-시트는-iso-규격으로-채울-수-있나)).
+  - 베벨 셋과 웜 여섯(2026-12-13부터)의 F20은 규격의 표에 없는 이름이라 볼트 원을 모른다. 밸브 자료가 "F20"이라고 적혀 오면 이름으로 비교할 수 있지만, 치수로 적혀 오면 F20인지 알 길이 없다([M6](#m6-flanges-시트는-iso-규격으로-채울-수-있나)).
 - **P.C.D가 맞아도 따로 봐야 하는 것**
-  - 스템 · 축이 들어가는가 — 볼트가 맞아도 스템이 굵으면 붙지 않는다. 도구는 Coupling dimension을 기어의 `bore_max_mm` · `stem_max_mm`와 따로 견준다.
-  - 그 플랜지가 토크 · 추력을 견디는가 — 규격은 플랜지마다 한도를 정한다(M6의 표). 도구가 Flange rating으로 견준다 — 이 물음을 적은 뒤에 더했다([M8](#m8-플랜지-이름만-견준다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나)).
+  - 스템 · 축이 들어가는가 — 볼트가 맞아도 스템이 굵으면 붙지 않는다. 도구는 Coupling dimension을 기어의 `bore_max_mm` · `stem_max_mm`와 따로 비교한다.
+  - 그 플랜지가 토크 · 추력을 견디는가 — 규격은 플랜지마다 한도를 정한다(M6의 표). 도구가 Flange rating으로 비교한다 — 이 물음을 적은 뒤에 더했다([M8](#m8-플랜지-이름만-비교한다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나)).
   - 가격 — 기어박스는 고른 플랜지에 따라 값이 달라질 수 있다고 한다. 도구의 기어 가격(`GearboxPrices`)은 품명마다 하나다. 삼보 가격이 플랜지에 따라 다른지는 확인하지 못했다.
 - **규격이 둘인 것**: multi-turn은 ISO 5210, part-turn(웜기어의 출력)은 ISO 5211이다. F07–F16은 두 규격에서 볼트 원과 볼트가 같다(그 밖의 크기는 ISO 5211 쪽을 대조하지 않았다). 한도는 규격마다 다르다.
 - 근거: ISG p.14(볼트 원이 다르면 어댑터) · p.66 · p.88(기어 조합은 플랜지 선택지가 여럿이고 직접 고른다 · 플랜지에 따라 기어 가격이 달라진다) · p.98(Adaption allowed) · 볼트 `3_Resources/표준인증/ISO 5210.md` · `ISO 5211.md`(볼트 원 표) · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `OutputFlange` · 원본 `Gearboxes.output_flanges`(2026-12-10: 52종 가운데 8종에 값)
 
-### M8. 플랜지 이름만 견준다는데, 볼트 원의 mm와 플랜지의 토크와 추력 한도도 봐야 하지 않나
-> **짧은 답** — 한도는 봐야 한다. 그래서 판정 `Flange rating`을 더했다(2026-12-10): 밸브 쪽 플랜지의 규격 한도를 조합의 정격 토크 · Resultant thrust와 견주고, 넘으면 Check다(조합을 떨어뜨리지 않는다). 볼트 원의 mm는 따로 견주지 않는다 — 플랜지 이름이 볼트 원과 볼트를 정하므로 이름을 견주는 것이 곧 mm를 견주는 것이다.
+### M8. 플랜지 이름만 비교한다는데, 볼트 원의 mm와 플랜지의 토크와 추력 한도도 봐야 하지 않나
+> **짧은 답** — 한도는 봐야 한다. 그래서 판정 `Flange rating`을 더했다(2026-12-10): 밸브 쪽 플랜지의 규격 한도를 조합의 정격 토크 · Resultant thrust와 비교하고, 넘으면 Check다(조합을 떨어뜨리지 않는다). 볼트 원의 mm는 따로 비교하지 않는다 — 플랜지 이름이 볼트 원과 볼트를 정하므로 이름을 비교하는 것이 곧 mm를 비교하는 것이다.
 
-- **mm를 따로 받지 않는 까닭**: F14는 볼트 원 140 mm · 4-M16이다([M7](#m7-기어박스와-밸브를-붙일-때-pcd를-본다던데-도구는-그것을-보나)의 표). 줄에 mm 칸을 더 받아도 이름을 견준 것과 같은 답이 나오고 입력 칸만 는다. 치수만 적힌 밸브 자료는 지금처럼 `Flanges` 시트에서 이름을 찾아 Flange에 적는다.
-- **한도는 왜 봐야 하나**: 규격은 플랜지 이름마다 넘길 수 있는 토크(와 추력)를 정한다. 사이징 도구는 조합의 출력 토크와 추력을 알려 줄 뿐 맞는 플랜지를 가리키지 않는다 — 그래서 사이징이 낸 출력 토크(나사 스템 게이트 밸브는 resultant thrust도)를 규격의 표와 견줘 확인하라고 한다(ISG p.66–67). 기어박스는 한 품명에 플랜지가 여럿이라 더 그렇다. 지금까지는 사람이 표를 찾아 손으로 했다.
-- **무엇과 무엇을 견주나**
+- **mm를 따로 받지 않는 까닭**: F14는 볼트 원 140 mm · 4-M16이다([M7](#m7-기어박스와-밸브를-붙일-때-pcd를-본다던데-도구는-그것을-보나)의 표). 줄에 mm 칸을 더 받아도 이름을 비교한 것과 같은 답이 나오고 입력 칸만 는다. 치수만 적힌 밸브 자료는 지금처럼 `Flanges` 시트에서 이름을 찾아 Flange에 적는다.
+- **한도는 왜 봐야 하나**: 규격은 플랜지 이름마다 넘길 수 있는 토크(와 추력)를 정한다. 사이징 도구는 조합의 출력 토크와 추력을 알려 줄 뿐 맞는 플랜지를 가리키지 않는다 — 그래서 사이징이 낸 출력 토크(나사 스템 게이트 밸브는 resultant thrust도)를 규격의 표와 비교해 확인하라고 한다(ISG p.66–67). 기어박스는 한 품명에 플랜지가 여럿이라 더 그렇다. 지금까지는 사람이 표를 찾아 손으로 했다.
+- **무엇과 무엇을 비교하나**
 
-| 줄 | 보는 행 (`Flanges.standard`) | 견주는 것 |
+| 줄 | 보는 행 (`Flanges.standard`) | 비교하는 것 |
 |---|---|---|
 | Multi-turn | ISO5210 | 정격 토크 ≤ 최대 토크. 추력이 있는 줄은 Resultant thrust(정격 토크를 다 쓸 때의 추력) ≤ 최대 추력 |
 | Part-turn (웜기어 출력) | ISO5211 | 정격 토크 ≤ 최대 토크. 이 규격은 추력을 정하지 않는다 |
@@ -1204,8 +1204,8 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 
   - Thrust 베이스 최대 토크는 [M10](#m10-카탈로그-베이스-표에-최대토크--최대-추력이-있는데-thrust-베이스-최대-토크는-왜-비었나)대로 채웠다(2026-12-13) — 직결 thrust 줄마다 붙던 "THRUST 최대 토크 미확인"이 없어졌다.
   - 스템 · 보어 최소는 [M12](#m12-베이스의-스템--보어-최소는-필요-없다던데-맞나)대로 0을 적었다(2026-12-13) — 스템 · 축 지름을 적은 직결 줄마다 붙던 "최소 치수 미확인"이 없어졌다.
-  - Flange rating의 Check는 빈 칸 때문이 아니다 — 요구나 정격이 플랜지의 규격 한도를 넘는다는 계산이라, 원본을 채워도 남는다([M8](#m8-플랜지-이름만-견준다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나)).
-- **보지 않는 것 (Check도 없다)**: Limited turns(계열 최대 회전수) · Gearbox RPM(기어 최대 입력 rpm) — 값이 없어 견주지 않는다. 스템 지름을 비운 줄의 Coupling dimension([T9](#t9-멀티턴인데-coupling-dimension스템-지름-없이-추력만-주고-사이징을-요구하면-대응할-수-있나)).
+  - Flange rating의 Check는 빈 칸 때문이 아니다 — 요구나 정격이 플랜지의 규격 한도를 넘는다는 계산이라, 원본을 채워도 남는다([M8](#m8-플랜지-이름만-비교한다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나)).
+- **보지 않는 것 (Check도 없다)**: Limited turns(계열 최대 회전수) · Gearbox RPM(기어 최대 입력 rpm) — 값이 없어 비교하지 않는다. 스템 지름을 비운 줄의 Coupling dimension([T9](#t9-멀티턴인데-coupling-dimension스템-지름-없이-추력만-주고-사이징을-요구하면-대응할-수-있나)).
 - **채우면 1순위가 바뀔 수 있는 것** — 빈 칸을 채우면 Check는 OK가 되거나, 한도를 넘는 조합이 Fail로 떨어진다. 크게 흔들 수 있는 것은 셋이다.
   1. 베이스 "최대 토크"의 뜻 — 한도로 확인되면 요구가 그보다 큰 조합이 떨어지고 한 단계 큰 크기로 간다. Thrust 베이스 칸에 표의 값을 적은 것(2026-12-13)으로는 1순위가 바뀌지 않았다 — Check로 남는다([M10](#m10-카탈로그-베이스-표에-최대토크--최대-추력이-있는데-thrust-베이스-최대-토크는-왜-비었나)).
   2. 기어 입력 짝 — 지금은 붙지 않는 조합도 후보에 남는다. 채우면 걸러진다.
@@ -1300,7 +1300,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
   - 같은 MA04에 볼트 원 · 탭만 다른 베이스가 둘 있다 — F25(Ø254 · 8-M16)와 F30(Ø298 · 8-M20). 스템 최대(110 mm)와 보어 최대(95 mm)는 둘이 같다.
   - 그러니 국문 표의 "MA05 F30" 행은 MA05가 아니라 MA04의 둘째 베이스다.
   - 남는 두 행(F35 · F40)은 MA05 · MA06이다 (해석 — 메시지는 MA05 · MA06을 글로 적지 않았다. 표는 일곱 행이고 크기는 여섯(토크표 MA01–06)인데 MA04만 두 행을 쓴다는 것, 그리고 영문 표에서 따라 나온다).
-- **원본과 견주면** — 다른 칸이 없다(2026-12-13 읽음).
+- **원본과 비교하면** — 다른 칸이 없다(2026-12-13 읽음).
   - `Actuators` MA04 F25(최대 추력 265 kN · 스템 최대 110 · 최대 토크 1,750 N·m · 보어 최대 95) · MA04 F30(395 kN · 110 · 3,920 N·m · 95) — 표 · 도면과 같다.
   - `Flanges` ISO5210 F25(Ø254 · 8-M16) · F30(Ø298 · 8-M20) — 도면과 같다. 탭 깊이(DP38 · DP46)는 원본에 칸이 없고 판정에 쓰지 않는다.
   - MA05 F35(670 kN · 158 · 7,840 N·m · 135) · MA06 F40(1,050 kN · 170 · 15,680 N·m · 145) — 국문 표의 MA06 · MA07 행 값과 같다.
@@ -1323,29 +1323,29 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | 시트의 "적용 유무"에서 완충 베이스를 다는 쪽이 FALSE인가 | 식은 Operating time > Lift ÷ 10이다(스템이 600 mm/min보다 느리면 TRUE). 사용자는 FALSE를 적용으로 읽었고 카탈로그 글과 맞는다. 시트를 만든 쪽의 설명은 보지 못했다 | A5 |
 | Resultant thrust가 추력 한도를 넘는 조합을 SST가 빼는가, 경고만 하는가 | ISG p.69는 도구가 돌려주지 않는다고 적고, RQM Warnings 표(p.102)에는 칸이 있다. 우리 도구는 Check로 남긴다 | S7 |
 | SST가 Batch 표의 Linear speed 열에 넣는 값 | 6월 파일에서는 빈 칸이었다. 도구는 Stroke length ÷ 작동시간을 넣는다 | A5 |
-| MA의 stall 배수 — MAST와 견줄 때 정격의 몇 배로 보나 | ISG는 intelligent 1.5배 · non-intelligent 2배(p.56–57, Rotork 제품 이름으로 적혀 있다). 원본 `stall_factor`가 빈 칸이라 도구는 1.5–2배 띠로 본다 | X4 |
+| MA의 stall 배수 — MAST와 비교할 때 정격의 몇 배로 보나 | ISG는 intelligent 1.5배 · non-intelligent 2배(p.56–57, Rotork 제품 이름으로 적혀 있다). 원본 `stall_factor`가 빈 칸이라 도구는 1.5–2배 띠로 본다 | X4 |
 | SST가 MAST 값으로 무엇을 하는가 | 입력 열(MAST torque · thrust)과 결과 열 `Rated stall torque`가 있다는 것까지만 봤다 | X4 |
 | MA의 최대 starts/h — ON-OFF 정격과 모듈레이팅 정격에서 다른가 | 원본 `max_starts_per_hour`는 계열에 값 하나이고 지금 빈 칸이다. 다르면 지금 열로는 나눠 적지 못한다 | M1 |
 | 표준이 아닌 핸들을 고르면 값이 달라지나 | 원본에 핸들 가격을 적는 자리가 없다. 도구는 핸들을 바꿔도 원가를 바꾸지 않는다 | M2 |
 | MA의 표준 핸들이 크기마다 같은가 | 원본은 계열에 `side` 하나로 적었다. MA01 · MA02에는 탑 핸들(비 1)도 있다 | M2 |
-| SST의 입력 Flange rated torque가 무엇을 하는가 | 입력 칸이 있다는 것까지만 봤다. 도구는 규격의 표와 견주는 Flange rating을 따로 낸다 | M8 |
+| SST의 입력 Flange rated torque가 무엇을 하는가 | 입력 칸이 있다는 것까지만 봤다. 도구는 규격의 표와 비교하는 Flange rating을 따로 낸다 | M8 |
 | 제조사 정격이 제 플랜지의 규격 한도보다 큰 까닭 | 모른다(볼트 등급 따위일 수 있다 — 짐작). 그래서 넘는 조합은 Check로 남는다 | M8 |
-| SST가 Coupling dimension이 빈 줄을 어떻게 다루는가 | Coupling type을 비우면 어떤 커플링이든 결과에 낸다는 것까지 봤다. 우리 도구는 견주지 않고 판정 줄도 내지 않는다 | T9 |
+| SST가 Coupling dimension이 빈 줄을 어떻게 다루는가 | Coupling type을 비우면 어떤 커플링이든 결과에 낸다는 것까지 봤다. 우리 도구는 비교하지 않고 판정 줄도 내지 않는다 | T9 |
 | 삼보 M · O · V 입력축을 최대 지름(Max. ΦD)보다 가늘게 만들어 주는가 · H형의 입력 | 카탈로그 p.20은 "Max. ΦD & Key"로만 적었고 H형은 표에 없다. 지금은 보어 최대보다 굵은 53짝을 Check로, H형 77짝을 미확인 Check로 둔다 | M11 |
 
 ## 열어 둔 결정
 - (닫음 2026-12-07) 결과(Output performance 카드 · 계산 표 · 견적서 이름)에 토크 스위치 설정 — 필요 설정과 상한 — 을 보인다. 판정 · 순위는 바꾸지 않는 표시 값이다 → [S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나).
 - (닫음 2026-12-07) 입력 양식에 Stem pitch · Stem starts 칸을 더했다. Turns가 빈 줄은 Stroke length ÷ (pitch × starts)로 계산한다 → [T4](#t4-입력-양식에-lift--pitch--tpi-칸이-없다--멀티턴-사이징에-맞지-않는-것-아닌가) · [V6](#v6-멀티턴-시트의-lift--pitch--start--tpi는-turns와-무슨-사이인가).
 - (닫음 2026-12-07) 스템 속도(Linear speed)를 결과에 보이고, 완충 베이스(TCB)는 떨어뜨리지 않는 Check로 넣었다 — 추천 조건의 방향이 확인필요라 판정(충족 · 탈락)으로는 넣지 않았다 → [A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가).
-- (닫음 2026-12-08) 완충 베이스를 견준 값은 느린 줄에도 보인다 — Coupling 카드의 `Thrust compensation base` 칸과 Calculation 한 줄. 판정(Warnings)은 그대로 이상일 때만이다 → [T5](#t5-결과-카드에-완충형-베이스-정보가-왜-안-보였나).
+- (닫음 2026-12-08) 완충 베이스를 비교한 값은 느린 줄에도 보인다 — Coupling 카드의 `Thrust compensation base` 칸과 Calculation 한 줄. 판정(Warnings)은 그대로 이상일 때만이다 → [T5](#t5-결과-카드에-완충형-베이스-정보가-왜-안-보였나).
 - (열림 2026-12-07) 완충 베이스를 옵션 · 가격으로 넣을지 — 원본 `Options`에 TCB 행과 값이 있어야 한다 → [A5](#a5-완충형-베이스는-무엇이고-시트의-완충형-베이스-시간-확인--적용-유무는-어떻게-나온-값인가).
 - (닫음 2026-12-07) 입력 양식을 밸브 값 14칸짜리 시트 `Valves`로 바꾸고 SST 꼴의 빈 양식을 없앴다. SST 꼴은 데이터시트로만 낸다 → [X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나).
-- (닫음 2026-12-08) 입력 양식에 MAST 두 칸을 더했다(16칸). MAST 판정은 그대로다 — stall과 견줘 Check로 알리고 떨어뜨리지 않는다. 값이 없는 열의 머리 단위는 따지지 않는다 → [X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나).
+- (닫음 2026-12-08) 입력 양식에 MAST 두 칸을 더했다(16칸). MAST 판정은 그대로다 — stall과 비교해 Check로 알리고 떨어뜨리지 않는다. 값이 없는 열의 머리 단위는 따지지 않는다 → [X4](#x4-입력-양식에-mast-값을-적을-칸이-없다--적으면-사이징에-어떻게-쓰이나).
 - (닫음 2026-12-08) 격자에 열 보기 `Warnings`를 더했다 — 전체 줄 × 경고 이름 표. 판정 · 순위 · 데이터시트는 그대로다. 경고별 목록 화면과 데이터시트 · 견적서에 경고 싣기는 넣지 않았다 → [T6](#t6-경고를-보려면-줄마다-눌러야-하나--전체-줄을-경고-이름별로-보는-화면).
 - (닫음 2026-12-08) 격자를 창 전체로 펼치는 [Expand]와 지금 보는 표를 엑셀로 받는 [Export]를 더했다. 접힌 높이 · 판정 · 데이터시트 · 견적서는 그대로다. 명령줄의 격자 내보내기 · 체크한 줄만 내보내기는 넣지 않았다 → [T7](#t7-줄이-많으면-격자가-너무-작다--크게-보고-엑셀로-받는-법).
 - (열림 2026-12-07) SST 표 꼴의 엑셀을 입력으로 읽는 기능은 남겨 두었다(이미 채운 파일 · SST에서 내보낸 파일). 걷어낼지는 정하지 않았다 → [X3](#x3-입력-양식에-밸브-값만-적게-할-수-없나--데이터시트에는-sst-값이-다-나가나).
 - (닫음 2026-12-07) `turns_to_close` 열을 없애고 엔진이 기어비 ÷ 4로 계산한다 — [G5](#g5-turns-to-close는-왜-기어-표에-있나).
-- (열림 2026-12-13) 추력이 있는 multi-turn 줄에 Coupling dimension이 비면 Check 한 줄로 알릴지 — 지금은 견주지 않고 말이 없다. 떨어뜨리지는 않는다. 사용자: 지금은 넣지 않는다(2026-12-13) → [T9](#t9-멀티턴인데-coupling-dimension스템-지름-없이-추력만-주고-사이징을-요구하면-대응할-수-있나).
+- (열림 2026-12-13) 추력이 있는 multi-turn 줄에 Coupling dimension이 비면 Check 한 줄로 알릴지 — 지금은 비교하지 않고 말이 없다. 떨어뜨리지는 않는다. 사용자: 지금은 넣지 않는다(2026-12-13) → [T9](#t9-멀티턴인데-coupling-dimension스템-지름-없이-추력만-주고-사이징을-요구하면-대응할-수-있나).
 - (닫음 2026-12-13) 카탈로그 베이스 표의 최대토크를 Thrust 베이스 최대 토크 칸(`Actuators.thrust_max_torque_nm` 7행)에도 같은 값으로 적었다 — 사용자: 넣는다(2026-12-13). 떨어진 조합은 없다(뜻이 확인필요라 Check) → [M10](#m10-카탈로그-베이스-표에-최대토크--최대-추력이-있는데-thrust-베이스-최대-토크는-왜-비었나).
 - (닫음 2026-12-13 — 사용자: 형식이 다르면 구조를 바꿔 채운다) 기어 입력 두 칸을 카탈로그 꼴(붙는 플랜지 목록 · 최대 지름)로 바꾸고 Adaption 판정을 고쳤다. 보어보다 굵은 축은 Check로 남긴다 → [M11](#m11-기어박스의-입력플랜지--축이-비어-있는데-삼보-카탈로그에도-없나).
 - (닫음 2026-12-13) `Actuators`의 스템 최소 · 보어 최소 14칸에 0을 적을지 — 아래 한도가 없다(ISG p.90–91). 넣어도 1순위는 그대로다. 사용자: 적는다 → [M12](#m12-베이스의-스템--보어-최소는-필요-없다던데-맞나).
@@ -1358,7 +1358,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-07 — T3(데이터시트로 견적서 Detail을 대체할 수 있나)을 적었다. 물음 23개.
 - 2026-12-07 — T3에 정한 것(Detail은 그대로 둔다)을 적었다.
 - 2026-12-07 — A4(138의 출처) · S5(설정 % 계산) · G6(Adaption 경고는 액추에이터와 기어 사이)을 적고, 설정 토크를 결과에 보일지를 열어 둔 결정에 올렸다. 물음 26개.
-- 2026-12-07 — Adaption 사유에 견준 값을 싣게 한 대로 G6 · T2를 고쳤다.
+- 2026-12-07 — Adaption 사유에 비교한 값을 싣게 한 대로 G6 · T2를 고쳤다.
 - 2026-12-07 — 토크 스위치 설정을 결과에 보이게 한 대로 S3 · S5 · T3을 고치고, 열어 둔 결정을 닫았다.
 - 2026-12-07 — S6(설정 상한 92 %의 뜻 · 모터 최대 150의 출처)을 적었다. 물음 27개.
 - 2026-12-07 — 멀티턴 시트를 보고 V6(Lift · Pitch · TPI와 Turns) · V7(인치당 5초) · A5(완충형 베이스) · T4(멀티턴에 맞지 않나)를 적었다. 물음 31개.
@@ -1374,8 +1374,8 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-10 — M4(비어 있으면 Blank cells에만 센다는 열 — 엔진이 읽지 않는 열 열둘과 `Options.not_for`)를 적었다. 물음 41개.
 - 2026-12-10 — M5(원본의 값 하나하나가 사이징에 들어가는 다섯 갈래 — 열마다의 풀이는 원본 안내 4절에 달았다)를 적었다. 물음 42개.
 - 2026-12-10 — M6(Flanges 시트를 ISO 5210 표로 채웠다 — F20만 규격에 없는 이름)을 적었다. M4의 빈 칸 수를 681 · 342로 고쳤다. 물음 43개.
-- 2026-12-10 — M7(기어박스와 밸브를 붙일 때의 P.C.D — 도구는 플랜지 이름으로 견준다)을 적었다. 물음 44개.
-- 2026-12-10 — M8(플랜지의 규격 한도를 조합의 출력과 견주는 판정 Flange rating — 넘으면 Check, 볼트 원의 mm는 이름으로 견준다)을 적었다. M4(읽지 않는 열 열둘 → 열 개, 빈 칸 692 · 353) · M6 · M7의 "한도는 읽지 않는다"와 T의 경고 이름 수(17개)를 고쳤다. 물음 45개.
+- 2026-12-10 — M7(기어박스와 밸브를 붙일 때의 P.C.D — 도구는 플랜지 이름으로 비교한다)을 적었다. 물음 44개.
+- 2026-12-10 — M8(플랜지의 규격 한도를 조합의 출력과 비교하는 판정 Flange rating — 넘으면 Check, 볼트 원의 mm는 이름으로 비교한다)을 적었다. M4(읽지 않는 열 열둘 → 열 개, 빈 칸 692 · 353) · M6 · M7의 "한도는 읽지 않는다"와 T의 경고 이름 수(17개)를 고쳤다. 물음 45개.
 - 2026-12-10 — V8(Duty가 Modulating이면 달라지는 것 — 모듈레이팅 정격을 하나 더 본다 · Rotork는 계열이 따로, MA는 같은 계열을 50 %로)을 적었다. 물음 46개.
 - 2026-12-10 — T8(Low torque 판정의 식 — 요구 토크 ≤ 정격은 통과 조건, 이름은 못 채웠을 때의 경고 이름 · 결과 넷)을 적었다. 물음 47개.
 - 2026-12-10 — 한 페이지 자료가 탭 둘(직결 · Gearbox)이 되고 판정마다 값 · 뜻을 싣게 된 대로 T8의 식 차례(정격 ≥ 요구 토크)와 페이지 풀이를 고쳤다.

@@ -1,4 +1,4 @@
-"""실견적 줄 전부를 엔진과 견준다 — 줄마다 "엔진 맨 위 = 실제 선정인가, 아니면 어디서 갈리는가"를 나눈다. 예제는 시험에서만 쓴다.
+"""실견적 줄 전부를 엔진과 비교한다 — 줄마다 "엔진 맨 위 = 실제 선정인가, 아니면 어디서 갈리는가"를 나눈다. 예제는 시험에서만 쓴다.
 
 줄은 tests/fixtures/quotes/lines.csv(`tests/quote_extract.py`가 원문에서 뽑은 것), 원본은 고정본 tests/fixtures/master_backdata다.
 센 수는 완전성의 잣대다 — 규칙을 이 숫자에 맞추지 않는다.
@@ -41,7 +41,7 @@ COMPARE_CSV = REPO / "output" / "quote_compare.csv"
 OPEN_END_PCT = 100000.0      # "20 Sec 이상" — 느린 쪽은 열려 있다
 DEFAULT_VOLTS = 380.0
 RPM_NEAR = 0.05              # 옛 표의 rpm(19.2 · 57.1)은 지금 표의 가까운 단(19 · 56)으로 읽는다
-LIMIT = 0.9                  # 설정 % · 작동시간 ÷ 상한을 견주는 값
+LIMIT = 0.9                  # 설정 % · 작동시간 ÷ 상한을 비교하는 값
 
 
 @dataclass(frozen=True)

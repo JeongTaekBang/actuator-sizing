@@ -37,7 +37,7 @@ def _sf_expr(q: Quantity, value: Any, required_pct: float, included_pct: float) 
 
 
 def _more_digits(write: Callable[[float, int], str], *pairs: tuple[float, int, float, int]) -> int:
-    """견주는 두 값을 판정 글에 적을 때 더할 소수 자리. pairs = (값, 소수 자리, 견줄 값, 소수 자리) …
+    """비교하는 두 값을 판정 글에 적을 때 더할 소수 자리. pairs = (값, 소수 자리, 비교할 값, 소수 자리) …
     반올림한 글자가 실제 대소와 어긋나게 읽히면(19.08 < 19.092가 '19.1 < 19.09'로, 94.74 > 94.71이 '94.7 – 94.7'로)
     바로 읽힐 때까지 한 자리씩 늘린다 — 어긋나지 않으면 0이라 글이 그대로다. 원본의 값(한도)은 자리를 넉넉히 준다."""
     def order(a: float, b: float) -> int:
@@ -53,7 +53,7 @@ def _seconds(value: float, digits: int) -> str:
     return f"{value:.{digits}f}"
 
 
-EXACT = 9  # 원본에 적힌 값(한도)을 _more_digits에서 견줄 때 쓰는 자리 — 반올림하지 않은 값으로 본다
+EXACT = 9  # 원본에 적힌 값(한도)을 _more_digits에서 비교할 때 쓰는 자리 — 반올림하지 않은 값으로 본다
 
 
 def _pct(part: float | None, whole: float | None) -> float | None:
@@ -428,7 +428,7 @@ class StrokeTime(Rule):
     @staticmethod
     def _explain_turns(ctx: Evaluating) -> None:
         """Turns를 스템 값으로 계산할 수 있으면 그 식을 계산 근거에 적는다 — 리드 = Pitch × Starts, Turns = Stroke length ÷ 리드
-        (ISG p.70–71). Turns를 따로 적은 줄은 적은 값을 쓰고, 계산값은 견주어 보게 같이 적는다."""
+        (ISG p.70–71). Turns를 따로 적은 줄은 적은 값을 쓰고, 계산값은 비교해 보게 같이 적는다."""
         line, d = ctx.req.line, ctx.length
         computed = line.computed_turns
         if computed is None:
@@ -526,7 +526,7 @@ class RimPull(Rule):
 
 class Pairing(Rule):
     """기어 입력이 액추에이터 key 베이스에 맞는가 — 액추에이터와 기어박스 사이다(밸브 쪽은 OutputFlange · StemDimension).
-    맞는지는 ActuatorModel.mates가 정하고, 사유에는 견준 값을 적는다: 기어 입력 플랜지(여럿) ↔ 모델 플랜지, 기어 입력축 최대
+    맞는지는 ActuatorModel.mates가 정하고, 사유에는 비교한 값을 적는다: 기어 입력 플랜지(여럿) ↔ 모델 플랜지, 기어 입력축 최대
     지름 ↔ key 베이스 보어 최소 – 최대. 값이 비면 ⚠ 미확인이고 원본에 없는 값을 알린다. 입력축 최대가 보어 최대를 넘으면
     더 가는 축이 되는지를 ⚠ 확인필요로 묻는다(삼보 카탈로그 p.20은 최대만 적는다). 맞으면 값을 적은 OK 줄을 낸다.
     맞지 않는 조합은 평가 전에 걸러진다(GearedDrive.screen) — 여기의 ❌는 그 거르기를 거치지 않은 평가에서만 난다."""
@@ -580,7 +580,7 @@ class Pairing(Rule):
             allowed = f"{base.name} 보어 미확인"
         if shaft is None:
             return f"입력축 미확인({allowed})"
-        if mx is not None and shaft > mx:      # 견주는 잣대는 ActuatorModel.mates와 같다
+        if mx is not None and shaft > mx:      # 비교하는 잣대는 ActuatorModel.mates와 같다
             return f"입력축 최대 {size(shaft)} > {base.name} 최대 {size(mx)}"
         if mn is not None and shaft < mn:
             return f"입력축 최대 {size(shaft)} < {base.name} 최소 {size(mn)}"
@@ -625,11 +625,11 @@ class ThrustCompensationBase(Rule):
     옵션이고, 추천 동작 속도는 globe 300 mm/min · gate 600 mm/min이다(원본 ActuatorRanges.tcb_*_mm_min).
     카탈로그는 그 속도 "이상"인지 적지 않는다 — 고속 작동용이므로 이상으로 읽는다(사용자 확인 2026-12-07). 방향이 원문서에 없으므로
     확인필요다: 이상이면 ⚠만 내고, 미만이라고 "충족"을 내지 않는다(판정 줄이 없다).
-    견준 값은 이상이든 미만이든 계산 근거에 한 줄로 남긴다(판정이 아니다) — 판정 줄이 없는 것이 느려서인지 보지 않아서인지 알 수 있게.
+    비교한 값은 이상이든 미만이든 계산 근거에 한 줄로 남긴다(판정이 아니다) — 판정 줄이 없는 것이 느려서인지 보지 않아서인지 알 수 있게.
     결과 카드 Coupling의 Thrust compensation base 칸이 그 줄을 보인다.
 
     직결 thrust 베이스 줄만 본다 — 추력을 받는 것이 액추에이터 베이스일 때다(기어 조합은 기어가 받는다).
-    밸브 종류는 Type 글에서 읽는다(requirement.valve_kind). gate · globe가 아니면 두 추천 속도 중 낮은 쪽과 견주고 그렇다고 적는다.
+    밸브 종류는 Type 글에서 읽는다(requirement.valve_kind). gate · globe가 아니면 두 추천 속도 중 낮은 쪽과 비교하고 그렇다고 적는다.
     스템 속도(Stroke length가 없다) · 원본의 추천 속도가 없으면 보지 않는다 — 빈 칸은 원본 점검의 빈 칸 목록에 있다."""
 
     name = CheckName.TCB
@@ -651,7 +651,7 @@ class ThrustCompensationBase(Rule):
         fast = at_least(mm_min, limit)
         d = _more_digits(_seconds, (mm_min, 0, limit, EXACT))
         against = (f"{kind.capitalize()} 추천 {fmt(limit)} mm/min" if kind
-                   else f"{fmt(limit)} mm/min (Type이 Gate · Globe가 아니어서 낮은 쪽 추천 속도와 견주었다)")
+                   else f"{fmt(limit)} mm/min (Type이 Gate · Globe가 아니어서 낮은 쪽 추천 속도와 비교했다)")
         ctx.explain(self.name, f"스템 속도 {mm_min:.{d}f} mm/min · {against}", f"{mm_min:.{d}f} {'≥' if fast else '<'} {fmt(limit)} mm/min")
         if fast:
             ctx.check(self.name, Status.CHECK, f"스템 속도 {mm_min:.{d}f} mm/min ≥ {against} — 완충 베이스(TCB) 적용을 확인한다")
@@ -707,21 +707,21 @@ class OutputFlange(Rule):
 
 
 class FlangeRating(Rule):
-    """Flange rating: 밸브 쪽 플랜지의 규격 한도와 조합의 출력을 견준다 — 규격은 플랜지 이름마다 넘길 수 있는 토크(와 추력)를 정한다
+    """Flange rating: 밸브 쪽 플랜지의 규격 한도와 조합의 출력을 비교한다 — 규격은 플랜지 이름마다 넘길 수 있는 토크(와 추력)를 정한다
     (ISO 5210: multi-turn · linear, 토크 · 추력 / ISO 5211: part-turn, 토크 — ISG p.10 · p.14, 표는 p.88 · p.93).
 
     ISG p.66–67: 사이징 도구는 조합의 출력 토크와 resultant thrust를 알려 줄 뿐 맞는 플랜지를 가리키지 않는다. 기어박스는 크기마다
-    플랜지가 둘 이상이라, 조합의 출력 토크(나사 스템 게이트 밸브는 resultant thrust도)를 부록의 표와 견줘 맞는 플랜지를 고른다 —
+    플랜지가 둘 이상이라, 조합의 출력 토크(나사 스템 게이트 밸브는 resultant thrust도)를 부록의 표와 비교해 맞는 플랜지를 고른다 —
     "it must be checked". 그 손 확인을 판정으로 옮긴 것이다. SST에는 없는 판정이다.
 
-    - 견주는 값: 정격 토크(CbRatedTorque)와 Resultant thrust(Thrust 규칙이 앞에서 낸 값 — 추력이 있는 줄만).
+    - 비교하는 값: 정격 토크(CbRatedTorque)와 Resultant thrust(Thrust 규칙이 앞에서 낸 값 — 추력이 있는 줄만).
     - 어느 플랜지: 줄에 Flange가 있으면 그 플랜지(밸브의 플랜지 — 어댑터로 붙일 때도 견딜 것은 그쪽이다, ISG p.14),
       없으면 조합이 내는 플랜지마다 한 줄 — 어느 것을 골라야 규격 안인지 보인다.
     - 넘어도 떨어뜨리지 않는다(OK · ⚠뿐): 표는 플랜지를 고르는 길잡이이고(ISG p.88 · p.93), 제조사 정격이 제 플랜지의 규격 값보다 큰
       제품이 있다(원본의 토크표가 그렇다). 요구가 한도 안이면 토크 스위치 설정을 낮추거나 정격 토크 · 추력을 밸브메이커에 알리고
       (ISG p.14: 더 작은 밸브 플랜지에 맞출 때는 정격을 밸브메이커에 알려야 한다), 요구부터 넘으면 밸브의 플랜지가 그 힘에 맞는지
       밸브메이커에 묻는다(ISG p.14: 플랜지가 어긋나면 경보로 본다 — 밸브메이커가 안전율을 셈에 넣지 않았을 수 있다).
-    - 견줄 한도가 없으면(그 규격의 그 이름이 원본에 없다 · 한도가 빈 칸이다 · 조합의 플랜지를 모른다) 판정을 내지 않는다."""
+    - 비교할 한도가 없으면(그 규격의 그 이름이 원본에 없다 · 한도가 빈 칸이다 · 조합의 플랜지를 모른다) 판정을 내지 않는다."""
 
     name = CheckName.FLANGE_RATING
     LOWER: ClassVar[str] = "설정 토크를 낮추거나 밸브메이커에 정격을 알린다"

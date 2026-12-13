@@ -259,7 +259,7 @@ class GearedDrive(Combination):
 
     def screen(self, req: Requirement) -> str | None:
         """확실히 안 되는 조합을 평가 전에 거른다. 토크는 모터 최대로 본다 — 베이스 '최대토크'는 뜻이 확인필요라
-        (DESIGN 확인할 것 7) 거르지 않고 평가에서 ⚠로 본다. 견주는 잣대는 규칙과 같다(values.at_least · at_most)."""
+        (DESIGN 확인할 것 7) 거르지 않고 평가에서 ⚠로 본다. 비교하는 잣대는 규칙과 같다(values.at_least · at_most)."""
         g, sp = self.gearbox, self.speed
         if self.model.mates(g) == MATE_NO:
             return "붙일 수 없는 조합"

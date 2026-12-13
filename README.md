@@ -16,7 +16,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 1. `templates/valve_input.xlsx`를 복사해 채운다. `Valves` 시트 = 밸브 줄이고, 밸브 값 16칸이 전부다(Valve tag · Quantity · Type · Size · Class ·
    Turn type · Valve required torque · Valve required thrust · MAST torque · MAST thrust · Coupling dimension · Stroke length · Stem pitch ·
    Stem starts · Turns · Stroke time). Turns를 비우면 Stroke length ÷ (pitch × starts)로 계산한다. MAST(밸브 스템이 견디는 토크 · 추력)는
-   받았을 때만 적는다 — 비우면 견주지 않는다. 단위는 머리 칸에서 고른다(`Valve required torque [kgf.m]` — 값을 적은 같은 종류의 열은 단위가 같아야 한다).
+   받았을 때만 적는다 — 비우면 비교하지 않는다. 단위는 머리 칸에서 고른다(`Valve required torque [kgf.m]` — 값을 적은 같은 종류의 열은 단위가 같아야 한다).
    열 순서를 바꾸거나 안 쓰는 열을 지워도 된다(머리 이름으로 읽는다). 그 줄만 다른 조건은 설정 이름을 머리로 적은 열을 더한다(`Voltage [V]` · `Requires gearbox` …).
    `Settings` 시트 = 견적 머리말 · 배치 공통 조건 · 안전율. 빈 칸은 기본값을 쓴다. 채운 보기는 `templates/example_batch.xlsx`다.
    SST Batch 표 꼴의 엑셀(SST에서 내보낸 파일)도 그대로 읽는다.
