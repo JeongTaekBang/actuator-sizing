@@ -1290,7 +1290,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 근거: ISG PUB000-120-00 p.90–91 · p.103 · NOAH MA 카탈로그 국문 p.8 · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `BaseDimension` · `Pairing` · [sizing/domain/catalog.py](../sizing/domain/catalog.py)의 `ActuatorModel.mates` · 엔진 실행(2026-12-13, 최소 14칸에 0을 넣은 원본 사본과 원본 `master/`)
 
 ### M13. 베이스 표와 MA04 도면에 붙은 "MA04는 두 가지"라는 답은 무슨 뜻인가
-> **짧은 답** — 카탈로그 국문 · 영문의 베이스 표가 MA04부터 서로 다르던 것(DESIGN 열린 질문 11)의 답이다. 도면을 모두 확인한 쪽이 "MA03까지는 카탈로그대로이고, MA04만 두 가지"라고 알려 왔다 — 크기마다 베이스(출력 플랜지)가 하나씩인데 MA04만 F25 · F30 둘이다. 원본은 영문 카탈로그대로 이미 그렇게 들어 있어(`Actuators` 7행 — MA04가 두 행) 고칠 값이 없다.
+> **짧은 답** — 카탈로그 국문 · 영문의 베이스 표가 MA04부터 서로 다르던 것(DESIGN 열린 질문 11)의 답이다. Rotork Controls Korea 영업 담당이 "전체 도면 확인 결과"라며 "MA03까지는 카탈로그대로이고, MA04만 두 가지"라고 알려 왔다(NOAH의 직접 회신은 아니다) — 크기마다 베이스(출력 플랜지)가 하나씩인데 MA04만 F25 · F30 둘이다. 원본은 영문 카탈로그대로 이미 그렇게 들어 있어(`Actuators` 7행 — MA04가 두 행) 고칠 값이 없다.
 
 - **메시지에 든 것** (메신저 회신 — 2026-12-13 사용자가 보임)
   - 카탈로그 국문 p.8의 Base 표 그대로다(MA01 F10 … MA07 F40). MA04 · MA05 행은 Non-Thrust 최대사이즈(Key) 95 · 트러스트 최대사이즈(Screw) 110 칸을 합쳐 적었다.
