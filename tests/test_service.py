@@ -275,7 +275,7 @@ def test_saved_alternative_missing_after_match_goes_back_to_first(ready: SizingS
 def test_a_stored_handwheel_does_not_ride_on_to_a_model_that_lacks_it(ready: SizingSession) -> None:
     """핸들은 고른 모델의 것이다 — 다시 Match해서 1순위 모델이 바뀌면 새 모델에 없는 핸들은 지우고 알린다. 말없이 그 모델에 없는
     핸들이 데이터시트에 찍히지 않는다. 배치 파일에 남아 있던 값도 최종 모델이 싣지 않고 Problems에 적는다."""
-    ready.import_batch(batch_bytes([{**GATE, "I": 300, "K": 80}]), "gate.xlsx")       # 추력 96 kN ≤ MA02(F14)의 한도 100 kN
+    ready.import_batch(batch_bytes([{**GATE, "I": 300}]), "gate.xlsx")
     ready.match()
     assert ready.chosen("1").model.size == "MA02"                                       # 사이드(표준) · 탑 핸들이 있다
     ready.set_handwheel("1", "top")
@@ -395,13 +395,13 @@ def test_a_kgfm_batch_is_shown_and_entered_in_kgfm(ready: SizingSession) -> None
     ready.match()
     best, row, d = ready.chosen("1"), ready.batch_rows()[0], ready.line_detail("1")
     assert (best.label, best.rank, best.status, best.values["CbRatedTorque"]) == (nm.label, nm.rank, nm.status, 616)
-    assert (row["seating_torque_nm"], row["seating_thrust_kn"], row["rated_torque"], row["rated_thrust"]) ==         (51.0204, 10204.1, 62.86, 15306.0)                                              # 추력 한도 150 kN(ISO 5210 F16 — 베이스 160보다 작다)
+    assert (row["seating_torque_nm"], row["seating_thrust_kn"], row["rated_torque"], row["rated_thrust"]) ==         (51.0204, 10204.1, 62.86, 16327.0)
     assert d["matched"][0]["torque"] == 62.86
     output = {r["label"]: r["value"] for r in d["performance"][0]["rows"]}
-    assert (output["Rated torque"], output["Rated thrust"]) == ("62.86 kgf·m", "15,306 kgf")
+    assert (output["Rated torque"], output["Rated thrust"]) == ("62.86 kgf·m", "16,327 kgf")
     assert output["Torque switch setting (min)"] == "61.22 kgf·m · 97.4 %"               # 600 N·m — 토크는 Batch 단위, %는 그대로
     said = [c["message"] for c in d["checks"]] + [t["result"] for t in d["trace"]]
-    assert "62.9 ≥ 61.22 kgf·m" in said and "ISO 5210 F16 15306.1 ≥ 12245 kgf" in said
+    assert "62.9 ≥ 61.22 kgf·m" in said and "베이스 16326.5 ≥ 12245 kgf" in said
     assert not any("N·m" in text or "kN" in text for text in said)
     sheet = load_workbook(BytesIO(ready.datasheet()))["Table"]                             # 데이터시트: Batch 단위 값, 같은 결과
     assert (sheet["W2"].value, sheet["I7"].value, sheet["W7"].value) == ("kgf.m", 51.02, nm_sheet["W7"].value)
@@ -749,14 +749,14 @@ def test_the_warnings_view_shows_every_line_against_every_warning_name(ready: Si
     def cells(r: dict) -> dict:
         return {k: v for k, v in r.items() if k.startswith("w_")}
 
-    assert cells(within) == {"w_low_torque": "✅", "w_low_thrust": "✅", "w_resultant_thrust": "⚠", "w_stroke_time": "✅",
-                             "w_coupling_dimension": "⚠", "w_flange_rating": "⚠", "w_power_supply": "✅", "w_mast": "✅"}
-    assert within["_warned"] == ["w_resultant_thrust", "w_coupling_dimension", "w_flange_rating"]
-    assert within["_why"]["w_low_thrust"] == "ISO 5210 F14 100 ≥ 100.0 kN"               # 추력 한도 = 베이스 125 · 규격 100 가운데 작은 값
-    assert within["_why"]["w_resultant_thrust"] == "토크 스위치를 정격까지 쓰면 추력 108.0 kN > ISO 5210 F14 100 kN — 설정 토크를 낮춘다"
-    assert within["_why"]["w_flange_rating"] == "F14: 요구 500.0 > 한도 400 N·m (ISO 5210) — 밸브 플랜지를 밸브메이커에 확인한다"
+    assert cells(within) == {"w_low_torque": "✅", "w_low_thrust": "✅", "w_stroke_time": "✅", "w_coupling_dimension": "⚠",
+                             "w_flange_rating": "⚠", "w_power_supply": "✅", "w_mast": "✅"}
+    assert within["_warned"] == ["w_coupling_dimension", "w_flange_rating"]
+    assert within["_why"]["w_low_thrust"] == "베이스 125 ≥ 100.0 kN"                      # 추력 한도 = thrust 베이스의 정격
+    assert within["_why"]["w_flange_rating"] == ("F14: 요구 500.0 > 한도 400 N·m · Resultant thrust 108.0 > 한도 100 ≥ 요구 추력 100.0 kN "
+                                                 "(ISO 5210) — 밸브 플랜지를 밸브메이커에 확인한다")   # 토크 · 추력을 한 줄에
     assert within["_why"]["w_mast"] == "stall 최대 1080.0 ≤ MAST 2000 N·m\nstall 최대 216.0 ≤ MAST 400 kN"   # 토크 · 추력 두 줄
-    assert cells(over)["w_mast"] == "⚠" and over["_warned"] == ["w_resultant_thrust", "w_coupling_dimension", "w_flange_rating", "w_mast"]
+    assert cells(over)["w_mast"] == "⚠" and over["_warned"] == ["w_coupling_dimension", "w_flange_rating", "w_mast"]
     assert over["_why"]["w_mast"].split("\n") == [c["message"] for c in ready.line_detail("2")["checks"] if c["name"] == "MAST"]
     assert (cells(no_turns)["w_input"], cells(no_turns)["w_stroke_time"]) == ("⚠", "❓") and "w_mast" not in cells(no_turns)
     assert no_turns["_why"]["w_input"] == "Turns가 없다 — 작동시간을 계산할 수 없다"
@@ -764,7 +764,7 @@ def test_the_warnings_view_shows_every_line_against_every_warning_name(ready: Si
     assert (not_sized["status"], cells(not_sized)) == ("Not sized", {}) and "_warned" not in not_sized
     fields = {c["field"] for c in ready.grid_columns("Warnings")}
     assert all(set(cells(r)) <= fields and bool(r.get("warnings")) == bool(r.get("_warned")) for r in ready.batch_rows())
-    assert ready.warning_counts() == [{"name": "Input", "count": 1}, {"name": "Resultant thrust", "count": 3},
+    assert ready.warning_counts() == [{"name": "Input", "count": 1},
                                       {"name": "Stroke time", "count": 1}, {"name": "Coupling dimension", "count": 3},
                                       {"name": "Flange rating", "count": 3}, {"name": "MAST", "count": 1}]
     assert ready.warning_counts([]) == []

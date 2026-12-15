@@ -76,8 +76,7 @@ class Combination(ABC):
 
     @abstractmethod
     def thrust_capacity(self) -> float | None:
-        """이 조합의 부품이 받는 추력 — 직결 thrust 베이스 최대 추력, 베벨기어 최대 추력.
-        직결의 한도는 이 값과 플랜지의 규격 추력 가운데 작은 값이다(rules.Evaluating.thrust_limit)."""
+        """추력 한도 — 직결 thrust 베이스 최대 추력, 베벨기어 최대 추력."""
 
     @property
     @abstractmethod

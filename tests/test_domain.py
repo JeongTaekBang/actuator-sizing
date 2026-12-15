@@ -1149,8 +1149,8 @@ def test_flange_rating_reads_the_part_turn_standard_for_a_part_turn_line() -> No
         (Status.CHECK, f"F10: 정격 79.4 > 한도 51.02 ≥ 요구 40.82 kgf·m (ISO 5211) — {LOWER}")]
 
 
-# ── 직결의 추력 한도: 베이스 최대 추력과 플랜지의 규격 추력(ISO 5210) 가운데 작은 값 (사용자 결정 2026-12-15) ──
-THRUST_MODELS = sizing(  # MA02 F14: 베이스 125 > ISO 100 → 규격 값이 한도. MA05 F35: 베이스 670 < ISO 700 → 베이스 값이 한도
+# ── 직결의 추력 한도: thrust 베이스의 정격이다. 플랜지의 규격 추력(ISO 5210)은 Flange rating이 ⚠로 본다 (ISG p.84 · p.66–67 · p.88) ──
+THRUST_MODELS = sizing(  # MA02 F14: 베이스 125 > ISO 100.  MA05 F35: 베이스 670 < ISO 700
     [model("MA02", "F14", thrust_max_kn=125, thrust_stem_max_mm=58, key_bore_max_mm=46),
      model("MA05", "F35", thrust_max_kn=670, thrust_stem_max_mm=120, key_bore_max_mm=120)],
     [speed("MA02", 0.75, 19, 390), speed("MA05", 11, 19, 7840)])
@@ -1165,64 +1165,57 @@ def thrust_judged(r: Requirement, label: str = SMALL, tables: dict | None = None
     return [(c.name, c.status, c.message) for c in m.checks if c.name in THRUST_NAMES]
 
 
-def test_the_direct_thrust_limit_is_the_smaller_of_the_base_and_the_flange_standard() -> None:
-    """직결 thrust 베이스의 추력 한도 = min(베이스 최대 추력, 그 플랜지의 ISO 5210 추력). 넘으면 ❌, 안이면 ✅이고
-    사유 글에 어느 값이 한도가 됐는지 적는다. Rated thrust(CbRatedThrust) · Resultant thrust도 그 한도로 본다."""
+def test_the_direct_thrust_limit_is_the_thrust_base_rating() -> None:
+    """직결의 추력 한도는 thrust 베이스의 정격(베이스 최대 추력)이다 — 요구 추력이 넘으면 ❌, 안이면 ✅ (ISG p.84:
+    "find the actuator size that has a thrust base rating meeting/exceeding it"). Rated thrust(CbRatedThrust)도 그 값이다.
+    그 플랜지의 ISO 5210 추력이 더 작아도 한도로 쓰지 않는다 — 넘으면 Flange rating이 ⚠로 알리고 조합은 남는다."""
     cat = Catalog({**THRUST_MODELS, "Flanges": THRUST_FLANGES})
-    torque_ok = ("Flange rating", Status.OK, "F14: 정격 390 ≤ 한도 400 N·m (ISO 5210)")
-    # 규격 값이 작은 플랜지 (F14: 125 · 100) — 요구 추력은 값 × 1.2
+    # 요구 60 kN(값 × 1.2): 베이스 125 · 규격 100 안
     assert thrust_judged(req(seating_torque_nm=300.0, seating_thrust_kn=50.0)) == [
-        ("Low thrust", Status.OK, "ISO 5210 F14 100 ≥ 60.0 kN"), torque_ok]
-    over = by_label(Matcher(cat).match(req(seating_torque_nm=300.0, seating_thrust_kn=90.0)), SMALL)   # 요구 108: 베이스 125 안, 규격 100 밖
-    assert over.status is Status.FAIL and over.values["CbRatedThrust"] == 100
+        ("Low thrust", Status.OK, "베이스 125 ≥ 60.0 kN"),
+        ("Flange rating", Status.OK, "F14: 정격 390 ≤ 한도 400 N·m · Resultant thrust 65.0 ≤ 한도 100 kN (ISO 5210)")]
+    # 요구 108 kN: 베이스 125 안, 규격 100 밖 → 떨어지지 않는다. Flange rating이 밸브메이커 확인을 남긴다
+    over = by_label(Matcher(cat).match(req(seating_torque_nm=300.0, seating_thrust_kn=90.0)), SMALL)
+    assert over.status is Status.CHECK and over.values["CbRatedThrust"] == 125
     assert [(c.name, c.status, c.message) for c in over.checks if c.name in THRUST_NAMES] == [
-        ("Low thrust", Status.FAIL, "ISO 5210 F14 100 < 108.0 kN"),
-        ("Resultant thrust", Status.CHECK, "토크 스위치를 정격까지 쓰면 추력 117.0 kN > ISO 5210 F14 100 kN — 설정 토크를 낮춘다"), torque_ok]
-    assert [(t.expr, t.result) for t in over.trace if t.label == "추력 한도"] == [("베이스 125, ISO 5210 F14 100 중 작은 값", "100 kN")]
-    # 베이스 값이 작은 플랜지 (F35: 670 · 700)
+        ("Low thrust", Status.OK, "베이스 125 ≥ 108.0 kN"),
+        ("Flange rating", Status.CHECK, f"F14: 정격 390 ≤ 한도 400 N·m · 요구 추력 108.0 > 한도 100 kN (ISO 5210) — {ASK}")]
+    assert not [t for t in over.trace if t.label == "추력 한도"]                              # 두 값을 비교해 한도를 정하지 않는다
+    # 요구 132 kN: 베이스 정격을 넘는다 → ❌
+    assert thrust_judged(req(seating_torque_nm=300.0, seating_thrust_kn=110.0))[0] == ("Low thrust", Status.FAIL, "베이스 125 < 132.0 kN")
+    # 베이스 값이 규격 값보다 작은 플랜지 (F35: 670 · 700)도 베이스 값이 한도다
     big = dict(seating_torque_nm=5000.0, stroke_time_s=95.0)                                 # 요구 토크 6000 ≤ 7840
     assert thrust_judged(req(seating_thrust_kn=500.0, **big), BIG)[0] == ("Low thrust", Status.OK, "베이스 670 ≥ 600.0 kN")
-    assert thrust_judged(req(seating_thrust_kn=570.0, **big), BIG)[0] == ("Low thrust", Status.FAIL, "베이스 670 < 684.0 kN")   # 규격 700으로는 됐다
-    heavy = by_label(Matcher(cat).match(req(seating_thrust_kn=500.0, **big)), BIG)
-    assert heavy.values["CbRatedThrust"] == 670
-    assert [(t.expr, t.result) for t in heavy.trace if t.label == "추력 한도"] == [("베이스 670, ISO 5210 F35 700 중 작은 값", "670 kN")]
-    # 모듈레이팅 추력도 같은 한도다
-    line = req(seating_torque_nm=300.0, seating_thrust_kn=50.0, modulating_thrust_kn=90.0)
-    mod = Requirement(line.line, line.settings.with_(duty="Modulating",
-                                                     safety={("Multi", "Modulating"): SafetyFactor(seating_pct=20, modulating_pct=20)}))
-    assert ("Low thrust", Status.FAIL, "모듈레이팅 추력 108.0 > ISO 5210 F14 100 kN") in thrust_judged(mod)
-    # 추력을 적지 않은 thrust 줄은 그 한도를 적어 알린다. non-thrust 베이스는 추력을 받지 않는다 — 한도가 없다
-    assert thrust_judged(req(coupling_type="thrust"))[0] == (
-        "Low thrust", Status.CHECK, "Valve required thrust가 없다 — 추력으로 거르지 않았다 (ISO 5210 F14 최대 100 kN)")
-    key = by_label(Matcher(cat).match(req()), SMALL)
-    assert key.values.get("CbRatedThrust") is None and not [c for c in key.checks if c.name == "Low thrust"]
+    assert thrust_judged(req(seating_thrust_kn=570.0, **big), BIG)[0] == ("Low thrust", Status.FAIL, "베이스 670 < 684.0 kN")
+    assert by_label(Matcher(cat).match(req(seating_thrust_kn=500.0, **big)), BIG).values["CbRatedThrust"] == 670
 
 
-def test_the_direct_thrust_limit_uses_the_value_that_is_known() -> None:
-    """한쪽 값만 알면 아는 값이 한도다(계산 근거에 "작은 값" 줄은 없다). 둘 다 모르면 평가하지 못한다 — 지어내지 않는다."""
+def test_a_blank_thrust_base_rating_is_not_replaced_by_the_flange_standard() -> None:
+    """베이스 최대 추력이 빈 칸이면 평가하지 못한다 — 플랜지의 규격 추력을 대신 쓰지 않는다(빈 칸을 추정값으로 바꾸지 않는다).
+    플랜지 표가 없거나 규격 추력이 빈 칸이어도 추력 판정은 베이스 값으로 그대로 난다(Flange rating의 추력 줄만 없다)."""
     line = req(seating_torque_nm=300.0, seating_thrust_kn=50.0)
-    no_base = sizing([model("MA02", "F14", thrust_stem_max_mm=58, key_bore_max_mm=46)], [speed("MA02", 0.75, 19, 390)])   # 베이스 최대 추력이 빈 칸
-    assert thrust_judged(line, tables={**no_base, "Flanges": FLANGE_LIMITS})[0] == ("Low thrust", Status.OK, "ISO 5210 F14 100 ≥ 60.0 kN")
+    no_base = sizing([model("MA02", "F14", thrust_stem_max_mm=58, key_bore_max_mm=46)], [speed("MA02", 0.75, 19, 390)])
+    blank = by_label(Matcher(Catalog({**no_base, "Flanges": FLANGE_LIMITS})).match(line), SMALL)
+    assert blank.status is Status.NOT_EVALUABLE and blank.values.get("CbRatedThrust") is None
+    assert thrust_judged(line, tables={**no_base, "Flanges": FLANGE_LIMITS})[0] == (
+        "Low thrust", Status.NOT_EVALUABLE, "MA02 베이스 최대 추력이 비었다")
     assert thrust_judged(line, tables=THRUST_MODELS) == [("Low thrust", Status.OK, "베이스 125 ≥ 60.0 kN")]          # 플랜지 표가 없다
     blank_row = [{"standard": "ISO5210", "flange": "F14", "max_torque_nm": 400, "max_thrust_kn": None}]           # 규격 추력이 빈 칸
-    assert thrust_judged(line, tables={**THRUST_MODELS, "Flanges": blank_row})[0] == ("Low thrust", Status.OK, "베이스 125 ≥ 60.0 kN")
-    for tables in ({**no_base, "Flanges": FLANGE_LIMITS}, THRUST_MODELS):
-        m = by_label(Matcher(Catalog(tables)).match(line), SMALL)
-        assert not [t for t in m.trace if t.label == "추력 한도"]
-    nothing = by_label(Matcher(Catalog(no_base)).match(line), SMALL)
-    assert nothing.status is Status.NOT_EVALUABLE and nothing.values.get("CbRatedThrust") is None
-    assert thrust_judged(line, tables=no_base) == [("Low thrust", Status.NOT_EVALUABLE, "MA02 베이스 최대 추력이 비었다")]
+    assert thrust_judged(line, tables={**THRUST_MODELS, "Flanges": blank_row}) == [
+        ("Low thrust", Status.OK, "베이스 125 ≥ 60.0 kN"), ("Flange rating", Status.OK, "F14: 정격 390 ≤ 한도 400 N·m (ISO 5210)")]
 
 
-def test_flange_rating_does_not_compare_the_thrust_of_the_models_own_flange_again() -> None:
-    """직결의 제 플랜지는 규격 추력이 이미 추력 한도에 들어 있다 — Flange rating은 토크만 적는다(같은 사실에 판정이 두 줄 나오지 않는다).
-    줄에 적은 플랜지가 다른 이름이면(밸브의 플랜지 — 어댑터) 그 플랜지의 추력은 비교한다. 기어 조합은 전과 같다."""
-    line = req(seating_torque_nm=300.0, seating_thrust_kn=50.0)                              # Resultant thrust 50 × 390 ÷ 300 = 65 kN
-    own = Requirement(line.line, line.settings.with_(output_flange="F14"))
-    for r in (line, own):
-        assert thrust_judged(r)[-1] == ("Flange rating", Status.OK, "F14: 정격 390 ≤ 한도 400 N·m (ISO 5210)")
-    other = Requirement(line.line, line.settings.with_(output_flange="F16", allow_adaption=True))
+def test_flange_rating_compares_the_thrust_of_a_direct_models_own_flange() -> None:
+    """직결 모델의 제 플랜지도 규격 추력을 Flange rating이 본다 — Resultant thrust가 넘으면 설정을 낮추라는 ⚠, 요구 추력부터 넘으면
+    밸브메이커 확인 ⚠다(ISG p.14 · p.66–67). 떨어뜨리지 않는다. 줄에 적은 플랜지가 다른 이름이면 그 플랜지와 비교한다."""
+    line = req(seating_torque_nm=300.0, seating_thrust_kn=70.0)                              # 요구 84 kN · Resultant thrust 70 × 390 ÷ 300 = 91 kN
+    assert thrust_judged(line)[-1] == (
+        "Flange rating", Status.OK, "F14: 정격 390 ≤ 한도 400 N·m · Resultant thrust 91.0 ≤ 한도 100 kN (ISO 5210)")
+    more = req(seating_torque_nm=300.0, seating_thrust_kn=80.0)                              # 요구 96 kN ≤ 100 < Resultant thrust 104 kN ≤ 베이스 125
+    assert thrust_judged(more) == [
+        ("Low thrust", Status.OK, "베이스 125 ≥ 96.0 kN"),
+        ("Flange rating", Status.CHECK,
+         f"F14: 정격 390 ≤ 한도 400 N·m · Resultant thrust 104.0 > 한도 100 ≥ 요구 추력 96.0 kN (ISO 5210) — {LOWER}")]
+    other = Requirement(more.line, more.settings.with_(output_flange="F16", allow_adaption=True))
     assert thrust_judged(other)[-1] == (
-        "Flange rating", Status.OK, "F16: 정격 390 ≤ 한도 700 N·m · Resultant thrust 65.0 ≤ 한도 150 kN (ISO 5210)")
-    geared = by_label(Matcher(Catalog({**BEVEL, "Flanges": FLANGE_LIMITS})).match(multi()), "MA01 0.4kW 43rpm / SB-V1M")
-    assert flange_rating(geared)[0] == (Status.OK, "F16: 정격 333 ≤ 한도 700 N·m · Resultant thrust 111.1 ≤ 한도 150 kN (ISO 5210)")
+        "Flange rating", Status.OK, "F16: 정격 390 ≤ 한도 700 N·m · Resultant thrust 104.0 ≤ 한도 150 kN (ISO 5210)")

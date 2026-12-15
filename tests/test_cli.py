@@ -30,16 +30,15 @@ def examples(tmp_path: Path) -> Path:
 
 
 def test_run_sizes_one_file_and_writes_the_datasheet(examples: Path, app_home: Path, capsys) -> None:
-    """엑셀 한 파일만으로 세 예제의 1순위가 예제 시험(test_examples — E1은 NOAH 선정보다 한 크기 위)과 같다.
-    입력 파일은 그대로이고 프로젝트 파일도 쓰지 않는다."""
+    """엑셀 한 파일만으로 세 예제의 1순위가 NOAH 선정과 같다. 입력 파일은 그대로이고 프로젝트 파일도 쓰지 않는다."""
     before = examples.read_bytes()
     assert main(["run", str(examples)]) == 0
     out = capsys.readouterr().out
-    for label in ("MA03 2.2kW 56rpm", "MA01 0.2kW 19rpm / SBWG-0M", "MA03 3.7kW 60rpm / SB-V2HM"):
+    for label in ("MA02 2.2kW 56rpm", "MA01 0.2kW 19rpm / SBWG-0M", "MA03 3.7kW 60rpm / SB-V2HM"):
         assert label in out
     sheet = examples.with_name("examples_datasheet.xlsx")
     ws = load_workbook(sheet)["Table"]
-    assert [ws[f"W{r}"].value for r in (7, 8, 9)] == ["MA03 2.2kW 56rpm", "MA01 0.2kW 19rpm / SBWG-0M", "MA03 3.7kW 60rpm / SB-V2HM"]
+    assert [ws[f"W{r}"].value for r in (7, 8, 9)] == ["MA02 2.2kW 56rpm", "MA01 0.2kW 19rpm / SBWG-0M", "MA03 3.7kW 60rpm / SB-V2HM"]
     assert examples.read_bytes() == before and not list(app_home.rglob("*.json"))
 
 
@@ -61,7 +60,7 @@ def test_run_with_quotation_writes_the_quote_next_to_the_datasheet(examples: Pat
     wb = load_workbook(quote)
     assert wb.sheetnames == ["Quotation", "Detail"]
     d = wb["Detail"]
-    assert [d[f"T{r}"].value for r in (15, 16, 17)] == ["MA03", "MA01", "MA03"]
+    assert [d[f"T{r}"].value for r in (15, 16, 17)] == ["MA02", "MA01", "MA03"]
     assert [d[f"AC{r}"].value for r in (15, 16, 17)] == [None, "SBWG-0M", "SB-V2HM"]
     assert d["AM19"].value == "=SUM(AM15:AM17)" and wb["Quotation"]["Y18"].value == "=Detail!AM19"
     other = examples.with_name("quote.xlsx")

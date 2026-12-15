@@ -62,17 +62,6 @@ def _pct(part: float | None, whole: float | None) -> float | None:
     return part / whole * 100
 
 
-@dataclass(frozen=True)
-class ThrustLimit:
-    """조합의 추력 한도 하나 (Evaluating.thrust_limit). value가 None이면 한도를 모른다 — blank가 그때의 말이다."""
-
-    value: float | None
-    where: str                  # 사유 글에 적는 한도의 이름 (예: 베이스 · ISO 5210 F10 · SB-V2M)
-    blank: str
-    flange: str | None = None   # 이 한도에 규격 추력을 넣어 본 플랜지 — FlangeRating이 그 플랜지의 추력을 다시 비교하지 않는다
-    expr: str = ""              # 두 값을 비교해 정했을 때의 계산 근거 식
-
-
 @dataclass
 class Evaluating:
     """평가 중인 조합 — 규칙이 판정 · 계산 근거 · 성능 값을 쌓는다. 끝나면 `finish`가 바뀌지 않는 Evaluation을 낸다."""
@@ -122,35 +111,6 @@ class Evaluating:
     @cached_property
     def length(self) -> Quantity:
         return self.req.settings.units.quantity("length")
-
-    @cached_property
-    def flange_standard(self) -> str:
-        """밸브 쪽 플랜지의 규격 — part-turn은 ISO 5211, 그 밖(multi-turn · linear)은 ISO 5210 (ISG p.10 · p.14)."""
-        return "ISO5211" if self.req.required_turn_type == "Part" else "ISO5210"
-
-    @cached_property
-    def thrust_limit(self) -> ThrustLimit:
-        """추력 한도 — 기어 조합은 기어의 추력 한도다. 직결 thrust 베이스는 베이스 최대 추력과 그 모델 플랜지의 규격 추력
-        (ISO 5210) 가운데 작은 값이다: 한쪽만 알면 아는 값, 둘 다 모르면 없다(None). non-thrust 베이스는 추력을 받지 않는다(없다).
-        추력을 한도와 비교하는 것은 ISG의 사이징 순서다(thrust 베이스 정격 · resultant thrust, p.67–72 · p.84–85),
-        규격 값은 ISO 5210 표(ISG p.88)다. 두 값을 같이 보는 것은 사용자 결정(2026-12-15)이다 — 카탈로그 베이스 표(p.8)의
-        최대 추력은 NOAH에 확인하지 못했다(같은 표의 최대토크는 옛 정보였다, docs/DESIGN.md 열린 질문 25)."""
-        combo = self.combo
-        where, blank = combo.thrust_support()
-        own = combo.thrust_capacity()
-        if combo.gearbox is not None or combo.base.kind != "thrust":
-            return ThrustLimit(own, where, blank)
-        flange = combo.model.flange
-        row = self.catalog.flanges.get((self.flange_standard, flange))
-        standard = num(row.max_thrust_kn) if row else None
-        if standard is None:
-            return ThrustLimit(own, where, blank)
-        name = f"ISO {self.flange_standard[3:]} {flange}"
-        if own is None:
-            return ThrustLimit(standard, name, blank, flange)
-        k = self.force
-        both = f"{where} {k.plain(own)}, {name} {k.plain(standard)} 중 작은 값"
-        return ThrustLimit(standard, name, blank, flange, both) if standard < own else ThrustLimit(own, where, blank, flange, both)
 
     def check(self, name: str, status: Status, message: str) -> None:
         self.checks.append(Check(name, status, message))
@@ -366,7 +326,11 @@ class ModulatingTorque(Rule):
 class Thrust(Rule):
     """요구 추력 ≤ 추력 한도(직결 thrust 베이스 또는 베벨기어), resultant thrust (ISG p.67–72 · p.84–85, SST로 확인).
     추력 0 kN은 실제 0(추력 요구 없음)이다. 웜기어는 밸브 추력을 받지 않는다.
-    직결의 한도는 베이스 최대 추력과 그 플랜지의 ISO 5210 추력 가운데 작은 값이다(Evaluating.thrust_limit — 사용자 결정 2026-12-15).
+    직결의 한도는 thrust 베이스의 정격(원본 `Actuators.thrust_max_kn` — MA 카탈로그 베이스 표 p.8의 최대 추력)이다:
+    ISG p.84는 요구 추력을 채우는 "thrust base rating"의 크기를 찾고, resultant thrust를 "rated thrust of the actuator"와
+    비교한다(p.69 · p.84). 그 플랜지의 ISO 5210 추력은 한도에 넣지 않는다 — 표는 플랜지를 고르는 길잡이라(ISG p.66–67 · p.88)
+    FlangeRating이 ⚠로 본다(사용자 결정 2026-12-15: ISG대로). 베이스 표의 최대 추력이 지금도 맞는 값인지는 NOAH에 확인하지
+    못했다(같은 표의 최대토크는 옛 정보였다, docs/DESIGN.md 열린 질문 25).
 
     Coupling type(줄 · Batch settings)이 thrust인데 추력 값이 없으면(빈 칸 · 0) 한도와 비교하지 못한다 — 떨어뜨리지 않고
     ⚠ 확인필요로 알린다. 나사 스템 밸브인데 밸브메이커가 추력을 주지 않은 줄이 그렇다:
@@ -380,8 +344,8 @@ class Thrust(Rule):
 
     def apply(self, ctx: Evaluating) -> None:
         req, rated, t, k = ctx.req, ctx.rated, ctx.torque, ctx.force
-        found = ctx.thrust_limit
-        capacity, where, blank = found.value, found.where, found.blank
+        capacity = ctx.combo.thrust_capacity()
+        where, blank = ctx.combo.thrust_support()
         ctx.perf["rated_thrust"] = capacity
         need = req.required_seating_thrust_kn
         if not need:  # 빈 칸(미확인) 또는 실제 0 kN(추력 요구 없음) — 0을 '요구 있음'으로 보지 않는다
@@ -396,8 +360,6 @@ class Thrust(Rule):
         else:
             ctx.explain("요구 추력", _sf_expr(k, req.line.seating_thrust_kn, req.thrust_safety_factor_pct, req.included_safety_factor_pct),
                         f"{k.fixed(need, 1)} {k.name}")
-            if found.expr:
-                ctx.explain("추력 한도", found.expr, f"{k.plain(capacity)} {k.name}")
             ctx.perf["thrust_pct"] = _pct(capacity, req.line.seating_thrust_kn)
             ok = at_least(capacity, need)
             x = _more_digits(k.fixed, (need, 1, capacity, EXACT))
@@ -435,8 +397,8 @@ class ModulatingThrust(Rule):
                 ctx.check(self.name, Status.CHECK, f"Modulating thrust {k.plain(req.line.modulating_thrust_kn)} {k.name}가 있는데 "
                           "Valve required thrust가 없어 non-thrust 베이스로 봤다 (확인필요)")
             return
-        found = ctx.thrust_limit
-        capacity, where, blank = found.value, found.where, found.blank
+        capacity = ctx.combo.thrust_capacity()
+        where, blank = ctx.combo.thrust_support()
         ctx.explain("모듈레이팅 요구 추력", _sf_expr(k, req.line.modulating_thrust_kn, req.modulating_thrust_safety_factor_pct,
                                              req.included_safety_factor_pct), f"{k.fixed(need, 1)} {k.name}")
         if capacity is None:
@@ -766,8 +728,7 @@ class FlangeRating(Rule):
       (ISG p.14: 더 작은 밸브 플랜지에 맞출 때는 정격을 밸브메이커에 알려야 한다), 요구부터 넘으면 밸브의 플랜지가 그 힘에 맞는지
       밸브메이커에 묻는다(ISG p.14: 플랜지가 어긋나면 경보로 본다 — 밸브메이커가 안전율을 셈에 넣지 않았을 수 있다).
     - 비교할 한도가 없으면(그 규격의 그 이름이 원본에 없다 · 한도가 빈 칸이다 · 조합의 플랜지를 모른다) 판정을 내지 않는다.
-    - 직결의 제 플랜지는 추력을 여기서 다시 비교하지 않는다 — 그 규격 추력은 이미 추력 한도에 들어 있다(Evaluating.thrust_limit):
-      요구 추력은 Low thrust가, resultant thrust는 Resultant thrust가 그 값과 비교했다. 토크와, 줄에 적은 다른 플랜지는 비교한다."""
+    - 직결 모델의 제 플랜지도 같이 본다: 추력 한도(Thrust)는 제조사의 베이스 정격이고, 그 플랜지의 규격 추력은 여기서만 비교한다."""
 
     name = CheckName.FLANGE_RATING
     LOWER: ClassVar[str] = "설정 토크를 낮추거나 밸브메이커에 정격을 알린다"
@@ -775,7 +736,7 @@ class FlangeRating(Rule):
 
     def apply(self, ctx: Evaluating) -> None:
         req = ctx.req
-        standard = ctx.flange_standard
+        standard = "ISO5211" if req.required_turn_type == "Part" else "ISO5210"
         wanted = req.settings.output_flange
         loads = ((ctx.torque, "max_torque_nm", "정격", "요구", ctx.rated, 0, req.required_seating_torque_nm),
                  (ctx.force, "max_thrust_kn", "Resultant thrust", "요구 추력", ctx.perf.get("resultant_thrust"), 1,
@@ -785,7 +746,7 @@ class FlangeRating(Rule):
             parts, worst = [], ""
             for q, column, rated_word, need_word, rated, digits, need in loads:
                 limit = num(getattr(row, column)) if row else None
-                if limit is None or rated is None or (column == "max_thrust_kn" and flange == ctx.thrust_limit.flange):
+                if limit is None or rated is None:
                     continue
                 pairs = [(rated, digits, limit, EXACT)] + ([(need, 1, limit, EXACT)] if need is not None else [])
                 x = _more_digits(q.fixed, *pairs)

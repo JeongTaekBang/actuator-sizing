@@ -312,20 +312,14 @@ def table_torque(session: SizingSession, line: Line) -> float | None:
                  if (s.size, s.frequency_hz, s.motor_kw, s.rpm) == (line.model, line.hz, line.kw, rpm)), None)
 
 
-def thrust_limit(session: SizingSession, model: Any) -> float:
-    """직결 모델의 추력 한도 — 엔진과 같이 Thrust 베이스 최대 추력과 그 플랜지의 ISO 5210 추력 가운데 작은 값(고정본에는 둘 다 있다)."""
-    flange = session.catalog.flanges[("ISO5210", model.flange)]
-    return min(model.thrust_base.max_thrust_kn, flange.max_thrust_kn)
-
-
 def facts(lines: list[Line], session: SizingSession | None = None) -> dict[str, dict[str, Any]]:
     """실제 선정 쪽의 사실 — 엔진을 돌리지 않고 문서의 값과 고정본만 본다. 문서 → 값, "모두" 포함.
 
     setting_over · time_over: 설정 % · 작동시간 ÷ 상한이 0.9를 넘는 줄 / 그 값이 있는 줄
     faster_than_window: 실제 작동시간이 요구 구간의 아래쪽보다 빠른 줄
-    thrust_over: 직결 선정에서 추력 × 배수가 그 크기의 추력 한도를 넘는 줄, 배수 없이도 넘는 줄 / 추력이 있는 직결 줄.
-        추력 한도는 엔진과 같다 — Thrust 베이스 최대 추력과 그 플랜지의 ISO 5210 추력 가운데 작은 값(rules.Evaluating.thrust_limit)
-    thrust_over_base: 같은 것을 베이스 최대 추력만으로 센 수 — 규격 값을 같이 보기 전(2026-12-15 전)의 한도
+    thrust_over: 직결 선정에서 추력 × 배수가 그 크기의 추력 한도(Thrust 베이스 최대 추력 — 엔진의 한도)를 넘는 줄,
+        배수 없이도 넘는 줄 / 추력이 있는 직결 줄
+    thrust_over_flange: 같은 것을 그 모델 플랜지의 ISO 5210 추력으로 센 수 — 엔진이 Flange rating ⚠로 알리는 줄
     rated_differs: 문서에 적힌 정격 토크가 고정본 토크표와 2 % 넘게 다른 줄 / 정격이 적힌 줄
     """
     session = session or SizingSession(master_dir=BACKDATA_MASTER, persist=False)
@@ -336,8 +330,9 @@ def facts(lines: list[Line], session: SizingSession | None = None) -> dict[str, 
         settings = [ln.setting for ln in rows if ln.setting is not None]
         ratios = [ln.op_time_s / ln.window[1] for ln in rows if ln.op_time_s and ln.window[1]]
         direct = [ln for ln in rows if not ln.gear and ln.model in models]
-        thrust = [(ln.thrust_kn, ln.thrust_kn * ln.margin, thrust_limit(session, models[ln.model])) for ln in direct if ln.thrust_kn]
-        on_base = [(ln.thrust_kn, ln.thrust_kn * ln.margin, models[ln.model].thrust_base.max_thrust_kn) for ln in direct if ln.thrust_kn]
+        thrust = [(ln.thrust_kn, ln.thrust_kn * ln.margin, models[ln.model].thrust_base.max_thrust_kn) for ln in direct if ln.thrust_kn]
+        on_flange = [(raw, need, session.catalog.flanges[("ISO5210", models[ln.model].flange)].max_thrust_kn)
+                     for ln, (raw, need, _) in zip((ln for ln in direct if ln.thrust_kn), thrust)]
         rated = [(ln.rated_nm, table_torque(session, ln)) for ln in rows if ln.rated_nm is not None and not ln.gear.startswith("SBWG")]
         out[doc] = {
             "n": len(rows),
@@ -347,7 +342,8 @@ def facts(lines: list[Line], session: SizingSession | None = None) -> dict[str, 
             "time_over": (sum(x > LIMIT + 1e-9 for x in ratios), len(ratios)),
             "faster_than_window": sum(1 for ln in rows if ln.window[0] and ln.op_time_s and ln.op_time_s < ln.window[0] - 1e-6),
             "thrust_over": (sum(need > limit for _, need, limit in thrust), sum(raw > limit for raw, _, limit in thrust), len(thrust)),
-            "thrust_over_base": (sum(need > limit for _, need, limit in on_base), sum(raw > limit for raw, _, limit in on_base), len(on_base)),
+            "thrust_over_flange": (sum(need > limit for _, need, limit in on_flange), sum(raw > limit for raw, _, limit in on_flange),
+                                   len(on_flange)),
             "rated_differs": (sum(t is None or abs(t - r) > 0.02 * t for r, t in rated), len(rated)),
         }
     return out
@@ -377,7 +373,7 @@ def report(results: dict[str, list[Outcome]], lines: list[Line]) -> str:
                    f" | 시간 ÷ 상한 {spread(f['time'])} (0.9 넘음 {f['time_over'][0]}/{f['time_over'][1]})"
                    f" | 구간보다 빠름 {f['faster_than_window']}"
                    f" | 추력 한도 넘음 {f['thrust_over'][0]}/{f['thrust_over'][2]} (배수 없이 {f['thrust_over'][1]})"
-                   f" | 베이스 최대 추력만으로는 {f['thrust_over_base'][0]} (배수 없이 {f['thrust_over_base'][1]})"
+                   f" | 플랜지의 ISO 5210 추력 넘음 {f['thrust_over_flange'][0]} (배수 없이 {f['thrust_over_flange'][1]})"
                    f" | 정격이 토크표와 다름 {f['rated_differs'][0]}/{f['rated_differs'][1]}")
     return "\n".join(out)
 

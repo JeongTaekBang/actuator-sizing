@@ -119,7 +119,7 @@ def test_the_page_is_two_tabs_direct_and_gearbox_each_with_the_three_boxes() -> 
         assert typed[len(cells):len(cells) + len(extra[key])] == extra[key]
         marks = ("<b>master</b>", "<h3>Calculation", '<ol class="calc">', "<h3>Check", '<ol class="calc check">', 'class="pick"')
         assert [sizing.index(mark) for mark in marks] == sorted(sizing.index(mark) for mark in marks)
-        assert sizing.count("<li ") == len(tool.FORMULAS) + len(tool.CHECKS) == 18 + 17
+        assert sizing.count("<li ") == len(tool.FORMULAS) + len(tool.CHECKS) == 17 + 17
         assert (" / " in d["matching_result"]) == (key == "geared")
     assert dict(pairs(box(panel(page, "direct"), "input")))["Turns"] == "빈 칸"  # 직결 예시의 Turns는 스템 값으로 계산한 것이다
 
@@ -166,7 +166,7 @@ def test_every_check_line_of_the_engine_is_in_the_box_with_its_values_and_every_
     direct, geared = ({row.label: row for row in checks(panel(page, key))} for key in KEYS)
     low = direct["Low torque"]
     assert low.value == Status.OK.text and low.got == [(Status.OK.text, "254 ≥ 250.0 N·m")]            # 값이 든 사유 글이 그대로 보인다
-    assert direct["Low thrust"].got == [(Status.OK.text, "ISO 5210 F14 100 ≥ 60.0 kN")]               # 어느 값이 추력 한도가 됐는지
+    assert direct["Low thrust"].got == [(Status.OK.text, "베이스 125 ≥ 60.0 kN")]                     # 추력 한도는 thrust 베이스의 정격이다
     assert direct["Flange rating"].value == Status.OK.text and len(direct["MAST"].got) == 2
     assert geared["Adaption"].value == Status.CHECK.text and direct["Adaption"].kind == "off" and direct["Adaption"].got == []
 
@@ -188,9 +188,7 @@ def test_every_check_shows_the_formulas_behind_its_values_with_the_engines_numbe
     assert direct["Low torque"] == {"요구 토크": "= 250 × (1 + 0%) → 250.0 N·m", "액추에이터 토크": "= 모터 최대 254 → 254 N·m",
                                     "밸브 쪽 정격 (CbRatedTorque)": "— 기어 조합에만", "모듈레이팅 정격": "— Duty가 Modulating인 줄에만"}
     assert direct["Stroke time"]["허용 작동시간"] == "= 60 × (1 − 50%) … 60 × (1 + 50%) → 30.0–90.0 s"
-    assert direct["Resultant thrust"] == {"Resultant thrust": "= 60 × 254 ÷ 250 → 61.0 kN",   # 판정 줄은 나오지 않았어도 값은 계산됐다
-                                          "추력 한도": "= 베이스 125, ISO 5210 F14 100 중 작은 값 → 100 kN"}
-    assert geared["Low thrust"]["추력 한도"] == "— 직결 thrust 베이스 · 추력을 적은 줄에만"            # 기어 조합은 기어의 추력 한도를 쓴다
+    assert direct["Resultant thrust"] == {"Resultant thrust": "= 60 × 254 ÷ 250 → 61.0 kN"}  # 판정 줄은 나오지 않았어도 값은 계산됐다
     assert geared["Low torque"]["밸브 쪽 정격 (CbRatedTorque)"] == "= min(556 × MA 5.2, 기어 최대 출력 3500) → 2891 N·m"
     assert geared["Gearbox"]["기어 입력 토크"] == "= 2500.0 ÷ MA 5.2 → 480.8 N·m (최대 669.9)" and direct["Power supply"] == {}
 
