@@ -119,7 +119,7 @@ def test_the_page_is_two_tabs_direct_and_gearbox_each_with_the_three_boxes() -> 
         assert typed[len(cells):len(cells) + len(extra[key])] == extra[key]
         marks = ("<b>master</b>", "<h3>Calculation", '<ol class="calc">', "<h3>Check", '<ol class="calc check">', 'class="pick"')
         assert [sizing.index(mark) for mark in marks] == sorted(sizing.index(mark) for mark in marks)
-        assert sizing.count("<li ") == len(tool.FORMULAS) + len(tool.CHECKS) == 17 + 17
+        assert sizing.count("<li ") == len(tool.FORMULAS) + len(tool.CHECKS) == 18 + 17
         assert (" / " in d["matching_result"]) == (key == "geared")
     assert dict(pairs(box(panel(page, "direct"), "input")))["Turns"] == "빈 칸"  # 직결 예시의 Turns는 스템 값으로 계산한 것이다
 

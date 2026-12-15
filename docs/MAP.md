@@ -5,7 +5,7 @@
 코드나 원본이 바뀌어 이 지도와 다르면 이 지도도 고친다. (2026-12-04 정리 P0–P7 뒤, 2026-12-05 BACK DATA 행을 넣은 뒤, 2026-12-13 카탈로그로 원본을 채운 뒤)
 
 **한 줄로:** NOAH 전동 액추에이터 MA · MS와 삼보 기어박스(베벨 SB-V(H), 웜 SBWG)를 Rotork SST처럼 사이징하는 도구다.
-배치(밸브 줄 여럿) → [Match] → 줄마다 조합 거르기 · 순위(Matching result) → Product options · 가격(Item name) → SST 양식 데이터시트.
+배치(밸브 줄 여럿) → [Match] → 줄마다 조합 판정 · 순위(Matching result) → Product options · 가격(Item name) → SST 양식 데이터시트.
 입력은 엑셀 한 파일(명령줄 · 화면 Import) 또는 화면 직접 입력이고, 엔진 · 검증은 하나다.
 
 ---
@@ -102,7 +102,7 @@ flowchart TB
     C -->|"Multi · No/Any"| DIR["DirectDrive: 모델(요구 베이스) × 속도"]
     C -->|"Multi · Yes/Any"| BEV["GearedDrive: 모델(key 베이스) × 속도 × BevelGearbox"]
     C -->|"Part · Yes/Any"| WRM["GearedDrive: 모델(key 베이스) × 속도 × WormGearbox"]
-    BEV & WRM --> SCR["미리 거르기 (짝 · 토크 · 추력 · 최소 시간 · 시간 구간, 이유별로 센다)"]
+    BEV & WRM --> SCR["미리 제외 (짝 · 토크 · 추력 · 최소 시간 · 시간 구간, 이유별로 센다)"]
     DIR & SCR --> EV["규칙 차례(STEPS) → 판정 + 계산 근거 + 성능 값 (Evaluation)"]
     EV --> OK{"판정"}
     OK -->|"OK · Check · Input missing"| RANK["순위 (Ranking): 순위 가격 오름차순 · 동순위 =n<br/>Any면 직결 먼저 · 같은 가격은 요구 토크를 채운 것 → 요구 시간에 가까운 것"]
@@ -121,6 +121,8 @@ flowchart TB
   | 웜 | 위와 같다 | 비 × 각도/360(90°면 비 ÷ 4) ÷ rpm × 60, 최소 5초 | 스템 ≤ 보어 | ISG p.61 · 80 · 86 |
 - **Turns**: 적은 값이 먼저다. 비면 Stroke length ÷ 리드, 리드 = Stem pitch × Stem starts(ISG p.70–71) — 셋 중 하나라도 없으면 Turns가 없는 줄이다.
   화면의 Turns 칸은 계산값을 흐리게 보이고, Calculation · 데이터시트 O열 · 견적서에는 사이징에 쓴 Turns가 나온다.
+- **Stroke time**: 적은 값이 먼저다. 비면 밸브 크기 1인치(25 mm)당 5초(ISG p.60) — Size를 단위와 함께 적은 줄만(`DN100` · `4"`), 글로브 · 초크는 뺀다(ISG p.72).
+  그 시간도 없으면 작동시간을 비교하지 않는다(Input missing). 화면의 Stroke time 칸은 기본 시간을 흐리게 보이고, 데이터시트 Q열 · 견적서에는 사이징에 쓴 시간이 나온다.
 - **Linear speed** (SST Batch 표 AR열, mm/sec) = Stroke length ÷ 작동시간 — Stroke length가 있는 Multi-turn 줄만. 카드 · Calculation · 데이터시트에 나온다.
 - **완충 베이스(TCB)**: 직결 thrust 베이스 줄의 스템 속도(Linear speed × 60)가 계열의 추천 속도(`ActuatorRanges.tcb_gate_mm_min` · `tcb_globe_mm_min` — MA 600 · 300 mm/min)
   이상이면 `Thrust compensation base` Check. 떨어뜨리지 않고, 미만이면 판정 줄이 없다. 비교한 값(스템 속도 · 추천 속도)은 이상이든 미만이든 판정 없이 Coupling 카드의 `Thrust compensation base` 칸과 Calculation 한 줄에 나온다. 밸브 종류는 Type 글(gate · globe)에서 읽는다(방향은 확인필요 — DESIGN 정한 것 2026-12-07).
@@ -208,7 +210,7 @@ actuatorSizing/
 │  │  ├─ values.py · status.py · units.py   N/A · 판정(Status.text) · 단위(kgf 9.8은 여기만, Quantity)
 │  │  ├─ catalog.py               나무: ActuatorRange/Size/Model · Speed · GearboxRange · Worm/BevelGearbox · Flange · Catalog
 │  │  ├─ requirement.py           Settings(Batch settings) · Units · LINE_INPUTS · line_settings · ValveLine → Requirement
-│  │  ├─ combination.py           DirectDrive · GearedDrive — 정격 · 작동시간 · 한도 · 무게 · 미리 거르기
+│  │  ├─ combination.py           DirectDrive · GearedDrive — 정격 · 작동시간 · 한도 · 무게 · 미리 제외
 │  │  ├─ matching.py · rules.py   후보 · 규칙 차례(STEPS) · Matcher
 │  │  ├─ evaluation.py · ranking.py   Evaluation · Performance(SST Cb*) · 순위
 │  │  └─ configuration.py · pricing.py   Product options · Item name · 원가 줄 · 견적
@@ -271,8 +273,8 @@ actuatorSizing/
 | 입력 | 명령줄 `run` · `template` · `check`, `run_sizing.bat` | ✅ | |
 | 배포 | 배포판 zip(`tools/make_dist.py`) — 다른 PC에서 풀고 `run_app.bat`만 누른다(Python · 패키지 내장, 설치 없음) | ✅ | 2026-12-08. 커밋 하나를 담는다 · 만들 때 스스로 점검. 다른 PC에서의 첫 실행은 받는 사람이 본다 |
 | 문서 | 원본 안내(`docs/MASTER_GUIDE.md`) — 열마다 쓰이는 결과 · 경고, 비면 어떻게 되나, 결과가 읽는 열의 풀이(무엇인가 · 사이징에서 · 없으면 · 물을 것), 지금 채울 것과 아는 곳. 그것을 그림으로 만든 페이지(`docs/MASTER_GUIDE.html`, 배포판에도 담긴다) — 표 사이의 관계 · 결과 ↔ 열을 눌러 보는 지도 · 지금 빈 칸 | ✅ | 2026-12-09. 열 · 경고 이름을 바꾸면 시험이 알린다. 5절(지금 채울 것)은 사람이 고친다. 안내를 고치면 페이지를 다시 만든다(`tools/make_guide.py`) — 페이지의 숫자는 만든 날의 원본이다 |
-| 문서 | 멀티턴 사이징 한 페이지(`docs/MULTITURN_SIZING.html`) — 시연 미팅 전에 읽는 자료. 탭 둘(직결 · Gearbox)이고 탭마다 상자 셋: 위에 Input(밸브 한 줄 + Batch settings), 가운데 Sizing(master의 표 + 계산식 17줄 + 판정 17줄 — 식의 이름은 Input에서 온 것 · master에서 온 것 두 색, 판정마다 비교하는 식 · 그 값을 낸 수식(식 · 숫자를 넣은 식 · 수식의 뜻) · 엔진이 낸 결과 줄 · 판정의 뜻), 아래에 Result. master만 잘 갖춰져 있으면 계산식이 사이징을 한다는 한 가지를 전한다. 예시는 탭마다 한 줄(직결 · 베벨기어) · 가격 금액은 싣지 않는다 | ✅ | 2026-12-10. 숫자는 엔진이 낸 값이고 만든 날의 원본 것이다 — 원본 · 규칙 · 틀을 고치면 다시 만든다(`tools/make_sizing_page.py`). 규칙에 계산 · 경고가 생기면 도구의 식 · 판정 표에 한 줄을 더한다(판정에는 뜻도 — 시험이 알린다). 배포판에는 담지 않는다 |
-| 판단 | 직결 · 웜 · 베벨, 거르기 · 규칙 · 계산 근거 · 순위 · 직결 우선 | ✅ | |
+| 문서 | 멀티턴 사이징 한 페이지(`docs/MULTITURN_SIZING.html`) — 시연 미팅 전에 읽는 자료. 탭 둘(직결 · Gearbox)이고 탭마다 상자 셋: 위에 Input(밸브 한 줄 + Batch settings), 가운데 Sizing(master의 표 + 계산식 18줄 + 판정 17줄 — 식의 이름은 Input에서 온 것 · master에서 온 것 두 색, 판정마다 비교하는 식 · 그 값을 낸 수식(식 · 숫자를 넣은 식 · 수식의 뜻) · 엔진이 낸 결과 줄 · 판정의 뜻), 아래에 Result. master만 잘 갖춰져 있으면 계산식이 사이징을 한다는 한 가지를 전한다. 예시는 탭마다 한 줄(직결 · 베벨기어) · 가격 금액은 싣지 않는다 | ✅ | 2026-12-10. 숫자는 엔진이 낸 값이고 만든 날의 원본 것이다 — 원본 · 규칙 · 틀을 고치면 다시 만든다(`tools/make_sizing_page.py`). 규칙에 계산 · 경고가 생기면 도구의 식 · 판정 표에 한 줄을 더한다(판정에는 뜻도 — 시험이 알린다). 배포판에는 담지 않는다 |
+| 판단 | 직결 · 웜 · 베벨, 미리 제외 · 규칙 · 계산 근거 · 순위 · 직결 우선 | ✅ | |
 | 판단 | 기어 짝(H형 입력 · 보어보다 굵은 입력축) · MA starts · stall | ⏳ | 빈 칸 · 확인필요라 Check — 기어 입력은 41종을 넣었다. H형 11종의 입력과 삼보가 가는 축을 내 주는지가 남았다(DESIGN 열린 질문 2) |
 | 판단 | 핸들 회전수 · 림풀 · stall torque 칸 | ⏳ | 핸들 지름 등 값이 없다 |
 | 판단 | Linear | ✗ | 범위 밖 |

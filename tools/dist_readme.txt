@@ -19,6 +19,8 @@ master\prices.xlsx에 가격(내부 자료)이 들어 있습니다. 이 폴더�
 
 3. 엑셀 한 파일로 쓰기 (화면 없이)
    - templates\valve_input.xlsx를 복사해 Valves 시트에 밸브 줄을 채웁니다. 채운 보기는 templates\example_batch.xlsx입니다.
+   - Stroke time을 비우면 Size 1인치(25 mm)당 5초를 요구 시간으로 씁니다. Size는 단위와 함께 적습니다 (DN100 · 100A · 4").
+     숫자만 적은 Size와 Globe · Choke 밸브는 작동시간을 비교하지 않습니다.
    - 그 파일을 run_sizing.bat 위에 끌어다 놓습니다. 같은 폴더에 <이름>_datasheet.xlsx가 생깁니다.
 
 4. 원본 값을 고쳐 볼 때

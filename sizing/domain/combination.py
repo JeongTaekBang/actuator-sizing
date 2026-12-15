@@ -4,7 +4,7 @@
 - `GearedDrive`: 액추에이터 모델 + 기어. 액추에이터는 non-thrust(key) 베이스로 기어 입력축을 돌린다(ISG p.80–81).
   기어 종류(웜 part-turn · 베벨 multi-turn)의 차이는 기어박스 하위 클래스(catalog.py)가 안다.
 - 조합은 계산만 한다: 밸브 쪽 정격 · 모듈레이팅 정격 · stall 배수 · 입력 회전수 · 추력 · 스템 한도 ·
-  플랜지 · 무게 · 미리 거르기 · 조합에서 바로 나오는 성능 값. 판정과 계산 근거 줄은 규칙(rules.py)이 이 값으로 낸다.
+  플랜지 · 무게 · 미리 제외 · 조합에서 바로 나오는 성능 값. 판정과 계산 근거 줄은 규칙(rules.py)이 이 값으로 낸다.
 """
 
 from __future__ import annotations
@@ -94,7 +94,7 @@ class Combination(ABC):
         return a, None, a
 
     def screen(self, req: Requirement) -> str | None:
-        """평가 전에 거를 이유 (이유별로 센다). 확실히 안 될 때만 — 값이 비면 거르지 않고 평가에 맡긴다."""
+        """평가 전에 제외할 이유 (이유별로 센다). 확실히 안 될 때만 — 값이 비면 제외하지 않고 평가에 맡긴다."""
         return None
 
     @abstractmethod
@@ -258,7 +258,7 @@ class GearedDrive(Combination):
                 "actuator_weight": a, "gearbox_weight": gw, "weight": total, "flange": ", ".join(g.output_flanges or ()) or None}
 
     def screen(self, req: Requirement) -> str | None:
-        """확실히 안 되는 조합을 평가 전에 거른다. 토크는 모터 최대(토크 테이블 값)로 본다 — 평가와 같은 값이다.
+        """확실히 안 되는 조합을 평가 전에 제외한다. 토크는 모터 최대(토크 테이블 값)로 본다 — 평가와 같은 값이다.
         비교하는 잣대는 규칙과 같다(values.at_least · at_most)."""
         g, sp = self.gearbox, self.speed
         if self.model.mates(g) == MATE_NO:

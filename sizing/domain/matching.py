@@ -1,4 +1,4 @@
-"""조합 거르기와 순위 — SST Matching (docs/sst.md)과 AX2009 RQM Warnings (docs/rqm.md).
+"""조합 판정과 순위 — SST Matching (docs/sst.md)과 AX2009 RQM Warnings (docs/rqm.md).
 
 - 후보 = 조합(SST Combination, combination.py). 두 가지다.
   - `DirectDrive`: Multi-turn 밸브에 액추에이터 모델을 바로 단다 (thrust 또는 non-thrust 베이스)
@@ -75,7 +75,7 @@ class Matcher:
         return out, screened
 
     def _geared(self, req: Requirement, turn: str, screened: Counter) -> list[Combination]:
-        """모델 × 속도 × 이 밸브에 다는 기어. 확실히 안 되는 조합은 평가 전에 거르고 이유별로 센다."""
+        """모델 × 속도 × 이 밸브에 다는 기어. 확실히 안 되는 조합은 평가 전에 제외하고 이유별로 센다."""
         s = req.settings
         gears = self.catalog.gearboxes_for(turn, s.gearbox_ranges)
         out: list[Combination] = []

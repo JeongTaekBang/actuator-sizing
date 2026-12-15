@@ -436,7 +436,7 @@ def map_html(guide: dict[str, Any], counts: Counts) -> str:
 def fill_html(guide: dict[str, Any], counts: Counts) -> str:
     tags = list(dict.fromkeys(tag for row in guide["fill"] for tag in row["who"]))
     head = guide["fill_head"]
-    out = ['<p class="filters"><span>아는 곳으로 거르기</span> <button class="who" data-who="" aria-pressed="true">모두</button>'
+    out = ['<p class="filters"><span>아는 곳만 보기</span> <button class="who" data-who="" aria-pressed="true">모두</button>'
            + "".join(f'<button class="who" data-who="{esc(tag)}" aria-pressed="false">{esc(tag)}</button>' for tag in tags) + "</p>",
            '<div class="cards">']
     for row in guide["fill"]:

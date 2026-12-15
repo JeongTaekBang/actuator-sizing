@@ -19,7 +19,7 @@ from typing import Any, Callable, ClassVar
 from sizing.domain.catalog import MATE_NO, MATE_UNKNOWN, ActuatorModel, Catalog, Gearbox, Speed, fmt, known, num, shown
 from sizing.domain.combination import Combination
 from sizing.domain.evaluation import Check, CheckName, Evaluation, Performance, TraceLine
-from sizing.domain.requirement import VALVE_KINDS, Requirement, valve_kind
+from sizing.domain.requirement import SECONDS_PER_INCH, VALVE_KINDS, Requirement, ValveLine, slow_by_default, valve_kind, valve_size_inches
 from sizing.domain.status import Status
 from sizing.domain.units import Quantity
 from sizing.domain.values import at_least, at_most, same
@@ -355,7 +355,7 @@ class Thrust(Rule):
         if not need:  # 빈 칸(미확인) 또는 실제 0 kN(추력 요구 없음) — 0을 '요구 있음'으로 보지 않는다
             if req.coupling_type == "thrust":  # thrust라고 정한 줄인데 비교할 추력이 없다
                 limit = blank if capacity is None else f"{where} 최대 {k.plain(capacity)} {k.name}"
-                ctx.check(self.name, Status.CHECK, f"Valve required thrust가 없다 — 추력으로 거르지 않았다 ({limit})")
+                ctx.check(self.name, Status.CHECK, f"Valve required thrust가 없다 — 추력은 비교하지 않았다 ({limit})")
             return
         if req.coupling_type != "thrust":
             ctx.check(self.name, Status.FAIL, "추력 요구가 있는데 non-thrust 베이스다")
@@ -419,7 +419,12 @@ class ModulatingThrust(Rule):
 class StrokeTime(Rule):
     """작동시간 = 액추에이터 회전수 ÷ rpm × 60 — 직결은 밸브 turns, 기어는 기어 입력 회전수 (ISG p.69–70 · 80–81).
     허용 = 요구 시간 × (1 − Time −%) … × (1 + Time +%) (SST). 기어 조합의 최소 시간(웜 5초, ISG p.61). Match torque only면
-    시간은 경고만 한다(RQM p.98)."""
+    시간은 경고만 한다(RQM p.98).
+
+    Stroke time을 적지 않은 줄의 요구 시간은 밸브 크기 1인치(25 mm)당 5초다 — ISG p.60("If no operating time is specified, use
+    12” (300 mm) / minute as a default") · 게이트 p.71 · 파트턴 p.77. 글로브 · 초크는 ISG p.72가 "default to slow operation"이라고
+    적어 기본 시간을 내지 않는다. Size는 단위가 적힌 글만 읽는다(requirement.valve_size_inches) — 사용자 결정 2026-12-15.
+    기본 시간도 없는 줄은 작동시간을 비교하지 않고 Input missing으로 알린다."""
 
     name = CheckName.STROKE_TIME
 
@@ -448,10 +453,32 @@ class StrokeTime(Rule):
         ctx.explain("Linear speed", f"Stroke length {shown(stroke)} mm ÷ {stroke_time:.1f} s", f"{speed:.2f} mm/sec ({speed * 60:.0f} mm/min)")
         ctx.perf["linear_speed"] = speed
 
+    @staticmethod
+    def _default_time(ctx: Evaluating) -> str:
+        """Stroke time이 비어 밸브 크기로 낸 요구 시간이면 그 식을 계산 근거에 적고, 사유 글에 붙일 말을 돌려준다(아니면 빈 글)."""
+        line = ctx.req.line
+        t = line.default_stroke_time_s
+        if line.stroke_time_s is not None or t is None:
+            return ""
+        size = str(line.valve_size).strip()
+        ctx.explain("기본 Stroke time", f"Size {size} = {shown(valve_size_inches(size))} in × {fmt(SECONDS_PER_INCH)} s", f"{shown(t)} s")
+        return f" (Stroke time이 비어 기본 {shown(t)} s — Size {size}, 1 in당 {fmt(SECONDS_PER_INCH)} s)"
+
+    @staticmethod
+    def _no_time(line: ValveLine) -> str:
+        """요구 시간이 없는 까닭 — Stroke time도 밸브 크기로 낸 기본 시간도 없다."""
+        if slow_by_default(line.valve_type):
+            return "Stroke time 요구가 없다 — 작동시간은 비교하지 않았다 (Globe · Choke는 Size로 기본 시간을 정하지 않는다)"
+        size = str(line.valve_size or "").strip()
+        if not size:
+            return "Stroke time 요구가 없고 Size도 비었다 — 작동시간은 비교하지 않았다"
+        return f"Stroke time 요구가 없고 Size도 크기로 읽지 못했다: '{size}' (DN100 · 4\"처럼 단위와 함께 적는다) — 작동시간은 비교하지 않았다"
+
     def apply(self, ctx: Evaluating) -> None:
         combo, req = ctx.combo, ctx.req
         turns = req.line.turns
         self._explain_turns(ctx)
+        by_size = self._default_time(ctx)
         turns_in = combo.input_turns(turns)
         if turns_in is None:
             ctx.check(self.name, Status.CLARIFY, "Turns가 없어 작동시간을 계산할 수 없다")
@@ -469,13 +496,13 @@ class StrokeTime(Rule):
             ctx.check(self.name, Status.CHECK if relax else Status.FAIL, f"{t:.{1 + x}f} s < 기어 조합 최소 {fmt(minimum)} s")
         window = req.stroke_time_window
         if window is None:
-            ctx.check(self.name, Status.CLARIFY, "Stroke time 요구가 없다 — 시간으로 거르지 않았다")
+            ctx.check(self.name, Status.CLARIFY, self._no_time(req.line))
             return
         lo, hi = window
         inside = at_least(t, lo) and at_most(t, hi)
         d = 1 + _more_digits(_seconds, (t, 1, lo, 1), (t, 1, hi, 1))
         ctx.check(self.name, Status.OK if inside else (Status.CHECK if relax else Status.FAIL),
-                  f"{t:.{d}f} s, 허용 {lo:.{d}f}–{hi:.{d}f} s")
+                  f"{t:.{d}f} s, 허용 {lo:.{d}f}–{hi:.{d}f} s{by_size}")
 
 
 class LimitedTurns(Rule):
@@ -527,7 +554,7 @@ class Pairing(Rule):
     맞는지는 ActuatorModel.mates가 정하고, 사유에는 비교한 값을 적는다: 기어 입력 플랜지(여럿) ↔ 모델 플랜지, 기어 입력축 최대
     지름 ↔ key 베이스 보어 최소 – 최대. 값이 비면 ⚠ 미확인이고 원본에 없는 값을 알린다. 입력축 최대가 보어 최대를 넘으면
     더 가는 축이 되는지를 ⚠ 확인필요로 묻는다(삼보 카탈로그 p.20은 최대만 적는다). 맞으면 값을 적은 OK 줄을 낸다.
-    맞지 않는 조합은 평가 전에 걸러진다(GearedDrive.screen) — 여기의 ❌는 그 거르기를 거치지 않은 평가에서만 난다."""
+    맞지 않는 조합은 평가 전에 제외된다(GearedDrive.screen) — 여기의 ❌는 그 제외를 거치지 않은 평가에서만 난다."""
 
     name = CheckName.ADAPTION
     kinds = ("geared",)
@@ -608,7 +635,7 @@ class BaseDimension(Rule):
         if dim is None:
             if base.kind == "thrust":
                 limit = f"{base.name} 최대 치수 미확인" if mx is None else f"{base.name} 최대 {d.plain(mx)} {d.name}"
-                ctx.check(self.name, Status.CHECK, f"Coupling dimension이 없다 — 스템 지름으로 거르지 않았다 ({limit})")
+                ctx.check(self.name, Status.CHECK, f"Coupling dimension이 없다 — 스템 지름은 비교하지 않았다 ({limit})")
             return
         if mx is None:
             ctx.check(self.name, Status.CHECK, f"{base.name} 최대 치수 미확인")
@@ -680,7 +707,7 @@ class StemDimension(Rule):
         if dim is None:
             if coupling == "thrust":
                 known_limit = f"{g.name} {what} 미확인" if limit is None else f"{g.name} {what} {d.plain(limit)} {d.name}"
-                ctx.check(self.name, Status.CHECK, f"Coupling dimension이 없다 — 스템 지름으로 거르지 않았다 ({known_limit})")
+                ctx.check(self.name, Status.CHECK, f"Coupling dimension이 없다 — 스템 지름은 비교하지 않았다 ({known_limit})")
             return
         if limit is None:
             ctx.check(self.name, Status.CHECK, f"{g.name} {what} 미확인")

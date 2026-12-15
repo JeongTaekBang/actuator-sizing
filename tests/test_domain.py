@@ -11,7 +11,7 @@ from sizing.domain.combination import GearedDrive
 from sizing.domain.configuration import Configurator, Option, OptionCatalog
 from sizing.domain.matching import Matcher
 from sizing.domain.pricing import PriceBook, won
-from sizing.domain.requirement import Requirement, SafetyFactor, Settings, Units, ValveLine
+from sizing.domain.requirement import Requirement, SafetyFactor, Settings, Units, ValveLine, valve_size_inches
 from sizing.domain.status import Status
 from sizing.domain.units import Quantity, from_unit, to_unit, unit_name
 from sizing.domain.values import NA
@@ -476,7 +476,7 @@ def test_valve_kind_reads_gate_and_globe_from_the_type_text() -> None:
 def test_worm_needs_input_within_limit() -> None:
     res = Matcher(Catalog(WORM)).match(part(seating_torque_nm=2100.0))
     assert not any(m.gearbox and m.gearbox.name == "SBWG-01-1SM" for m in res.matches)  # 2100 > 71.8 × 27.8 = 1996
-    assert res.screened["토크 부족"] >= 1                                                 # 평가 전에 거르고 이유별로 센다
+    assert res.screened["토크 부족"] >= 1                                                 # 평가 전에 제외하고 이유별로 센다
 
 
 def test_worm_five_second_minimum_and_screening() -> None:
@@ -488,10 +488,10 @@ def test_worm_five_second_minimum_and_screening() -> None:
 def test_gear_input_mates_the_key_base() -> None:
     """짝(조합 표 대신 계산): 모델 출력 플랜지가 기어 입력 플랜지(여럿) 안이고 입력축 최대 지름이 key 보어 안이면 붙는다
     (ActuatorModel.mates). 사유에는 비교한 값이 실린다 — 맞으면 OK 줄, 값이 비면 원본에 없는 값을 알리는 Check,
-    입력축 최대가 보어 최대를 넘으면 더 가는 축이 되는지 묻는 Check(거르지 않는다)."""
+    입력축 최대가 보어 최대를 넘으면 더 가는 축이 되는지 묻는 Check(제외하지 않는다)."""
     res = Matcher(Catalog(WORM)).match(part(seating_torque_nm=500.0, stroke_time_s=40.0))   # 20–60 s
     labels = {m.label for m in res.matches + res.rejected}
-    assert "MA02 0.75kW 19rpm / SBWG-01-1SM" not in labels and res.screened["붙일 수 없는 조합"] >= 1   # F14 ∉ (F10) → 거른다
+    assert "MA02 0.75kW 19rpm / SBWG-01-1SM" not in labels and res.screened["붙일 수 없는 조합"] >= 1   # F14 ∉ (F10) → 제외한다
     fits = by_label(Matcher(Catalog(WORM)).match(part()), "MA01 0.4kW 19rpm / SBWG-01-1SM")   # 69.5 s ∈ 30–90 s
     assert adaption(fits) == [(Status.OK, "SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 최대 25 mm, MA01 F10 NON-THRUST 허용 20–30 mm")]
     assert not [c for c in fits.warnings if c.name == "Adaption"]                       # 맞으면 경고로 세지 않는다
@@ -508,7 +508,7 @@ def test_gear_input_mates_the_key_base() -> None:
 
 
 def test_adaption_reason_carries_the_compared_values() -> None:
-    """붙지 않는 조합은 평가 전에 걸러지지만(screen), 평가하면 사유가 어긋난 값을 짚는다. 일부만 빈 값도 그 값만 알린다."""
+    """붙지 않는 조합은 평가 전에 제외되지만(screen), 평가하면 사유가 어긋난 값을 짚는다. 일부만 빈 값도 그 값만 알린다."""
     cat = Catalog(WORM)
     matcher, ma01, gear = Matcher(cat), cat.models_of("MA01")[0], cat.gearboxes["SBWG-01-1SM"]
     speed_19 = next(s for s in cat.speeds_for("MA01", "3", "60") if s.rpm == 19 and s.motor_kw == 0.4)
@@ -935,7 +935,7 @@ def test_a_blank_gear_output_flange_is_unknown_not_a_mismatch() -> None:
 
 def test_a_requirement_exactly_met_is_met() -> None:
     """딱 맞는 값은 충족이다 — 계산 끝자리(170 × 1.1 = 187.00000000000003, 41 ÷ 20 × 60 = 122.99999999999999)로 떨어뜨리지 않는다.
-    평가 전 거르기(GearedDrive.screen)도 같은 잣대다."""
+    평가 전 제외(GearedDrive.screen)도 같은 잣대다."""
     from sizing.domain.values import at_least, at_most
     assert at_least(187.0, 170 * (1 + 10 / 100)) and at_most(123.0, 41 / 20 * 60)
     assert not at_least(186.999, 187.0) and not at_most(123.001, 123.0)
@@ -991,8 +991,8 @@ def test_a_thrust_coupling_without_thrust_or_stem_is_flagged_not_dropped(catalog
     def judged(r, label="MA02 0.75kW 19rpm", cat=None):
         m = by_label(Matcher(cat or catalog).match(r), label)
         return m.status, [(c.name, c.status, c.message) for c in m.checks if c.name in ("Low thrust", "Coupling dimension")]
-    no_thrust = ("Low thrust", Status.CHECK, "Valve required thrust가 없다 — 추력으로 거르지 않았다 (베이스 최대 125 kN)")
-    no_stem = ("Coupling dimension", Status.CHECK, "Coupling dimension이 없다 — 스템 지름으로 거르지 않았다 (MA02 F14 THRUST 최대 58 mm)")
+    no_thrust = ("Low thrust", Status.CHECK, "Valve required thrust가 없다 — 추력은 비교하지 않았다 (베이스 최대 125 kN)")
+    no_stem = ("Coupling dimension", Status.CHECK, "Coupling dimension이 없다 — 스템 지름은 비교하지 않았다 (MA02 F14 THRUST 최대 58 mm)")
     stem_ok = ("Coupling dimension", Status.CHECK, "40 mm ≤ MA02 F14 THRUST 최대 58 mm — 최소 치수 미확인")   # 고정본의 최소가 빈 칸이다
 
     assert judged(req(coupling_type="thrust")) == (Status.CHECK, [no_thrust, no_stem])                       # 둘 다 없다
@@ -1008,15 +1008,15 @@ def test_a_thrust_coupling_without_thrust_or_stem_is_flagged_not_dropped(catalog
     # 추력 한도 · 스템 최대가 원본에 비었으면 그 말을 적는다
     blank = Catalog(sizing([model("MA02", "F14", key_bore_max_mm=46)], [speed("MA02", 0.75, 19, 390)]))
     assert [m for _n, _s, m in judged(req(coupling_type="thrust"), cat=blank)[1]] == [
-        "Valve required thrust가 없다 — 추력으로 거르지 않았다 (MA02 베이스 최대 추력이 비었다)",
-        "Coupling dimension이 없다 — 스템 지름으로 거르지 않았다 (MA02 F14 THRUST 최대 치수 미확인)"]
+        "Valve required thrust가 없다 — 추력은 비교하지 않았다 (MA02 베이스 최대 추력이 비었다)",
+        "Coupling dimension이 없다 — 스템 지름은 비교하지 않았다 (MA02 F14 THRUST 최대 치수 미확인)"]
 
     # 베벨기어 조합은 기어의 한도를 적는다. 추력 · 스템을 비워도 조합은 남는다
     bevel = Catalog(BEVEL)
     geared = judged(multi("Yes", seating_thrust_kn=None, coupling_dimension_mm=None), "MA01 0.4kW 43rpm / SB-V1M", bevel)
     assert geared[1] == [
-        ("Low thrust", Status.CHECK, "Valve required thrust가 없다 — 추력으로 거르지 않았다 (SB-V1M 최대 141 kN)"),
-        ("Coupling dimension", Status.CHECK, "Coupling dimension이 없다 — 스템 지름으로 거르지 않았다 (SB-V1M 나사 스템 최대(TW) 55 mm)")]
+        ("Low thrust", Status.CHECK, "Valve required thrust가 없다 — 추력은 비교하지 않았다 (SB-V1M 최대 141 kN)"),
+        ("Coupling dimension", Status.CHECK, "Coupling dimension이 없다 — 스템 지름은 비교하지 않았다 (SB-V1M 나사 스템 최대(TW) 55 mm)")]
     assert geared[0].selectable
     key = judged(multi("Yes", seating_thrust_kn=None, coupling_type="non-thrust", coupling_dimension_mm=None), "MA01 0.4kW 43rpm / SB-V1M", bevel)
     assert key[1] == []                                                                                      # non-thrust라고 한 줄은 말이 없다
@@ -1219,3 +1219,66 @@ def test_flange_rating_compares_the_thrust_of_a_direct_models_own_flange() -> No
     other = Requirement(more.line, more.settings.with_(output_flange="F16", allow_adaption=True))
     assert thrust_judged(other)[-1] == (
         "Flange rating", Status.OK, "F16: 정격 390 ≤ 한도 700 N·m · Resultant thrust 104.0 ≤ 한도 150 kN (ISO 5210)")
+
+
+def test_a_valve_size_is_read_only_when_it_carries_its_unit() -> None:
+    """Size 글 → 호칭 크기(인치). 단위가 적힌 글만 읽는다(사용자 결정 2026-12-15) — DN · A · mm는 ÷ 25(호칭 크기: DN300 = 12"),
+    인치는 그대로. 숫자만 적힌 글은 DN인지 인치인지 알 수 없어 읽지 않는다. 두 크기가 든 글 · 0 · 그 밖의 글도 읽지 않는다."""
+    for text in ("DN100", "dn 100", "100A", "100 a", "100 mm", "100MM", '4"', "4 in", "4in", "4 inch", "4 inches", "4B", "NPS 4", "4″", "4인치"):
+        assert valve_size_inches(text) == 4.0, text
+    assert [valve_size_inches(t) for t in ("DN300", "DN65", '1-1/2"', "1 1/2 in", '3/4"', '1.5"', 'NPS 1-1/2"')] == [12.0, 2.6, 1.5, 1.5, 0.75, 1.5, 1.5]
+    for text in ("100", "4", 100, "DN100xDN80", '4"x3"', 'DN100 (4")', "", None, "0A", '1/0"', "big", "DN", "A"):
+        assert valve_size_inches(text) is None, text
+
+
+def test_a_blank_stroke_time_is_five_seconds_per_inch_of_valve_size(catalog) -> None:
+    """Stroke time을 적지 않은 줄의 요구 시간 = 밸브 크기 1인치(25 mm)당 5초 (ISG p.60 · 게이트 p.71 · 파트턴 p.77, 사용자 결정 2026-12-15).
+    적은 시간과 똑같이 판정한다 — 허용 구간 밖의 속도는 떨어진다. 사유 글과 계산 근거에 크기로 낸 시간이라는 것을 적는다.
+    적은 Stroke time이 있으면 그 값이 먼저다."""
+    def stroke(r, label):
+        m = by_label(Matcher(catalog).match(r), label)
+        check = next(c for c in m.checks if c.name == "Stroke time")
+        return check.status, check.message, [(t.expr, t.result) for t in m.trace if t.label == "기본 Stroke time"]
+    by_size = " (Stroke time이 비어 기본 60 s — Size DN300, 1 in당 5 s)"
+    r = req(stroke_time_s=None, valve_type="Gate", valve_size="DN300")                     # 12 in × 5 s = 60 s → 허용 30–90 s
+    assert (r.line.default_stroke_time_s, r.line.required_stroke_time_s, r.stroke_time_window) == (60.0, 60.0, (30.0, 90.0))
+    assert r.line.computed == {"stroke_time_s": 60.0}
+    assert stroke(r, "MA01 0.4kW 43rpm") == (Status.OK, "41.9 s, 허용 30.0–90.0 s" + by_size, [("Size DN300 = 12 in × 5 s", "60 s")])
+    assert stroke(r, "MA01 0.4kW 19rpm")[:2] == (Status.FAIL, "94.7 s, 허용 30.0–90.0 s" + by_size)   # 30 ÷ 19 × 60 = 94.7 s
+    assert Matcher(catalog).match(r).matches == []                                         # 구간 안인 43 rpm은 토크가 모자란다
+
+    typed = req(valve_type="Gate", valve_size="DN300")                                     # 80 s를 적은 줄 — 크기는 쓰지 않는다
+    assert (typed.line.required_stroke_time_s, typed.stroke_time_window, typed.line.computed) == (80.0, (40.0, 120.0), {})
+    assert stroke(typed, "MA01 0.4kW 19rpm") == (Status.OK, "94.7 s, 허용 40.0–120.0 s", [])
+    assert ValveLine("1", valve_type="Butterfly", valve_size='12"').default_stroke_time_s == 60.0   # 파트턴 밸브도 같다
+    assert ValveLine("1", valve_size="DN65").default_stroke_time_s == 13.0                 # Type이 비어도 낸다
+
+
+def test_without_a_stroke_time_or_a_readable_size_the_time_is_not_compared(catalog) -> None:
+    """기본 시간이 없는 줄 — 글로브 · 초크(ISG p.72: 시간이 없으면 느린 속도로), Size 빈 칸, 단위 없이 숫자만 적은 Size.
+    작동시간을 비교하지 않고 Input missing으로 알리며, 까닭을 사유 글에 적는다. 떨어지는 조합은 없다."""
+    def judged(**line):
+        r = req(stroke_time_s=None, **line)
+        m = by_label(Matcher(catalog).match(r), "MA01 0.4kW 19rpm")
+        check = next(c for c in m.checks if c.name == "Stroke time")
+        return r.stroke_time_window, m.status, check.status, check.message
+    globe = "Stroke time 요구가 없다 — 작동시간은 비교하지 않았다 (Globe · Choke는 Size로 기본 시간을 정하지 않는다)"
+    assert judged(valve_type="Globe", valve_size="DN300") == (None, Status.CLARIFY, Status.CLARIFY, globe)
+    assert judged(valve_type="CHOKE valve", valve_size='4"')[3] == globe
+    assert judged(valve_type="Gate")[3] == "Stroke time 요구가 없고 Size도 비었다 — 작동시간은 비교하지 않았다"
+    assert judged(valve_type="Gate", valve_size="300")[3] == (
+        "Stroke time 요구가 없고 Size도 크기로 읽지 못했다: '300' (DN100 · 4\"처럼 단위와 함께 적는다) — 작동시간은 비교하지 않았다")
+    assert req(stroke_time_s=None, valve_type="Globe", valve_size="DN300").line.computed == {}
+
+
+def test_the_default_stroke_time_is_the_time_the_equal_ranks_are_ordered_by() -> None:
+    """같은 가격(동순위) 안에서는 요구 시간에 가까운 속도가 먼저다 — 요구 시간이 크기로 낸 기본 시간이어도 같다.
+    기본 시간도 없으면 가까움이 모두 같아 느린 속도가 먼저다(지금까지와 같다)."""
+    cat = Catalog(sizing([model("MA01", "F10", thrust_max_kn=67, thrust_stem_max_mm=40, key_bore_max_mm=30)],
+                         [speed("MA01", 0.4, 19, 150), speed("MA01", 0.4, 43, 130)]))
+    matcher = Matcher(cat, lambda m: 1883000)                                               # 두 속도의 가격이 같다 — 동순위
+    def order(**line):
+        return [(m.rank, m.label) for m in matcher.match(req(number_of_turns=40.0, stroke_time_s=None, valve_type="Gate", **line)).matches]
+    # 18 in × 5 s = 90 s → 허용 45–135 s. 43 rpm = 55.8 s(34.2 s 차이), 19 rpm = 126.3 s(36.3 s 차이)
+    assert order(valve_size='18"') == [("=1", "MA01 0.4kW 43rpm"), ("=1", "MA01 0.4kW 19rpm")]
+    assert order() == [("=1", "MA01 0.4kW 19rpm"), ("=1", "MA01 0.4kW 43rpm")]

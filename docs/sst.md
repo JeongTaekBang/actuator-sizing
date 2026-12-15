@@ -129,7 +129,7 @@ SST 사용 안내서(External Standard View, 13쪽)와 3차 HAR에서 읽었다.
 |---|---|
 | 3 | 단위(Length · Mass · Force · Rim pull · Torque)를 바꾸면 이미 만든 줄의 값이 그 단위로 환산된다. |
 | 4 | Inputs 패널 묶음: **Type**(Turn Type · Duty) · **Power Supply**(Phase · Frequency · Voltage) · **Torques/Thrusts**(Valve Required Torque · Valve Required Thrust · Modulating Torque · Modulating Thrust) · **Safety Factors**(Required % · Modulating % · Included %) · **Stroke**(Time · Time −% · Time +% · Turns · Length · Linear Speed) · **Options**(Actuator Range Names · Starts / Hour · Output Flange Designation · Enclosure Type · Coupling Dimension · Coupling Type · Control Type · Fireproofing Type · Requires Gearbox) · 단추 Reset · Match. 쓸 수 없는 칸은 빗금이고, 필수 칸이 비면 그 칸 아래에 빨간 글로 알린다. |
-| 5 | Turn type(Linear · Multi · Part)과 Duty(Isolating · Modulating)는 필수이고, 고를 수 있는 계열을 거른다. Actuator Range Names에는 흔한 계열이 기본으로 골라져 있고, 켜고 끈 것은 turn type · duty 조합마다 따로 남는다. |
+| 5 | Turn type(Linear · Multi · Part)과 Duty(Isolating · Modulating)는 필수이고, 고를 수 있는 계열을 좁힌다. Actuator Range Names에는 흔한 계열이 기본으로 골라져 있고, 켜고 끈 것은 turn type · duty 조합마다 따로 남는다. |
 | 6 | Coupling type은 고르는 목록이다. **비우면 어떤 커플링이든 결과에 나온다.** Part-turn isolating의 목록: Bore and Rectangular Key · Bore and Square Key · Female Square · Flat Head · Male Square · Thrust Base - Key · Thrust Base - Threaded. |
 | 7 | 안전율 기본값은 0이다. Required %는 시팅 토크 · 추력에, Modulating %는 모듈레이팅 토크 · 추력에 든다(Isolating이면 Modulating % 칸은 빗금). Included %는 뺀다 — **사이징 값 = 입력 값 × (1 + Required 또는 Modulating %) ÷ (1 + Included %)**. 하한은 없다(Included가 더 크면 입력 값보다 작아진다). |
 | 8 | 줄 상태: **Capture**(Match를 부르기 전) · **Requested**(도는 중) · **Matched** · **No Match**(입력을 다시 보라고 한다) · **Error**. |

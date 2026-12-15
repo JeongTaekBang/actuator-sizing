@@ -22,7 +22,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 - 결과 용어: Matching result, % of Seating(= 정격 ÷ 밸브 요구 × 100), Stroke time, Resultant thrust, Warnings.
 - 데이터시트는 SST Batch Table 양식(A–BC 55열)이다. 입력 양식(`templates/valve_input.xlsx`)은 밸브 값 16칸만 있는 시트 `Valves`와
   `Settings` 시트(견적 머리말 · 배치 공통)다. `Valves`의 열은 머리 이름으로 읽는다 — 단위는 머리 글의 `[ ]` 안이고, 그 줄만 다른 조건 · 드문 밸브 값은
-  이름을 적어 열을 더한다(`Voltage [V]` · `Requires gearbox` …). Turns가 비면 Stroke length ÷ (Stem pitch × Stem starts)로 계산한다.
+  이름을 적어 열을 더한다(`Voltage [V]` · `Requires gearbox` …). Turns가 비면 Stroke length ÷ (Stem pitch × Stem starts)로 계산한다. Stroke time이 비면 Size(단위와 함께 적은 것 — `DN100` · `4"`) 1인치당 5초를 요구 시간으로 쓴다(글로브 · 초크는 뺀다).
   SST Batch 표 꼴의 엑셀(SST에서 내보낸 파일)도 그대로 읽는다.
 - SST에서 확인한 동작은 `docs/sst.md`에 적는다. 확인하지 못한 것은 "확인필요"로 둔다.
 - SST는 위의 구조 · 이름 · 양식과 `docs/sst.md`에서 확인한 공식까지만 따른다. 더 역설계하지 않는다(사용자 결정 2026-12-02).

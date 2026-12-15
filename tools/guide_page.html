@@ -340,7 +340,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
   addEventListener("hashchange", openTarget);
   openTarget();
 
-  // 무엇을 채우면 되나 — 아는 곳으로 거른다
+  // 무엇을 채우면 되나 — 아는 곳만 본다
   const who = all(".who"), cards = all(".card");
   who.forEach(button => button.addEventListener("click", () => {
     who.forEach(other => other.setAttribute("aria-pressed", String(other === button)));

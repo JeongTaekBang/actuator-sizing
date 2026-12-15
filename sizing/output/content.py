@@ -178,7 +178,7 @@ def _line_no(line_id: str) -> int | str:
 
 def _quotation_line(item: SheetLine, units: Units, kinds: Mapping[str, str]) -> dict[str, Any]:
     line, req, m, quote = item.line, item.req, item.match, item.quote
-    inputs = vars(line) | {"number_of_turns": line.turns}   # 사이징에 쓴 Turns(적은 값 또는 스템 값으로 계산한 값)
+    inputs = vars(line) | line.computed   # 사이징에 쓴 Turns · Stroke time(적은 값 또는 계산한 값)
 
     def shown(value: Any, kind: str = "") -> Any:
         return to_unit(value, kind, units)

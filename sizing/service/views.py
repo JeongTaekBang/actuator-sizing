@@ -301,15 +301,15 @@ def warning_reasons(columns: list[dict[str, Any]], rows: list[dict[str, Any]]) -
 def batch_row(line: ValveLine, settings: Settings, inputs: dict[str, Any], res: LineResult | None, item: SheetLine | None,
               quote: Quote | None, status: str, alternative: bool, default_ranges: tuple[str, ...]) -> dict[str, Any]:
     """Batch 격자 한 줄 — 밸브 값 + 그 줄의 설정(물려받은 값 또는 덮어쓴 값) + 결과 + 경고 칸. `_overridden` = 덮어쓴 칸(굵게).
-    `_computed` = 적은 값이 없어 계산한 값을 보이는 칸(흐리게) — Turns가 비고 Stroke length · Stem pitch · Stem starts가 있을 때.
+    `_computed` = 적은 값이 없어 계산한 값을 보이는 칸(흐리게, ValveLine.computed) — Turns가 비고 Stroke length · Stem pitch ·
+    Stem starts가 있을 때, Stroke time이 비고 밸브 크기로 기본 시간을 냈을 때.
     경고 칸(`w_…`) = 판정 아이콘, `_why` = 그 칸의 사유 글(툴팁), `_warned` = 충족이 아닌 경고 칸(색 · 정렬 · 개수)."""
     s, u = settings, settings.units
     row: dict[str, Any] = {k: _in(u, QUANTITY[k], v, 3) if k in QUANTITY else _round(v, 3) for k, v in line.__dict__.items()}
-    computed = line.number_of_turns is None and line.turns is not None
-    if computed:
-        row["number_of_turns"] = _round(line.turns, 3)
+    computed = line.computed
+    row.update({key: _round(value, 3) for key, value in computed.items()})
     row.update({
-        "status": status, "_overridden": sorted(inputs), "_computed": ["number_of_turns"] if computed else [],
+        "status": status, "_overridden": sorted(inputs), "_computed": sorted(computed),
         "turn_type": s.turn_type, "duty": s.duty, "voltage_v": s.voltage_v, "phase": s.phase, "frequency_hz": s.frequency_hz,
         "actuator_ranges": _join(s.actuator_ranges or default_ranges), "requires_gearbox": s.requires_gearbox,
         "gearbox_ranges": _join(s.gearbox_ranges) or "All", "output_flange": s.output_flange or "",

@@ -108,7 +108,7 @@ def test_e2_worm_part_turn() -> None:
                             ("Flange rating", "CHECK"), ("Flange rating", "CHECK"), ("Power supply", "OK")]
     assert [c.message.split(" — ")[0] for c in best.checks if c.name == "Flange rating"] == [   # 기어가 내는 플랜지마다 한 줄, part-turn 규격
         "F10: 요구 540.0 > 한도 500 N·m (ISO 5211)", "F07: 요구 540.0 > 한도 250 N·m (ISO 5211)"]
-    assert s.results["1"].screened.get("토크 부족", 0) >= 1         # SBWG-BFM(최대 출력 360 N·m)은 평가 전에 거른다
+    assert s.results["1"].screened.get("토크 부족", 0) >= 1         # SBWG-BFM(최대 출력 360 N·m)은 평가 전에 제외한다
     assert s.final("1").name == "MA01/0.2kW/19RPM/ON-OFF/SBWG-0M"
     ws = load_workbook(BytesIO(s.datasheet()))["Table"]
     assert (ws["W7"].value, ws["X7"].value, ws["Y7"].value, ws["AA7"].value, ws["AB7"].value) == \

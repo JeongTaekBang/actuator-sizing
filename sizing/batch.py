@@ -157,7 +157,8 @@ TEMPLATE_KEYS = ("valve_tag", "quantity", "valve_type", "valve_size", "valve_cla
                  "seating_thrust_kn", "mast_torque_nm", "mast_thrust_kn", "coupling_dimension_mm", "stroke_length_mm",
                  "stem_pitch_mm", "stem_starts", "number_of_turns", "stroke_time_s")
 TEMPLATE_COLUMNS = tuple(next(c for c in NAMED_COLUMNS if c.key == key) for key in TEMPLATE_KEYS)   # 빈 양식의 16칸
-TEMPLATE_HINTS = {"valve_type": "Gate · Globe · Butterfly …", "turn_type": "Multi · Part — blank = Settings",
+TEMPLATE_HINTS = {"valve_type": "Gate · Globe · Butterfly …", "valve_size": 'with its unit: DN100 · 4"',
+                  "stroke_time_s": "blank = 5 s per inch of Size (not for Globe · Choke)", "turn_type": "Multi · Part — blank = Settings",
                   "seating_torque_nm": "unit: pick in the header", "seating_thrust_kn": "unit: pick in the header",
                   "mast_torque_nm": "stem limit — blank = not checked", "mast_thrust_kn": "stem limit — blank = not checked",
                   "coupling_dimension_mm": "stem diameter", "stroke_length_mm": "lift", "stem_pitch_mm": "same length unit as lift",

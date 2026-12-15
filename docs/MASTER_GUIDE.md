@@ -143,7 +143,7 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | Low torque | 요구 토크 ≤ 밸브 쪽 정격 토크. Duty가 Modulating이면 모듈레이팅 요구 ≤ 모듈레이팅 정격도 봅니다 | `ActuatorSpeeds.max_torque_nm` · `Gearboxes.mech_advantage` · `max_input_torque_nm` · `max_output_torque_nm` · `ActuatorRanges.modulating_torque_pct` | 모터 최대 토크 · 기어 MA · 최대 출력 · 비: Not evaluable. 모듈레이팅 비율: Check "모듈레이팅 정격 비율 미확인" |
 | Low thrust | 요구 추력 ≤ 추력 한도 (직결 = Thrust 베이스 최대 추력, 베벨기어 조합 = 기어. 웜기어는 추력을 받지 않습니다). 넘으면 Fail입니다. Coupling type이 thrust인데 추력 값이 없는 줄은 비교하지 않고 Check로 알리며 사유에 이 한도를 적습니다 | `Actuators.thrust_max_kn` · `Gearboxes.max_thrust_kn` | 추력 요구가 있는 줄에서 Not evaluable "최대 추력이 비었다" |
 | Resultant thrust | 토크 스위치를 정격까지 쓸 때의 추력이 추력 한도를 넘으면 Check | `Actuators.thrust_max_kn` · `Gearboxes.max_thrust_kn` (Low thrust와 같습니다) | 비교하지 않습니다 |
-| Stroke time | 작동시간이 요구 시간의 허용 구간 안인가. 웜기어 조합은 5초 이상인가 | `ActuatorSpeeds.rpm` · `Gearboxes.ratio` | rpm은 키라 비울 수 없습니다. 기어비: Not evaluable |
+| Stroke time | 작동시간이 요구 시간(입력의 Stroke time — 비우면 밸브 크기 1인치당 5초)의 허용 구간 안인가. 웜기어 조합은 5초 이상인가 | `ActuatorSpeeds.rpm` · `Gearboxes.ratio` | rpm은 키라 비울 수 없습니다. 기어비: Not evaluable |
 | Limited turns | 액추에이터가 도는 회전수가 계열의 최대 출력 회전수를 넘으면 Check | `ActuatorRanges.max_turns` | 비교하지 않습니다 (경고가 나오지 않습니다) |
 | Coupling type | 줄의 Coupling type이 아는 이름인가 | 원본을 보지 않습니다 (입력만) | — |
 | Coupling dimension | 밸브 스템 · 축 치수가 베이스(직결) 또는 기어의 한도 안인가. Coupling이 thrust인데 스템 지름이 없는 줄은 비교하지 않고 Check로 알리며 사유에 스템 최대를 적습니다 | 직결 thrust: `Actuators.thrust_stem_max_mm` · `thrust_stem_min_mm`. 직결 non-thrust: `key_bore_max_mm` · `key_bore_min_mm`. 베벨 thrust: `Gearboxes.stem_max_mm`. 웜 · 베벨 non-thrust: `Gearboxes.bore_max_mm` | 치수를 적은 줄에서 Check "최대 치수 미확인" · "최소 치수 미확인" · "… 미확인" |
@@ -364,14 +364,14 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 #### `thrust_max_kn` — Thrust 베이스 최대 추력 (kN)
 
 - **무엇인가** — 나사 스템을 받는 Thrust 베이스가 견디는 축 방향 힘(추력)의 한도입니다. 지금 값은 NOAH MA 카탈로그 베이스 표(p.8)의 "최대 추력"입니다 — 같은 표의 "최대토크"는 옛 정보로 확인되어 원본에서 뺐고(2026-12-15), 이 추력 값이 맞는지는 아직 확인하지 못했습니다.
-- **사이징에서** — 직결의 추력 한도입니다. 추력이 있는 직결 줄에서 `요구 추력 ≤ 이 값`을 봅니다(Low thrust) — 모자라면 Fail입니다("베이스 125 < 132.0 kN"). 요구 추력은 줄의 밸브 추력에 안전율을 넣은 값입니다. 또 토크 스위치를 정격까지 쓸 때 나오는 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크를 낮춘다"입니다(Resultant thrust). 결과의 Rated Thrust · % Seating thrust도 이 값에서 나옵니다. 그 모델 플랜지의 규격 추력(`Flanges.max_thrust_kn`, ISO 5210)이 이 값보다 작아도 한도는 이 값입니다 — 규격 값을 넘는 것은 Flange rating이 Check로 알립니다(보기: F14 모델은 이 값 125 kN이 한도이고, 요구 추력이 규격 값 100 kN을 넘으면 떨어뜨리지 않고 Check "밸브 플랜지를 밸브메이커에 확인한다"). 기어 조합에서는 쓰지 않습니다 — 추력은 기어가 받습니다. Coupling type을 thrust로 정했는데 추력 값이 없는 줄(밸브메이커가 추력을 주지 않은 줄)은 비교하지 않고 Check "Valve required thrust가 없다 — 추력으로 거르지 않았다 (베이스 최대 … kN)"로 이 값을 보입니다.
+- **사이징에서** — 직결의 추력 한도입니다. 추력이 있는 직결 줄에서 `요구 추력 ≤ 이 값`을 봅니다(Low thrust) — 모자라면 Fail입니다("베이스 125 < 132.0 kN"). 요구 추력은 줄의 밸브 추력에 안전율을 넣은 값입니다. 또 토크 스위치를 정격까지 쓸 때 나오는 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크를 낮춘다"입니다(Resultant thrust). 결과의 Rated Thrust · % Seating thrust도 이 값에서 나옵니다. 그 모델 플랜지의 규격 추력(`Flanges.max_thrust_kn`, ISO 5210)이 이 값보다 작아도 한도는 이 값입니다 — 규격 값을 넘는 것은 Flange rating이 Check로 알립니다(보기: F14 모델은 이 값 125 kN이 한도이고, 요구 추력이 규격 값 100 kN을 넘으면 떨어뜨리지 않고 Check "밸브 플랜지를 밸브메이커에 확인한다"). 기어 조합에서는 쓰지 않습니다 — 추력은 기어가 받습니다. Coupling type을 thrust로 정했는데 추력 값이 없는 줄(밸브메이커가 추력을 주지 않은 줄)은 비교하지 않고 Check "Valve required thrust가 없다 — 추력은 비교하지 않았다 (베이스 최대 … kN)"로 이 값을 보입니다.
 - **없으면** — 추력을 적은 직결 줄에서 그 모델이 Not evaluable "베이스 최대 추력이 비었다"입니다 — 고를 수 없습니다. 플랜지의 규격 추력을 대신 쓰지 않습니다.
 - **물을 것** (NOAH 기술) — 크기 · 플랜지별 Thrust 베이스의 최대 허용 추력. 카탈로그 베이스 표의 값(67 · 125 · 160 · 265 · 395 · 670 · 1,050 kN)이 지금도 맞는 값인지.
 
 #### `thrust_stem_max_mm` · `thrust_stem_min_mm` — Thrust 베이스가 받는 스템 지름 (mm)
 
 - **무엇인가** — 나사 스템을 받는 Thrust 베이스에 끼울 수 있는 밸브 스템 지름의 최대 · 최소입니다. 아래 한도가 없으면 최소에 `0`을 적습니다.
-- **사이징에서** — 추력이 있는 직결 줄에 Coupling dimension(스템 지름)을 적으면 `최소 ≤ 스템 ≤ 최대`를 봅니다(Coupling dimension). 벗어나면 Fail로 그 모델이 빠집니다(Match torque only를 켠 줄은 Check). 결과의 Couplings Max dim에 최대가 나옵니다. 스템 지름을 적지 않은 thrust 줄은 비교하지 않고 Check "Coupling dimension이 없다 — 스템 지름으로 거르지 않았다 (… 최대 … mm)"로 최대를 보입니다.
+- **사이징에서** — 추력이 있는 직결 줄에 Coupling dimension(스템 지름)을 적으면 `최소 ≤ 스템 ≤ 최대`를 봅니다(Coupling dimension). 벗어나면 Fail로 그 모델이 빠집니다(Match torque only를 켠 줄은 Check). 결과의 Couplings Max dim에 최대가 나옵니다. 스템 지름을 적지 않은 thrust 줄은 비교하지 않고 Check "Coupling dimension이 없다 — 스템 지름은 비교하지 않았다 (… 최대 … mm)"로 최대를 보입니다.
 - **없으면** — 최대가 비면 Check "최대 치수 미확인", 최대 안인데 최소가 비면 Check "최소 치수 미확인"입니다. 스템이 들어가는지 도면으로 따로 봐야 합니다.
 - **물을 것** (NOAH 기술) — 크기 · 플랜지마다 Thrust 베이스에 가공할 수 있는 스템 지름의 최대. 최소는 묻지 않습니다 — 스템 너트는 가공하지 않은 채 와서 스템에 맞춰 가공하므로 아래 한도가 없습니다. 최소에는 `0`을 적습니다.
 
@@ -519,7 +519,7 @@ Thrust 베이스는 나사 스템을 받아 추력을 받고, Key 베이스(non-
 
 - **무엇인가** — 액추에이터를 올릴 수 있는 기어 입력 플랜지(ISO 5210)의 이름 모두와, 기어가 낼 수 있는 입력축의 가장 굵은 지름입니다. 삼보 카탈로그 p.20(M·O·V Type Selection Chart)이 이 꼴로 적습니다 — 플랜지는 F10 · F14 · F16 · F25 · F30 · F35 · F40 가운데 붙는 것(Support Type은 F30까지), 축은 Max. ΦD. 그대로 옮겨 적습니다(예: `F10|F14|F16|F25|F30|F35|F40`, `35`).
 - **사이징에서** — 그 기어가 그 액추에이터에 붙는가를 봅니다(Adaption). 액추에이터 모델의 출력 플랜지(`Actuators.flange`)가 이 목록에 없으면 그 조합은 후보에서 빠집니다. 입력축 최대 지름은 Key 베이스 보어(`Actuators.key_bore_min_mm` · `key_bore_max_mm`)와 비교합니다 — 보어는 축에 맞춰 가공하므로 최대 지름이 보어 최대 안이면 붙는 조합(OK)입니다. 보어 최대보다 굵으면 기어가 더 가는 축으로 나와야 붙는데, 카탈로그는 최대만 적어 Check "축을 … 이하로 낼 수 있는지 확인필요"로 남기고 후보에서 빼지 않습니다. 가장 굵은 축도 보어 최소에 못 미치면 후보에서 빠집니다.
-- **없으면** — 하나라도 비면 그 기어의 모든 조합이 Check "원본에 없는 값: 기어 입력 플랜지 · 입력축"으로 남습니다. 붙지 않는 조합이 걸러지지 않아 Matched · Alternatives가 길어지고, 붙는지를 사람이 도면으로 봐야 합니다.
+- **없으면** — 하나라도 비면 그 기어의 모든 조합이 Check "원본에 없는 값: 기어 입력 플랜지 · 입력축"으로 남습니다. 붙지 않는 조합이 제외되지 않아 Matched · Alternatives가 길어지고, 붙는지를 사람이 도면으로 봐야 합니다.
 - **물을 것** (삼보) — 카탈로그 p.20에 없는 기어의 입력 플랜지와 입력축 최대 지름. 그리고 입력축을 Max. ΦD보다 가늘게 만들어 주는지 — 그러면 보어가 작은 액추에이터에도 붙어 위의 Check가 풀립니다.
 
 #### `output_flanges` — 기어 출력 플랜지

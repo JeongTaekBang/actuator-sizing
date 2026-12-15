@@ -930,3 +930,24 @@ def test_deleting_a_batch_keeps_the_open_one_and_deleting_the_open_one_leaves_an
     assert not current.exists() and (current.parent / "_deleted" / current.name).exists()
     with pytest.raises(ValueError):
         ready.delete_batch(str(current))                              # 이미 없는 파일 — 아무것도 바뀌지 않는다
+
+
+def test_the_stroke_time_cell_shows_the_default_time_from_the_valve_size(ready: SizingSession) -> None:
+    """Stroke time을 적지 않고 Size를 단위와 함께 적은 줄 — Stroke time 칸이 밸브 크기로 낸 기본 시간을 보인다(_computed — 흐리게).
+    데이터시트 Q열에도 사이징에 쓴 그 시간이 실린다. Size는 이제 사이징에 드는 칸이라 고치면 그 줄의 결과가 지워진다.
+    Stroke time을 적으면 그 값이 먼저다."""
+    ready.import_batch(batch_bytes([{**GATE, "E": "DN300", "Q": None}]), "gate.xlsx")
+    row = ready.batch_rows()[0]
+    assert (row["stroke_time_s"], row["_computed"]) == (60.0, ["stroke_time_s"]) and ready.project.lines[0].stroke_time_s is None
+    cells = {f["field"]: f for g in ready.input_form("1") for f in g["fields"]}
+    assert (cells["stroke_time_s"]["value"], cells["stroke_time_s"]["computed"]) == (60.0, True)
+    ready.match()                                                           # 12 in × 5 s = 60 s → 적은 60 s와 같은 결과다
+    assert ready.chosen("1").label == "MA03 2.2kW 43rpm" and ready.line_status("1") != "Not sized"
+    assert load_workbook(BytesIO(ready.datasheet()))["Table"]["Q7"].value == 60
+    ready.edit_cell("1", "valve_size", "8in")                               # 40 s — 결과를 다시 내야 한다
+    assert ready.line_status("1") == "Not sized" and ready.batch_rows()[0]["stroke_time_s"] == 40.0
+    ready.edit_cell("1", "valve_size", "200")                               # 단위가 없다 — 기본 시간을 내지 않는다
+    assert (ready.batch_rows()[0]["stroke_time_s"], ready.batch_rows()[0]["_computed"]) == (None, [])
+    ready.edit_cell("1", "stroke_time_s", 45)
+    row = ready.batch_rows()[0]
+    assert (row["stroke_time_s"], row["_computed"]) == (45.0, [])

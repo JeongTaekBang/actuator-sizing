@@ -16,7 +16,8 @@ from sizing.domain.requirement import LINE_INPUTS, InputError, Requirement, Sett
 from sizing.service import forms, views
 from sizing.service.session_state import SessionState
 
-DESCRIPTIVE = ("valve_tag", "quantity", "valve_size", "valve_class")  # 사이징에 들지 않는 밸브 칸 — 고쳐도 결과는 그대로
+# 사이징에 들지 않는 밸브 칸 — 고쳐도 결과는 그대로. Size는 든다: Stroke time이 빈 줄의 기본 요구 시간이 밸브 크기에서 나온다
+DESCRIPTIVE = ("valve_tag", "quantity", "valve_class")
 
 
 class SessionInputs(SessionState):

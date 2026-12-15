@@ -6,6 +6,7 @@
 - 순위 가격이 없으면 정격 토크 → kW로 세운다(작은 것부터).
 - 같은 순위(같은 가격) 안에서는 요구 작동시간에 가장 가까운 것 → 판정 수준 → 문제 무게 → rpm 순이다.
   근거: ISG p.70 — 이상 rpm = turns ÷ 요구 시간, 그 rpm의 작동시간이 요구 시간에 가장 가깝다(사용자 결정 2026-12-02).
+  요구 시간은 적은 Stroke time이고, 없으면 밸브 크기로 낸 기본 시간이다(ValveLine.required_stroke_time_s, 2026-12-15).
   SST 안의 동순위 순서는 확인하지 못했다 — 화면에는 SST처럼 "=n"으로 보인다.
 - 통과한 조합의 정격은 모두 요구 토크 이상이다(rules.SeatingTorque가 모자라면 떨어뜨린다). "정격이 요구를 채운 조합이 먼저"라는
   순서(2026-12-13)는 베이스 표의 최대토크 때문에 정격이 요구보다 작은 조합이 통과하던 때의 것이라 없앴다(2026-12-15).
@@ -23,7 +24,7 @@ class Ranking:
     """한 줄의 통과한 평가에 순위를 붙인다 — 순서대로 세운 새 평가(rank를 채운 것)를 돌려준다."""
 
     def __init__(self, req: Requirement) -> None:
-        self.target = req.line.stroke_time_s
+        self.target = req.line.required_stroke_time_s
         self.direct_may_lead = req.required_turn_type == "Multi" and req.requires_gearbox == "Any"
 
     def order(self, evaluations: list[Evaluation]) -> list[Evaluation]:

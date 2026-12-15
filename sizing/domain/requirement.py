@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from sizing.domain.units import KINDS, Quantity, factor, from_unit, to_unit, unit_name
+from sizing.domain.units import KINDS, NOMINAL_INCH_MM, Quantity, factor, from_unit, to_unit, unit_name
 
 TURN_TYPES = ("Multi", "Part", "Linear")
 # 요구의 Turn type → 그 밸브에 바로 다는 액추에이터 계열의 회전 형식 — 원본 ActuatorRanges.turn_type의 허용값이 여기서 나온다
@@ -42,6 +42,45 @@ def valve_kind(text: Any) -> str | None:
     빈 글 · 둘 다 아닌 글 · 둘 다 든 글은 None이다."""
     found = [kind for kind in VALVE_KINDS if kind in str(text or "").lower()]
     return found[0] if len(found) == 1 else None
+
+
+# Stroke time을 적지 않은 줄의 기본 요구 시간 — 밸브 크기 1인치(25 mm)당 5초 (ISG p.60: "12” (300 mm) of valve size per minute …
+# sometimes expressed as 1” (25 mm) / 5 seconds. If no operating time is specified, use 12” (300 mm) / minute as a default")
+SECONDS_PER_INCH = 5.0
+# 그 기본 시간을 쓰지 않는 밸브 — ISG p.72(글로브 · 초크): "If none is specified, default to slow operation"(행정이 짧다)
+SLOW_BY_DEFAULT = ("globe", "choke")
+_INCH_NUMBER = r"((?:\d+[ -])?\d+/\d+|\d+(?:\.\d+)?)"   # 1-1/2 · 1 1/2 · 3/4 · 1.5 · 4
+_INCH_UNIT = r"(?:\"|in\.?|inch|inches|인치|b)"
+_SIZE_MM = re.compile(r"dn ?(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?) ?(?:a|mm)")
+_SIZE_INCH = re.compile(rf"nps ?{_INCH_NUMBER}(?: ?{_INCH_UNIT})?|{_INCH_NUMBER} ?{_INCH_UNIT}")
+_FRACTION = re.compile(r"(?:(\d+)[ -])?(\d+)/(\d+)")
+
+
+def slow_by_default(text: Any) -> bool:
+    """Type 글에 Globe · Choke가 들어 있는가(대소문자는 가리지 않는다) — 시간이 없으면 느린 속도로 가는 밸브다."""
+    return any(word in str(text or "").lower() for word in SLOW_BY_DEFAULT)
+
+
+def valve_size_inches(text: Any) -> float | None:
+    """Size 글 → 호칭 크기(인치). 단위가 적힌 글만 읽는다(사용자 결정 2026-12-15) — 숫자만 적힌 글("100")은 DN인지 인치인지
+    알 수 없어 None이다. 두 크기가 든 글("DN100xDN80") · 그 밖의 글 · 0도 None.
+    - mm 쪽: "DN100" · "100A" · "100 mm" → ÷ 25 (호칭 크기 — units.NOMINAL_INCH_MM)
+    - 인치 쪽: '4"' · "4 in" · "4 inch" · "4B" · "NPS 4", 분수 '1-1/2"' · '3/4"'"""
+    t = str(text or "").lower().replace("″", '"').replace("”", '"').replace("“", '"').replace("''", '"')
+    t = " ".join(t.split())
+    mm = _SIZE_MM.fullmatch(t)
+    if mm:
+        inches = float(mm.group(1) or mm.group(2)) / NOMINAL_INCH_MM
+    else:
+        inch = _SIZE_INCH.fullmatch(t)
+        if not inch:
+            return None
+        number = inch.group(1) or inch.group(2)
+        part = _FRACTION.fullmatch(number)
+        if part and not int(part.group(3)):
+            return None
+        inches = int(part.group(1) or 0) + int(part.group(2)) / int(part.group(3)) if part else float(number)
+    return inches if inches > 0 else None
 
 
 # 줄마다 덮어쓸 수 있는 Batch settings 항목 — SST 줄 속성(a_required_turn_type · a_required_voltage · a_requires_gearbox …)
@@ -285,6 +324,28 @@ class ValveLine:
         """사이징에 쓰는 Turns — 적은 값(O열 number_of_turns)이 먼저다. 없으면 Stroke length ÷ 스템 리드."""
         return self.number_of_turns if self.number_of_turns is not None else self.computed_turns
 
+    @property
+    def default_stroke_time_s(self) -> float | None:
+        """Stroke time을 적지 않은 줄의 기본 요구 시간 = 밸브 크기(인치) × 5초 (ISG p.60 · 게이트 p.71 · 파트턴 p.77).
+        글로브 · 초크 밸브(slow_by_default)와 Size를 크기로 읽지 못한 줄(valve_size_inches)은 None — 시간으로 비교하지 않는다.
+        사용자 결정 2026-12-15."""
+        if slow_by_default(self.valve_type):
+            return None
+        inches = valve_size_inches(self.valve_size)
+        return None if inches is None else inches * SECONDS_PER_INCH
+
+    @property
+    def required_stroke_time_s(self) -> float | None:
+        """사이징에 쓰는 요구 시간 — 적은 값(Q열 stroke_time_s)이 먼저다. 없으면 밸브 크기로 낸 기본 시간."""
+        return self.stroke_time_s if self.stroke_time_s is not None else self.default_stroke_time_s
+
+    @property
+    def computed(self) -> dict[str, float]:
+        """적은 값이 없어 계산한 값으로 사이징한 칸 → 그 값 — Turns(스템 값으로) · Stroke time(밸브 크기로).
+        격자는 이 칸을 흐리게 보이고, 데이터시트 · 견적서는 이 값을 싣는다."""
+        used = {"number_of_turns": self.turns, "stroke_time_s": self.required_stroke_time_s}
+        return {key: value for key, value in used.items() if getattr(self, key) is None and value is not None}
+
 
 def with_safety_factor(value: float | None, required_pct: float, included_pct: float = 0.0) -> float | None:
     """밸브 값 → 사이징에 쓰는 요구 값 — SST 식 그대로다 (사용자 결정 2026-12-05, docs/sst.md 사용 안내서 7쪽).
@@ -385,8 +446,9 @@ class Requirement:
 
     @property
     def stroke_time_window(self) -> tuple[float, float] | None:
-        """SST: 요구 시간 × (1 − Time −%) … × (1 + Time +%) (docs/sst.md, Batch 939로 확인)."""
-        t = self.line.stroke_time_s
+        """SST: 요구 시간 × (1 − Time −%) … × (1 + Time +%) (docs/sst.md, Batch 939로 확인).
+        요구 시간 = 적은 Stroke time, 없으면 밸브 크기로 낸 기본 시간(ValveLine.required_stroke_time_s)."""
+        t = self.line.required_stroke_time_s
         if t is None:
             return None
         s = self.settings

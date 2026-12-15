@@ -70,8 +70,14 @@ FORMULAS: tuple[Formula, ...] = (  # 읽는 차례 — 입력만으로 정해지
             why="한 바퀴 돌릴 때 스템이 나아가는 거리입니다 — 나사산 간격(Stem pitch) × 줄 수(Stem starts)."),
     Formula("Turns", "[in:Stroke length] ÷ 스템 리드", STEM,
             why="끝에서 끝까지(Stroke length) 가려면 몇 바퀴를 돌려야 하는가입니다. Turns를 직접 적은 줄은 적은 값을 그대로 씁니다."),
-    Formula(WINDOW, "[in:Stroke time] × (1 − [set:Time −] %)  …  [in:Stroke time] × (1 + [set:Time +] %)", "Stroke time을 적은 줄에만",
-            why="요구한 Stroke time을 한 점이 아니라 범위로 받아들입니다 — 아래로 Time − %, 위로 Time + %까지."),
+    Formula("기본 Stroke time", "[in:Size] (인치 — DN · A · mm는 ÷ 25) × 5 s",
+            "Stroke time을 비우고 Size를 단위와 함께 적은 줄에만 (Globe · Choke 제외)",
+            why="Stroke time을 적지 않은 줄의 요구 시간입니다 — 밸브 크기 1인치(25 mm)당 5초(12인치 = 60초). "
+                "Globe · Choke 밸브와 Size를 숫자만 적은 줄에는 내지 않습니다."),
+    Formula(WINDOW, "[in:Stroke time] × (1 − [set:Time −] %)  …  [in:Stroke time] × (1 + [set:Time +] %)",
+            "Stroke time을 적었거나 기본 Stroke time이 있는 줄에만",
+            why="요구한 Stroke time을 한 점이 아니라 범위로 받아들입니다 — 아래로 Time − %, 위로 Time + %까지. "
+                "Stroke time을 비운 줄은 기본 Stroke time으로 같은 범위를 냅니다."),
     Formula("액추에이터 토크", MOTOR,
             why="그 모델 · 속도의 모터가 낼 수 있는 가장 큰 토크입니다 — 토크 테이블에 적힌 값 그대로입니다. 직결에서는 이 값이 정격입니다."),
     Formula("밸브 쪽 정격 (CbRatedTorque)",
@@ -132,8 +138,9 @@ CHECKS: tuple[Check, ...] = (  # 판정 — 경고 이름마다 한 줄
           "한도를 넘을 때만", uses=("Resultant thrust",)),
     Check("Stroke time", f"작동시간 ∈ {WINDOW}",
           "이 속도(rpm)로 끝에서 끝까지 가는 시간이 요구한 Stroke time의 허용 범위 안인가를 봅니다. "
-          "벗어나면 Fail(Match torque only면 Check)이고, Stroke time을 적지 않은 줄은 Input missing입니다.",
-          uses=("스템 리드", "Turns", "작동시간", WINDOW)),
+          "벗어나면 Fail(Match torque only면 Check)입니다. Stroke time을 적지 않은 줄은 기본 Stroke time(밸브 크기 1인치당 5초)과 비교하고, "
+          "그 값도 없으면 Input missing입니다.",
+          uses=("스템 리드", "Turns", "기본 Stroke time", "작동시간", WINDOW)),
     Check("Limited turns", "Turns × [ms:Gearboxes.ratio|기어비] ≤ [ms:ActuatorRanges.max_turns|최대 회전수]",
           "끝에서 끝까지 액추에이터가 도는 회전수(기어 조합은 기어 입력 회전수)가 계열의 최대 회전수 안인가를 봅니다. 넘으면 Check입니다(탈락은 아닙니다).",
           "최대 회전수를 넘을 때만"),

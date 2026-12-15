@@ -216,7 +216,7 @@ def speed_choice(matches: list[Evaluation], found: Evaluation) -> str:
 
 
 def not_a_candidate(session: SizingSession, line: Line, line_id: str, rpm: float) -> tuple[str, str]:
-    """실제 선정이 Matched에도 떨어진 것에도 없다 — 원본에 없는가, 평가 전에 걸렀는가."""
+    """실제 선정이 Matched에도 떨어진 것에도 없다 — 원본에 없는가, 평가 전에 제외했는가."""
     catalog = session.catalog
     models = [m for m in catalog.models if m.size == line.model]
     if not models:

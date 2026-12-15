@@ -16,6 +16,7 @@ KGF_N = 9.8  # NOAH 양식과 같다 (kgf·m → N·m, kgf → N)
 LBF_N = 4.4482216152605
 LBFFT_NM = 1.3558179483314
 INCH_MM = 25.4
+NOMINAL_INCH_MM = 25.0  # 밸브 호칭 크기: 1" = DN 25 (ISG p.60 "1” (25 mm)" · "12” (300 mm)") — 치수가 아니라 이름이라 25.4가 아니다
 LB_KG = 0.45359237
 
 TORQUE_UNITS = {"Nm": 1.0, "N.m": 1.0, "kgf.m": KGF_N, "kgm": KGF_N, "lbf.ft": LBFFT_NM, "ft.lb": LBFFT_NM}
