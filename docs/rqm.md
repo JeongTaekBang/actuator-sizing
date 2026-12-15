@@ -7,7 +7,7 @@ Powered Actuators.pdf`의 스크린샷을 원래 해상도로 뽑아 읽었다(2
 
 이 도구에서 쓰는 곳: Batch settings(Batch defaults의 [Edit]) = General 탭, 줄 격자 · Input 탭 = Valve input, [Match] · Result 탭(성능 패널 · Warnings) ·
 Alternatives 탭(Matched) = Actuator details·Warnings·Results·Alternatives, 줄 격자의 Warnings 보기(전체 줄 × 경고 이름) = Warnings 탭,
-Options & price 탭(Product options) = Handwheel·구성, [Datasheet] = Datasheet.
+Configuration 탭(Product options · Options) = Handwheel·구성, [Datasheet] = Datasheet.
 
 ## 창 오른쪽 버튼 (p.97)
 Create lines · Import from Excel · Execute sizing · Alternatives · Datasheet · Reset executed · Motor performance

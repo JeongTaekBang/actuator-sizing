@@ -9,6 +9,7 @@ import pytest
 from openpyxl import load_workbook
 
 from sizing.batch import INPUT_COLUMNS, LINE_COLUMNS, NAMED_COLUMNS, STEM_COLUMNS
+from sizing.domain.configuration import OptionCatalog
 from sizing.domain.evaluation import WARNING_NAMES
 from sizing.domain.pricing import Bom
 from sizing.domain.requirement import LINE_INPUTS, TURN_TYPES, InputError, Units
@@ -971,8 +972,8 @@ def test_the_flange_input_takes_a_gear_output_flange(ready: SizingSession) -> No
 
 
 def test_line_detail_has_the_sst_panels_and_ours(ready: SizingSession) -> None:
-    """고른 줄의 아래 패널: Matched · Product options(핸들 · 커플링 · 전원 + 옵션) · 성능 패널 넷 · Warnings · 계산 근거 ·
-    Item & price. Match 전에는 Not sized다."""
+    """고른 줄의 아래 패널: Matched · 성능 패널 넷 · Warnings · 계산 근거 · Configuration(Product options: 핸들 · 플랜지 · 커플링 ·
+    전원 + Options) · Item name과 Price. Match 전에는 Not sized다."""
     ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
     assert ready.line_detail("1")["sized"] is False
     ready.match()
@@ -988,6 +989,27 @@ def test_line_detail_has_the_sst_panels_and_ours(ready: SizingSession) -> None:
     assert (o["flanges"], o["flange"], o["flange_fixed"], o["flange_notes"]) == ({}, "F16", False, [])   # 직결 — 플랜지는 모델의 것 하나다
     assert d["item"]["name"] == "MA03/F16/2.2kW/43RPM/ON-OFF" and d["item"]["multiplier"] == 1.25
     assert {c["name"] for c in d["checks"]} >= {"Low torque", "Stroke time"} and d["trace"]
+
+
+def test_options_come_by_group_with_the_words_the_screen_shows(ready: SizingSession) -> None:
+    """Configuration의 Options — 묶음 차례(control · signal · fieldbus · … — 스키마의 차례)로, 묶음 안에서는 원본의 차례로 나온다.
+    묶음이 빈 옵션은 맨 뒤 "—"다. 보이는 글은 `코드 — 이름`이고, 이름이 없거나 코드와 같으면 코드만이다 — Control type 목록도 같다."""
+    ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
+    ready.match()
+    rows = [{"option": "PAINT", "group": "coating", "name": "SPECIAL PAINT", "available_for": "MA"},
+            {"option": "HART", "group": "fieldbus", "name": "HART", "available_for": "MA"},
+            {"option": "X1", "available_for": "MA"},
+            {"option": "CPT", "group": "signal", "name": "INCHING (CPT)", "available_for": "MA"},
+            {"option": "MODBUS", "group": "fieldbus", "available_for": "MA"},
+            {"option": "PCU", "group": "control", "name": "비례제어 (PCU)", "available_for": "MA"}]
+    ready.master.options = OptionCatalog({"Options": rows})
+    assert [(c["group"], c["title"]) for c in ready.product_options("1")["options"]] == [
+        ("Control", "PCU — 비례제어 (PCU)"), ("Signal", "CPT — INCHING (CPT)"), ("Fieldbus", "HART"), ("Fieldbus", "MODBUS"),
+        ("Coating", "PAINT — SPECIAL PAINT"), ("—", "X1")]
+    assert ready.settings_choices()["option_cards"] == {"HART": "HART", "CPT": "CPT — INCHING (CPT)", "MODBUS": "MODBUS",
+                                                        "PCU": "PCU — 비례제어 (PCU)"}   # 묶음이 control · signal · fieldbus인 것
+    ready.set_options("1", {"CPT", "HART"})                                           # 표기가 없는 옵션은 제어 표기 뒤에 코드로 붙는다
+    assert ready.final("1").name == "MA03/F16/2.2kW/43RPM/ON-OFF/CPT/HART"
 
 
 def test_home_lists_batches(ready: SizingSession) -> None:

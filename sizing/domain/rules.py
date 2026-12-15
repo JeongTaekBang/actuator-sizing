@@ -869,7 +869,7 @@ class PowerSupply(Rule):
         elif avail is None:
             ctx.check(self.name, Status.CHECK, f"{name} 가능 여부 미확인")
         elif avail == "옵션":
-            ctx.check(self.name, Status.OK, f"{name} 옵션 전압 — Product options에서 옵션을 붙인다")
+            ctx.check(self.name, Status.OK, f"{name} 옵션 전압 — Configuration에서 옵션을 붙인다")
         else:
             ctx.check(self.name, Status.OK, f"{name} {avail}")
 

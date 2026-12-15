@@ -35,7 +35,7 @@
 | 2026-12-04 | 원본의 표 구조(계열 → 크기 → 모델 · 토크표, 기어 계열 → 기어)는 남기고 그 위에 얹힌 것을 걷어낸다 — 예외 표 `Overrides` · 빈 `Exclusions` · `OptionRules` · 나뉜 기어 시트 · `configuration.xlsx`. 파일 2 · 시트 13 |
 | 2026-12-04 | `source` · `note` 열을 원본 엑셀에서도 없앤다. 화면 · 사유 글 · 결과물에 출처 · 문서 이름 · 제조사 꼬리표를 싣지 않는다. 규칙의 근거는 코드 docstring에만 둔다 |
 | 2026-12-04 | 입력은 엑셀 양식과 화면 직접 입력 둘 다다. 줄마다 다른 조건은 `Table` 시트의 SST 열 뒤(BH–BW), 배치 공통은 `Settings` 시트에 적는다 (양식의 모양은 2026-12-07에 바꿨다 — 아래 줄) |
-| 2026-12-04 | 화면은 줄 목록 + 탭 한 화면이다(Input · Result · Alternatives · Options & price). 설명 문단 대신 상태 칩 · 짧은 안내만 둔다 |
+| 2026-12-04 | 화면은 줄 목록 + 탭 한 화면이다(Input · Result · Alternatives · Options & price — 2026-12-15부터 마지막 탭은 Configuration · Price 둘이다). 설명 문단 대신 상태 칩 · 짧은 안내만 둔다 |
 | 2026-12-04 | 격자 · 폼 · 결과 · 사유 글의 숫자는 Batch 단위(예: kgf·m · kgf · mm)로 받고 보인다 |
 | 2026-12-05 | NOAH BACK DATA(토크표 · 기어박스 · 가격)를 원본에 넣는다 — 제품 · 가격표이지 견적 줄이 아니다. BACK DATA에 없는 값은 빈 칸으로 둔다. 견적 줄은 `tests/`에서만 엔진과 비교한다 |
 | 2026-12-05 | 견적서(1쪽 견적서 + 상세)를 낸다. 양식은 `templates/quotation.xlsx` 한 파일이다 — 사람이 엑셀로 고치고 코드로 다시 만들지 않는다. 값이 들어갈 칸은 `{{이름}}`으로 적는다. 금액 · 합계는 수식으로 남긴다(내보낸 뒤 단가를 손으로 고쳐도 합계가 맞게). 가격은 지금 계산 그대로(원가 × 고객 배수)다 — 가산 항목 · 올림은 넣지 않았다. 원가 · 배수는 견적서에 싣지 않는다. Pillow를 고정한다(양식의 로고) |
@@ -76,9 +76,10 @@
 | 2026-12-15 | 직결의 추력 한도는 Thrust 베이스의 정격(`Actuators.thrust_max_kn`)이다 — Inside Sales Guide대로 한다(사용자 결정). ISG p.84는 요구 추력을 채우는 "thrust base rating"의 크기를 찾고, resultant thrust를 "rated thrust of the actuator"와 비교한다(p.69 · p.84). ISO 5210 표는 플랜지를 고르는 길잡이다(p.88 "a guide to flange selection") — 사이징 도구가 맞는 플랜지를 가리키지 않으니 사람이 표와 비교하고(p.66–67 "it must be checked"), 플랜지가 어긋나면 경보로 보고 정격을 밸브메이커에 알린다(p.14). 그래서 요구 추력이 베이스 값을 넘으면 Low thrust Fail이고, 그 플랜지의 ISO 5210 추력을 넘으면 Flange rating Check다 — 떨어뜨리지 않는다(2026-12-10의 판정 그대로이고, 직결 모델의 제 플랜지도 본다). 위 줄의 "작은 값"과 계산 근거의 "추력 한도" 줄을 뺐다. 베이스 최대 추력이 빈 칸이면 평가하지 못한다 — 규격 값을 대신 쓰지 않는다. SST도 제조사 정격을 쓴다(`docs/sst.md` — IQ 18의 정격 추력 44.48 kN은 F10의 규격 40 kN보다 크다). 베이스 표의 최대 추력이 맞는 값인지는 그대로 열린 질문이다(25). 이제 엔진에서 2026-12-15에 바뀐 것은 토크뿐이다: 지어낸 391줄의 수는 위 토크 줄과 같고, 실견적 세기(9절)는 그 전과 같다 (learn.md M18) |
 | 2026-12-15 | Stroke time을 적지 않은 줄의 요구 시간은 밸브 크기 1인치(25 mm)당 5초다(사용자: 넣는다) — ISG p.60 "If no operating time is specified, use 12” (300 mm) / minute as a default" · 게이트 p.71 · 파트턴 p.77. 글로브 · 초크 줄은 뺀다 — ISG p.72가 그 밸브에는 "default to slow operation"이라고 적는다(사용자: ISG대로). Size는 단위가 적힌 글만 읽는다(`DN100` · `100A` · `4"` — `requirement.valve_size_inches`). 단위 설정은 두지 않고, 숫자만 적힌 Size는 DN인지 인치인지 짐작하지 않는다(사용자) — 그 줄과 Size가 빈 줄 · 글로브 · 초크 줄은 지금까지처럼 작동시간을 비교하지 않고 Input missing으로 알린다. 기본 시간은 적은 시간과 똑같이 쓴다(허용 구간 · 구간 밖은 Fail · 같은 가격이면 가까운 속도가 먼저) — 그래서 Size를 단위와 함께 적은 줄은 결과가 달라진다: 가장 느린 속도 대신 기본 시간의 구간에 드는 속도가 1순위가 되고, 모터가 한 단계 커지는 줄이 있다. Size는 사이징에 드는 칸이 됐다(고치면 그 줄의 결과를 지운다). 지금까지는 Stroke time이 비면 어느 줄이든 작동시간을 비교하지 않았다 |
 | 2026-12-15 | Resultant thrust가 추력 한도를 넘는 조합은 Check로 둔다 — 떨어뜨리지 않는다(사용자 결정). 지금까지의 동작 그대로이고 엔진은 바꾸지 않았다. ISG p.69는 사이징 도구가 그런 액추에이터를 돌려주지 않는다고 적고, RQM의 Warnings 표(p.102)에는 Resultant thrust 칸이 있다 — SST가 어느 쪽인지는 확인하지 못했다. 토크 스위치 설정을 낮추면 추력도 같이 낮아지므로 사유 글이 "설정 토크를 낮춘다"다. 지어낸 게이트 줄(120 N·m · 100 kN · 60 s)로 보면 Matched 448개 가운데 398개에 이 Check가 붙는다(직결 89개 가운데 88개) — 떨어뜨리면 요구 시간에 가까운 속도와 큰 모터를 Alternatives에서 고를 수 없다(`docs/learn.md` S7) |
-| 2026-12-15 | 기어 조합의 출력 플랜지는 조합마다 하나로 정하고, 다른 플랜지는 구성(Options & price의 Product options → Flange)에서 고른다(사용자 결정: 구성에서 고르기). 지금까지는 줄에 Flange를 적지 않으면 `Flange rating`이 기어가 내는 플랜지마다 한 줄씩 내서, 쓰지 않을 플랜지의 Check가 Warnings에 여러 줄로 나오고 줄 판정을 Check로 만들었다. 기본 플랜지 = 정격 토크 · Resultant thrust가 규격 한도 안인 것 가운데 가장 작은 것 → 없으면 요구 값이 한도 안인 가장 작은 것 → 그것도 없으면 가장 큰 것(사용자 결정: 규격 한도 안의 가장 작은 것). 한도를 모르는 플랜지(F20)는 기본으로 고르지 않는다. ISG p.66–67: 도구는 고른 기어의 기본 플랜지를 내고, 조합의 출력을 부록의 표와 비교해 맞는 플랜지를 고르는 것은 사람이다 — SST는 조합 한 줄에 Flange를 결과 값 하나로 싣는다. Match의 조합은 그대로 액추에이터 + 기어박스 한 줄이다(플랜지마다 한 줄로 늘리지 않는다 — Alternatives의 줄 수 · 순위 가격 · 저장된 고른 대안이 그대로다). 고른 플랜지는 줄마다 배치 파일에 남고(v5 `flanges`), 그 줄의 Matching result는 그 플랜지로 다시 평가한 것이다. 다른 대안을 고르면 기본으로 돌아간다. 줄에 Flange를 적었으면 그 플랜지로 정해진다(구성에서 바꾸지 못한다). 기어 가격은 지금처럼 품명마다 하나다(플랜지가 달라도 같은 값). 순위의 벌점에서 쓰지 않는 플랜지의 Check가 빠진다 — 지어낸 줄 617개를 고치기 전 · 후로 돌리니 Check → OK 35줄 · 1순위가 바뀐 줄 1개(요구 시간이 없는 줄에서 같은 가격의 다른 속도) · Flange rating 경고가 두 줄 이상이던 190줄이 모두 한 줄 이하이고, 실견적 세기(9절)의 수는 그대로다 |
+| 2026-12-15 | 기어 조합의 출력 플랜지는 조합마다 하나로 정하고, 다른 플랜지는 구성(Configuration의 Product options → Flange)에서 고른다(사용자 결정: 구성에서 고르기). 지금까지는 줄에 Flange를 적지 않으면 `Flange rating`이 기어가 내는 플랜지마다 한 줄씩 내서, 쓰지 않을 플랜지의 Check가 Warnings에 여러 줄로 나오고 줄 판정을 Check로 만들었다. 기본 플랜지 = 정격 토크 · Resultant thrust가 규격 한도 안인 것 가운데 가장 작은 것 → 없으면 요구 값이 한도 안인 가장 작은 것 → 그것도 없으면 가장 큰 것(사용자 결정: 규격 한도 안의 가장 작은 것). 한도를 모르는 플랜지(F20)는 기본으로 고르지 않는다. ISG p.66–67: 도구는 고른 기어의 기본 플랜지를 내고, 조합의 출력을 부록의 표와 비교해 맞는 플랜지를 고르는 것은 사람이다 — SST는 조합 한 줄에 Flange를 결과 값 하나로 싣는다. Match의 조합은 그대로 액추에이터 + 기어박스 한 줄이다(플랜지마다 한 줄로 늘리지 않는다 — Alternatives의 줄 수 · 순위 가격 · 저장된 고른 대안이 그대로다). 고른 플랜지는 줄마다 배치 파일에 남고(v5 `flanges`), 그 줄의 Matching result는 그 플랜지로 다시 평가한 것이다. 다른 대안을 고르면 기본으로 돌아간다. 줄에 Flange를 적었으면 그 플랜지로 정해진다(구성에서 바꾸지 못한다). 기어 가격은 지금처럼 품명마다 하나다(플랜지가 달라도 같은 값). 순위의 벌점에서 쓰지 않는 플랜지의 Check가 빠진다 — 지어낸 줄 617개를 고치기 전 · 후로 돌리니 Check → OK 35줄 · 1순위가 바뀐 줄 1개(요구 시간이 없는 줄에서 같은 가격의 다른 속도) · Flange rating 경고가 두 줄 이상이던 190줄이 모두 한 줄 이하이고, 실견적 세기(9절)의 수는 그대로다 |
 | 2026-12-15 | 보이는 이름과 품명에 플랜지를 적는다(사용자 결정: 둘 다 · 괄호 없이) — Matching result `MA03 F16 3.7kW 56rpm / SB-V55M F40`, Item name `MA03/F16/3.7kW/56RPM/ON-OFF/SB-V55M/F40`. 액추에이터 뒤는 그 모델의 플랜지, 기어 뒤는 그 조합의 출력 플랜지다(원본에서 빈 칸이거나 정하지 못했으면 그 자리는 적지 않는다). MA04만 `MA04(F25)`로 적던 것도 `MA04 F25`가 된다. 고른 대안을 저장하고 찾는 키(`Combination.label`)는 그대로다 — 플랜지는 구성에서 바뀌고 줄의 추력에 따라 기본도 달라지므로, 이름으로 저장하면 고른 대안이 풀린다. 화면 · 데이터시트 · 견적서 · 명령줄은 보이는 이름(`Evaluation.name`)을 쓴다. 이 문서 · `docs/learn.md`의 앞선 표에 적힌 조합 이름(`MA03 3.7kW 56rpm`)은 그때의 표기다 |
 | 2026-12-15 | 화면 셋(사용자 요청): 격자와 고른 줄 카드 사이의 경계를 끌어 격자 높이를 바꾼다(끌기 전에는 줄 수로 정한다 · 끈 높이는 그 페이지를 보는 동안 남는다) · 격자 칸은 한 번 눌러 입력한다(`singleClickEdit`) · Result 탭의 Calculation은 펼친 채로 그린다(접을 수 있다). 한 번 눌러 입력하려면 줄 값을 다시 넣을 때 격자가 새로 만들어지지 않아야 한다 — NiceGUI는 격자 요소의 props · style이 바뀌면 격자를 새로 만들어 방금 연 편집기를 닫는다. 그래서 줄 값은 요소 갱신 없이 `setGridOption("rowData")`로만 넣고, 높이는 격자를 감싼 상자(`.grid-box`)에 준다 — 줄을 바꾸거나 줄 수가 바뀌어도 격자가 그대로라 스크롤 · 체크한 줄 · 정렬이 남는다(지금까지는 그때마다 새로 만들어졌다) |
+| 2026-12-15 | 고른 줄의 구성과 가격은 탭이 다르다(사용자 결정: Configuration · Price) — `Options & price` 탭을 `Configuration`(무엇을 만드는가)과 `Price`(얼마인가 — 내부용)로 나눴다. 옵션은 구성이다: `Product options` = 고른 제품이 내는 것 가운데 고르기(Actuator handwheel · Flange · Coupling · Power supply — SST의 말 그대로), `Options` = 원본 `Options`의 옵션(묶음 머리 아래 체크 — 묶음 차례는 `schema.OPTION_GROUPS`), 그 결과가 `Item name`(+ 구성 문제)이다. `Price (internal)`은 원가 줄 표와 여섯 값(Cost · Missing prices · Multiplier · Price · Quantity · Amount — 데이터시트 내부 시트의 열과 같은 말)이다. 옵션을 보이는 글은 `코드 — 이름`이고 이름이 없거나 코드와 같으면 코드만 적는다(`configuration.option_title` — 화면 · Control type 목록 · 견적서의 옵션 줄). 데이터시트 내부 시트의 이름 `Item & price`와 코드 안의 이름(`product_options` · `proposal`)은 그대로다 |
 
 ## 3. 데이터 — 평범한 표 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
 **규칙**
@@ -332,7 +333,7 @@
   `chosen`은 고른 플랜지로 그 조합 하나를 다시 평가해 낸다(`GearedDrive.output_flange` — 순위 · Alt.는 그대로, 줄마다 기억해 둔다) — 이름 · 품명 ·
   Flange 값 · Flange rating · 줄 판정 · 데이터시트 · 견적서가 따라온다. 다시 Match해 그 조합이 그 플랜지를 내지 않거나 줄의 Flange가 플랜지를 정하면
   지우고 알린다("Line 1: 고른 플랜지(F30)를 기본으로 돌렸다 — SB-V2HM에 없는 플랜지다").
-- Product options: 줄에는 **사람이 더한 것 · 뺀 것만** 적어 둔다. `selected_options(line)` = (자동 옵션 − 뺀 것) ∪ 더한 것이고,
+- Options(구성의 옵션): 줄에는 **사람이 더한 것 · 뺀 것만** 적어 둔다. `selected_options(line)` = (자동 옵션 − 뺀 것) ∪ 더한 것이고,
   자동 옵션(Control type 카드 + `Options.added_when`)은 늘 지금의 요구 · 조합으로 다시 계산한다 — 옵션을 누른 뒤에 Duty · 전압 ·
   Enclosure를 바꿔도 PCU · HV600 · EXP가 붙는다. `set_options(line, codes)`는 자동 옵션과 비교해 차이만 적고,
   `apply_options_to_all(line)`은 그 줄의 더한 것 · 뺀 것을 Matching result가 있는 줄에 옮긴다(다른 줄의 자동 옵션은 그대로다).
@@ -343,7 +344,7 @@
 - 화면 내용(`views.py`): `grid_columns(view)`(보기 `Input` · `Result` · `Warnings` · `All` — 열의 종류 valve · input · result · warning이 정한다, 열 머리에 Batch 단위) ·
   `batch_rows()`(경고 칸 `w_…` = 판정 아이콘, `_why` = 그 칸의 사유 글, `_warned` = 충족이 아닌 칸) ·
   `grid_export(view, hidden)`(지금 보는 격자를 엑셀로 — 보이는 열 × 모든 줄, 경고 열이 실리면 사유 줄 `warning_reasons`. 쓰는 것은 `output/grid_sheet.py`) · `status_counts()` · `warning_counts()`(경고 이름별 줄 수) · `defaults_summary()` · `input_form(line)`(묶음별 칸: 지금 값 · 물려받았는가 · Batch 기본값) ·
-  `line_detail(line)`(Matched · Rejected · Product options · 성능 패널 넷 · Warnings · 계산 근거 · Item & price).
+  `line_detail(line)`(Matched · Rejected · 성능 패널 넷 · Warnings · 계산 근거 · `options` = Configuration의 Product options와 Options · `item` = Item name과 Price).
 - 프로젝트(배치) 파일 JSON v5(`%LOCALAPPDATA%\actuator-sizing\projects`): 바뀔 때마다 저장한다(내용이 같으면 쓰지 않는다, Windows가
   잠깐 잡으면 바꿔치기를 다시 한다). 임시 파일 이름은 쓸 때마다 다르고(서로 덮지 않는다), 바꿔치기가 끝내 막히면 임시 파일을 지운다.
   저장은 안쪽 단위다. v1 파일의 줄 Requires gearbox는 열 때 줄 입력으로 옮긴다.
@@ -408,7 +409,7 @@
      화면은 서비스가 준 아이콘 · `_why` · `_warned`를 그리기만 한다 — 어느 칸이 경고인지는 화면이 정하지 않는다.
   6. 고른 줄의 탭(`line_panel.py`) — 격자에서 줄을 누르면 바뀐다.
   - 빈 배치: 카드 둘 — "Import Excel"(올리기 + 양식 받기) · "Enter lines here"([+ Line] → 첫 줄의 Input 탭).
-- `line_panel.py` 탭 넷:
+- `line_panel.py` 탭 다섯:
   - **Input** — 그 줄의 입력 폼. 묶음: Valve · Torque & thrust · Stroke · Duty & power supply · Selection · Safety factors. 물려받는 칸은 Batch defaults 값을 흐리게,
     값을 넣으면 굵게, 지우면(여러 개 고르기는 모두 지우면) 다시 물려받는다. 격자와 같은 `edit_cell`을 부른다(검증이 한 곳).
     숫자 칸도 글자 칸이다(`inputmode=decimal`) — 친 글자를 그대로 서비스에 넘긴다. 브라우저의 숫자 칸(type=number)은 읽지 못한 글자("2e")를
@@ -416,9 +417,13 @@
   - **Result** — 성능 패널 넷(Output · Coupling · Actuator · Gearbox — Output에 Torque switch setting (min) · (max) 두 줄, Coupling에 Thrust compensation base 한 줄: `508 < 600 mm/min` · `⚠ Check — 717 ≥ 600 mm/min` · N/A · —) + Warnings(Warning · Status · Reason) + Calculation(What · Expression · Result — 펼친 채로 그린다, 접을 수 있다). Output의 Flange는 기어가 내는 플랜지가 둘 이상이면 다른 것도 적는다(`F40 — 다른 플랜지: F35 · F30`).
     Match를 누르면 이 탭으로 온다.
   - **Alternatives (n)** — Matched 격자(누르면 그 대안이 Matching result, Alt. 표시) + Rejected와 이유.
-  - **Options & price** — Product options(Actuator handwheel · Flange · Coupling · Power supply · 옵션, 조건 글) + Item & price (internal).
+  - **Configuration** — 무엇을 만드는가. 맨 위에 Item name(+ 구성 문제: 쓸 수 없는 옵션 · 빠진 기본 옵션 …), 그 아래 카드 둘:
+    `Product options`(Actuator handwheel · Flange · Coupling · Power supply)와 `Options`(원본의 옵션 — 묶음 머리 Control · Signal · Fieldbus · … 아래 체크,
+    조건 글, [Apply options to all lines]).
     Flange는 기어가 내는 출력 플랜지가 둘 이상일 때 고르는 목록이다 — 기본에는 `(default)`, 규격을 넘는 것에는 ⚠, 아래에 플랜지마다 규격과 비교한 글.
     하나뿐이거나 줄의 Flange로 정해졌으면 읽기만 한다.
+  - **Price** — 얼마인가(내부용). `Price (internal)`: Item name · 원가 줄 표(Item · Cost (KRW) · Note) · 여섯 값(Cost · Missing prices · Multiplier ·
+    Price · Quantity · Amount). 가격 행이 없는 것이 있으면 Cost · Price · Amount가 비고(—) Missing prices에 그 이름이 나온다.
 - `settings_dialog.py`: Batch settings(RQM General + 안전율 표 + 단위 + 머리말). 고를 거리는 서비스가 준다. 저장된 값이 목록에 없어도
   (엑셀에서 온 단위 이름 `kgm`, 고른 계열의 목록에 없는 전압, 원본에서 사라진 플랜지) 그대로 보이고 [Apply]가 지우지 않는다.
   [Apply]의 알림은 설정이 바뀌었을 때만 "press Match again"을 붙인다. `admin.py`: Data Admin(원본 둘의 시트 · 행 수 · 오류 · 경고 ·

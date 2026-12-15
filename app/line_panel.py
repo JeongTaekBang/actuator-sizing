@@ -1,5 +1,6 @@
-"""고른 줄의 탭 넷 — Input(입력 폼) · Result(성능 · Warnings · Calculation) · Alternatives(Matched · Rejected) ·
-Options & price(Product options · Item & price). 격자에서 줄을 누르면 그 줄로 바뀐다.
+"""고른 줄의 탭 다섯 — Input(입력 폼) · Result(성능 · Warnings · Calculation) · Alternatives(Matched · Rejected) ·
+Configuration(무엇을 만드는가: Item name · Product options · Options) · Price(얼마인가: 원가 줄 · 배수 · 가격 — 내부용).
+격자에서 줄을 누르면 그 줄로 바뀐다.
 
 Input 폼은 격자와 같은 칸이다: 서비스가 준 묶음 · 칸(session.input_form)을 그리고, 고치면 격자와 같이 session.edit_cell을 부른다
 (검증이 한 곳). 숫자 칸도 글자 칸이다 — 친 글자를 그대로 넘겨 서비스가 읽는다. 브라우저의 숫자 칸(type=number)은 읽지 못한 글자
@@ -12,6 +13,7 @@ Input 폼은 격자와 같은 칸이다: 서비스가 준 묶음 · 칸(session.
 from __future__ import annotations
 
 from collections.abc import Callable
+from itertools import groupby
 from typing import Any
 
 from nicegui import ui
@@ -19,8 +21,8 @@ from nicegui import ui
 from app.parts import chip, krw, table
 from sizing.service import SizingSession
 
-TABS = ("Input", "Result", "Alternatives", "Options & price")
-INPUT, RESULT, ALTERNATIVES, OPTIONS = TABS
+TABS = ("Input", "Result", "Alternatives", "Configuration", "Price")
+INPUT, RESULT, ALTERNATIVES, CONFIGURATION, PRICE = TABS
 AVAILABLE = {"Y": "", "N": " (not available)"}
 LOOKS = "inherited-field override-field"
 TYPED = "(e) => emit(e.target.value)"  # 칸을 떠날 때 그 칸에 적힌 글자를 그대로 보낸다 (값 갱신 이벤트의 순서에 기대지 않는다)
@@ -74,12 +76,13 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
             ui.label(issue).classes("text-warning text-caption")
 
     def refresh_outputs() -> None:
-        """머리 줄과 결과 탭 셋을 다시 그린다 (Input 폼은 그대로 둔다)."""
+        """머리 줄과 결과 탭 넷을 다시 그린다 (Input 폼은 그대로 둔다)."""
         d = session.line_detail(state["line"])
         head.refresh(d)
         result.refresh(d)
         alternatives.refresh(d)
-        options.refresh(d)
+        configuration.refresh(d)
+        price.refresh(d)
         parts["alternatives_tab"].set_label(alternatives_label(d))
 
     def changed() -> None:
@@ -202,7 +205,7 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
             ui.label(f"Rejected — first {len(d['rejected'])}").classes("panel-title q-mt-md")
             table((("matching_result", "Matching result"), ("status", "Status"), ("reasons", "Reasons")), d["rejected"])
 
-    # ── Options & price ──
+    # ── Configuration ──
     def set_handwheel(value: str | None) -> None:
         session.set_handwheel(state["line"], value)
         changed()
@@ -225,7 +228,16 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
         rows_changed()
         ui.notify("The options added or removed on this line were applied to all matched lines")
 
+    def item_name(it: dict[str, Any]) -> None:
+        """구성의 결과 — 품명과 그대로 싣지 못한 것(쓸 수 없는 옵션 · 빠진 기본 옵션 …)."""
+        with ui.row().classes("items-baseline q-gutter-x-md"):
+            ui.label("Item name").classes("panel-title")
+            ui.label(it["name"]).classes("text-subtitle1 text-teal-9").mark("item-name")
+        for problem in it["problems"]:
+            ui.label(problem).classes("text-warning text-caption")
+
     def product_options(o: dict[str, Any]) -> None:
+        """고른 제품이 내는 것 가운데 고르기 — SST Product options(Actuator handwheel · Coupling · Power supply)와 Flange."""
         with ui.card().props("flat bordered").classes("w-80 q-pa-sm"):
             ui.label("Product options").classes("panel-title")
             if o["handwheels"]:
@@ -244,49 +256,69 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
                 ui.label(note["text"]).classes("text-caption " + ("text-warning" if note["warn"] else "text-grey-7"))
             ui.input("Coupling", value=o["coupling"] or "—").props("dense readonly").classes("w-full")
             ui.input("Power supply", value=o["power_supply"] or "—").props("dense readonly").classes("w-full")
-            ui.label("Options").classes("text-weight-medium q-mt-sm")
-            for c in o["options"]:
-                avail = AVAILABLE.get(c["available"], " (availability unknown)")
-                box = ui.checkbox(f"{c['code']} — {c['name']}{avail}", value=c["on"],
-                                  on_change=lambda e, code=c["code"]: toggle_option(code, e.value)).props("dense")
-                if c["available"] == "N":
-                    box.disable()
-                if c["condition"]:
-                    ui.label(c["condition"]).classes("text-caption text-grey-7 q-ml-lg")
+
+    def option_boxes(o: dict[str, Any]) -> None:
+        """원본 Options의 옵션 — 묶음 머리 아래 체크. 묶음의 차례 · 머리 글 · 옵션의 글은 서비스가 준 그대로다."""
+        with ui.card().props("flat bordered").classes("col q-pa-sm"):
+            ui.label("Options").classes("panel-title")
+            with ui.row().classes("w-full items-start gap-x-8 gap-y-3"):
+                for group, members in groupby(o["options"], key=lambda c: c["group"]):
+                    with ui.column().classes("gap-0"):
+                        ui.label(group).classes("text-caption text-weight-medium text-grey-7").mark("option-group")
+                        for c in members:
+                            avail = AVAILABLE.get(c["available"], " (availability unknown)")
+                            box = ui.checkbox(f"{c['title']}{avail}", value=c["on"],
+                                              on_change=lambda e, code=c["code"]: toggle_option(code, e.value))
+                            box.props("dense").mark(f"option {c['code']}")
+                            if c["available"] == "N":
+                                box.disable()
+                            if c["condition"]:
+                                ui.label(c["condition"]).classes("text-caption text-grey-7 q-ml-lg")
             ui.button("Apply options to all lines", icon="content_copy", on_click=options_to_all).props("flat dense no-caps")
 
-    def item_card(it: dict[str, Any]) -> None:
-        with ui.card().props("flat bordered").classes("col q-pa-sm"):
-            ui.label("Item & price (internal)").classes("panel-title")
+    @ui.refreshable
+    def configuration(d: dict[str, Any]) -> None:
+        if not_ready(d):
+            return
+        if d["item"]:
+            item_name(d["item"])
+        if d["options"]:
+            with ui.row().classes("w-full items-stretch no-wrap q-gutter-md"):
+                product_options(d["options"])
+                option_boxes(d["options"])
+
+    # ── Price ──
+    def price_values(it: dict[str, Any]) -> list[tuple[str, str, bool]]:
+        """여섯 값(이름 · 글 · 경고 색) — 데이터시트 내부 시트의 열과 같은 말이다. 모르는 값은 —."""
+        def won(value: Any) -> str:
+            return f"{krw(value)} KRW" if value is not None else "—"
+        quantity, by = it.get("quantity"), it["multiplier_from"]
+        return [("Cost", won(it["total"]), False),
+                ("Missing prices", ", ".join(it["missing"]) or "—", bool(it["missing"])),
+                ("Multiplier", f"× {it['multiplier']} ({by})" if it["multiplier"] is not None else f"— ({by})", it["multiplier"] is None),
+                ("Price", won(it["proposal"]), False),
+                ("Quantity", "—" if quantity is None else f"{quantity:g}", quantity is None),
+                ("Amount", won(it.get("amount")), False)]
+
+    @ui.refreshable
+    def price(d: dict[str, Any]) -> None:
+        if not_ready(d):
+            return
+        it = d["item"]
+        with ui.card().props("flat bordered").classes("w-full q-pa-sm"):
+            ui.label("Price (internal)").classes("panel-title")
             if not it:
                 ui.label("—")
                 return
             ui.label(it["name"]).classes("text-subtitle1 text-teal-9")
-            for problem in it["problems"]:
-                ui.label(problem).classes("text-warning text-caption")
             rows = [{"item": x["item"], "price": krw(x["price"]), "note": x["note"]} for x in it["lines"]]
             table((("item", "Item"), ("price", "Cost (KRW)"), ("note", "Note")), rows)
-            if it["total"] is not None:
-                ui.label(f"Cost: {krw(it['total'])} KRW").classes("text-body2")
-            else:
-                ui.label(f"Cost: unknown — missing prices: {', '.join(it['missing'])}").classes("text-body2 text-warning")
-            if it["multiplier"] is not None:
-                ui.label(f"Multiplier: × {it['multiplier']} ({it['multiplier_from']})").classes("text-body2")
-            if it["proposal"] is not None:
-                ui.label(f"Price: {krw(it['proposal'])} KRW").classes("text-subtitle2")
-                if it.get("quantity") is None:
-                    ui.label("Quantity is blank — no amount. Fill it in before the quotation.").classes("text-warning text-caption")
-                elif it.get("amount") is not None and it["quantity"] not in (1, 1.0):
-                    ui.label(f"Quantity {it['quantity']:g} × Price = {krw(it['amount'])} KRW").classes("text-body2")
-
-    @ui.refreshable
-    def options(d: dict[str, Any]) -> None:
-        if not_ready(d):
-            return
-        with ui.row().classes("w-full items-stretch no-wrap q-gutter-md"):
-            if d["options"]:
-                product_options(d["options"])
-            item_card(d["item"])
+            with ui.grid(columns="auto auto").classes("gap-x-6 gap-y-0 text-body2 q-mt-sm justify-start").mark("price-values"):
+                for label, text, warn in price_values(it):
+                    ui.label(label).classes("text-grey-7")
+                    ui.label(text).classes("text-warning" if warn else "")
+            if it.get("quantity") is None:
+                ui.label("Quantity is blank — no amount. Fill it in before the quotation.").classes("text-warning text-caption")
 
     # ── 탭 ──
     @ui.refreshable
@@ -302,7 +334,8 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
                 ui.tab(INPUT)
                 ui.tab(RESULT)
                 parts["alternatives_tab"] = ui.tab(ALTERNATIVES, label=alternatives_label(d))
-                ui.tab(OPTIONS)
+                ui.tab(CONFIGURATION)
+                ui.tab(PRICE)
             ui.separator()
             with ui.tab_panels(tabs, value=state["tab"], animated=False).classes("w-full"):
                 with ui.tab_panel(INPUT):
@@ -311,8 +344,10 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
                     result(d)
                 with ui.tab_panel(ALTERNATIVES):
                     alternatives(d)
-                with ui.tab_panel(OPTIONS):
-                    options(d)
+                with ui.tab_panel(CONFIGURATION):
+                    configuration(d)
+                with ui.tab_panel(PRICE):
+                    price(d)
 
     panel()
     return panel.refresh

@@ -9,7 +9,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
+from sizing.domain.configuration import option_title
 from sizing.domain.requirement import DUTIES, ENCLOSURES, FREQUENCIES, PHASES, REQUIRES_GEARBOX, TURN_TYPES, ValveLine
+from sizing.master.schema import OPTION_GROUPS
 from sizing.output.content import output_values
 from sizing.output.grid_sheet import grid_sheet_bytes
 from sizing.service import views
@@ -86,7 +88,7 @@ class SessionScreen(SessionDocuments):
 
     def line_detail(self, line_id: str) -> dict[str, Any]:
         """고른 줄의 탭에 보이는 것 — 상태(와 색조) · Matched(대안) · Rejected · 성능 패널 넷 · Warnings · 계산 근거 ·
-        Product options · Item & price."""
+        Configuration(options: Product options · Options) · Item name과 Price(item)."""
         res, item = self.results.get(line_id), self.sheet_line(line_id)
         d = views.detail(item.match, res)
         status = self.line_status(line_id)
@@ -98,8 +100,10 @@ class SessionScreen(SessionDocuments):
         return d
 
     def product_options(self, line_id: str) -> dict[str, Any]:
-        """Product options — SST 드롭다운 셋(Actuator handwheel · Coupling · Power supply) + Flange + 원본의 옵션(Options —
-        가능 여부 · 조건). Coupling · Power supply는 엔진이 정한 하나다(요구 전원 · 베이스로 고른다).
+        """Configuration — Product options(SST 드롭다운 셋: Actuator handwheel · Coupling · Power supply, 그리고 Flange) +
+        Options(원본의 옵션 — 묶음 · 가능 여부 · 조건). Coupling · Power supply는 엔진이 정한 하나다(요구 전원 · 베이스로 고른다).
+        options는 묶음 차례(schema.OPTION_GROUPS — 묶음이 비었거나 그 밖의 것은 맨 뒤 "—")이고 묶음 안에서는 원본의 차례다.
+        title = 보이는 글(`코드 — 이름`), group = 묶음 머리 글.
         Flange(사용자 결정 2026-12-15): flanges = 고를 수 있는 출력 플랜지(이름 → 보이는 글 — 기본에 (default), 규격을 넘는 것에 ⚠),
         비면 고를 것이 없다(하나뿐이거나 줄의 Flange로 정해졌다 — flange만 보인다). flange_notes = 플랜지마다 규격과 비교한 글."""
         item = self.sheet_line(line_id)
@@ -107,6 +111,8 @@ class SessionScreen(SessionDocuments):
         if m is None:
             return {}
         chosen = self.selected_options(line_id)
+        order = {group: at for at, group in enumerate(OPTION_GROUPS)}
+        choices = sorted(self.option_choices(line_id), key=lambda c: order.get(c.group, len(order)))
         hws = m.model.handwheels
         current = (item.final.handwheel if item.final else None) or next((h.hw_type for h in hws if h.standard), None)
         return {
@@ -116,8 +122,9 @@ class SessionScreen(SessionDocuments):
             "flange": m.output_flange or m.values.get("Flange"), "flange_fixed": m.flange_fixed,
             "flange_notes": [{"text": f"{o.name}: {o.reason or o.word}", "warn": bool(o.fit)} for o in m.flange_options],
             "power_supply": m.values.get("PowerSupplyName"),
-            "options": [{"code": c.code, "name": c.name, "available": c.available, "condition": c.condition,
-                         "on": c.code in chosen} for c in self.option_choices(line_id)],
+            "options": [{"code": c.code, "name": c.name, "title": option_title(c.code, c.name),
+                         "group": c.group.capitalize() if c.group in order else "—", "available": c.available,
+                         "condition": c.condition, "on": c.code in chosen} for c in choices],
         }
 
     def match_rows(self, line_id: str) -> list[dict[str, Any]]:

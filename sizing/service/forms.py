@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from sizing.domain.catalog import Catalog
-from sizing.domain.configuration import OptionCatalog
+from sizing.domain.configuration import OptionCatalog, option_title
 from sizing.domain.requirement import DUTIES, InputError, SafetyFactor, Settings, Units, number_of, setting_input
 from sizing.domain.units import CHOICES
 
@@ -23,7 +23,7 @@ def choices(catalog: Catalog | None, options: OptionCatalog | None, settings: Se
     return {
         "units": {kind: list(names) for kind, names in CHOICES.items()},
         "voltages": catalog.voltages(settings.actuator_ranges or catalog.default_ranges()) if catalog else [],
-        "option_cards": {o.code: f"{o.code} — {o.name}" for o in options.options.values() if o.group in CARD_GROUPS}
+        "option_cards": {o.code: option_title(o.code, o.name) for o in options.options.values() if o.group in CARD_GROUPS}
         if options else {},
         "flanges": [""] + catalog.output_flanges() if catalog else [""],
         "ranges": list(catalog.ranges) if catalog else [],

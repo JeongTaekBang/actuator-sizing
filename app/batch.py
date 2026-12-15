@@ -2,7 +2,7 @@
 
 배치 머리 → 도구 줄 하나(왼쪽 = 입력: Import Excel · + Line · Duplicate · Delete · Reset, 오른쪽 = 결과: Match · Datasheet) →
 Batch defaults 한 줄 요약 + [Edit] → 상태 개수 칩 · 열 보기(Input · Result · Warnings · All) · [Columns] → 줄 격자(칸에서 바로 고친다) →
-고른 줄의 탭 넷(app/line_panel.py). 줄이 없으면 시작하는 길 둘(엑셀 가져오기 · 여기서 입력)을 카드로 보인다.
+고른 줄의 탭 다섯(app/line_panel.py). 줄이 없으면 시작하는 길 둘(엑셀 가져오기 · 여기서 입력)을 카드로 보인다.
 Warnings 보기 = 줄 × 경고 이름 표(RQM Warnings 탭의 꼴): 칸은 판정 아이콘, 마우스를 올리면 사유 글, 머리를 누르면 그 경고가 있는 줄이 위로 온다.
 [Expand] = 격자 묶음(칩 줄 + 격자)이 창 전체를 덮는다 — 줄이 많을 때 크게 본다([Collapse] · Esc로 돌아온다). [Export] = 지금 보는 표를 엑셀로 받는다.
 

@@ -1,6 +1,6 @@
 """화면 시험 — 브라우저 없이 NiceGUI user_simulation으로 돈다. Batch 화면(줄 목록 + 탭)을 본다:
 앱바 · 경로, 배치 머리, 도구 줄 하나, Batch defaults 요약, 개수 칩 · 열 보기 넷(Warnings 보기 = 줄 × 경고 이름), Batch 격자(겹친 머리 · 덮어쓴 칸 굵게),
-고른 줄의 탭 넷(Input 폼 · Result · Alternatives · Options & price), 빈 화면 카드, 그리고 Batch settings · Data Admin."""
+고른 줄의 탭 다섯(Input 폼 · Result · Alternatives · Configuration · Price), 빈 화면 카드, 그리고 Batch settings · Data Admin."""
 
 import asyncio
 import runpy
@@ -16,6 +16,7 @@ from nicegui.testing import user_simulation
 
 from app.batch import GRID_MAX, GRID_MIN, grid_height
 from app.layout import root
+from app.line_panel import TABS
 from sizing.domain.requirement import Units
 from sizing.project import projects_dir
 from sizing.service import VIEWS, SizingSession
@@ -111,7 +112,7 @@ async def test_batch_screen_is_one_toolbar_a_line_grid_and_the_line_tabs() -> No
         await user.open("/batch")
         for text in ("Sizing & Selection", "Home", "Batch reference number: —", "Import Excel", "+ Line", "Duplicate", "Delete",
                      "Reset", "Match", "Datasheet", "Batch defaults", "Multi · Isolating · 3ph 380 V 60 Hz", "Lines 1",
-                     "Not sized 1", "Columns", "Line 1", "GV-101", "Input", "Result", "Alternatives", "Options & price",
+                     "Not sized 1", "Columns", "Line 1", "GV-101", "Input", "Result", "Alternatives", "Configuration", "Price",
                      "Torque & thrust", "Seating torque (N·m)", "Not sized — [Match]"):
             await user.should_see(text)
         assert list(user.find(marker="views").elements.pop().options) == list(VIEWS)
@@ -147,7 +148,8 @@ async def test_match_fills_the_grid_and_the_line_tabs() -> None:
         user.find(marker="match").click()
         await user.should_see("Output performance", retries=100)
         for text in ("Matched — ", "Product options", "Actuator handwheel", "Coupling", "Power supply", "Actuator performance",
-                     "Gearbox performance", "Warnings", "Item & price (internal)", "Calculation", "MA03/F16/2.2kW/43RPM/ON-OFF",
+                     "Gearbox performance", "Warnings", "Item name", "Options", "Price (internal)", "Missing prices", "Calculation",
+                     "MA03/F16/2.2kW/43RPM/ON-OFF",
                      "⚠ Check 1", "Alternatives ("):
             await user.should_see(text)
         for text in ("Source", "Inside Sales Guide"):                                     # 화면에 출처 · 문서 이름이 없다
@@ -584,8 +586,8 @@ async def test_the_border_under_the_grid_is_dragged_and_the_height_is_kept() -> 
         assert user.find(marker="grid-box").elements.pop().style["height"] == f"{GRID_MAX}px"
 
 
-async def test_the_flange_of_a_gear_combination_is_picked_in_options_and_price() -> None:
-    """Options & price의 Product options에 Flange 드롭다운이 있다 — 기어가 내는 출력 플랜지가 둘 이상일 때. 고르면 그 줄의
+async def test_the_flange_of_a_gear_combination_is_picked_in_configuration() -> None:
+    """Configuration의 Product options에 Flange 드롭다운이 있다 — 기어가 내는 출력 플랜지가 둘 이상일 때. 고르면 그 줄의
     Matching result · 품명 · 줄 판정이 그 플랜지의 것으로 바뀐다. 플랜지마다 규격과 비교한 글이 아래에 보인다."""
     s = prepared([{**GATE, "I": 2000, "K": 300, "Q": 120}])                               # Requires gearbox Yes → SB-V4M (F35 · F30 · F25)
     s.set_input("1", "requires_gearbox", "Yes")
@@ -607,6 +609,54 @@ async def test_the_flange_of_a_gear_combination_is_picked_in_options_and_price()
         assert s.project.flanges == {"1": "F30"} and user.find(marker="flange-select").elements.pop().value == "F30"
         row = grid.options["rowData"][0]
         assert (row["matching_result"], row["warnings"]) == ("MA03 F16 2.2kW 72.5rpm / SB-V4M F30", "⚠ 2")
+
+
+async def test_configuration_lists_the_options_by_group_and_price_shows_what_is_missing() -> None:
+    """고른 줄의 구성과 가격은 탭이 다르다(사용자 결정 2026-12-15). Configuration = 무엇을 만드는가 — Item name · Product options ·
+    Options(묶음 머리 아래 체크). Price = 얼마인가 — 원가 줄과 여섯 값. 가격 행이 없는 옵션을 고르면 품명에 붙고,
+    Price의 Cost · Price · Amount가 비며 Missing prices에 그 옵션이 나온다."""
+    s = prepared()
+
+    def price_values() -> dict[str, str]:
+        cells = [cell.text for cell in user.find(marker="price-values").elements.pop().default_slot.children]
+        return dict(zip(cells[::2], cells[1::2]))
+
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="match").click()
+        await user.should_see("Output performance", retries=100)
+        assert TABS == ("Input", "Result", "Alternatives", "Configuration", "Price")
+        groups = sorted(user.find(marker="option-group").elements, key=lambda e: e.id)
+        assert [g.text for g in groups] == ["Control", "Enclosure", "Power"]             # 원본 Options의 묶음 — 묶음 차례
+        assert user.find(marker="option PCU").elements.pop().text == "PCU — 비례제어 (PCU)"
+        assert user.find(marker="item-name").elements.pop().text == "MA03/F16/2.2kW/43RPM/ON-OFF"
+        before = price_values()
+        assert list(before) == ["Cost", "Missing prices", "Multiplier", "Price", "Quantity", "Amount"]
+        assert (before["Missing prices"], before["Multiplier"], before["Quantity"]) == ("—", "× 1.25 (default (*))", "2")
+        assert all(before[name].endswith(" KRW") for name in ("Cost", "Price", "Amount"))
+        user.find(marker="option HV600").click()                                          # 가격 행이 없는 옵션
+        await redrawn()
+        assert s.selected_options("1") == {"HV600"}
+        assert user.find(marker="item-name").elements.pop().text == "MA03/F16/2.2kW/43RPM/ON-OFF/HV600"
+        after = price_values()
+        assert (after["Cost"], after["Missing prices"], after["Price"], after["Amount"]) == ("—", "HV600", "—", "—")
+
+
+async def test_what_the_configuration_cannot_carry_is_shown_under_the_item_name() -> None:
+    """구성 문제(쓸 수 없는 옵션 · 빠진 기본 옵션 …)는 Configuration의 Item name 아래에 보인다 — 줄의 요구가 붙인 옵션을 빼면 적힌다."""
+    s = prepared()
+    s.set_input("1", "duty", "Modulating")
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="match").click()
+        await user.should_see("Output performance", retries=100)
+        assert user.find(marker="option PCU").elements.pop().value is True                # Duty Modulating이 붙인 옵션
+        assert "MODULATING" in user.find(marker="item-name").elements.pop().text.split("/")
+        user.find(marker="option PCU").click()
+        await redrawn()
+        assert s.selected_options("1") == set()
+        assert "ON-OFF" in user.find(marker="item-name").elements.pop().text.split("/")
+        await user.should_see("PCU: 이 줄의 요구(Duty Modulating)가 붙이는 옵션인데 빠져 있다")
 
 
 async def test_add_duplicate_reset_and_delete_lines() -> None:

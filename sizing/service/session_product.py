@@ -1,4 +1,4 @@
-"""세션 조각 5 — Product options · 최종 모델 · 가격.
+"""세션 조각 5 — 구성(Configuration: Product options · Options) · 최종 모델 · 가격(Price).
 
 고른 조합에 옵션 · 핸들을 붙여 최종 모델(FinalModel)과 가격(Quote)을 낸다. 판단은 구성(Configurator) · 가격(PriceBook)이 한다.
 """
@@ -16,7 +16,7 @@ from sizing.service.session_match import SessionMatch
 class SessionProduct(SessionMatch):
     """옵션 · 핸들 고르기와 최종 모델 · 가격 · 결과물에 실을 한 줄."""
 
-    # ── Product options ──
+    # ── Configuration — Product options · Options ──
     def configurator(self) -> Configurator:
         return Configurator(self.options or OptionCatalog({}), self.prices or PriceBook({}))
 
@@ -100,7 +100,7 @@ class SessionProduct(SessionMatch):
         return self.prices.quote(f.cost, self.project.customer, quantity)
 
     def proposal(self, line_id: str) -> dict[str, Any]:
-        """Item & price — Item name · 원가 줄 · 원가 합계 · 고객 배수 · 제안가 · 수량 · 금액 · 문제."""
+        """Item name(구성의 결과 · 문제)과 Price — 원가 줄 · 원가 합계 · 고객 배수 · 제안가 · 수량 · 금액."""
         f = self.final(line_id)
         if not f:
             return {}

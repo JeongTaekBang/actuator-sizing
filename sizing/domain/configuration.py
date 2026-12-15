@@ -1,6 +1,8 @@
-"""Product options — 사이징이 고른 조합(Matching result)에 옵션을 붙여 Item name(NOAH 품명)과 원가를 낸다 (sizing.xlsx Options).
+"""Configuration(구성) — 사이징이 고른 조합(Matching result)에 옵션을 붙여 Item name(NOAH 품명)과 원가를 낸다 (sizing.xlsx Options).
 
-사용자 결정 (2026-12-02): 사이징은 액추에이터 · 기어박스로만 하고, 옵션은 조합을 고른 뒤 Product options에서 붙인다.
+사용자 결정 (2026-12-02): 사이징은 액추에이터 · 기어박스로만 하고, 옵션은 조합을 고른 뒤 구성에서 붙인다.
+화면의 말(사용자 결정 2026-12-15): Configuration = Product options(고른 제품이 내는 것 가운데 고르기 — 핸들 · 플랜지 · 커플링 · 전원,
+SST의 말) + Options(원본 Options의 옵션) → Item name. 가격은 그다음(Price)이다.
 사이징 엔진은 옵션을 모른다 — 순위 가격도 액추에이터 + 기어로만 매긴다.
 - `OptionCatalog`: 옵션 — 쓸 수 있는 계열 · 크기(available_for · not_for)와 그 옵션이 기본으로 붙는 요구(added_when).
 - `Configurator`: 기본 옵션 = 줄의 Control type + 요구가 붙이는 옵션(Options.added_when: 예 Modulating → PCU · Explosionproof →
@@ -43,6 +45,11 @@ class Option:
             return "N"
         allowed = items(self.available_for)
         return "Y" if model.size in allowed or (model.range is not None and model.range in allowed) else None
+
+
+def option_title(code: str, name: str | None) -> str:
+    """옵션을 보이는 글 — `코드 — 이름`. 이름이 없거나 코드와 같으면 코드만 적는다(`HART — HART`로 적지 않는다)."""
+    return code if not name or name == code else f"{code} — {name}"
 
 
 def _option_voltage(req: Requirement, e: Evaluation | None) -> bool:

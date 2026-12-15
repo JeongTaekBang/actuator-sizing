@@ -49,7 +49,7 @@ prices.xlsx
 | 1. 후보 | 고른 계열의 모델 × 그 줄의 전원(상 · Hz)에 맞는 토크표 행 = 직결 후보. 여기에 기어를 곱한 것 = 기어 조합 후보 | ActuatorRanges · ActuatorSizes · Actuators · ActuatorSpeeds · GearboxRanges · Gearboxes |
 | 2. 판정 | 후보마다 토크 · 추력 · 작동시간 · 치수 · 플랜지 · 전원 · 외함 · starts · MAST를 봅니다 (Warnings) | ActuatorRanges · ActuatorSizes · Actuators · ActuatorSpeeds · GearboxRanges · Gearboxes |
 | 3. 순위 | 통과한 후보를 순위 가격(Rank price)이 싼 차례로 세웁니다 | ActuatorPrices · GearboxPrices |
-| 4. Product options | 고른 조합에 옵션을 붙여 Item name과 원가를 냅니다 | Options · OptionPrices |
+| 4. Configuration · Price | 고른 조합에 옵션을 붙여 Item name을 내고(Configuration), 원가를 냅니다(Price) | Options · OptionPrices |
 | 5. 견적 | 원가 × 고객 배수 = 단가 | Customers |
 
 Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜기어 조합이 후보가 됩니다.
@@ -160,10 +160,11 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 
 "비교하지 않습니다"인 값은 비어 있어도 경고가 나오지 않습니다 — 조용히 넘어갑니다. 빠뜨리지 않게 Data Admin의 Blank cells에서 봅니다 — 판정에 쓰는 열의 빈 칸이 `Sizing`으로 맨 위에 따로 모여 있습니다.
 
-### 3.4 Product options · Item name · 가격
+### 3.4 Configuration · Item name · Price
 
 | 화면에서 | 어떻게 정해지나 | 원본 열 | 비면 · 없으면 |
 |---|---|---|---|
+| Configuration의 Options에 보이는 차례 · 글 | 묶음 차례(control · signal · fieldbus · enclosure · indicator · power · mechanical · coating · other)로, 묶음 안에서는 시트의 차례로 보입니다. 글은 `코드 — 이름` | `Options.group` · `name` | 묶음이 빈 옵션은 맨 뒤 `—` 아래에 보입니다. 이름이 비었거나 코드와 같으면 코드만 보입니다 |
 | 줄의 Control type에서 고르는 옵션 | 묶음이 control · signal · fieldbus인 옵션 | `Options.group` · `name` | 묶음이 빈 옵션은 그 목록에 나오지 않습니다 |
 | 그 조합에 옵션을 쓸 수 있는가 | 쓸 수 없는 크기가 먼저, 그다음 쓸 수 있는 계열 · 크기 | `Options.not_for` · `available_for` | 그 크기 · 계열이 어느 쪽에도 없으면 Problems "가능 여부 미확인" |
 | 기본으로 붙는 옵션 | 줄의 요구가 붙입니다: Duty Modulating · Enclosure type Explosionproof · 옵션 전압 | `Options.added_when` · `ActuatorRanges.volts_option` | 저절로 붙지 않는 옵션은 `N/A`. 빈 칸이면 붙지 않고 Blank cells에 셉니다 |
@@ -171,7 +172,7 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | 옵션을 붙이면 모듈레이팅 정격으로 다시 보기 | `Y`인 옵션을 붙였는데 줄의 Duty가 Modulating이 아니면 모듈레이팅 정격과 비교해 Problems에 알립니다 | `Options.modulating_rating` · `ActuatorRanges.modulating_torque_pct` | 다시 보지 않습니다 |
 | Item name의 제어 자리 | 붙인 옵션의 표기, 없으면 계열의 기본 표기 | `Options.item_name_token` · `ActuatorRanges.default_control` | 표기가 없는 옵션은 옵션 코드로 붙습니다 |
 | Actuator handwheel | 비가 `N/A`가 아닌 핸들이 그 크기에 있는 핸들. 표준은 계열 값 | `ActuatorSizes.hw_side_ratio` · `hw_top_ratio` · `ActuatorRanges.hw_standard` | 비가 빈 칸이면 핸들은 있는 것으로 보고 Ratio만 빕니다 |
-| 원가 (Options & price) | 액추에이터(크기 × kW) + 옵션 + 기어(원가 × 배율) | `ActuatorPrices.price_krw` · `OptionPrices.price_krw` · `GearboxPrices.cost_krw` · `markup` | 한 줄이라도 가격이 없으면 합계 · 단가가 미확인입니다 |
+| 원가 (Price 탭) | 액추에이터(크기 × kW) + 옵션 + 기어(원가 × 배율) | `ActuatorPrices.price_krw` · `OptionPrices.price_krw` · `GearboxPrices.cost_krw` · `markup` | 한 줄이라도 가격이 없으면 합계 · 단가가 미확인입니다 |
 | 옵션 가격을 찾는 차례 | 그 크기의 행 → 그 계열의 행 → `*`(모두) 행. 가장 구체적인 행이 이깁니다 | `OptionPrices.applies_to` | 맞는 행이 없으면 "가격 행이 없다" |
 | 단가 · 금액 | 원가 × 고객 배수. Batch settings의 Customer와 이름이 같은 행, 없으면 `*` 행 | `Customers.multiplier` | `*` 행도 없으면 "고객 배수 미확인" |
 | Data Admin의 "Price list: …" | 가격표 이름 · 날짜 · 통화 | `Meta.value` (name · date · currency 행) | 그 글이 빠집니다 |
@@ -573,15 +574,15 @@ ISO 5211 행의 P.C.D · 볼트는 F07–F16만 적혀 있습니다 — 나머�
 
 | 열 | 뜻 (단위) | 쓰이는 곳 | 비어 있으면 |
 |---|---|---|---|
-| **`option`** | 옵션 코드 (예: PCU) | Product options · Item name. 옵션 가격 행이 이 이름을 가리킵니다 | 키 — 비울 수 없습니다 |
-| `group` | 묶음 (control · signal · fieldbus · enclosure · indicator · power · mechanical · coating · other) | control · signal · fieldbus 묶음은 줄의 Control type에서 고릅니다 | Control type 목록에 나오지 않습니다 |
-| `name` | 이름 | 옵션 목록에 보이는 이름 | 세지 않습니다. 옵션 코드가 보입니다 |
+| **`option`** | 옵션 코드 (예: PCU) | Configuration의 Options · Item name. 옵션 가격 행이 이 이름을 가리킵니다 | 키 — 비울 수 없습니다 |
+| `group` | 묶음 (control · signal · fieldbus · enclosure · indicator · power · mechanical · coating · other) | Configuration의 Options에서 묶음 머리가 됩니다. control · signal · fieldbus 묶음은 줄의 Control type에서도 고릅니다 | Control type 목록에 나오지 않고, Options에서는 맨 뒤 `—` 아래에 보입니다 |
+| `name` | 이름 | 옵션 목록에 보이는 이름 (`코드 — 이름`. 코드와 같으면 코드만) | 세지 않습니다. 옵션 코드가 보입니다 |
 | `description` | 설명 | 설명 | 세지 않습니다 |
 | `available_for` | 쓸 수 있는 계열 · 크기. 여럿이면 세로줄로 나눕니다 (예: MA) | 그 조합에 옵션을 쓸 수 있는가 | Problems "가능 여부 미확인" |
 | `not_for` | 쓸 수 없는 크기. 없으면 `N/A` | 그 크기에서 "쓸 수 없다" | 쓸 수 없는 크기가 없는 것으로 봅니다 — 결과는 `N/A`와 같습니다. 빈 칸은 Blank cells에 세므로, 없다고 확인했으면 `N/A`로 적습니다 |
-| `added_when` | 이 요구가 있으면 기본으로 붙습니다: `duty=Modulating` · `enclosure=Explosionproof` · `supply=option`. 저절로 붙지 않으면 `N/A` | Product options의 기본 옵션 | 저절로 붙지 않습니다 |
+| `added_when` | 이 요구가 있으면 기본으로 붙습니다: `duty=Modulating` · `enclosure=Explosionproof` · `supply=option`. 저절로 붙지 않으면 `N/A` | Configuration의 기본 옵션 | 저절로 붙지 않습니다 |
 | `item_name_token` | Item name 표기 (예: PCU → MODULATING) | Item name의 제어 자리 | 세지 않습니다. 옵션 코드로 붙습니다 |
-| `modulating_rating` | 이 옵션을 붙이면 모듈레이팅 정격으로 다시 보는가 (Y · N) | Product options의 Problems | 다시 보지 않습니다 |
+| `modulating_rating` | 이 옵션을 붙이면 모듈레이팅 정격으로 다시 보는가 (Y · N) | Item name 아래의 구성 문제(Problems) | 다시 보지 않습니다 |
 | `condition` | 조건 글 | 옵션 옆에 보이는 글 | 세지 않습니다 |
 
 #### `group` · `name` — 옵션의 묶음과 이름

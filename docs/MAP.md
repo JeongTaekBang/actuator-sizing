@@ -56,7 +56,7 @@ flowchart LR
     H["Home<br/>배치 목록 · New batch"] --> E["빈 배치<br/>Import Excel · Enter lines here"]
     E -->|"+ Line"| G["줄 격자 + Input 탭<br/>(Batch 단위로 넣는다)"]
     G --> MT["Match<br/>(체크한 줄 · 없으면 모두)"]
-    MT --> L["줄을 누른다<br/>Result · Alternatives · Options & price"]
+    MT --> L["줄을 누른다<br/>Result · Alternatives · Configuration · Price"]
     L --> DS
     AD["Data Admin<br/>Reload"] -.->|"원본 오류 · 파일이 바뀜"| MT
 ```
@@ -85,7 +85,8 @@ flowchart LR
 | 고른 줄 — Input | 묶음별 입력 폼. 물려받은 값은 흐리게, 지우면 다시 물려받는다. 숫자 칸도 글자 칸(친 글자를 서비스가 읽는다) | `line_panel.py` | `input_form` · `edit_cell` |
 | 고른 줄 — Result | 성능 패널 넷 · Warnings · Calculation(펼친 채 — 접을 수 있다) | `line_panel.py` | `line_detail` |
 | 고른 줄 — Alternatives | Matched(누르면 Alt.) · Rejected와 이유 | `line_panel.py` | `line_detail` · `select` |
-| 고른 줄 — Options & price | Product options(핸들 · 기어의 출력 플랜지 · 옵션) · Item & price (internal) | `line_panel.py` | `set_options` · `set_handwheel` · `set_flange` · `apply_options_to_all` |
+| 고른 줄 — Configuration | 무엇을 만드는가: Item name(+ 구성 문제) · Product options(핸들 · 기어의 출력 플랜지 · 커플링 · 전원) · Options(원본의 옵션 — 묶음 머리 아래 체크) | `line_panel.py` | `set_options` · `set_handwheel` · `set_flange` · `apply_options_to_all` |
+| 고른 줄 — Price | 얼마인가(내부용): 원가 줄 표 · Cost · Missing prices · Multiplier · Price · Quantity · Amount | `line_panel.py` | `line_detail`의 `item`(`proposal`) |
 | Data Admin | 원본 둘의 시트 · 행 수 · 오류 · 경고 · 빈 칸, [Reload] | `admin.py` | `master_status` · `reload_master` · `blank_cells` |
 
 줄 입력은 물려받는다: 격자 칸 = 줄이 덮어쓴 값 ?? Batch settings. 줄을 고치면 그 줄만 Not sized가 되고, Batch settings · 원본이 바뀌면 모든 줄이 Not sized다.
@@ -136,7 +137,7 @@ flowchart TB
   (속도 · 한 단계 큰 모터 · 기어의 크기와 형)은 사용자가 Alternatives의 Matched에서 고른다(Alt.). 떨어진 조합(Rejected)은 고를 수 없다 —
   그 줄의 입력(작동시간 허용 % · 안전율)을 고쳐 다시 Match한다. 고르기는 화면에만 있고, 명령줄은 늘 1순위를 낸다.
 - **출력 플랜지는 조합마다 하나:** 기어는 낼 수 있는 출력 플랜지가 둘 이상이다. 엔진이 기본을 하나 정하고(규격 한도 안의 가장 작은 것 → 요구가 한도 안인
-  가장 작은 것 → 가장 큰 것, ISG p.66–67), 다른 플랜지는 Options & price의 Flange에서 고른다(`set_flange` — 배치 파일의 `flanges`). `Flange rating`은 그 플랜지
+  가장 작은 것 → 가장 큰 것, ISG p.66–67), 다른 플랜지는 Configuration의 Flange에서 고른다(`set_flange` — 배치 파일의 `flanges`). `Flange rating`은 그 플랜지
   한 줄이다. 줄에 Flange를 적었으면 그 플랜지다. 보이는 이름(`Evaluation.name`)과 품명에는 플랜지가 붙고(`MA03 F16 3.7kW 56rpm / SB-V55M F40`),
   고른 대안을 찾는 키(`Combination.label`)에는 붙지 않는다.
 - **사유 글:** 무엇이 비었는지 · 무엇이 모자란지만 말한다. 출처 · 문서 이름 · 제조사 꼬리표가 없고, 숫자는 그 줄의 Batch 단위다.
@@ -226,7 +227,7 @@ actuatorSizing/
 │  ├─ output/                     ⑤ content.py(값) · datasheet.py(데이터시트) · quotation.py(견적서) · xlsx_template.py(양식 채우기)
 │  │                              · grid_sheet.py(화면의 격자를 엑셀로 — [Export])
 │  └─ cli.py · __main__.py        ⑥ 명령줄 (run · template · check)
-├─ app/                           ⑥ layout · home · batch(격자) · line_panel(탭 넷) · settings_dialog · admin · parts
+├─ app/                           ⑥ layout · home · batch(격자) · line_panel(탭 다섯) · settings_dialog · admin · parts
 ├─ tools/                         make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시) ·
 │                                 make_dist.py(배포판 zip — 다른 PC용, Python 내장 · 원본 안내 페이지) ·
 │                                 make_guide.py(원본 안내를 그림으로 → docs/MASTER_GUIDE.html · 틀은 guide_page.html) ·
@@ -253,7 +254,7 @@ actuatorSizing/
 | `test_schema.py` · `test_master_io.py` · `test_master_checks.py` | 파일 2 · 시트 13 · 출처 열 없음 · 관계가 키 열을 가리킨다 · 값은 한 표에 · 열 ↔ 엔진 객체의 칸(한쪽만 더하면 어느 열 · 어느 클래스인지 알린다, 빈 목록도 잡는다) · 부모 행에서 넘겨받는 이름을 제 칸이 가리지 않는다 · 빈 칸/N/A/0 · 열 머리 · 파일 바뀜 · 오류/경고 · 시트 · 열별 빈 칸(열의 쓰임대로 세 묶음) · 요구와 같이 쓰는 허용값은 한 곳 · 숫자 열마다 범위(없는 것은 주위온도 · 가격뿐) · 최소 ≤ 최대 · 읽지 않는다고 적은 열을 코드가 읽으면 알린다 · Multi-turn이 아닌 계열은 경고 |
 | `test_batch.py` · `test_project.py` | 입력 엑셀(% 서식 SF · % 칸의 글자 · 계산값이 없는 수식 · 못 읽는 숫자 · 병합 칸 · Line ID 중복 · 줄 설정 열 · 스템 열(BX · BY — 길이 단위 · 틀린 값 · 머리 없는 열) · Settings 시트 · SST 원래 양식 · 커밋된 양식 = `template_bytes()` · 입력 양식(시트 Valves): 빈 양식 16칸(MAST 두 칸 포함) · SST 표와 같은 값은 같게 읽힌다 · 열을 옮기고 지워도 읽힌다 · 더한 열 · 모르는 머리/머리 없는 값/같은 머리 둘은 오류 · 머리 글의 단위(값이 없는 열의 단위는 따지지 않는다) · 틀린 값의 칸 주소 · 병합 칸 · 수식 · Settings 시트의 견적 머리말) · 배치 파일(덮어쓰지 않음 · 깨진 파일 건너뜀 · 바꿔치기 재시도 · 제 임시 파일 · 목록은 전부 + 읽을 수 없는 파일의 까닭 · 고객은 머리말 한 곳(v3 파일의 `customer`는 옮긴다) · 지운 배치는 `_deleted`로 · 줄에 딸린 저장 비우기는 한 곳 · 모르는 단위가 적힌 파일은 읽을 수 없음) |
 | `test_service.py` | 배치 · 줄: 입력 양식의 MAST 칸 → Warnings · Calculation · 데이터시트 G · H열 · 줄 입력 상속 · Match/Reset 고른 줄 · 줄 더하기/베끼기/지우기/고치기 · 대안 고르기 · Match 막힘(오류 · 파일 바뀜) · Batch 단위 · 격자 열/줄/폼/패널 · 열 보기 넷 · Warnings 보기(줄 × 경고 이름: 아이콘 · 사유 글 · 빈 칸 = 비교하지 않음 · 경고 이름별 줄 수) · 격자 내보내기(보이는 열 × 모든 줄 · 숨긴 열 · 머리 행과 묶음 합침 · 틀 고정 · 필터 · 노란 칸 · 사유 시트 · "="로 시작하는 태그는 글 · 덮어쓴 칸 굵게) · 견적 · 자동 저장 · 저장된 핸들은 다른 모델에 실리지 않는다 · 사라진 Control type 카드 · 바뀐 것이 없는 [Apply] · 다시 계산이 깨져도 열린다 · Match는 한 번에 하나 · 림풀 단위 |
-| `test_app.py` | 화면(user_simulation): Home 배치 전부 + 읽을 수 없는 파일 · 배치 지우기 · Match 두 번 눌러도 한 번 · 처리기가 잡지 못한 오류 알림 · 대화창 하나 · 빈 화면 카드 · 도구 줄 · Match → 탭 넷 · Input 폼에서 고치기 · 물려받은 칸 · Duplicate · 열 보기 · Warnings 보기(경고 이름 열 · 노란 칸 규칙 · 사유 글 툴팁 · Match 뒤의 개수 칩) · Export 내려받기(파일 이름 · 지금 보기 · 숨긴 열) · Expand · Collapse(격자는 그대로 · Esc · 다시 그려도 펼친 채) · Batch settings(목록에 없는 저장 값 · 림풀 단위) · Data Admin · Datasheet · Quotation 내려받기 · 숫자 칸은 친 글자를 넘긴다 · Match 도는 중에 떠나기 · 돌아오기 · 열자마자 세션 알림 · 알림 묶기 · 막힌 띠와 Data 칩 |
+| `test_app.py` | 화면(user_simulation): Home 배치 전부 + 읽을 수 없는 파일 · 배치 지우기 · Match 두 번 눌러도 한 번 · 처리기가 잡지 못한 오류 알림 · 대화창 하나 · 빈 화면 카드 · 도구 줄 · Match → 탭 다섯 · Configuration의 묶음별 옵션과 Price의 여섯 값 · Item name 아래의 구성 문제 · Input 폼에서 고치기 · 물려받은 칸 · Duplicate · 열 보기 · Warnings 보기(경고 이름 열 · 노란 칸 규칙 · 사유 글 툴팁 · Match 뒤의 개수 칩) · Export 내려받기(파일 이름 · 지금 보기 · 숨긴 열) · Expand · Collapse(격자는 그대로 · Esc · 다시 그려도 펼친 채) · Batch settings(목록에 없는 저장 값 · 림풀 단위) · Data Admin · Datasheet · Quotation 내려받기 · 숫자 칸은 친 글자를 넘긴다 · Match 도는 중에 떠나기 · 돌아오기 · 열자마자 세션 알림 · 알림 묶기 · 막힌 띠와 Data 칩 |
 | `test_dist.py` | 배포판에 담는 패키지: `requirements.txt`의 `# dev` 아래(시험용)는 빠진다 · extra로 오는 의존(`uvicorn[standard]`의 httptools · websockets)은 든다 · `app` · `sizing` · `main.py`가 import하는 바깥 패키지는 모두 담긴다. 배포판 자체는 `make_dist.py`가 만들 때마다 담은 Python으로 돌려 본다 |
 | `test_master_guide.py` | 원본 안내(`docs/MASTER_GUIDE.md`)가 정의와 어긋나지 않는다: 4절의 시트 · 열 = `schema.py`(차례 · 키까지) · 3.3절에 경고 이름 17개가 화면 차례로 · 글 속의 `시트.열` · 열 이름이 모두 있는 이름 · 3절의 결과가 읽는 열마다 4절에 풀이가 있다(그 시트의 열 · 한 열에 하나 · 네 줄). 그림으로 만든 페이지(`docs/MASTER_GUIDE.html`): 지도의 결과가 가리키는 열이 정의에 있다 · 지금의 안내 글로 만든 것과 같다(고치고 다시 만들지 않으면 걸린다) · 1절의 글 나무가 정의의 "없으면 오류"인 관계와 같고 페이지에서는 상자와 선으로 나온다 · 바깥 파일을 부르지 않는다 · 배포판의 페이지는 끝에 점검 결과가 붙는다(임시 폴더 경로는 싣지 않는다) |
 | `test_sizing_page.py` | 멀티턴 사이징 한 페이지(`docs/MULTITURN_SIZING.html`): 고정 원본으로 만들어 보면 탭 둘이고(직결 · Gearbox — 결과가 직결 · 기어 조합) 탭마다 상자 셋이다(Input · Sizing — 그 안에 master · 계산식 · 판정 · Result) · Input에 입력 16칸 · 그 줄이 더 적은 열 · Batch settings가 다 있다 · 탭마다 예시 줄의 계산 근거가 하나도 빠지지 않고 그 이름의 식 줄에 값으로 실리고 Result는 엔진의 값이다 · 경고 이름 17개마다 판정 줄과 뜻이 있고, 엔진이 낸 판정 줄(결과 + 사유 글)이 하나도 빠지지 않고 그 이름의 줄에 있다 · 판정 줄에 비교하는 값을 낸 수식이 엔진이 숫자를 넣은 식 · 결과 · 수식의 뜻과 함께 있다 · 엔진이 계산 근거에 붙이는 이름마다 식이 있다(규칙에 계산이 생기면 걸린다) · 식 · 판정의 틀린 이름 · 빠진 경고 이름 · 빈 뜻 · 없는 수식 · 빠진 탭은 만들기를 멈춘다 · 가격 금액 · 출처가 없고 바깥 파일을 부르지 않는다 · `docs/`의 페이지는 지금의 틀 · 식으로 만든 것과 같다 |
@@ -283,7 +284,7 @@ actuatorSizing/
 | 판단 | 핸들 회전수 · 림풀 · stall torque 칸 | ⏳ | 핸들 지름 등 값이 없다 |
 | 판단 | Linear | ✗ | 범위 밖 |
 | 판단 | NOAH 관행(속도 · 한 단계 큰 모터 · 기어 고르기 · 직결과 기어 · 요구 시간의 아래쪽) | ✗ | 규칙에 넣지 않는다 — 사용자가 Alternatives에서 고른다 (2026-12-06) |
-| 화면 | 줄 격자 + 탭 넷 · Batch defaults · 상태 칩 · Batch 단위 · Data Admin | ✅ | |
+| 화면 | 줄 격자 + 탭 다섯 · Batch defaults · 상태 칩 · Batch 단위 · Data Admin | ✅ | |
 | 가격 | 원가 · 고객 배수 · 제안가 · 금액 | ◐ | 원가/판매가 기준 · 빈 옵션 가격은 NOAH 영업 |
 | 출력 | SST Table A–BC + Item & price | ✅ | |
 | 출력 | 견적서(1쪽 견적서 + 상세) — 양식 `templates/quotation.xlsx`, [Quotation] · `run --quotation` | ✅ | 2026-12-05. 상세 단가 = 물건 값(액추에이터 + 기어), 옵션은 1쪽 OPTION PRICE 줄. 값 = 원가 × 고객 배수. 금액 · 합계는 수식 |

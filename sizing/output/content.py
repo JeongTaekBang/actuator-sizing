@@ -13,7 +13,7 @@ from datetime import date
 from typing import Any
 
 from sizing.domain.catalog import fmt
-from sizing.domain.configuration import FinalModel
+from sizing.domain.configuration import FinalModel, option_title
 from sizing.domain.matching import Evaluation
 from sizing.domain.pricing import Quote
 from sizing.domain.requirement import Requirement, Units, ValveLine
@@ -164,7 +164,7 @@ def quotation_options(items: list[SheetLine], names: Mapping[str, str | None]) -
     for no, row in enumerate(listed, 1):
         code, name = row["code"], names.get(row["code"])
         remark = PRICE_MISSING if row["unit_price"] is None else None
-        words = [f"{code} — {name}" if name else code, ", ".join(sorted(row["sizes"])) if prices[code] > 1 else None, remark]
+        words = [option_title(code, name), ", ".join(sorted(row["sizes"])) if prices[code] > 1 else None, remark]
         out.append({"no": no, "code": code, "name": name or code, "description": " · ".join(w for w in words if w),
                     "lines": ", ".join(row["lines"]), "quantity": round(row["quantity"], 3), "unit_price": row["unit_price"],
                     "remark": remark})
