@@ -26,14 +26,14 @@ class SessionMatch(SessionImport):
         """[Match]를 막는 이유 — 없으면 None. 원본을 읽지 못했거나, 점검 오류가 있거나, 읽은 뒤 원본 파일이 바뀌었거나
         (옛 값으로 계산하지 않게 — 다시 읽는다), 가져온 Batch 파일에 고칠 것이 있다(그대로 두면 값이 말없이 '요구 없음'이 된다)."""
         if not self.catalog:
-            return "사이징 원본을 읽지 못했다 — Data Admin에서 확인한다"
+            return "사이징 마스터 데이터를 읽지 못함 — Data Admin에서 확인 필요"
         if not self.data_ready:
-            return "원본에 점검 오류가 있다 — Data Admin에서 확인한다"
+            return "마스터 데이터에 점검 오류 있음 — Data Admin에서 확인 필요"
         changed = self.master.changed_files()
         if changed:
-            return f"원본 파일이 바뀌었다 ({', '.join(changed)}) — Data Admin에서 [Reload]로 다시 읽는다"
+            return f"마스터 데이터 파일이 변경됨 ({', '.join(changed)}) — Data Admin에서 [Reload] 필요"
         if self.project.batch_errors:
-            return "가져온 Batch 파일에 고칠 것이 있다 — 엑셀을 고쳐 다시 가져온다"
+            return "가져온 Batch 파일에 수정할 항목 있음 — 엑셀을 수정한 뒤 다시 가져오기"
         return None
 
     def _price_of(self, m: Any) -> float | None:
@@ -59,7 +59,7 @@ class SessionMatch(SessionImport):
         if blocked:
             raise RuntimeError(blocked)
         if not self._matching.acquire(blocking=False):
-            raise RuntimeError("Match가 이미 돌고 있다 — 끝난 뒤 다시 누른다")
+            raise RuntimeError("Match 실행 중 — 끝난 뒤 다시 클릭")
         try:
             generation = self._generation
             requirements = {i: self.requirement(i) for i in self._ids(line_ids)}
@@ -84,20 +84,20 @@ class SessionMatch(SessionImport):
             if label and not any(m.label == label for m in self.results[i].matches):
                 self.project.forget([i], keep=("inputs",))
                 changed = True
-                self.notices.append(f"Line {i}: 고른 대안 {label}이 새 결과에 없어 1순위로 돌렸다")
+                self.notices.append(f"Line {i}: 선택한 대안({label})이 새 결과에 없어 1순위로 되돌림")
             flange, base = self.project.flanges.get(i), self._picked(i)
             if flange and not (base and any(o.name == flange for o in base.flange_choices)):
                 del self.project.flanges[i]
                 changed = True
-                why = ("맞는 조합이 없다" if not base else "줄의 Flange가 플랜지를 정한다" if base.flange_fixed
-                       else f"{base.combo.flange_owner}에 없는 플랜지다")
-                self.notices.append(f"Line {i}: 고른 플랜지({flange})를 기본으로 돌렸다 — {why}")
+                why = ("조건에 맞는 조합 없음" if not base else "줄의 Flange가 플랜지를 결정" if base.flange_fixed
+                       else f"{base.combo.flange_owner}에 없는 플랜지")
+                self.notices.append(f"Line {i}: 선택한 플랜지({flange})를 기본으로 되돌림 — {why}")
             handwheel, m = self.project.handwheels.get(i), self.chosen(i)
             if handwheel and not (m and any(h.hw_type == handwheel for h in m.model.handwheels)):
                 del self.project.handwheels[i]
                 changed = True
-                where = f"{m.model.size}에 없어" if m else "맞는 조합이 없어"
-                self.notices.append(f"Line {i}: 고른 핸들 {handwheel}은 {where} 표준 핸들로 돌렸다")
+                where = f"{m.model.size}에 없어" if m else "조건에 맞는 조합이 없어"
+                self.notices.append(f"Line {i}: 선택한 핸드휠({handwheel})은 {where} 표준 핸드휠로 되돌림")
         if changed:
             self._changed()
 
@@ -130,7 +130,7 @@ class SessionMatch(SessionImport):
         ValueError. 조합이 바뀌면 그 줄의 Product options · 핸들 · 플랜지는 기본으로 돌아간다."""
         res = self.results.get(line_id)
         if not res or not any(m.label == label for m in res.matches):
-            raise ValueError(f"Line {line_id}: {label}은 이 줄의 Matched 결과에 없다 — 먼저 Match한다")
+            raise ValueError(f"Line {line_id}: {label} — 이 줄의 Matched 결과에 없음. 먼저 Match 실행")
         current = self.chosen(line_id)
         if current is not None and current.label == label:
             return

@@ -130,7 +130,7 @@ def test_select_an_alternative(ready: SizingSession) -> None:
     ready.select("1", "MA03 3.7kW 43rpm")
     assert ready.chosen("1").label == "MA03 3.7kW 43rpm" and ready.is_alternative("1")
     assert ready.selected_options("1") == set()                                       # Isolating · 380 V → 기본 옵션 없음
-    with pytest.raises(ValueError, match="Matched 결과에 없다"):
+    with pytest.raises(ValueError, match="Matched 결과에 없음"):
         ready.select("1", "MA99 9kW 1rpm")
 
 
@@ -212,7 +212,7 @@ def test_a_setting_cell_is_read_the_same_way_from_the_grid_the_form_and_excel(re
         with pytest.raises(InputError):
             setting_input(name, value)
     ready.import_batch(batch_bytes([GATE]), "one.xlsx")
-    with pytest.raises(InputError, match="줄마다 덮어쓸 수 있는 항목이 아니다"):
+    with pytest.raises(InputError, match="줄마다 덮어쓸 수 있는 항목이 아님"):
         ready.set_input("1", "coupling_type", "thrust")                               # 배치 공통으로만 정한다
     ready.edit_cell("1", "gearbox_ranges", "All")                                     # Batch settings와 같다(모든 기어 계열)
     assert ready.line_inputs("1") == {}
@@ -270,7 +270,7 @@ def test_saved_alternative_missing_after_match_goes_back_to_first(ready: SizingS
     ready.match()
     assert ready.chosen("1").label == "MA03 3.7kW 46rpm" and not ready.is_alternative("1")
     assert "1" not in ready.project.choices and "1" not in ready.project.options
-    assert ready.notices == ["Line 1: 고른 대안 MA03 3.7kW 43rpm이 새 결과에 없어 1순위로 돌렸다"]
+    assert ready.notices == ["Line 1: 선택한 대안(MA03 3.7kW 43rpm)이 새 결과에 없어 1순위로 되돌림"]
 
 
 GEARED = {**GATE, "I": 2000, "K": 300, "Q": 120}   # Requires gearbox Yes → MA03 2.2kW 72.5rpm / SB-V4M (출력 플랜지 F35 · F30 · F25)
@@ -318,7 +318,7 @@ def test_the_flange_of_a_gear_combination_is_changed_in_product_options(ready: S
 
     s.set_flange("1", "F35")                                                              # 기본으로 — 저장하지 않는다
     assert s.project.flanges == {} and s.chosen("1").name.endswith("SB-V4M F35") and s.batch_rows()[0]["warnings"] == "⚠ 1"
-    with pytest.raises(ValueError, match="고를 수 있는 플랜지가 아니다"):
+    with pytest.raises(ValueError, match="선택할 수 있는 플랜지가 아님"):
         s.set_flange("1", "F99")
 
 
@@ -335,7 +335,7 @@ def test_the_picked_flange_goes_back_to_the_default_with_another_combination_or_
     s.update_line("1", "seating_torque_nm", 500)                                          # 1순위가 SB-V2HM이 된다 — F25 · F20뿐이다
     s.match()
     assert s.chosen("1").gearbox.name == "SB-V2HM" and s.project.flanges == {}
-    assert s.notices == ["Line 1: 고른 플랜지(F30)를 기본으로 돌렸다 — SB-V2HM에 없는 플랜지다"]
+    assert s.notices == ["Line 1: 선택한 플랜지(F30)를 기본으로 되돌림 — SB-V2HM에 없는 플랜지"]
     s.notices.clear()
     s.update_line("1", "seating_torque_nm", 2000)
     s.match()
@@ -349,8 +349,8 @@ def test_the_picked_flange_goes_back_to_the_default_with_another_combination_or_
     s.match()
     o = s.product_options("1")
     assert (o["flanges"], o["flange"], o["flange_fixed"]) == ({}, "F35", True) and s.project.flanges == {}
-    assert s.notices == ["Line 1: 고른 플랜지(F30)를 기본으로 돌렸다 — 줄의 Flange가 플랜지를 정한다"]
-    with pytest.raises(ValueError, match="고를 수 있는 플랜지가 아니다"):
+    assert s.notices == ["Line 1: 선택한 플랜지(F30)를 기본으로 되돌림 — 줄의 Flange가 플랜지를 결정"]
+    with pytest.raises(ValueError, match="선택할 수 있는 플랜지가 아님"):
         s.set_flange("1", "F30")
 
 
@@ -367,7 +367,7 @@ def test_a_stored_handwheel_does_not_ride_on_to_a_model_that_lacks_it(ready: Siz
     ready.update_line("1", "seating_torque_nm", 500)                                  # → MA03: 사이드 핸들뿐이다
     ready.match()
     assert ready.chosen("1").model.size == "MA03" and ready.project.handwheels == {}
-    assert ready.notices == ["Line 1: 고른 핸들 top은 MA03에 없어 표준 핸들로 돌렸다"]
+    assert ready.notices == ["Line 1: 선택한 핸드휠(top)은 MA03에 없어 표준 핸드휠로 되돌림"]
     assert ready.final("1").handwheel is None and ready.product_options("1")["handwheel"] == "side"
     assert "HandwheelType" not in output_values(ready.sheet_line("1"))                # 데이터시트 AG열은 빈 칸이다
     ready.project.handwheels["1"] = "top"                                             # 옛 배치 파일에 남아 있던 값
@@ -412,7 +412,7 @@ def test_a_batch_that_cannot_be_recomputed_still_opens(ready: SizingSession, mon
     monkeypatch.setattr(SizingSession, "match", broken)
     again = SizingSession.resume()
     assert [ln.line_id for ln in again.project.lines] == ["1"] and again.line_status("1") == "Not sized"
-    assert again.notices == ["저장된 결과를 다시 계산하지 못했다 (RuntimeError: boom) — 줄은 Not sized로 남는다"]
+    assert again.notices == ["저장된 결과를 다시 계산하지 못함 (RuntimeError: boom) — 줄은 Not sized로 유지"]
 
 
 def test_a_new_batch_that_cannot_be_saved_leaves_the_open_batch(ready: SizingSession, monkeypatch) -> None:
@@ -623,7 +623,7 @@ def test_only_one_match_runs_at_a_time(ready: SizingSession, monkeypatch) -> Non
     def price(m):
         if not seen:
             seen.append(ready.matching)
-            with pytest.raises(RuntimeError, match="Match가 이미 돌고 있다"):
+            with pytest.raises(RuntimeError, match="Match 실행 중"):
                 ready.match()
         return None
 
@@ -900,7 +900,7 @@ def test_grid_export_writes_the_view_on_screen_to_excel(ready: SizingSession) ->
     assert ws.cell(row=1, column=at["line_id"]).value is None and ws.freeze_panes == "G3" and ws.auto_filter.ref.startswith("A2:")
     assert (ws.cell(row=3, column=at["voltage_v"]).value, ws.cell(row=3, column=at["voltage_v"]).font.b) == (415, True)
     assert not ws.cell(row=4, column=at["voltage_v"]).font.b
-    with pytest.raises(ValueError, match="열 보기가 아니다"):
+    with pytest.raises(ValueError, match="열 보기가 아님"):
         ready.grid_export("Everything")
 
 
@@ -953,7 +953,7 @@ def test_edit_cell_routes_valve_values_and_line_inputs(ready: SizingSession) -> 
     ready.edit_cell("1", "seating_torque_nm", 450)
     assert ready.project.lines[0].seating_torque_nm == 450.0
     for field, value in (("actuator_ranges", "XX"), ("option_cards", "NOPE"), ("output_flange", "F99")):
-        with pytest.raises(ValueError, match="원본에 없다"):
+        with pytest.raises(ValueError, match="마스터 데이터에 없음"):
             ready.edit_cell("1", field, value)
 
 

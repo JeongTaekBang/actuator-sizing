@@ -149,9 +149,9 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
     def not_ready(d: dict[str, Any]) -> bool:
         """결과가 없으면 그 까닭을 한 줄로 보이고 True."""
         if not d["sized"]:
-            ui.label("Not sized — [Match]를 누르면 결과가 나온다.").classes("text-grey-7")
+            ui.label("Not sized — [Match]를 클릭하면 결과 표시").classes("text-grey-7")
         elif not d.get("matching_result"):
-            ui.label("No match — Alternatives 탭의 Rejected에서 이유를 본다.").classes("text-grey-7")
+            ui.label("No match — Alternatives 탭의 Rejected에서 이유 확인").classes("text-grey-7")
         return not d.get("matching_result")
 
     @ui.refreshable

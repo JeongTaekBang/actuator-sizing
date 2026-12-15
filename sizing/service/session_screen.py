@@ -33,7 +33,7 @@ class SessionScreen(SessionDocuments):
         """Batch 격자 열 — 그 열 보기(Input · Result · Warnings · All)에 보이는 것. pinned = 어느 보기에서나 왼쪽에 고정해 보이는 열.
         Warnings 보기의 열(kind = warning)은 경고 이름마다 하나다 — 칸은 판정 아이콘, 사유 글은 줄의 `_why`에 있다."""
         if view not in views.VIEWS:
-            raise ValueError(f"열 보기가 아니다: {view}")
+            raise ValueError(f"열 보기가 아님: {view}")
         choices, units = self._choices(), self.settings.units
         return [{"field": col.field, "header": col.title(units), "name": col.full_name(units), "group": col.group,
                  "kind": col.kind, "editor": col.editor, "pinned": col.pinned,

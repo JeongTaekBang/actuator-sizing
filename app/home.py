@@ -38,7 +38,7 @@ def page(session: SizingSession) -> None:
             try:
                 await run.io_bound(session.open_project, path)
             except Exception as err:  # noqa: BLE001 — 깨진 · 다른 형식 파일: 지금 배치는 그대로 두고 알린다
-                ui.notify(f"열지 못했다: {err}", type="negative", multi_line=True)
+                ui.notify(f"열지 못함: {err}", type="negative", multi_line=True)
                 return
         ui.navigate.to("/batch")
 
@@ -46,7 +46,7 @@ def page(session: SizingSession) -> None:
         try:
             await run.io_bound(session.delete_batch, b["path"])
         except Exception as err:  # noqa: BLE001 — 잠긴 파일 · 이미 없는 파일: 목록은 그대로 두고 알린다
-            ui.notify(f"지우지 못했다: {err}", type="negative", multi_line=True)
+            ui.notify(f"삭제하지 못함: {err}", type="negative", multi_line=True)
             return
         batch_list.refresh()
         ui.notify(f"Deleted batch {b['name']}")
@@ -75,7 +75,7 @@ def page(session: SizingSession) -> None:
     def batch_list() -> None:
         rows = session.batches()
         if not rows:
-            ui.label("배치가 아직 없다 — [New batch]로 시작한다.").classes("text-grey-7")
+            ui.label("배치 없음 — [New batch]로 시작").classes("text-grey-7")
             return
         with ui.card().classes("w-full q-pa-none"):
             with ui.row().classes("w-full q-px-md q-py-sm text-weight-medium text-grey-8 no-wrap"):

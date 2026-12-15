@@ -135,7 +135,7 @@ def test_an_option_priced_by_size_gets_a_row_per_price(tmp_path: Path) -> None:
 def test_a_line_without_a_match_or_a_price_is_listed_and_reported(sized: SizingSession) -> None:
     d = book(sized)["Detail"]
     assert (d["B17"].value, d["T17"].value, d["AL17"].value, d["AR17"].value) == ("GV-103", None, None, "No match")
-    assert sized.quotation_notes() == ["Line 3 GV-103: No match — 단가 없이 실린다"]
+    assert sized.quotation_notes() == ["Line 3 GV-103: No match — 단가 없이 포함됨"]
     sized.apply_settings(sized.settings.with_(voltage_v=500.0))                           # 500 V → HV600 옵션, 가격 행 없음
     sized.match()
     wb = book(sized)
@@ -143,8 +143,8 @@ def test_a_line_without_a_match_or_a_price_is_listed_and_reported(sized: SizingS
     assert (d["T15"].value, d["AL15"].value, d["AR15"].value) == ("MA03", 3933750, None)  # 옵션 값을 몰라도 물건 값은 실린다
     assert [q[f"{c}37"].value for c in OPTION_CELLS] == [1, "HV600 — 고전압 500–600 VAC · Price not available", 2, None]
     assert sized.quote("1").unit_price is None                                            # 제안가(화면 · 데이터시트)는 미확인 그대로다
-    assert sized.quotation_notes() == ["Line 3 GV-103: No match — 단가 없이 실린다",
-                                       "Option HV600: 가격이 없다 — OPTION PRICE에 단가 빈 칸으로 실린다 (Line 1)"]
+    assert sized.quotation_notes() == ["Line 3 GV-103: No match — 단가 없이 포함됨",
+                                       "Option HV600: 가격 없음 — OPTION PRICE에 단가 빈 칸으로 포함됨 (Line 1)"]
 
 
 def test_a_line_without_the_base_price_says_so(tmp_path: Path) -> None:
@@ -158,7 +158,7 @@ def test_a_line_without_the_base_price_says_so(tmp_path: Path) -> None:
     q, d = wb["Quotation"], wb["Detail"]
     assert (d["T15"].value, d["AL15"].value, d["AR15"].value) == (s.chosen("2").speed.size, None, "Price not available")
     assert [q[f"{c}37"].value for c in OPTION_CELLS] == [1, "PCU — 비례제어 (PCU)", 3, 250000]
-    assert s.quotation_notes() == [f"Line 2 CV-102: 가격이 없다 ({s.final('2').cost.lines[0].item}) — 단가 빈 칸으로 실린다"]
+    assert s.quotation_notes() == [f"Line 2 CV-102: 가격 없음 ({s.final('2').cost.lines[0].item}) — 단가 빈 칸으로 포함됨"]
 
 
 def test_cost_and_multiplier_are_not_in_the_file(sized: SizingSession) -> None:
@@ -180,23 +180,23 @@ def test_values_are_in_batch_units(sized: SizingSession) -> None:
 def test_no_quotation_before_match_or_without_the_form(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     s = SizingSession()
     s.import_batch(batch_bytes([GATE]), "gate.xlsx")
-    assert s.quotation_blocked() == "사이징된 줄이 없다 — [Match]를 먼저 한다"
-    with pytest.raises(ValueError, match="사이징된 줄이 없다"):
+    assert s.quotation_blocked() == "사이징된 줄 없음 — [Match] 먼저 실행"
+    with pytest.raises(ValueError, match="사이징된 줄 없음"):
         s.quotation()
     s.match()
     assert s.quotation_blocked() is None
     monkeypatch.setenv(ENV_TEMPLATES, str(tmp_path))
-    assert s.quotation_blocked() == f"견적서 양식이 없다: {tmp_path / 'quotation.xlsx'}"
+    assert s.quotation_blocked() == f"견적서 양식 없음: {tmp_path / 'quotation.xlsx'}"
 
 
 def test_no_quotation_when_every_line_is_no_match_and_no_placeholder_name_in_the_subject() -> None:
-    """Match는 돌았는데 맞는 조합이 하나도 없으면 "[Match]를 먼저 한다"가 아니라 그 까닭을 말한다.
+    """Match는 돌았는데 맞는 조합이 하나도 없으면 "[Match] 먼저 실행"가 아니라 그 까닭을 말한다.
     이름을 주지 않은 배치의 자리 표시(New batch)는 견적서 SUBJECT에 싣지 않는다 — 이름을 준 배치는 그 이름이 실린다."""
     s = SizingSession()
     s.import_batch(batch_bytes([{**GATE, "I": 50000}]), "big.xlsx")
     s.match()
     assert s.line_status("1") == "No match"
-    assert s.quotation_blocked() == "맞는 조합이 있는 줄이 없다 (모든 줄이 No match) — 견적서에 실을 것이 없다"
+    assert s.quotation_blocked() == "조건에 맞는 조합이 있는 줄 없음 (모든 줄이 No match) — 견적서에 포함할 줄 없음"
 
     def subject(session: SizingSession) -> list:
         return [v for v in values(load_workbook(BytesIO(session.quotation(TODAY)))) if v in ("New batch", "펌프장 밸브")]
@@ -213,10 +213,10 @@ def test_a_line_that_was_not_matched_blocks_the_quotation_and_is_blank_in_the_da
     """[Match]를 돌리지 않은 줄은 "No match"가 아니다(SST의 Capture 상태) — 데이터시트는 Output 칸이 비고 알리며, 견적서는 막는다."""
     assert sized.datasheet_notes() == [] and sized.quotation_blocked() is None
     sized.edit_cell("2", "seating_torque_nm", 600)                                        # 줄을 고치면 그 줄은 Not sized다
-    assert sized.quotation_blocked() == "Match를 돌리지 않은 줄이 있다 (Line 2) — [Match]를 먼저 한다"
-    with pytest.raises(ValueError, match="Match를 돌리지 않은 줄"):
+    assert sized.quotation_blocked() == "Match를 실행하지 않은 줄 있음 (Line 2) — [Match] 먼저 실행"
+    with pytest.raises(ValueError, match="Match를 실행하지 않은 줄"):
         sized.quotation(TODAY)
-    assert sized.datasheet_notes() == ["Match를 돌리지 않은 줄(Line 2)은 Output 칸이 빈 채로 나간다 — [Match]를 먼저 한다"]
+    assert sized.datasheet_notes() == ["Match를 실행하지 않은 줄(Line 2)은 Output 칸이 빈 칸으로 출력됨 — [Match] 먼저 실행"]
     wb = load_workbook(BytesIO(sized.datasheet()))
     table, internal = wb["Table"], wb["Item & price"]
     assert [table[f"W{FIRST_ROW + i}"].value for i in range(3)] == [sized.chosen("1").name, None, "No match"]
@@ -231,7 +231,7 @@ def test_a_blank_quantity_blocks_the_quotation_and_gives_no_amount() -> None:
     s = session([GATE, MODULATING])
     s.edit_cell("2", "quantity", "")                                                      # 수량은 사이징에 들지 않는다 — 결과는 그대로다
     assert s.project.lines[1].quantity is None and s.chosen("2") is not None
-    assert s.quotation_blocked() == "Quantity가 빈 줄이 있다 (Line 2) — 수량을 채운다"
+    assert s.quotation_blocked() == "Quantity가 빈 줄 있음 (Line 2) — 수량 입력 필요"
     with pytest.raises(ValueError, match="Quantity가 빈 줄"):
         s.quotation(TODAY)
     item = s.proposal("2")
@@ -240,7 +240,7 @@ def test_a_blank_quantity_blocks_the_quotation_and_gives_no_amount() -> None:
     s.edit_cell("2", "quantity", 3)
     assert s.quotation_blocked() is None and s.proposal("2")["amount"] == item["proposal"] * 3
     s.edit_cell("1", "quantity", "")                                                      # 격자에서 지워도 같다
-    assert s.quotation_blocked() == "Quantity가 빈 줄이 있다 (Line 1) — 수량을 채운다" and s.chosen("1") is not None
+    assert s.quotation_blocked() == "Quantity가 빈 줄 있음 (Line 1) — 수량 입력 필요" and s.chosen("1") is not None
 
 
 def test_text_that_starts_with_an_equals_sign_stays_text_and_control_characters_are_dropped() -> None:

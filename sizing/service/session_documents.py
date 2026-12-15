@@ -33,7 +33,7 @@ class SessionDocuments(SessionProduct):
     def datasheet_notes(self) -> list[str]:
         """데이터시트를 내면서 알릴 것 — [Match]를 돌리지 않은 줄은 Output 칸이 빈 채로 나간다(SST의 Capture 상태)."""
         unsized = self._unsized()
-        return [f"Match를 돌리지 않은 줄({_listed(unsized)})은 Output 칸이 빈 채로 나간다 — [Match]를 먼저 한다"] if unsized else []
+        return [f"Match를 실행하지 않은 줄({_listed(unsized)})은 Output 칸이 빈 칸으로 출력됨 — [Match] 먼저 실행"] if unsized else []
 
     def datasheet(self) -> bytes:
         items = [self.sheet_line(ln.line_id) for ln in self.project.lines]
@@ -46,17 +46,17 @@ class SessionDocuments(SessionProduct):
         빈 수량을 0원으로 내보내지 않는다."""
         form = default_templates_dir() / FORM_NAME
         if not form.is_file():
-            return f"견적서 양식이 없다: {form}"
+            return f"견적서 양식 없음: {form}"
         unsized = self._unsized()
         if not any(self.chosen(ln.line_id) for ln in self.project.lines):
             if unsized or not self.project.lines:
-                return "사이징된 줄이 없다 — [Match]를 먼저 한다"
-            return f"맞는 조합이 있는 줄이 없다 (모든 줄이 {views.NO_MATCH}) — 견적서에 실을 것이 없다"
+                return "사이징된 줄 없음 — [Match] 먼저 실행"
+            return f"조건에 맞는 조합이 있는 줄 없음 (모든 줄이 {views.NO_MATCH}) — 견적서에 포함할 줄 없음"
         if unsized:
-            return f"Match를 돌리지 않은 줄이 있다 ({_listed(unsized)}) — [Match]를 먼저 한다"
+            return f"Match를 실행하지 않은 줄 있음 ({_listed(unsized)}) — [Match] 먼저 실행"
         blank = [ln.line_id for ln in self.project.lines if ln.quantity is None]
         if blank:
-            return f"Quantity가 빈 줄이 있다 ({_listed(blank)}) — 수량을 채운다"
+            return f"Quantity가 빈 줄 있음 ({_listed(blank)}) — 수량 입력 필요"
         return None
 
     def _option_names(self) -> dict[str, str | None]:
@@ -71,14 +71,14 @@ class SessionDocuments(SessionProduct):
             ln, quote = item.line, item.quote
             who = f"Line {ln.line_id}" + (f" {ln.valve_tag}" if ln.valve_tag else "")
             if item.match is None:
-                notes.append(f"{who}: {views.NO_MATCH if item.sized else views.NOT_SIZED} — 단가 없이 실린다")
+                notes.append(f"{who}: {views.NO_MATCH if item.sized else views.NOT_SIZED} — 단가 없이 포함됨")
             elif quote is None or quote.base_price is None:
                 missing = ", ".join(p.item for p in quote.cost.lines if not p.option and p.price_krw is None) if quote else ""
                 why = missing or (quote.multiplier_from if quote and quote.multiplier is None else "")
-                notes.append(f"{who}: 가격이 없다{f' ({why})' if why else ''} — 단가 빈 칸으로 실린다")
+                notes.append(f"{who}: 가격 없음{f' ({why})' if why else ''} — 단가 빈 칸으로 포함됨")
         for row in quotation_options(items, self._option_names()):
             if row["unit_price"] is None:
-                notes.append(f"Option {row['code']}: 가격이 없다 — OPTION PRICE에 단가 빈 칸으로 실린다 (Line {row['lines']})")
+                notes.append(f"Option {row['code']}: 가격 없음 — OPTION PRICE에 단가 빈 칸으로 포함됨 (Line {row['lines']})")
         return notes
 
     def quotation(self, today: date | None = None) -> bytes:

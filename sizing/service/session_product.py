@@ -74,7 +74,7 @@ class SessionProduct(SessionMatch):
         m = self._picked(line_id)
         choices = {o.name: o for o in m.flange_choices} if m else {}
         if flange and flange not in choices:
-            raise ValueError(f"Line {line_id}: 이 조합에서 고를 수 있는 플랜지가 아니다 — {flange}")
+            raise ValueError(f"Line {line_id}: 이 조합에서 선택할 수 있는 플랜지가 아님 — {flange}")
         if flange and not choices[flange].default:
             self.project.flanges[line_id] = flange
         else:

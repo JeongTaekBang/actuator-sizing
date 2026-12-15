@@ -54,7 +54,7 @@ class SessionInputs(SessionState):
         for ln in self.project.lines:
             if ln.line_id == line_id:
                 return ln
-        raise KeyError(f"Line {line_id}가 없다")
+        raise KeyError(f"Line {line_id} 없음")
 
     def _ids(self, line_ids: Iterable[str] | None) -> list[str]:
         """고른 줄 — 없으면 모든 줄 (SST [Match] · [Reset]). 없는 줄은 KeyError."""
@@ -113,7 +113,7 @@ class SessionInputs(SessionState):
         """밸브 값 한 칸을 고친다(SST Batch 입력 열 B–V, 안쪽 단위 N·m · kN · mm — 화면은 edit_cell로 Batch 단위를 넘긴다). Line ID는 바꾸지 않는다 — 입력 ·
         결과가 Line ID로 묶여 있다. 사이징에 드는 칸이면 그 줄의 결과를 지운다."""
         if key == "line_id":
-            raise ValueError("Line ID는 바꾸지 않는다 — 줄을 지우고 새로 더한다")
+            raise ValueError("Line ID는 변경 불가 — 줄을 삭제하고 새로 추가")
         line = self._line(line_id)
         new = replace(line, **{key: valve_value(key, value)})
         if new == line:
@@ -128,7 +128,7 @@ class SessionInputs(SessionState):
         그 줄은 다시 Batch settings를 물려받는다. 고를 수 없는 값 · 숫자가 아닌 글자는 ValueError. 그 줄의 결과만 지운다."""
         self._line(line_id)
         if name not in LINE_INPUTS:
-            raise InputError(name, "줄마다 덮어쓸 수 있는 항목이 아니다")
+            raise InputError(name, "줄마다 덮어쓸 수 있는 항목이 아님")
         stored = self._stored_input(name, value)
         if stored is not None and self._inherited(name, stored):
             stored = None
@@ -186,4 +186,4 @@ class SessionInputs(SessionState):
             return
         unknown = [v for v in (stored if isinstance(stored, list) else [stored]) if v not in allowed]
         if unknown:
-            raise InputError(name, f"{', '.join(unknown)}은 원본에 없다 (고를 수 있는 것: {', '.join(a for a in allowed if a)})")
+            raise InputError(name, f"{', '.join(unknown)} — 마스터 데이터에 없음 (선택할 수 있는 값: {', '.join(a for a in allowed if a)})")

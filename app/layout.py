@@ -49,7 +49,7 @@ CSS = """
 
 def report(err: Exception) -> None:
     """처리기(버튼 · 칸 · 올리기)가 잡지 못한 오류를 화면에 알린다 — 눌렀는데 아무 일도 없는 것처럼 보이지 않게."""
-    ui.notify(f"처리하지 못했다 ({type(err).__name__}): {err}", type="negative", multi_line=True)
+    ui.notify(f"처리하지 못함 ({type(err).__name__}): {err}", type="negative", multi_line=True)
 
 
 def root() -> None:

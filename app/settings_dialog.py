@@ -18,7 +18,7 @@ from sizing.service import DUTIES, TURNS, SizingSession
 UNITS = (("u_length", "Length", "length"), ("u_mass", "Mass", "mass"), ("u_force", "Force", "force"),
          ("u_rim", "Rim pull", "rim_pull"), ("u_torque", "Torque", "torque"))  # (폼 칸, 이름, 단위 종류) — 고를 거리는 서비스가 준다
 HEADER = (("quote_number", "Batch reference number (Quote Number)"), ("revision", "Revision #"),
-          ("customer", "Customer (고객 배수에 쓴다)"), ("description", "Description"), ("assignee", "Assignee"))
+          ("customer", "Customer (고객 배수에 사용)"), ("description", "Description"), ("assignee", "Assignee"))
 
 
 def _with(options: list[Any], stored: Any) -> list[Any]:
@@ -54,7 +54,7 @@ def open_settings(popup: ui.dialog, session: SizingSession, applied: Callable[[]
                     ui.select(["50", "60"], label="Frequency (Hz)").bind_value(form, "frequency_hz").props("dense").classes("col")
                     ui.select(_with(choices["voltages"] or [380.0], form["voltage_v"]), label="Voltage (V)", new_value_mode="add-unique")\
                         .bind_value(form, "voltage_v").props("dense").classes("col")
-                ui.number("Starts / hour (비우면 보지 않는다)").bind_value(form, "min_starts_per_hour").props("dense").classes("w-full")
+                ui.number("Starts / hour (비우면 확인하지 않음)").bind_value(form, "min_starts_per_hour").props("dense").classes("w-full")
                 ui.select(["Watertight", "Explosionproof"], label="Enclosure type").bind_value(form, "enclosure_type")\
                     .props("dense").classes("w-full")
                 ui.select(choices["option_cards"], label="Control type", multiple=True).bind_value(form, "option_cards")\
@@ -76,7 +76,7 @@ def open_settings(popup: ui.dialog, session: SizingSession, applied: Callable[[]
                 ui.select(choices["ranges"], label="Actuator ranges", multiple=True).bind_value(form, "actuator_ranges")\
                     .props("dense use-chips").classes("w-full")
                 for name, why in session.ranges_without_values():
-                    ui.label(f"{name}: 값이 아직 없어 골라도 후보가 없다 — {why}").classes("text-caption text-warning")
+                    ui.label(f"{name}: 값이 아직 없어 선택해도 후보 없음 — {why}").classes("text-caption text-warning")
                 ui.select(choices["gearbox_ranges"], label="Gearbox ranges (비우면 All)", multiple=True)\
                     .bind_value(form, "gearbox_ranges").props("dense use-chips").classes("w-full")
                 ui.select(["Any", "Yes", "No"], label="Requires gearbox").bind_value(form, "requires_gearbox")\

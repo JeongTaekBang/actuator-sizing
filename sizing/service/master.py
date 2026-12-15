@@ -62,7 +62,7 @@ class MasterData:
             lw = self.loaded.get(book.name)
             if lw is None:
                 out.append({"workbook": book.filename, "title": book.title, "state": "✗", "path": str(path), "changed": path.exists(),
-                            "about": "", "errors": ["파일이 없다"], "warnings": [], "sheets": []})
+                            "about": "", "errors": ["파일 없음"], "warnings": [], "sheets": []})
                 continue
             out.append({
                 "workbook": book.filename, "title": book.title, "path": str(lw.path), "changed": lw.stale,

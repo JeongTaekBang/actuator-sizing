@@ -53,8 +53,8 @@ class SessionImport(SessionInputs):
         differs = [f"{HEADER_LABELS.get(k, k)} '{kept[k]}'(파일 '{v}')" for k, v in batch.header.items()
                    if v and k in kept and str(kept[k]) != str(v)]
         if differs:
-            notices.append("머리말이 파일과 다르다 — 배치 값을 그대로 두었다: " + ", ".join(differs)
-                           + ". 바꾸려면 Batch settings에서 고친다")
+            notices.append("머리말이 파일과 다름 — 배치 값을 그대로 유지: " + ", ".join(differs)
+                           + ". 바꾸려면 Batch settings에서 수정")
         p.forget()
         p.settings, p.inputs = settings, inputs
         p.lines, p.batch_issues, p.batch_errors, p.batch_file = batch.lines, notices, errors, filename
@@ -70,7 +70,7 @@ class SessionImport(SessionInputs):
         except InputError as err:
             errors.append(f"{cell.where}: {err.reason}")
         except (ValueError, TypeError):  # 검증이 예상하지 못한 꼴의 값 — 가져오기를 멈추지 않고 그 칸을 알린다
-            errors.append(f"{cell.where}: 읽을 수 없는 값이다 ({cell.value!r})")
+            errors.append(f"{cell.where}: 읽을 수 없는 값 ({cell.value!r})")
         return None
 
     def import_batch_path(self, path: str) -> list[str]:

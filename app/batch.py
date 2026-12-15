@@ -290,7 +290,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
             refresh_notes()  # 막힌 까닭(원본 파일이 바뀌었다 …)이 그사이에 생겼을 수 있다
             return
         if not committed:
-            ui.notify("Match 하는 동안 입력 · 설정 · 원본이 바뀌어 결과를 버렸다 — [Match]를 다시 누른다", type="warning")
+            ui.notify("Match 실행 중에 입력 · 설정 · 마스터 데이터가 변경되어 결과를 폐기 — [Match] 다시 클릭", type="warning")
             return
         tell_notices(session)
         if state["tab"] == line_panel.INPUT:  # 결과가 나왔으니 결과를 보인다
@@ -354,7 +354,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
     def delete() -> None:
         ids = target_lines()
         if not ids:
-            ui.notify("지울 줄이 없다", type="warning")
+            ui.notify("삭제할 줄 없음", type="warning")
             return
 
         def do() -> None:
@@ -371,7 +371,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
     def duplicate() -> None:
         ids = target_lines()
         if not ids:
-            ui.notify("베낄 줄이 없다 — [+ Line]으로 줄을 더한다", type="warning")
+            ui.notify("복사할 줄 없음 — [+ Line]으로 줄 추가", type="warning")
             return
         new = [session.duplicate_line(i) for i in ids]
         state["line"], state["tab"] = new[0], line_panel.INPUT
@@ -402,7 +402,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
                 try:
                     issues = session.import_batch(await e.file.read(), e.file.name)
                 except Exception as err:  # noqa: BLE001 — 잘못된 파일: 이유를 보인다
-                    ui.notify(f"읽지 못했다: {err}", type="negative", multi_line=True)
+                    ui.notify(f"읽지 못함: {err}", type="negative", multi_line=True)
                     return
                 imported(issues, dialog)
 
@@ -410,7 +410,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
                 try:
                     issues = session.import_batch_path(path.value or "")
                 except Exception as err:  # noqa: BLE001 — 경로가 없거나 입력 양식이 아니다
-                    ui.notify(f"읽지 못했다: {err}", type="negative", multi_line=True)
+                    ui.notify(f"읽지 못함: {err}", type="negative", multi_line=True)
                     return
                 imported(issues, dialog)
 
@@ -460,13 +460,13 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         with ui.row().classes("w-full items-stretch no-wrap q-gutter-md q-mt-md"):
             with ui.card().classes("col q-pa-md"):
                 ui.label("Import Excel").classes("text-subtitle1 text-weight-medium")
-                ui.label("입력 양식(엑셀)을 채워 가져온다.").classes("text-body2 text-grey-8")
+                ui.label("입력 양식(엑셀)을 작성해 가져오기").classes("text-body2 text-grey-8")
                 with ui.row().classes("q-mt-sm"):
                     ui.button("Import Excel", icon="upload_file", on_click=import_dialog).props(PRIMARY).mark("empty-import")
                     ui.button("Input template", icon="download", on_click=template).props("flat no-caps").mark("template")
             with ui.card().classes("col q-pa-md"):
                 ui.label("Enter lines here").classes("text-subtitle1 text-weight-medium")
-                ui.label("줄을 더해 이 화면에서 바로 넣는다.").classes("text-body2 text-grey-8")
+                ui.label("줄을 추가해 이 화면에서 직접 입력").classes("text-body2 text-grey-8")
                 with ui.row().classes("q-mt-sm"):
                     ui.button("+ Line", on_click=add_line).props(PRIMARY).mark("empty-add")
 

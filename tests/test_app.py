@@ -237,15 +237,15 @@ async def test_notices_made_while_opening_a_batch_are_shown_when_the_batch_page_
     s = prepared()
     async with user_simulation(root) as user:
         await user.open("/")
-        s.notices += ["Line 1: 고른 대안 A가 새 결과에 없어 1순위로 돌렸다", "Line 2: 고른 핸들 top은 MA03에 없어 표준 핸들로 돌렸다"]
+        s.notices += ["Line 1: 고른 대안 A가 새 결과에 없어 1순위로 되돌림", "Line 2: 선택한 핸드휠(top)은 MA03에 없어 표준 핸드휠로 되돌림"]
         user.navigate.to("/batch")
         await user.should_see("Batch defaults")
-        assert user.notify.messages == ["Line 1: 고른 대안 A가 새 결과에 없어 1순위로 돌렸다\nLine 2: 고른 핸들 top은 MA03에 없어 표준 핸들로 돌렸다"]
+        assert user.notify.messages == ["Line 1: 고른 대안 A가 새 결과에 없어 1순위로 되돌림\nLine 2: 선택한 핸드휠(top)은 MA03에 없어 표준 핸드휠로 되돌림"]
         assert s.notices == []
 
 
 async def test_a_blocked_match_redraws_the_band_and_the_data_chip_together(monkeypatch: pytest.MonkeyPatch) -> None:
-    """화면을 연 뒤에 원본 파일이 바뀌었다 — [Match]를 누르면 까닭을 알리고, "Match is blocked" 띠와 앱바의 Data 칩이 같이 바뀐다."""
+    """화면을 연 뒤에 마스터 데이터 파일이 변경됨 — [Match]를 누르면 까닭을 알리고, "Match is blocked" 띠와 앱바의 Data 칩이 같이 바뀐다."""
     s = prepared()
     async with user_simulation(root) as user:
         await user.open("/batch")
@@ -253,9 +253,9 @@ async def test_a_blocked_match_redraws_the_band_and_the_data_chip_together(monke
         await user.should_not_see("Match is blocked")
         monkeypatch.setattr(s.master, "changed_files", lambda: ["sizing.xlsx"])
         user.find(marker="match").click()
-        await user.should_see("Match is blocked — 원본 파일이 바뀌었다 (sizing.xlsx)", retries=100)
+        await user.should_see("Match is blocked — 마스터 데이터 파일이 변경됨 (sizing.xlsx)", retries=100)
         await user.should_see("Data ⚠")
-        assert user.notify.contains("원본 파일이 바뀌었다 (sizing.xlsx)")
+        assert user.notify.contains("마스터 데이터 파일이 변경됨 (sizing.xlsx)")
 
 
 async def test_an_error_no_handler_expected_is_shown_on_the_screen(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -270,13 +270,13 @@ async def test_an_error_no_handler_expected_is_shown_on_the_screen(monkeypatch: 
     async with user_simulation(root) as user:
         await user.open("/batch")
         user.find(marker="add-line").click()
-        assert user.notify.contains("처리하지 못했다 (TypeError): boom")
+        assert user.notify.contains("처리하지 못함 (TypeError): boom")
         user.find(marker="match").click()
         for _ in range(100):
             if len(user.notify.messages) == 2:
                 break
             await asyncio.sleep(0.05)
-        assert user.notify.messages == ["처리하지 못했다 (TypeError): boom"] * 2
+        assert user.notify.messages == ["처리하지 못함 (TypeError): boom"] * 2
         monkeypatch.undo()                                                                # 오류 뒤에도 [Match]는 다시 눌린다
         user.find(marker="match").click()
         await user.should_see("Output performance", retries=100)
@@ -299,7 +299,7 @@ async def test_the_quotation_button_downloads_the_quote_once_the_batch_is_sized(
     async with user_simulation(root) as user:
         await user.open("/batch")
         user.find(marker="quotation").click()
-        await user.should_see("사이징된 줄이 없다")                                        # Match 전에는 까닭을 알린다
+        await user.should_see("사이징된 줄 없음")                                        # Match 전에는 까닭을 알린다
         user.find(marker="match").click()
         await user.should_see("Output performance", retries=100)
         user.find(marker="quotation").click()
@@ -320,7 +320,7 @@ async def test_the_quotation_button_tells_every_line_without_a_price_in_one_noti
         await user.download.next()
         assert len(user.notify.messages) == 1
         said = user.notify.messages[0].split("\n")
-        assert said[0] == "Line 2 GV-2: No match — 단가 없이 실린다" and said[-1] == "… and 2 more" and len(said) == 6
+        assert said[0] == "Line 2 GV-2: No match — 단가 없이 포함됨" and said[-1] == "… and 2 more" and len(said) == 6
 
 
 async def test_the_datasheet_and_quotation_buttons_tell_which_lines_were_not_matched() -> None:
@@ -332,10 +332,10 @@ async def test_the_datasheet_and_quotation_buttons_tell_which_lines_were_not_mat
         await user.open("/batch")
         user.find(marker="datasheet").click()
         response = await user.download.next()
-        assert user.notify.contains("Match를 돌리지 않은 줄(Line 2)")
+        assert user.notify.contains("Match를 실행하지 않은 줄(Line 2)")
         assert load_workbook(BytesIO(response.content))["Table"]["W8"].value is None
         user.find(marker="quotation").click()
-        await user.should_see("Match를 돌리지 않은 줄이 있다 (Line 2)")
+        await user.should_see("Match를 실행하지 않은 줄 있음 (Line 2)")
 
 
 async def test_the_turns_cell_shows_the_turns_computed_from_the_stem_greyed() -> None:

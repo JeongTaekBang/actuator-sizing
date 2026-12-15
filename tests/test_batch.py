@@ -101,7 +101,7 @@ def test_a_wrong_line_setting_is_reported_with_its_cell_and_blocks_match(session
     out = session.import_batch(workbook([{**GATE, "BK": "abc", "BI": "Sometimes", "BS": "ZZ", "BV": "maybe"}]), "bad.xlsx")
     assert any(e.startswith("7행 BK열 Voltage: 숫자 아님") for e in out)
     assert any(e.startswith("7행 BI열 Duty: 'Sometimes' 선택 불가") for e in out)
-    assert any(e.startswith("7행 BS열 Actuator ranges: ZZ은 원본에 없다") for e in out)
+    assert any(e.startswith("7행 BS열 Actuator ranges: ZZ — 마스터 데이터에 없음") for e in out)
     assert any(e.startswith("7행 BV열 Match torque only:") for e in out)
     assert len(session.project.batch_errors) == 4 and not valves_done(session) and session.line_inputs("1") == {}
 
@@ -131,7 +131,7 @@ def test_a_wrong_settings_value_or_name_is_an_error(session) -> None:
     wb.save(buf)
     out = session.import_batch(buf.getvalue(), "bad-settings.xlsx")
     assert any(e.startswith("Settings B15 Phase: '2' 선택 불가") for e in out)
-    assert any("Flange: F99은 원본에 없다" in e for e in out)
+    assert any("Flange: F99 — 마스터 데이터에 없음" in e for e in out)
     assert any(e.startswith("Settings A30: 알 수 없는 설정 이름 'Volt'") for e in out)
     assert session.settings.phase == "3" and not valves_done(session)
 
@@ -345,7 +345,7 @@ def test_the_settings_sheet_is_found_whatever_its_capitals_and_blanks(session) -
 def test_a_number_in_a_list_cell_is_reported_and_does_not_stop_the_import(session) -> None:
     """Control type 칸에 5가 오면 멈추지 않는다 — 그 칸 자리로 알리고, 나머지는 다 들어온다(반쯤 바뀐 배치가 남지 않는다)."""
     out = session.import_batch(workbook([{**GATE, "BO": 5}, {**GATE, "A": 2, "BK": 440}]), "list.xlsx")
-    assert any(e.startswith("7행 BO열 Control type: 5은 원본에 없다") for e in out)
+    assert any(e.startswith("7행 BO열 Control type: 5 — 마스터 데이터에 없음") for e in out)
     assert len(session.project.lines) == 2 and session.line_inputs("2") == {"voltage_v": 440.0} and not valves_done(session)
 
 

@@ -76,7 +76,7 @@ def test_run_with_quotation_writes_nothing_when_a_file_exists_or_no_line_is_size
     path = tmp_path / "big.xlsx"
     path.write_bytes(batch_bytes([{**GATE, "I": 50000}]))                                 # 맞는 것이 없는 줄뿐이다
     assert main(["run", str(path), "--quotation"]) == 1
-    assert "견적서를 만들 수 없음 — 맞는 조합이 있는 줄이 없다 (모든 줄이 No match)" in capsys.readouterr().out   # Match는 돌았다
+    assert "견적서를 만들 수 없음 — 조건에 맞는 조합이 있는 줄 없음 (모든 줄이 No match)" in capsys.readouterr().out   # Match는 돌았다
     assert not path.with_name("big_datasheet.xlsx").exists() and not path.with_name("big_quotation.xlsx").exists()
 
 
@@ -161,7 +161,7 @@ def test_check_reports_the_master(tmp_path: Path, capsys) -> None:
     assert "빈 칸(미확인) 68개" in out                                                  # 빈 칸은 그 열의 쓰임대로 구분해 입력 — 채울 것이 먼저
     assert groups[-3:] == ["판정에 쓰는 열 36개", "결과에 표시만 하는 열 12개", "현재 읽지 않는 열 20개"]
     assert main(["check", "--master", str(tmp_path / "no-master")]) == 1
-    assert "파일이 없다" in capsys.readouterr().out
+    assert "파일 없음" in capsys.readouterr().out
 
 
 def test_the_example_file_runs(tmp_path: Path, capsys) -> None:
