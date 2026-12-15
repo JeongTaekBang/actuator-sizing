@@ -176,7 +176,7 @@ def test_option_lists_of_an_older_batch_file_are_used_as_they_are(ready: SizingS
     s.apply_options_to_all("2")                                                       # 옛 목록도 더한 것 · 뺀 것으로 옮긴다
     assert s.project.options == {"1": {"add": ["PCU"], "remove": []}, "2": {"add": ["PCU"], "remove": []}}
     assert Project.from_json(s.project.to_json()).options == s.project.options        # 새 꼴은 지금 판으로 저장 · 다시 열린다
-    with pytest.raises(ValueError, match="더 새 버전"):                                  # 옛 도구는 더 새 판의 파일을 열지 않는다
+    with pytest.raises(ValueError, match="상위 버전"):                                  # 옛 도구는 더 새 판의 파일을 열지 않는다
         assert s.project.to_json()["version"] == VERSION and Project.from_json({**s.project.to_json(), "version": VERSION + 1})
 
 
@@ -412,7 +412,7 @@ def test_a_batch_that_cannot_be_recomputed_still_opens(ready: SizingSession, mon
     monkeypatch.setattr(SizingSession, "match", broken)
     again = SizingSession.resume()
     assert [ln.line_id for ln in again.project.lines] == ["1"] and again.line_status("1") == "Not sized"
-    assert again.notices == ["저장된 결과를 다시 계산하지 못함 (RuntimeError: boom) — 줄은 Not sized로 유지"]
+    assert again.notices == ["저장된 결과를 다시 계산하지 못함 (RuntimeError: boom) — 줄은 Not sized로 표시"]
 
 
 def test_a_new_batch_that_cannot_be_saved_leaves_the_open_batch(ready: SizingSession, monkeypatch) -> None:
@@ -804,7 +804,7 @@ def test_mast_from_the_input_form_reaches_the_warnings_the_calculation_and_the_d
 
     assert mast(within) == [("✅ OK", "stall 최대 1080.0 ≤ MAST 2000 N·m"), ("✅ OK", "stall 최대 216.0 ≤ MAST 400 kN")]
     assert mast(over) == [                                # 토크: MAST가 1.5–2배 띠 안이다 · 추력: 1.5배로도 넘는다
-        ("⚠ Check", "stall 810.0–1080.0 N·m (1.5–2배, Noah MA 배수 미확인) — 2배이면 MAST 900 N·m 초과 "
+        ("⚠ Check", "stall 810.0–1080.0 N·m (1.5–2배, Noah MA 배수 미확인) · 2배이면 MAST 900 N·m 초과 "
                     "— 토크 스위치 설정과 밸브메이커 확인 (확인필요)"),
         ("⚠ Check", "stall 162.0–216.0 kN (1.5–2배, Noah MA 배수 미확인) > MAST 150 kN — 토크 스위치 설정과 밸브메이커 확인 (확인필요)")]
     assert mast(blank) == []

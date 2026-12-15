@@ -601,7 +601,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 <li class="nt"><strong>사이징에서</strong> 직결의 추력 한도입니다. 기어 조합에서는 쓰지 않습니다(추력은 기어가 받습니다).
 <ul>
 <li><strong>Low thrust</strong> — 추력이 있는 직결 줄에서 <code>요구 추력 ≤ 이 값</code>인지 확인합니다. 부족하면 Fail입니다("베이스 125 &lt; 132.0 kN"). 요구 추력은 줄의 밸브 추력에 안전율을 반영한 값입니다.</li>
-<li><strong>Resultant thrust</strong> — 토크 스위치를 정격까지 사용할 때의 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크 낮춤 필요"입니다.</li>
+<li><strong>Resultant thrust</strong> — 토크 스위치를 정격까지 사용할 때의 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크를 낮춰야 함"입니다.</li>
 <li><strong>결과 값</strong> — Rated Thrust와 % Seating thrust를 이 값으로 계산합니다.</li>
 <li><strong>플랜지 규격과의 관계</strong> — 그 모델 플랜지의 규격 추력(<code>Flanges.max_thrust_kn</code>, ISO 5210)이 이 값보다 작아도 한도는 이 값입니다. 규격 추력은 Flange rating에서만 비교하며, 규격 값을 넘으면 Check로 알립니다. 예: F14 모델은 이 값 125 kN이 한도입니다. 요구 추력이 규격 값 100 kN을 넘으면 제외하지 않고 Check "밸브메이커에 밸브 플랜지 확인 필요"가 됩니다.</li>
 <li><strong>추력 값이 없는 줄</strong> — Coupling type을 thrust로 정했는데 추력 값이 없는 줄(밸브메이커가 추력을 주지 않은 경우)은 비교하지 않습니다. 대신 Check "Valve required thrust 없음 — 추력 비교하지 않음 (베이스 최대 … kN)"에 이 값을 표시합니다.</li>
@@ -799,7 +799,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 <li class="nt"><strong>사이징에서</strong> 베벨기어 조합에서는 밸브 추력을 액추에이터 베이스가 아니라 기어가 받습니다.
 <ul>
 <li><strong>Low thrust</strong> — 추력이 있는 줄에서 <code>요구 추력 ≤ 이 값</code>인지 확인합니다. 부족하면 Fail입니다. 토크에 여유가 있어도 그 기어는 제외됩니다.</li>
-<li><strong>Resultant thrust</strong> — 토크 스위치를 정격까지 사용할 때의 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크 낮춤 필요"입니다.</li>
+<li><strong>Resultant thrust</strong> — 토크 스위치를 정격까지 사용할 때의 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크를 낮춰야 함"입니다.</li>
 <li><strong>결과 값</strong> — Rated Thrust와 Gearbox Thrust에 표시됩니다.</li>
 <li><strong>추력 값이 없는 줄</strong> — Coupling type을 thrust로 정했는데 추력 값이 없는 줄은 비교하지 않고, Check 사유에 이 값을 표시합니다.</li>
 </ul></li>
@@ -825,7 +825,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 <ul>
 <li><strong>플랜지</strong> — 액추에이터 모델의 출력 플랜지(<code>Actuators.flange</code>)가 이 목록에 없으면 그 조합은 후보에서 제외됩니다.</li>
 <li><strong>입력축</strong> — 입력축 최대 지름을 Key 베이스 보어(<code>Actuators.key_bore_min_mm</code> · <code>key_bore_max_mm</code>)와 비교합니다. 보어는 축에 맞춰 가공하므로, 최대 지름이 보어 최대 이내이면 장착 가능한 조합(OK)입니다.</li>
-<li><strong>보어 최대보다 굵은 경우</strong> — 기어가 더 가는 축으로 제작되어야 장착됩니다. 카탈로그에는 최대만 있으므로 Check "축을 … 이하로 제작할 수 있는지 확인필요"로 남기고, 후보에서 제외하지 않습니다.</li>
+<li><strong>보어 최대보다 굵은 경우</strong> — 기어가 더 가는 축으로 제작되어야 장착됩니다. 카탈로그에는 최대만 있으므로 Check "축을 … 이하로 제작할 수 있는지 확인 필요"로 남기고, 후보에서 제외하지 않습니다.</li>
 <li><strong>보어 최소보다 가는 경우</strong> — 가장 굵은 축도 보어 최소에 미치지 못하면 후보에서 제외됩니다.</li>
 </ul></li>
 <li class="nt"><strong>비어 있으면</strong> 하나라도 비어 있으면 그 기어의 모든 조합이 Check "마스터 데이터에 없는 값: 기어 입력 플랜지 · 입력축"으로 남습니다. 장착할 수 없는 조합이 제외되지 않아 Matched와 Alternatives가 길어지고, 장착 여부를 사람이 도면으로 확인해야 합니다.</li>
@@ -843,7 +843,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 <ul>
 <li><strong>플랜지</strong> — 액추에이터 모델의 출력 플랜지(<code>Actuators.flange</code>)가 이 목록에 없으면 그 조합은 후보에서 제외됩니다.</li>
 <li><strong>입력축</strong> — 입력축 최대 지름을 Key 베이스 보어(<code>Actuators.key_bore_min_mm</code> · <code>key_bore_max_mm</code>)와 비교합니다. 보어는 축에 맞춰 가공하므로, 최대 지름이 보어 최대 이내이면 장착 가능한 조합(OK)입니다.</li>
-<li><strong>보어 최대보다 굵은 경우</strong> — 기어가 더 가는 축으로 제작되어야 장착됩니다. 카탈로그에는 최대만 있으므로 Check "축을 … 이하로 제작할 수 있는지 확인필요"로 남기고, 후보에서 제외하지 않습니다.</li>
+<li><strong>보어 최대보다 굵은 경우</strong> — 기어가 더 가는 축으로 제작되어야 장착됩니다. 카탈로그에는 최대만 있으므로 Check "축을 … 이하로 제작할 수 있는지 확인 필요"로 남기고, 후보에서 제외하지 않습니다.</li>
 <li><strong>보어 최소보다 가는 경우</strong> — 가장 굵은 축도 보어 최소에 미치지 못하면 후보에서 제외됩니다.</li>
 </ul></li>
 <li class="nt"><strong>비어 있으면</strong> 하나라도 비어 있으면 그 기어의 모든 조합이 Check "마스터 데이터에 없는 값: 기어 입력 플랜지 · 입력축"으로 남습니다. 장착할 수 없는 조합이 제외되지 않아 Matched와 Alternatives가 길어지고, 장착 여부를 사람이 도면으로 확인해야 합니다.</li>
@@ -982,7 +982,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 <li class="nt"><strong>사이징에서</strong> ON-OFF로 선정한 크기에 모듈레이팅 옵션을 추가해 토크가 부족해지는 경우를 알려 줍니다.
 <ul>
 <li><code>Y</code>인 옵션을 추가했는데 줄의 Duty가 Modulating이 아니면, 모듈레이팅 정격(<code>ActuatorRanges.modulating_torque_pct</code>로 계산한 값)을 모듈레이팅 요구(없으면 시팅 요구)와 비교합니다.</li>
-<li>부족하면 Problems에 "모듈레이팅 정격(최대 토크의 …%)으로 선정 필요 — … 줄의 Duty를 Modulating으로 바꿔 다시 Match"가 표시됩니다.</li>
+<li>부족하면 Problems에 "모듈레이팅 정격(최대 토크의 …%)으로 선정 필요 — … 줄의 Duty를 Modulating으로 바꾼 뒤 [Match] 다시 실행"이 표시됩니다.</li>
 </ul></li>
 <li class="nt"><strong>비어 있으면</strong> 재확인하지 않습니다.</li>
 <li class="nt"><strong>문의할 것</strong> NOAH 기술: 어느 옵션이 모듈레이팅 운전용인지.</li>
@@ -2137,7 +2137,7 @@ applies_to → ActuatorSizes.size
 <li class="nt"><strong>사이징에서</strong> 직결의 추력 한도입니다. 기어 조합에서는 쓰지 않습니다(추력은 기어가 받습니다).
 <ul>
 <li><strong>Low thrust</strong> — 추력이 있는 직결 줄에서 <code>요구 추력 ≤ 이 값</code>인지 확인합니다. 부족하면 Fail입니다("베이스 125 &lt; 132.0 kN"). 요구 추력은 줄의 밸브 추력에 안전율을 반영한 값입니다.</li>
-<li><strong>Resultant thrust</strong> — 토크 스위치를 정격까지 사용할 때의 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크 낮춤 필요"입니다.</li>
+<li><strong>Resultant thrust</strong> — 토크 스위치를 정격까지 사용할 때의 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크를 낮춰야 함"입니다.</li>
 <li><strong>결과 값</strong> — Rated Thrust와 % Seating thrust를 이 값으로 계산합니다.</li>
 <li><strong>플랜지 규격과의 관계</strong> — 그 모델 플랜지의 규격 추력(<code>Flanges.max_thrust_kn</code>, ISO 5210)이 이 값보다 작아도 한도는 이 값입니다. 규격 추력은 Flange rating에서만 비교하며, 규격 값을 넘으면 Check로 알립니다. 예: F14 모델은 이 값 125 kN이 한도입니다. 요구 추력이 규격 값 100 kN을 넘으면 제외하지 않고 Check "밸브메이커에 밸브 플랜지 확인 필요"가 됩니다.</li>
 <li><strong>추력 값이 없는 줄</strong> — Coupling type을 thrust로 정했는데 추력 값이 없는 줄(밸브메이커가 추력을 주지 않은 경우)은 비교하지 않습니다. 대신 Check "Valve required thrust 없음 — 추력 비교하지 않음 (베이스 최대 … kN)"에 이 값을 표시합니다.</li>
@@ -2540,7 +2540,7 @@ applies_to → ActuatorSizes.size
 <li class="nt"><strong>사이징에서</strong> 베벨기어 조합에서는 밸브 추력을 액추에이터 베이스가 아니라 기어가 받습니다.
 <ul>
 <li><strong>Low thrust</strong> — 추력이 있는 줄에서 <code>요구 추력 ≤ 이 값</code>인지 확인합니다. 부족하면 Fail입니다. 토크에 여유가 있어도 그 기어는 제외됩니다.</li>
-<li><strong>Resultant thrust</strong> — 토크 스위치를 정격까지 사용할 때의 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크 낮춤 필요"입니다.</li>
+<li><strong>Resultant thrust</strong> — 토크 스위치를 정격까지 사용할 때의 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크를 낮춰야 함"입니다.</li>
 <li><strong>결과 값</strong> — Rated Thrust와 Gearbox Thrust에 표시됩니다.</li>
 <li><strong>추력 값이 없는 줄</strong> — Coupling type을 thrust로 정했는데 추력 값이 없는 줄은 비교하지 않고, Check 사유에 이 값을 표시합니다.</li>
 </ul></li>
@@ -2570,7 +2570,7 @@ applies_to → ActuatorSizes.size
 <ul>
 <li><strong>플랜지</strong> — 액추에이터 모델의 출력 플랜지(<code>Actuators.flange</code>)가 이 목록에 없으면 그 조합은 후보에서 제외됩니다.</li>
 <li><strong>입력축</strong> — 입력축 최대 지름을 Key 베이스 보어(<code>Actuators.key_bore_min_mm</code> · <code>key_bore_max_mm</code>)와 비교합니다. 보어는 축에 맞춰 가공하므로, 최대 지름이 보어 최대 이내이면 장착 가능한 조합(OK)입니다.</li>
-<li><strong>보어 최대보다 굵은 경우</strong> — 기어가 더 가는 축으로 제작되어야 장착됩니다. 카탈로그에는 최대만 있으므로 Check "축을 … 이하로 제작할 수 있는지 확인필요"로 남기고, 후보에서 제외하지 않습니다.</li>
+<li><strong>보어 최대보다 굵은 경우</strong> — 기어가 더 가는 축으로 제작되어야 장착됩니다. 카탈로그에는 최대만 있으므로 Check "축을 … 이하로 제작할 수 있는지 확인 필요"로 남기고, 후보에서 제외하지 않습니다.</li>
 <li><strong>보어 최소보다 가는 경우</strong> — 가장 굵은 축도 보어 최소에 미치지 못하면 후보에서 제외됩니다.</li>
 </ul></li>
 <li class="nt"><strong>비어 있으면</strong> 하나라도 비어 있으면 그 기어의 모든 조합이 Check "마스터 데이터에 없는 값: 기어 입력 플랜지 · 입력축"으로 남습니다. 장착할 수 없는 조합이 제외되지 않아 Matched와 Alternatives가 길어지고, 장착 여부를 사람이 도면으로 확인해야 합니다.</li>
@@ -2827,7 +2827,7 @@ applies_to → ActuatorSizes.size
 <li class="nt"><strong>사이징에서</strong> ON-OFF로 선정한 크기에 모듈레이팅 옵션을 추가해 토크가 부족해지는 경우를 알려 줍니다.
 <ul>
 <li><code>Y</code>인 옵션을 추가했는데 줄의 Duty가 Modulating이 아니면, 모듈레이팅 정격(<code>ActuatorRanges.modulating_torque_pct</code>로 계산한 값)을 모듈레이팅 요구(없으면 시팅 요구)와 비교합니다.</li>
-<li>부족하면 Problems에 "모듈레이팅 정격(최대 토크의 …%)으로 선정 필요 — … 줄의 Duty를 Modulating으로 바꿔 다시 Match"가 표시됩니다.</li>
+<li>부족하면 Problems에 "모듈레이팅 정격(최대 토크의 …%)으로 선정 필요 — … 줄의 Duty를 Modulating으로 바꾼 뒤 [Match] 다시 실행"이 표시됩니다.</li>
 </ul></li>
 <li class="nt"><strong>비어 있으면</strong> 재확인하지 않습니다.</li>
 <li class="nt"><strong>문의할 것</strong> NOAH 기술: 어느 옵션이 모듈레이팅 운전용인지.</li>

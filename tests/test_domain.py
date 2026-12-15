@@ -499,7 +499,7 @@ def test_gear_input_mates_the_key_base() -> None:
     thick = Catalog({**WORM, "Gearboxes": [{**WORM["Gearboxes"][0], "input_flanges": ("F10", "F14"), "input_shaft_max_mm": 35}]})
     asked = by_label(Matcher(thick).match(part()), "MA01 0.4kW 19rpm / SBWG-01-1SM")       # 최대 35 > 보어 최대 30 — 남는다
     assert adaption(asked) == [(Status.CHECK, "SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 최대 35 mm > MA01 F10 NON-THRUST"
-                                              " 최대 30 mm — 축을 30 mm 이하로 제작할 수 있는지 확인필요")]
+                                              " 최대 30 mm — 축을 30 mm 이하로 제작할 수 있는지 확인 필요")]
     assert adaption(by_label(res, "MA01 0.4kW 19rpm / SBWG-0M")) == [                   # 기어 입력 값이 비면 확인필요
         (Status.CHECK, "SBWG-0M 입력 플랜지 미확인(MA01 쪽은 F10) · 입력축 미확인(MA01 F10 NON-THRUST 허용 20–30 mm)"
                        " — 마스터 데이터에 없는 값: 기어 입력 플랜지 · 입력축")]
@@ -527,7 +527,7 @@ def test_adaption_reason_carries_the_compared_values() -> None:
         (Status.CHECK, f"SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 최대 25 mm ≤ {base} 최대 30 mm — 마스터 데이터에 없는 값: 베이스 보어 최소")]
     assert reason(no_min, replace(gear, input_flanges=None, input_shaft_max_mm=32)) == [      # 빈 값과 굵은 축을 같이 알린다
         (Status.CHECK, f"SBWG-01-1SM 입력 플랜지 미확인(MA01 쪽은 F10) · 입력축 최대 32 mm > {base} 최대 30 mm"
-                       " — 마스터 데이터에 없는 값: 기어 입력 플랜지, 베이스 보어 최소; 축을 30 mm 이하로 제작할 수 있는지 확인필요")]
+                       " — 마스터 데이터에 없는 값: 기어 입력 플랜지, 베이스 보어 최소; 축을 30 mm 이하로 제작할 수 있는지 확인 필요")]
     inch = Requirement(part().line, Settings(turn_type="Part", voltage_v=380.0, units=Units(length="in")))
     shown = adaption(matcher.evaluate(GearedDrive(ma01, speed_19, None, gear), inch))
     assert shown == [(Status.OK, f"SBWG-01-1SM 입력 플랜지 F10 = MA01 F10 · 입력축 최대 0.984 in, {base} 허용 0.787–1.181 in")]   # Batch 단위
@@ -652,7 +652,7 @@ def test_bevel_thrust_and_stem() -> None:
 def test_bevel_resultant_thrust_over_gear_is_check() -> None:
     m = by_label(Matcher(Catalog(BEVEL)).match(multi(seating_torque_nm=240.0, seating_thrust_kn=130.0)),
                  "MA01 0.4kW 43rpm / SB-V1M")
-    # 130 kN × 333.3 ÷ 240 = 180.5 kN > 기어 최대 추력 141 kN → 설정 토크 낮춤 필요 (직결 베이스와 같은 규칙)
+    # 130 kN × 333.3 ÷ 240 = 180.5 kN > 기어 최대 추력 141 kN → 설정 토크를 낮춰야 함 (직결 베이스와 같은 규칙)
     assert any(c.name == "Resultant thrust" and c.status is Status.CHECK and "SB-V1M" in c.message for c in m.checks)
 
 
@@ -745,7 +745,7 @@ def test_mast_compares_stall_not_rated(catalog) -> None:
         m = by_label(Matcher(catalog).match(req(mast_torque_nm=t)), "MA02 0.75kW 19rpm")
         return next(c.message for c in m.checks if c.name == "MAST")
     assert reason(500.0).startswith("stall 585.0–780.0 N·m (1.5–2배, Noah MA 배수 미확인) > MAST 500 N·m —")      # 1.5배로도 넘는다
-    assert reason(700.0).startswith("stall 585.0–780.0 N·m (1.5–2배, Noah MA 배수 미확인) — 2배이면 MAST 700 N·m 초과 —")
+    assert reason(700.0).startswith("stall 585.0–780.0 N·m (1.5–2배, Noah MA 배수 미확인) · 2배이면 MAST 700 N·m 초과 —")
 
 
 def test_pcu_check_uses_engine_modulating_rating() -> None:

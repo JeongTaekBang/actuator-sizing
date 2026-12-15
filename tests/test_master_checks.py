@@ -82,7 +82,7 @@ def test_a_child_row_whose_parent_cell_is_blank_is_an_error(sheet, column, blank
     out = issues(sizing={sheet: [{**SIZING[sheet][0], column: blank}] + SIZING[sheet][1:]})
     errs = [i for i in out["sizing"] if i.level == ERROR]
     assert [(i.sheet, i.row, i.column) for i in errs] == [(sheet, FIRST_DATA_ROW, column)]
-    assert "어느 행인지 빈 칸 — 이 행은 후보에서 제외" in errs[0].message
+    assert "값이 빈 칸 — 이 행은 후보에서 제외" in errs[0].message
 
 
 @pytest.mark.parametrize("sheet, column, value", [

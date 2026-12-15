@@ -63,7 +63,7 @@ class SizingSession(SessionScreen):
                 project = Project.load(path)
                 break
             except Exception as err:  # noqa: BLE001 — 어떤 파일이든 건너뛰고 이유를 알린다
-                notices.append(f"{path.name} — 열지 못해 건너뜀: {err}")
+                notices.append(f"{path.name}: 열지 못해 건너뜀 ({err})")
         session = cls(master_dir, project)
         session.notices = notices
         session._recompute()
@@ -78,7 +78,7 @@ class SizingSession(SessionScreen):
             self.match()
         except Exception as err:  # noqa: BLE001 — 무엇이 깨졌든 배치는 열고 까닭을 알린다
             self._invalidate()
-            self.notices.append(f"저장된 결과를 다시 계산하지 못함 ({type(err).__name__}: {err}) — 줄은 Not sized로 유지")
+            self.notices.append(f"저장된 결과를 다시 계산하지 못함 ({type(err).__name__}: {err}) — 줄은 Not sized로 표시")
 
     # ── 배치 파일 (Home) ──
     def new_project(self, name: str) -> None:

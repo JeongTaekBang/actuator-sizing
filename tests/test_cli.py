@@ -76,7 +76,7 @@ def test_run_with_quotation_writes_nothing_when_a_file_exists_or_no_line_is_size
     path = tmp_path / "big.xlsx"
     path.write_bytes(batch_bytes([{**GATE, "I": 50000}]))                                 # 맞는 것이 없는 줄뿐이다
     assert main(["run", str(path), "--quotation"]) == 1
-    assert "견적서를 만들 수 없음 — 조건에 맞는 조합이 있는 줄 없음 (모든 줄이 No match)" in capsys.readouterr().out   # Match는 돌았다
+    assert "견적서를 만들 수 없음: 조건에 맞는 조합이 있는 줄 없음 (모든 줄이 No match)" in capsys.readouterr().out   # Match는 돌았다
     assert not path.with_name("big_datasheet.xlsx").exists() and not path.with_name("big_quotation.xlsx").exists()
 
 
@@ -128,7 +128,7 @@ def test_run_on_a_file_without_valve_lines_writes_nothing(tmp_path: Path, capsys
     path = tmp_path / "empty.xlsx"
     path.write_bytes(batch_bytes([]))
     assert main(["run", str(path), "--quotation"]) == 1
-    assert "empty.xlsx에 밸브 줄 없음 — 7행부터 밸브 값 입력. 저장한 파일 없음" in capsys.readouterr().out
+    assert "empty.xlsx에 밸브 줄 없음 — 제목 행 아래부터 밸브 값 입력. 저장한 파일 없음" in capsys.readouterr().out
     assert sorted(p.name for p in tmp_path.iterdir()) == ["empty.xlsx"]
 
 

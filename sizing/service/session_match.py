@@ -130,7 +130,7 @@ class SessionMatch(SessionImport):
         ValueError. 조합이 바뀌면 그 줄의 Product options · 핸들 · 플랜지는 기본으로 돌아간다."""
         res = self.results.get(line_id)
         if not res or not any(m.label == label for m in res.matches):
-            raise ValueError(f"Line {line_id}: {label} — 이 줄의 Matched 결과에 없음. 먼저 Match 실행")
+            raise ValueError(f"Line {line_id}: {label} — 이 줄의 Matched 결과에 없음. [Match] 먼저 실행")
         current = self.chosen(line_id)
         if current is not None and current.label == label:
             return

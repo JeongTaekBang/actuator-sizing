@@ -331,7 +331,7 @@ def test_a_blank_unit_cell_is_not_read_as_the_default_unit(session) -> None:
     wb.save(buf)
     out = session.import_batch(buf.getvalue(), "units.xlsx")
     assert any(e.startswith("W2: Torque 단위 칸 비어 있음") for e in session.project.batch_errors) and not valves_done(session)
-    assert any(e.startswith("S3: Mass 단위 칸이 비어 있어 kg로 처리") for e in out) and len(session.project.batch_errors) == 1
+    assert any(e.startswith("S3: Mass 단위 칸이 비어 있어 기본 단위(kg)로 처리") for e in out) and len(session.project.batch_errors) == 1
 
 
 def test_the_settings_sheet_is_found_whatever_its_capitals_and_blanks(session) -> None:
@@ -522,9 +522,9 @@ def test_a_header_that_is_not_a_column_name_is_an_error_when_the_column_has_valu
     ws["H2"], ws["Q2"], ws["Q3"], ws["R3"], ws["S2"], ws["T2"], ws["T3"] = "Thrust [kN]", "Turns", 12, "note", "Remarks", "Size", "DN50"
     b = read_batch(saved(wb))
     assert b.errors == ["H2: 알 수 없는 열 이름 'Thrust [kN]' — 그 열의 값을 읽지 못함",
-                        "Q2: 열 제목 'Turns' 중복 (O2에도 있음) — 한 열만 유지",
-                        "R열: 2행 열 제목 없이 값만 있음 — 열 이름을 입력하거나 값을 삭제",
-                        "T2: 열 제목 'Size' 중복 (D2에도 있음) — 한 열만 유지",
+                        "Q2: 열 제목 'Turns' 중복 (O2에도 있음) — 한 열만 남기고 삭제 필요",
+                        "R열: 2행 열 제목 없이 값만 있음 — 열 제목을 입력하거나 값을 삭제",
+                        "T2: 열 제목 'Size' 중복 (D2에도 있음) — 한 열만 남기고 삭제 필요",
                         "입력할 수 있는 열 이름: " + " · ".join(c.label for c in NAMED_COLUMNS)]
     assert b.lines[0].seating_thrust_kn is None and b.lines[0].number_of_turns == 30.0 and b.lines[0].valve_size == "8in"
     ws = load_workbook(BytesIO(valves_bytes([VALVE])))
@@ -546,7 +546,7 @@ def test_units_are_read_from_the_headers(session) -> None:
     assert (line.coupling_dimension_mm, line.stem_pitch_mm, line.turns) == (pytest.approx(50.8), pytest.approx(6.35), pytest.approx(32))
     assert session.settings.units == Units(length="in", mass="lb", force="kgf", rim_pull="lbf", torque="kgf.m")
     mast = read_batch(valves_bytes([{**row, "MAST torque": 90, "MAST thrust [kgf]": 2000}]))    # 값을 적은 MAST 칸은 단위가 같아야 한다
-    assert mast.errors == ["I2: 열 제목 'MAST torque [Nm]'의 단위가 G2(kgf.m)와 다름 — Torque 단위는 한 가지로 통일"]
+    assert mast.errors == ["I2: 열 제목 'MAST torque [Nm]'의 단위가 G2(kgf.m)와 다름 — Torque 단위는 한 가지로 통일 필요"]
     assert mast.lines[0].mast_thrust_kn == pytest.approx(19.6)
     empty = load_workbook(BytesIO(valves_bytes([{"Valve tag": "BV-1", "Valve required torque [kgf.m]": 50, "Stroke time": 30}])))
     empty[VALVES_SHEET]["I2"] = "MAST torque"                    # 값이 없는 열 — 단위가 없어도, 다른 단위(H2 kN · J2 kN)여도 막지 않는다
@@ -560,7 +560,7 @@ def test_units_are_read_from_the_headers(session) -> None:
         "G2: 열 제목 'Valve required torque'에 단위 없음 — 값을 읽을 단위를 알 수 없음 "
         "('Valve required torque [Nm]'처럼 Nm · kgf.m · lbf.ft 중 하나 입력)",
         "H2: 열 제목 'Valve required thrust [ton]'의 단위 'ton' — 알 수 없는 단위 (kN · kgf · lbf 중 하나 입력)",
-        "L2: 열 제목 'Stroke length [mm]'의 단위가 K2(in)와 다름 — Length 단위는 한 가지로 통일",
+        "L2: 열 제목 'Stroke length [mm]'의 단위가 K2(in)와 다름 — Length 단위는 한 가지로 통일 필요",
         "P2: 열 제목 'Stroke time [min]' — Stroke time에 사용할 수 있는 단위: sec"]
 
 

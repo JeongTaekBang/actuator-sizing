@@ -80,7 +80,7 @@ def run(args: argparse.Namespace) -> int:
     session = SizingSession(master_dir=args.master, persist=False)
     problems = _master_problems(session)
     if problems:
-        print("마스터 데이터에 오류 있음 — 수정 후 다시 실행 (python -m sizing check):")
+        print("마스터 데이터에 오류 있음 — 수정한 뒤 다시 실행 (python -m sizing check):")
         print("\n".join(f"  {p}" for p in problems))
         return 1
     try:
@@ -95,7 +95,7 @@ def run(args: argparse.Namespace) -> int:
         print(f"{source.name}에 수정할 항목 {len(errors)}개 — 엑셀을 수정한 뒤 다시 실행. 저장한 파일 없음")
         return 1
     if not session.project.lines:  # 빈 데이터시트를 쓰고 성공으로 끝나지 않는다
-        print(f"{source.name}에 밸브 줄 없음 — 7행부터 밸브 값 입력. 저장한 파일 없음")
+        print(f"{source.name}에 밸브 줄 없음 — 제목 행 아래부터 밸브 값 입력. 저장한 파일 없음")
         return 1
     blocked = session.match_blocked()
     if blocked:
@@ -116,7 +116,7 @@ def run(args: argparse.Namespace) -> int:
         try:
             quotation = session.quotation()
         except ValueError as err:
-            print(f"견적서를 만들 수 없음 — {err}. 저장한 파일 없음")
+            print(f"견적서를 만들 수 없음: {err}. 저장한 파일 없음")
             return 1
     files = [("Datasheet", out, session.datasheet(), session.datasheet_notes())]
     if quote and quotation:

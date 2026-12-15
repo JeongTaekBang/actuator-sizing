@@ -216,7 +216,7 @@ def test_a_line_that_was_not_matched_blocks_the_quotation_and_is_blank_in_the_da
     assert sized.quotation_blocked() == "Match를 실행하지 않은 줄 있음 (Line 2) — [Match] 먼저 실행"
     with pytest.raises(ValueError, match="Match를 실행하지 않은 줄"):
         sized.quotation(TODAY)
-    assert sized.datasheet_notes() == ["Match를 실행하지 않은 줄(Line 2)은 Output 칸이 빈 칸으로 출력됨 — [Match] 먼저 실행"]
+    assert sized.datasheet_notes() == ["Match를 실행하지 않은 줄(Line 2)은 Output 칸이 빈 채로 출력됨 — [Match] 먼저 실행"]
     wb = load_workbook(BytesIO(sized.datasheet()))
     table, internal = wb["Table"], wb["Item & price"]
     assert [table[f"W{FIRST_ROW + i}"].value for i in range(3)] == [sized.chosen("1").name, None, "No match"]

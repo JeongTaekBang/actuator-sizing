@@ -159,7 +159,7 @@ class Configurator:
                 t = req.settings.units.quantity("torque")
                 problems.append(f"{', '.join(modulating)}: 모듈레이팅 정격(최대 토크의 {fmt(pct)}%)으로 선정 필요 — "
                                 f"{t.fixed(mod_rated, 0)} < {t.fixed(mod_need, 0)} {t.name}. "
-                                "줄의 Duty를 Modulating으로 바꿔 다시 Match")
+                                "줄의 Duty를 Modulating으로 바꾼 뒤 [Match] 다시 실행")
         for code in sorted(self.defaults(req, evaluation) - set(options)):
             added_when = self.catalog.options[code].added_when
             why = "Control type" if code in req.settings.option_cards else TRIGGER_WORDS.get(added_when, added_when)

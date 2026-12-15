@@ -124,7 +124,7 @@ def fill(template: bytes | Path, fields: Mapping[str, Any], lists: Lists) -> byt
         raise TemplateError("양식에 알 수 없는 이름 있음 — " + " · ".join(unknown))
     misplaced = _misplaced_names(wb)
     if misplaced:
-        raise TemplateError("{{이름}}은 값 칸에만 입력 — 수식 · 메모 · 머리글/바닥글 안의 이름은 바꾸지 않음: " + " · ".join(misplaced))
+        raise TemplateError("{{이름}}은 값 칸에만 입력 — 수식 · 메모 · 머리글/바닥글 안의 이름은 값으로 바뀌지 않음: " + " · ".join(misplaced))
     pictures = _picture_rows(form)
     for ws in wb.worksheets:
         rows = _list_rows(ws, lists)

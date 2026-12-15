@@ -420,7 +420,7 @@ def _units(ws: Any, issues: list[str], errors: list[str]) -> Units:
                 errors.append(f"{ref}: {UNIT_LABELS[kind]} 단위 칸 비어 있음 — 값을 읽을 단위를 알 수 없음 "
                               f"({' · '.join(UNIT_CHOICES[kind])} 중 하나 입력)")
             else:
-                issues.append(f"{ref}: {UNIT_LABELS[kind]} 단위 칸이 비어 있어 {text}로 처리")
+                issues.append(f"{ref}: {UNIT_LABELS[kind]} 단위 칸이 비어 있어 기본 단위({text})로 처리")
         found[kind] = text
     return Units(**found)  # 모르는 단위면 여기서 멈춘다 (ValueError — 단위 칸을 고친다)
 
@@ -435,7 +435,7 @@ def _input_heads(ws: Any, units: Units, issues: list[str]) -> None:
         name, bracket, unit = head.partition("[")
         if not _same(name, col.label):
             issues.append(f"{col.letter}{HEADER_ROW} 열 제목이 '{head}' — 양식은 '{col.label.strip()}'. "
-                          f"{col.letter}열 값은 {col.label.strip()}로 읽음")
+                          f"{col.letter}열 값은 {col.label.strip()} 값으로 읽음")
         elif col.unit in UNIT_CELLS and bracket and not _same(unit.rstrip("] "), getattr(units, col.unit)):
             issues.append(f"{col.letter}{HEADER_ROW} 열 제목은 '{head}', 단위 칸 {UNIT_CELLS[col.unit]}는 {getattr(units, col.unit)} — "
                           f"값은 단위 칸({getattr(units, col.unit)})으로 읽음")
@@ -500,7 +500,7 @@ def _head_unit(col: Col, head: str, where: str, has_values: bool, units: dict[st
     if first is None or (has_values and not first[2]):       # 값이 든 열의 단위가 그 종류의 단위다
         units[col.unit] = (unit, where, has_values)
     elif has_values and factor(col.unit, first[0]) != factor(col.unit, unit):
-        errors.append(f"{where}: 열 제목 '{head}'의 단위가 {first[1]}({first[0]})와 다름 — {UNIT_LABELS[col.unit]} 단위는 한 가지로 통일")
+        errors.append(f"{where}: 열 제목 '{head}'의 단위가 {first[1]}({first[0]})와 다름 — {UNIT_LABELS[col.unit]} 단위는 한 가지로 통일 필요")
 
 
 def _valves_layout(ws: Any, base: Units, issues: list[str], errors: list[str]) -> _Layout:
@@ -528,10 +528,10 @@ def _valves_layout(ws: Any, base: Units, issues: list[str], errors: list[str]) -
                 errors.append(f"{cell.coordinate}: 알 수 없는 열 이름 '{head}' — 그 열의 값을 읽지 못함")
                 unknown = True
             elif cell.column in filled:
-                errors.append(f"{get_column_letter(cell.column)}열: {head_row}행 열 제목 없이 값만 있음 — 열 이름을 입력하거나 값을 삭제")
+                errors.append(f"{get_column_letter(cell.column)}열: {head_row}행 열 제목 없이 값만 있음 — 열 제목을 입력하거나 값을 삭제")
             continue
         if col.key in seen:
-            errors.append(f"{cell.coordinate}: 열 제목 '{head}' 중복 ({seen[col.key]}에도 있음) — 한 열만 유지")
+            errors.append(f"{cell.coordinate}: 열 제목 '{head}' 중복 ({seen[col.key]}에도 있음) — 한 열만 남기고 삭제 필요")
             continue
         seen[col.key] = cell.coordinate
         _head_unit(col, head, cell.coordinate, cell.column in filled, head_units, errors)
@@ -591,7 +591,7 @@ def read_batch(source: Path | bytes, base: Units | None = None) -> BatchFile:
             try:
                 n = _checked(c.key, _percent(cell) if c.key.startswith("sf_") else _number(cell.value))
             except ValueError as err:
-                errors.append(f"{r}행 {c.letter}열 {c.label.strip()}: {err} ({cell.value!r}) — 수정 후 다시 가져오기")
+                errors.append(f"{r}행 {c.letter}열 {c.label.strip()}: {err} ({cell.value!r}) — 수정한 뒤 다시 가져오기")
                 refused.add(c.key)
                 n = None
             values[c.key] = units.read(c.unit, n) if c.unit in INPUT_UNITS else n
@@ -599,7 +599,7 @@ def read_batch(source: Path | bytes, base: Units | None = None) -> BatchFile:
             values["line_id"] = str(len(lines) + 1)
         elif values["line_id"] is None:
             values["line_id"] = str(r - first + 1)
-            issues.append(f"{r}행: Line ID가 없어 {values['line_id']}로 지정")
+            issues.append(f"{r}행: Line ID가 없어 줄 번호({values['line_id']})로 지정")
         if values["seating_torque_nm"] is None and "seating_torque_nm" not in refused:
             errors.append(f"{r}행 (Line {values['line_id']}): Valve required torque 없음")
         if values["coupling_type"] and coupling_kind(values["coupling_type"]) is None:

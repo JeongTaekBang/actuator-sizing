@@ -127,7 +127,7 @@ class Project:
         if not isinstance(d, dict) or d.get("format") != FORMAT:
             raise ValueError("actuator-sizing 프로젝트 파일이 아님")
         if int(d.get("version", 1)) > VERSION:
-            raise ValueError(f"더 새 버전(v{d.get('version')})의 프로젝트 파일 — 이 도구의 새 버전 필요")
+            raise ValueError(f"상위 버전(v{d.get('version')})에서 저장한 프로젝트 파일 — 이 도구의 새 버전 필요")
         inputs = {k: dict(v) for k, v in d.get("inputs", {}).items()}
         for x in d.get("lines", []):  # v1: 줄의 requires_gearbox → 줄 입력
             if x.get("requires_gearbox"):

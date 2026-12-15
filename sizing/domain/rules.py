@@ -384,7 +384,7 @@ class Thrust(Rule):
                 x = _more_digits(k.fixed, (resultant, 1, capacity, EXACT))
                 ctx.check(CheckName.RESULTANT_THRUST, Status.CHECK,
                           f"토크 스위치를 정격까지 사용하면 추력 {k.fixed(resultant, 1 + x)} {k.name} > {where} {k.plain(capacity)} {k.name} — "
-                          "설정 토크 낮춤 필요")
+                          "설정 토크를 낮춰야 함")
 
 
 class ModulatingThrust(Rule):
@@ -576,7 +576,7 @@ class Pairing(Rule):
             missing = (["기어 " + " · ".join(gear)] if gear else []) + (["베이스 보어 " + " · ".join(bore)] if bore else [])
             asks = [f"마스터 데이터에 없는 값: {', '.join(missing)}"] if missing else []
             if g.shaft_max is not None and base.dim_max is not None and g.shaft_max > base.dim_max:
-                asks.append(f"축을 {ctx.length.plain(base.dim_max)} {ctx.length.name} 이하로 제작할 수 있는지 확인필요")
+                asks.append(f"축을 {ctx.length.plain(base.dim_max)} {ctx.length.name} 이하로 제작할 수 있는지 확인 필요")
             ctx.check(self.name, Status.CHECK, f"{message} — {'; '.join(asks)}")
         else:
             ctx.check(self.name, Status.OK, message)
@@ -869,7 +869,7 @@ class PowerSupply(Rule):
         elif avail is None:
             ctx.check(self.name, Status.CHECK, f"{name} 가능 여부 미확인")
         elif avail == "옵션":
-            ctx.check(self.name, Status.OK, f"{name} 옵션 전압 — Configuration에서 옵션 추가")
+            ctx.check(self.name, Status.OK, f"{name} 옵션 전압 — Configuration에서 옵션이 추가됨")
         else:
             ctx.check(self.name, Status.OK, f"{name} {avail}")
 
@@ -953,7 +953,7 @@ class Mast(Rule):
             if at_most(s_hi, mast):
                 ctx.check(self.name, Status.OK, f"stall 최대 {q.fixed(s_hi, 1)} ≤ MAST {q.plain(mast)} {q.name}")
             elif factor is None:
-                over = (f"— 2배이면 MAST {q.plain(mast)} {q.name} 초과" if at_most(s_lo, mast)   # MAST가 띠 안에 있다
+                over = (f"· 2배이면 MAST {q.plain(mast)} {q.name} 초과" if at_most(s_lo, mast)   # MAST가 띠 안에 있다
                         else f"> MAST {q.plain(mast)} {q.name}")
                 ctx.check(self.name, Status.CHECK,
                           f"stall {q.fixed(s_lo, 1)}–{q.fixed(s_hi, 1)} {q.name} (1.5–2배, {model.range_name} 배수 미확인) {over} "

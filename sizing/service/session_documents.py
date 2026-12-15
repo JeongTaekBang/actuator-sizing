@@ -33,7 +33,7 @@ class SessionDocuments(SessionProduct):
     def datasheet_notes(self) -> list[str]:
         """데이터시트를 내면서 알릴 것 — [Match]를 돌리지 않은 줄은 Output 칸이 빈 채로 나간다(SST의 Capture 상태)."""
         unsized = self._unsized()
-        return [f"Match를 실행하지 않은 줄({_listed(unsized)})은 Output 칸이 빈 칸으로 출력됨 — [Match] 먼저 실행"] if unsized else []
+        return [f"Match를 실행하지 않은 줄({_listed(unsized)})은 Output 칸이 빈 채로 출력됨 — [Match] 먼저 실행"] if unsized else []
 
     def datasheet(self) -> bytes:
         items = [self.sheet_line(ln.line_id) for ln in self.project.lines]

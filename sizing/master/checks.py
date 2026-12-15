@@ -111,7 +111,7 @@ def _references(m: _Master) -> None:
             missing: dict[str, list[tuple[int, str]]] = defaultdict(list)
             for n, r in m.rows(sheet_name):
                 if ref.must and not known(r.get(col.key)) and col.key not in sheet.key:   # 키 열이 빈 것은 reader가 알린다
-                    m.add(ERROR, sheet_name, n, col.key, f"{key_of(sheet, r)}: {' · '.join(ref.targets)}의 어느 행인지 빈 칸 — "
+                    m.add(ERROR, sheet_name, n, col.key, f"{key_of(sheet, r)}: 참조할 {' · '.join(ref.targets)} 값이 빈 칸 — "
                           "이 행은 후보에서 제외")
                 for v in _items(r.get(col.key)):
                     if v not in allowed:

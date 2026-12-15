@@ -48,7 +48,7 @@ def test_unknown_fields_are_ignored_newer_version_is_refused() -> None:
     d["lines"] = [{"line_id": "1", "stroke_length_mm": 420.0, "stem_pitch_mm": 7.0, "stem_starts": 2.0}]
     again = Project.from_json(Project.from_json(d).to_json()).lines[0]     # 스템 칸은 저장되고, 계산한 Turns는 저장하지 않는다
     assert (again.stem_pitch_mm, again.stem_starts, again.number_of_turns, again.turns) == (7.0, 2.0, None, 30.0)
-    with pytest.raises(ValueError, match="더 새 버전"):
+    with pytest.raises(ValueError, match="상위 버전"):
         Project.from_json({**d, "version": 99})
 
 

@@ -263,13 +263,13 @@ def setting_input(name: str, value: Any) -> Any:
             return value
         text = _plain_text(value).lower()
         if text not in YES + NO:
-            raise InputError(name, f"{value!r} 선택 불가 (Yes · No)")
+            raise InputError(name, f"{value!r} 선택 불가 (선택할 수 있는 값: Yes · No)")
         return text in YES
     text = _plain_text(value)  # 60.0 → "60" (Hz · 상)
     if name in INPUT_CHOICES:
         found = next((c for c in INPUT_CHOICES[name] if c.lower() == text.lower()), None)
         if found is None:
-            raise InputError(name, f"'{text}' 선택 불가 ({' · '.join(INPUT_CHOICES[name])})")
+            raise InputError(name, f"'{text}' 선택 불가 (선택할 수 있는 값: {' · '.join(INPUT_CHOICES[name])})")
         return found
     return text
 
