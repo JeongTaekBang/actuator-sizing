@@ -60,6 +60,7 @@ source:
 | [S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나) | 요구 토크를 채우는 설정 %를 계산할 수 있나 | 요구 ÷ MA ÷ 모터 최대 토크. 1순위(0.4 kW)는 78.9 %. 2026-12-07부터 결과에 보인다 |
 | [S6](#s6-설정-상한-92-는-무슨-뜻이고-모터-최대-150은-어느-값인가) | 설정 상한 92 %의 뜻 · 모터 최대 150의 출처 | 92 % = 138 ÷ 150이었다. 138(베이스 표의 최대토크)은 2026-12-15부터 쓰지 않아 이 조합의 상한은 100 %(150 N·m)다. 150은 토크표(`ActuatorSpeeds`)의 최대 토크 칸이다 |
 | [S7](#s7-resultant-thrust는-무슨-뜻인가) | Resultant thrust의 뜻 | 정격 토크까지 낼 때 스템에 걸리는 추력 = 요구 추력 × (정격 토크 ÷ 요구 토크). 추력 한도와 비교한다 |
+| [S8](#s8--of-seating은-무슨-뜻인가) | % of Seating의 뜻 | 정격 토크 ÷ 밸브 요구 토크 × 100. 실제로 나온 여유이고, 분모는 안전율을 넣기 전 값이다 |
 | [G1](#g1-part-turn은-025바퀴인데-turns-to-close는-왜-329인가) | 0.25바퀴인데 Turns to close는 32.9 | 0.25는 밸브, 32.9는 액추에이터가 도는 바퀴다 |
 | [G2](#g2-기어비와-mechanical-advantage는-왜-따로-있나) | 기어비와 MA | 회전은 기어비만큼, 토크는 MA만큼 는다 |
 | [G3](#g3-max-input--max-output-torque는-무엇을-막나) | Max input · Max output | 기어가 견디는 한도. 입력 × MA ≈ 출력 |
@@ -501,6 +502,37 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
   - **떨어뜨린다면** (ISG p.69의 말대로 읽을 때): 398개가 Rejected가 되어 고를 수 없고, 첫 줄은 같은 가격의 72.5 rpm(33.1 s)이 된다. 엔진은 이렇게 하지 않는다 — Check로 둔다(사용자 결정 2026-12-15).
 - **확인하지 못한 것**: Resultant thrust가 한도를 넘는 조합을 SST가 결과에서 빼는지 경고만 하는지. ISG p.69는 도구가 그런 액추에이터를 돌려주지 않는다고 적고, RQM의 Warnings 표(p.102)에는 Resultant thrust 칸이 있다. 우리 도구는 Check로 남긴다 — 위의 예를 보고 그대로 두기로 했다(사용자 결정 2026-12-15).
 - 근거: ISG p.69(Resultant thrust의 뜻 · stem factor) · p.84(예) · p.102(RQM Warnings) · [sst.md](sst.md)(식 확인) · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `Thrust` · 엔진 실행(2026-12-08 · 2026-12-15, 원본 `master/`)
+
+### S8. % of Seating은 무슨 뜻인가
+> **짧은 답** — 고른 조합의 정격 토크가 밸브가 요구한 토크의 몇 %인가다. % of Seating = 정격 토크 ÷ 밸브 요구 토크 × 100. 100이면 딱 맞고, 150이면 요구의 1.5배를 낼 수 있다는 뜻이다. 데이터시트는 이 칸들을 "Calculated Safety Factors"(계산된 안전율)로 묶는다 — 요청한 안전율이 아니라 실제로 나온 여유다.
+
+- **Seating** — 밸브를 끝까지 닫아 시트에 앉히는(seat) 데 드는 토크다. 밸브메이커가 준 요구 토크가 이것이고, 입력 양식의 `Valve required torque`(SST 속성 `a_seating_torque`)다. 중간에서 조금씩 움직일 때의 토크는 따로 Modulating이라고 부른다.
+- **식 넷** — 토크와 추력, Seating과 Modulating에 같은 꼴이다.
+
+  | 결과 칸 | 식 | 데이터시트 열 |
+  |---|---|---|
+  | % of Seating (torque) | 정격 토크 ÷ Valve required torque × 100 | AT |
+  | % of Modulating (torque) | 모듈레이팅 정격 토크 ÷ Modulating torque × 100 | AU |
+  | % of Seating (thrust) | 추력 한도(Rated thrust) ÷ Valve required thrust × 100 | AV |
+  | % of Modulating (thrust) | 모듈레이팅 추력 한도 ÷ Modulating thrust × 100 | AW |
+
+- **분모는 안전율을 넣기 전의 밸브 값이다.** 그래서 안전율을 바꿔도 같은 조합이면 이 숫자는 그대로다. 안전율이 바꾸는 것은 통과 선이다 — 안전율 25 %면 % of Seating이 125 이상인 조합만 남는다(Included가 0일 때).
+- **예 — 지어낸 게이트 줄** (120 N·m · 100 kN · 40 turns · 60 s, 직결, 원본 `master/`, 2026-12-15 엔진 실행)
+
+  | 조합 | 정격 토크 | % of Seating (torque) | 안전율 0 % (요구 120) | 안전율 25 % (요구 150) |
+  |---|---|---|---|---|
+  | MA02 0.75kW 43rpm | 201 N·m | 167.5 | 통과 | 통과 |
+  | MA02 0.75kW 72.5rpm | 144 N·m | 120.0 | 통과 | 탈락 — `144 < 150.0 N·m (4.0% 모자람)` |
+  | MA01 0.4kW 43rpm | 101 N·m | 84.2 | 탈락 — `101 < 120.0 N·m` | 탈락 |
+
+  - 추력 쪽: MA02의 추력 한도 125 kN ÷ 요구 100 kN = % of Seating (thrust) 125.0. MA01은 67 kN이라 67.0 — 100이 안 되어 Low thrust로 떨어진다.
+- **읽는 법**
+  - 100 미만 — 요구를 못 낸다. 그 조합은 Low torque(또는 Low thrust)로 떨어진다.
+  - 100 이상이고 요청한 안전율만큼 넘으면 통과다. 숫자가 얼마나 넉넉한지는 순위에 쓰지 않는다 — 순위는 가격이다.
+  - **클수록 좋은 것만은 아니다.** 액추에이터가 정격까지 내면 스템에 걸리는 추력도 그 비율로 커진다: Resultant thrust = 밸브 요구 추력 × % of Seating ÷ 100. 위 43 rpm 조합은 100 kN × 167.5 % = 167.5 kN으로 추력 한도 125 kN을 넘어 Resultant thrust Check가 붙는다 → [S7](#s7-resultant-thrust는-무슨-뜻인가).
+  - 그래서 토크 스위치 설정을 낮춰 쓴다. 결과의 `Torque switch setting (min)`이 요구 토크를 내는 설정이다 — 이 조합은 안전율 0 %에서 120.0 N·m (59.7 %), 25 %에서 150.0 N·m (74.6 %)다. 직결이고 안전율이 0 %면 이 %는 100 ÷ % of Seating × 100과 같다. MA의 설정 눈금이 무엇의 %인지는 확인필요다 → [S5](#s5-요구-토크를-채우는-설정-를-계산할-수-있나).
+- **어디에 보이나**: Result 탭의 Output performance(`% of Seating (torque)` · `(thrust)` · `% of Modulating (torque)`), Alternatives 표의 `% of Seating` 열, 격자 Result 보기의 `% Seating torque`, 데이터시트 AT–AW열.
+- 근거: [sst.md](sst.md)의 "계산 방식"(SST Batch 939로 확인 — 안전율을 넣기 전 값으로 나눈다) · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `SeatingTorque` · `Thrust` · [sizing/batch.py](../sizing/batch.py)의 `OUTPUT_COLUMNS` · 엔진 실행(2026-12-15) · [V3](#v3-torque와-torque-x1은-무엇이-다른가) · [T8](#t8-low-torque-판정의-식은-무슨-뜻인가)
 
 ---
 
@@ -1712,3 +1744,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-15 — S7의 결정을 적었다: Resultant thrust가 추력 한도를 넘는 조합은 Check로 둔다(사용자). 엔진은 그대로다. 물음 59개.
 - 2026-12-15 — M14에 다시 물은 답을 더했다: 최소한은 됐다 — 결과 391줄 · 첫 줄 가격 391줄 그대로, 첫 줄을 바꿀 수 있는 것으로 남은 것 넷(베이스 최대 추력의 확인 · 굵은 기어 입력축 · 베벨 H형 입력 쪽 · 기어 14종의 가격). 물음 59개.
 - 2026-12-15 — V7을 고쳤다: Stroke time을 비운 줄은 밸브 크기 1인치당 5초를 요구 시간으로 쓴다(Size는 단위가 적힌 글만 읽는다 · 단위 설정은 없다 · 글로브 · 초크는 뺀다) — 지어낸 29줄을 고치기 전 · 후로 돌린 표(1순위가 바뀐 줄 17). "거르다"를 "비교하지 않았다 · 제외한다"로 바꿨다. 물음 59개.
+- 2026-12-15 — S8(% of Seating의 뜻 — 정격 ÷ 밸브 요구 × 100 · 토크와 추력, Seating과 Modulating의 네 칸 · 분모는 안전율을 넣기 전 값이라 안전율은 통과 선만 바꾼다 · 클수록 Resultant thrust도 커진다 · 지어낸 게이트 줄의 표)을 적었다. 물음 60개.
