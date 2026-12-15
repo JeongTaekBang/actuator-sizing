@@ -100,7 +100,7 @@ def test_a_value_that_must_be_positive_is_an_error_when_it_is_not(sheet, column,
     어느 열이 그런지는 열 정의(schema의 above)에 있다. 없는 값은 N/A, 모르는 값은 빈 칸이다(둘은 오류가 아니다)."""
     out = issues(sizing={sheet: [{**SIZING[sheet][0], column: value}] + SIZING[sheet][1:]})
     errs = [i for i in out["sizing"] + out["prices"] if i.level == ERROR]
-    assert [(i.sheet, i.row, i.column) for i in errs] == [(sheet, FIRST_DATA_ROW, column)] and "0보다 커야 한다" in errs[0].message
+    assert [(i.sheet, i.row, i.column) for i in errs] == [(sheet, FIRST_DATA_ROW, column)] and "0보다 커야 함" in errs[0].message
     for fine in () if column in schema.SIZING.sheet(sheet).key else (None, NA):          # 키 열이 빈 것은 읽을 때 오류다
         quiet = issues(sizing={sheet: [{**SIZING[sheet][0], column: fine}] + SIZING[sheet][1:]})
         assert not [i for i in quiet["sizing"] if i.level == ERROR and i.column == column]
@@ -124,7 +124,7 @@ def test_a_minimum_is_at_least_zero_and_not_above_its_maximum() -> None:
     """스템 · 보어 최소의 0은 실제 값이다(아래 한도 없음) — 0 미만만 오류. 한 행의 최소가 최대보다 크면 오류다:
     그 베이스에는 어떤 스템도 맞지 않는다. 한쪽이 빈 칸 · N/A면 비교하지 않는다. 주위온도는 음수가 실제 값이고 순서만 본다."""
     assert _errors("Actuators", thrust_stem_min_mm=0.0, thrust_stem_max_mm=40.0, key_bore_min_mm=0.0, key_bore_max_mm=30.0) == []
-    assert _errors("Actuators", key_bore_min_mm=-1.0) == [("key_bore_min_mm", "MA01|F10: -1 — 0 이상이어야 한다")]
+    assert _errors("Actuators", key_bore_min_mm=-1.0) == [("key_bore_min_mm", "MA01|F10: -1 — 0 이상이어야 함")]
     assert _errors("Actuators", key_bore_min_mm=35.0, key_bore_max_mm=30.0) == [
         ("key_bore_min_mm", "MA01|F10: key_bore_min_mm 35 > key_bore_max_mm 30 — 최소가 최대보다 크다")]
     assert [c for c, _ in _errors("Actuators", thrust_stem_min_mm=41.0, thrust_stem_max_mm=40.0)] == ["thrust_stem_min_mm"]

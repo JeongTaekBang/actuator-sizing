@@ -197,9 +197,9 @@ def _limits(m: _Master) -> None:
                     continue
                 if col.above is not None and v <= col.above:
                     m.add(ERROR, sheet_name, n, col.key,
-                          f"{key_of(sheet, r)}: {v:g} — {col.above:g}보다 커야 한다 (없는 값은 N/A, 모르는 값은 빈 칸)")
+                          f"{key_of(sheet, r)}: {v:g} — {col.above:g}보다 커야 함 (없는 값은 N/A, 모르는 값은 빈 칸)")
                 elif col.at_least is not None and v < col.at_least:
-                    m.add(ERROR, sheet_name, n, col.key, f"{key_of(sheet, r)}: {v:g} — {col.at_least:g} 이상이어야 한다")
+                    m.add(ERROR, sheet_name, n, col.key, f"{key_of(sheet, r)}: {v:g} — {col.at_least:g} 이상이어야 함")
             for low, high in sheet.ordered:
                 a, b = _num(r.get(low)), _num(r.get(high))
                 if a is not None and b is not None and a > b:

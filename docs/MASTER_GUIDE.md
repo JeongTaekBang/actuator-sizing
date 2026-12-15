@@ -22,7 +22,7 @@
 - **줄** — 배치 표의 한 줄입니다. 밸브 한 건의 입력과 그 결과를 뜻합니다.
 - **조합** — 결과의 단위입니다. 액추에이터 하나이거나, 액추에이터와 기어박스 한 쌍입니다.
 - **직결** — 기어박스 없이 액추에이터를 밸브에 바로 장착하는 조합입니다.
-- **원본** — 프로그램의 메시지에 나오는 "원본"은 마스터 데이터를 뜻합니다(예: "원본에 없는 값: …"). 이 문서는 화면의 메시지를 글자 그대로 인용합니다.
+- **원본** — 프로그램의 메시지에 나오는 "원본"은 마스터 데이터를 뜻합니다(예: "원본 파일이 바뀌었다 …"). 이 문서는 화면의 메시지를 글자 그대로 인용합니다.
 
 ## 1. 개요
 
@@ -120,7 +120,7 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 |---|---|---|
 | 계열 행과, 그 계열을 참조하는 크기 행 | `ActuatorRanges` · `ActuatorSizes.range` | 계열 칸이 비어 있는 크기와, 마스터에 없는 계열을 참조하는 크기는 오류입니다. [Match]를 실행할 수 없습니다 |
 | 크기마다 모델 행 (크기 + 출력 플랜지) | `Actuators` | 그 크기는 토크표와 가격이 있어도 후보가 되지 않습니다 (점검 경고) |
-| 그 줄의 상 · Hz에 맞는 토크표 행 | `ActuatorSpeeds.phase` · `frequency_hz` | 그 계열은 후보가 없습니다. 줄의 Warnings에 "원본에 … 크기 · 속도 값이 없어 이 계열은 후보가 없다"가 표시됩니다 |
+| 그 줄의 상 · Hz에 맞는 토크표 행 | `ActuatorSpeeds.phase` · `frequency_hz` | 그 계열은 후보가 없습니다. 줄의 Warnings에 "마스터 데이터에 … 크기 · 속도 값이 없어 이 계열은 후보 없음"이 표시됩니다 |
 | 토크표 행의 최대 토크 | `ActuatorSpeeds.max_torque_nm` | 그 조합은 Not evaluable |
 | 기어 계열의 종류 (웜 · 베벨) | `GearboxRanges.gear_type` | 그 계열의 기어는 후보가 되지 않습니다 (점검 경고) |
 | 기어 행의 비 · MA · 최대 출력 토크 | `Gearboxes.ratio` · `mech_advantage` · `max_output_torque_nm` | 그 기어가 포함된 조합은 Not evaluable |
@@ -157,21 +157,21 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | Warning | 확인하는 것 | 읽는 마스터 열 | 비어 있으면 |
 |---|---|---|---|
 | Low torque | 요구 토크 ≤ 밸브 쪽 정격 토크. Duty가 Modulating이면 모듈레이팅 요구 ≤ 모듈레이팅 정격도 확인합니다 | `ActuatorSpeeds.max_torque_nm` · `Gearboxes.mech_advantage` · `max_input_torque_nm` · `max_output_torque_nm` · `ActuatorRanges.modulating_torque_pct` | 모터 최대 토크, 기어의 MA · 최대 출력 · 비: Not evaluable. 모듈레이팅 비율: Check "모듈레이팅 정격 비율 미확인" |
-| Low thrust | 요구 추력 ≤ 추력 한도(직결: Thrust 베이스 최대 추력, 베벨기어 조합: 기어 최대 추력). 넘으면 Fail입니다. Coupling type이 thrust인데 추력 값이 없는 줄은 비교하지 않고 Check로 알립니다 | `Actuators.thrust_max_kn` · `Gearboxes.max_thrust_kn` | 추력 요구가 있는 줄에서 Not evaluable "최대 추력이 비었다" |
+| Low thrust | 요구 추력 ≤ 추력 한도(직결: Thrust 베이스 최대 추력, 베벨기어 조합: 기어 최대 추력). 넘으면 Fail입니다. Coupling type이 thrust인데 추력 값이 없는 줄은 비교하지 않고 Check로 알립니다 | `Actuators.thrust_max_kn` · `Gearboxes.max_thrust_kn` | 추력 요구가 있는 줄에서 Not evaluable "최대 추력 빈 칸" |
 | Resultant thrust | 토크 스위치를 정격까지 사용할 때의 추력이 추력 한도를 넘으면 Check | `Actuators.thrust_max_kn` · `Gearboxes.max_thrust_kn` (Low thrust와 같습니다) | 비교하지 않습니다 |
 | Stroke time | 작동시간이 요구 시간의 허용 범위 이내인지 확인합니다. 요구 시간은 입력의 Stroke time이며, 비어 있으면 밸브 크기 1인치당 5초입니다. 웜기어 조합은 5초 이상인지도 확인합니다 | `ActuatorSpeeds.rpm` · `Gearboxes.ratio` | rpm은 키이므로 비울 수 없습니다. 기어비: Not evaluable |
 | Limited turns | 액추에이터의 회전수가 계열의 최대 출력 회전수를 넘으면 Check | `ActuatorRanges.max_turns` | 비교하지 않습니다 (경고가 나오지 않습니다) |
 | Coupling type | 줄의 Coupling type이 프로그램이 인식하는 이름인지 확인합니다 | 마스터를 읽지 않습니다 (입력만 확인) | — |
 | Coupling dimension | 밸브 스템 · 축 치수가 베이스(직결) 또는 기어의 한도 이내인지 확인합니다. Coupling type이 thrust인데 스템 지름이 없는 줄은 비교하지 않고 Check로 알립니다 | 직결 thrust: `Actuators.thrust_stem_max_mm` · `thrust_stem_min_mm`. 직결 non-thrust: `key_bore_max_mm` · `key_bore_min_mm`. 베벨 thrust: `Gearboxes.stem_max_mm`. 웜 · 베벨 non-thrust: `Gearboxes.bore_max_mm` | 치수를 적은 줄에서 Check "최대 치수 미확인" · "최소 치수 미확인" · "… 미확인" |
-| Adaption | ① 액추에이터를 기어 입력 쪽에 장착할 수 있는지(플랜지 · 입력축). ② 줄의 Flange가 조합의 출력 플랜지와 같은지 | ① `Gearboxes.input_flanges` · `input_shaft_max_mm` · `Actuators.flange` · `key_bore_max_mm` · `key_bore_min_mm`. ② `Actuators.flange` · `Gearboxes.output_flanges` | ① 하나라도 비어 있으면 그 조합이 Check "원본에 없는 값: …". ② Flange를 적은 줄에서 Check "출력 플랜지 미확인" |
+| Adaption | ① 액추에이터를 기어 입력 쪽에 장착할 수 있는지(플랜지 · 입력축). ② 줄의 Flange가 조합의 출력 플랜지와 같은지 | ① `Gearboxes.input_flanges` · `input_shaft_max_mm` · `Actuators.flange` · `key_bore_max_mm` · `key_bore_min_mm`. ② `Actuators.flange` · `Gearboxes.output_flanges` | ① 하나라도 비어 있으면 그 조합이 Check "마스터 데이터에 없는 값: …". ② Flange를 적은 줄에서 Check "출력 플랜지 미확인" |
 | Flange rating | 조합의 정격 토크가 밸브 쪽 플랜지의 규격 한도 이내인지 확인합니다. 추력이 있는 Multi-turn 줄은 Resultant thrust도 확인합니다. 넘으면 Check이며 후보에서 제외하지 않습니다 | `Flanges.max_torque_nm` · `max_thrust_kn` · `Actuators.flange` · `Gearboxes.output_flanges` | 한도가 비어 있거나 그 규격에 그 이름의 행이 없으면 그 플랜지는 비교하지 않습니다. 기어의 출력 플랜지가 비어 있으면 Flange를 적은 줄에서만 비교합니다 |
 | Gearbox | 기어에 필요한 입력 토크 ≤ 기어 최대 입력. 액추에이터 최대 토크가 기어 최대 입력보다 크면 Check (토크 스위치 설정) | `Gearboxes.max_input_torque_nm` · `mech_advantage` | Check "최대 입력 토크 미확인" |
 | Gearbox RPM | 액추에이터 rpm이 기어의 최대 입력 회전수를 넘으면 Check | `Gearboxes.max_input_rpm` | 비교하지 않습니다 |
-| Power supply | 줄의 전원(전압-상-Hz)이 계열의 전원 사양에 있는지 확인합니다. 목록이 모두 채워져 있는데 줄의 전원이 목록에 없으면 Fail "전원 사양에 없다" | `ActuatorRanges.phases` · `frequencies` · `volts_std` · `volts_option` | 상 · Hz 목록: Check "가능 여부 미확인". 전압 목록: 다른 목록에도 없는 전압은 Check |
+| Power supply | 줄의 전원(전압-상-Hz)이 계열의 전원 사양에 있는지 확인합니다. 목록이 모두 채워져 있는데 줄의 전원이 목록에 없으면 Fail "전원 사양에 없음" | `ActuatorRanges.phases` · `frequencies` · `volts_std` · `volts_option` | 상 · Hz 목록: Check "가능 여부 미확인". 전압 목록: 다른 목록에도 없는 전압은 Check |
 | Enclosure | Enclosure type이 Explosionproof인 줄에서 액추에이터와 기어가 방폭 사양으로 제작되는지 확인합니다. `N`이면 Fail | `ActuatorRanges.exp` · `GearboxRanges.exp` | Check "방폭(Ex d) 미확인"(액추에이터) · "방폭 미확인"(기어) |
 | Starts | 줄의 Starts / hour ≤ 계열의 최대 starts/h | `ActuatorRanges.max_starts_per_hour` | Starts / hour를 적은 줄에서 Check "최대 starts/h 미확인" |
 | MAST | 줄에 MAST(밸브 최대 허용 스템 토크 · 추력)를 적었을 때, stall 토크(모터 최대 토크 × [기어 MA] × stall 배수)가 MAST 이하인지 확인합니다 | `ActuatorSpeeds.max_torque_nm` · `Gearboxes.mech_advantage` · `ActuatorRanges.stall_factor` | stall 배수가 비어 있으면 1.5–2배 범위로 판정합니다. 2배로 계산해도 MAST 이내이면 OK, 아니면 Check "배수 미확인" |
-| Rim pull | Batch settings에 Max rim pull을 적었을 때 핸드휠 림풀과 비교합니다 | 비교할 열이 마스터에 아직 없습니다 | 항상 Check "핸드휠 림풀 값이 원본에 없어 비교하지 못했다" |
+| Rim pull | Batch settings에 Max rim pull을 적었을 때 핸드휠 림풀과 비교합니다 | 비교할 열이 마스터에 아직 없습니다 | 항상 Check "핸드휠 림풀 값이 마스터 데이터에 없어 비교 불가" |
 | Thrust compensation base | 직결 thrust 줄에서 스템 속도(Stroke length ÷ 작동시간)가 완충 베이스(TCB) 추천 속도 이상이면 Check | `ActuatorRanges.tcb_gate_mm_min` · `tcb_globe_mm_min` | 비교하지 않습니다 |
 
 "비교하지 않습니다"로 적힌 값은 비어 있어도 경고가 나오지 않습니다. 놓치지 않도록 Data Admin의 Blank cells에서 확인합니다. 판정에 쓰는 열의 빈 칸은 `Sizing`이라는 이름으로 맨 위에 별도로 모여 있습니다.
@@ -189,7 +189,7 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | Item name의 제어 자리 | 추가한 옵션의 표기. 없으면 계열의 기본 표기 | `Options.item_name_token` · `ActuatorRanges.default_control` | 표기가 없는 옵션은 옵션 코드로 표시됩니다 |
 | Actuator handwheel | 비가 `N/A`가 아닌 핸드휠이 그 크기에서 선택할 수 있는 핸드휠입니다. 표준은 계열 값입니다 | `ActuatorSizes.hw_side_ratio` · `hw_top_ratio` · `ActuatorRanges.hw_standard` | 비가 빈 칸이면 핸드휠은 있는 것으로 처리하며, Ratio만 빈 칸으로 표시됩니다 |
 | 원가 (Price 탭) | 액추에이터(크기 × kW) + 옵션 + 기어(원가 × 배율) | `ActuatorPrices.price_krw` · `OptionPrices.price_krw` · `GearboxPrices.cost_krw` · `markup` | 한 항목이라도 가격이 없으면 합계와 단가가 미확인입니다 |
-| 옵션 가격을 찾는 순서 | 그 크기의 행 → 그 계열의 행 → `*`(모두) 행. 가장 구체적인 행을 씁니다 | `OptionPrices.applies_to` | 맞는 행이 없으면 "가격 행이 없다" |
+| 옵션 가격을 찾는 순서 | 그 크기의 행 → 그 계열의 행 → `*`(모두) 행. 가장 구체적인 행을 씁니다 | `OptionPrices.applies_to` | 맞는 행이 없으면 "가격 행 없음" |
 | 단가 · 금액 | 원가 × 고객 배수. Batch settings의 Customer와 이름이 같은 행을 쓰고, 없으면 `*` 행을 씁니다 | `Customers.multiplier` | `*` 행도 없으면 "고객 배수 미확인" |
 | Data Admin의 "Price list: …" | 가격표 이름 · 날짜 · 통화 | `Meta.value` (name · date · currency 행) | 그 내용이 표시되지 않습니다 |
 
@@ -232,7 +232,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 | `name_external` | 표시용 계열 이름 (예: Noah MA) | Range name · 판정 사유 | `range` 값을 씁니다 |
 | `turn_type` | 회전 형식 (Multi-turn · Part-turn · Linear) | `Multi-turn`인 계열의 액추에이터만 후보가 됩니다(밸브에 직결하거나 기어의 입력축을 돌립니다) | 그 계열의 액추에이터가 모두 후보에서 제외됩니다. 경고 "회전 형식이 비었다" |
 | `default_selected` | 새 배치에서 이 계열을 기본으로 선택할지 여부 (Y · N) | 줄의 Actuator ranges를 비웠을 때 쓰는 계열 | 선택하지 않는 것으로 처리합니다. Y인 계열이 하나도 없으면 모든 계열을 씁니다 |
-| `description` | 설명 | 계열 선택 목록 · "후보가 없다" 알림 | 집계하지 않습니다 |
+| `description` | 설명 | 계열 선택 목록 · "후보 없음" 알림 | 집계하지 않습니다 |
 | `phases` | 상 (3 · 1). 여러 개면 세로줄로 구분 | Power supply | Check "가능 여부 미확인" |
 | `frequencies` | 주파수 Hz (50 · 60). 여러 개면 세로줄로 구분 | Power supply | Check "가능 여부 미확인" |
 | `volts_std` | 표준 전압 (V). 세로줄로 구분 | Power supply. 이 목록의 전압은 "표준"입니다 | 어느 목록에도 없는 전압이 Check가 됩니다 |
@@ -262,7 +262,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 
 - **의미** — 이 계열이 지원하는 전원 사양의 목록 4개입니다: 상(3 · 1), 주파수(50 · 60 Hz), 표준 전압, 옵션 전압. 값이 여러 개면 세로줄로 구분합니다(`380|400|440`). 옵션 전압이 없는 계열은 `volts_option`에 `N/A`를 적습니다.
 - **사이징에서** — Power supply 판정에 씁니다. 줄의 전원(전압-상-Hz, 예: 380-3-60)을 이 목록과 비교합니다.
-    - 상이나 Hz가 목록에 없으면 Fail "전원 사양에 없다"입니다. 계열 값이므로 그 계열의 조합이 모두 제외됩니다.
+    - 상이나 Hz가 목록에 없으면 Fail "전원 사양에 없음"입니다. 계열 값이므로 그 계열의 조합이 모두 제외됩니다.
     - 전압이 표준 목록에 있으면 OK입니다.
     - 전압이 옵션 목록에 있으면 OK "옵션 전압"이고, `Options.added_when`이 `supply=option`인 옵션이 자동으로 추가됩니다.
     - 두 목록이 모두 채워져 있는데 어느 쪽에도 없는 전압은 Fail입니다.
@@ -342,7 +342,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 
 - **의미** — 완충 베이스(TCB)를 권장하는 스템 속도입니다. TCB는 스프링이 내장된 Thrust 베이스 옵션으로, 빠르게 움직일 때의 스템 하중을 받아 줍니다. gate 밸브와 globe 밸브의 값을 각각 적습니다.
 - **사이징에서** — Thrust compensation base 판정에 씁니다.
-    - 추력이 있는 직결 줄에서 스템 속도(Stroke length ÷ 작동시간)가 이 값 이상이면 Check "완충 베이스(TCB) 적용을 확인한다"입니다.
+    - 추력이 있는 직결 줄에서 스템 속도(Stroke length ÷ 작동시간)가 이 값 이상이면 Check "완충 베이스(TCB) 적용 확인 필요"입니다.
     - 줄의 Type이 Gate이면 gate 값, Globe이면 globe 값과 비교합니다. 둘 다 아니면 낮은 쪽 값과 비교합니다.
     - 조합을 제외하지 않습니다. 속도가 느리다고 OK를 표시하지도 않습니다.
     - Stroke length가 없는 줄은 확인하지 않습니다.
@@ -422,11 +422,11 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 - **의미** — 나사 스템을 받는 Thrust 베이스가 견디는 축 방향 힘(추력)의 한도입니다. 현재 값은 NOAH MA 카탈로그 베이스 표(p.8)의 "최대 추력"입니다. 같은 표의 "최대토크"는 옛 정보로 확인되어 2026-12-15에 마스터에서 삭제했습니다. 이 추력 값이 맞는지는 아직 확인하지 못했습니다.
 - **사이징에서** — 직결의 추력 한도입니다. 기어 조합에서는 쓰지 않습니다(추력은 기어가 받습니다).
     - **Low thrust** — 추력이 있는 직결 줄에서 `요구 추력 ≤ 이 값`인지 확인합니다. 부족하면 Fail입니다("베이스 125 < 132.0 kN"). 요구 추력은 줄의 밸브 추력에 안전율을 반영한 값입니다.
-    - **Resultant thrust** — 토크 스위치를 정격까지 사용할 때의 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크를 낮춘다"입니다.
+    - **Resultant thrust** — 토크 스위치를 정격까지 사용할 때의 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크 낮춤 필요"입니다.
     - **결과 값** — Rated Thrust와 % Seating thrust를 이 값으로 계산합니다.
-    - **플랜지 규격과의 관계** — 그 모델 플랜지의 규격 추력(`Flanges.max_thrust_kn`, ISO 5210)이 이 값보다 작아도 한도는 이 값입니다. 규격 추력은 Flange rating에서만 비교하며, 규격 값을 넘으면 Check로 알립니다. 예: F14 모델은 이 값 125 kN이 한도입니다. 요구 추력이 규격 값 100 kN을 넘으면 제외하지 않고 Check "밸브 플랜지를 밸브메이커에 확인한다"가 됩니다.
-    - **추력 값이 없는 줄** — Coupling type을 thrust로 정했는데 추력 값이 없는 줄(밸브메이커가 추력을 주지 않은 경우)은 비교하지 않습니다. 대신 Check "Valve required thrust가 없다 — 추력은 비교하지 않았다 (베이스 최대 … kN)"에 이 값을 표시합니다.
-- **비어 있으면** — 추력을 적은 직결 줄에서 그 모델이 Not evaluable "베이스 최대 추력이 비었다"가 되어 선택할 수 없습니다. 플랜지의 규격 추력으로 대신하지 않습니다.
+    - **플랜지 규격과의 관계** — 그 모델 플랜지의 규격 추력(`Flanges.max_thrust_kn`, ISO 5210)이 이 값보다 작아도 한도는 이 값입니다. 규격 추력은 Flange rating에서만 비교하며, 규격 값을 넘으면 Check로 알립니다. 예: F14 모델은 이 값 125 kN이 한도입니다. 요구 추력이 규격 값 100 kN을 넘으면 제외하지 않고 Check "밸브메이커에 밸브 플랜지 확인 필요"가 됩니다.
+    - **추력 값이 없는 줄** — Coupling type을 thrust로 정했는데 추력 값이 없는 줄(밸브메이커가 추력을 주지 않은 경우)은 비교하지 않습니다. 대신 Check "Valve required thrust 없음 — 추력 비교하지 않음 (베이스 최대 … kN)"에 이 값을 표시합니다.
+- **비어 있으면** — 추력을 적은 직결 줄에서 그 모델이 Not evaluable "베이스 최대 추력 빈 칸"이 되어 선택할 수 없습니다. 플랜지의 규격 추력으로 대신하지 않습니다.
 - **문의할 것** — NOAH 기술: 크기 · 플랜지별 Thrust 베이스의 최대 허용 추력. 카탈로그 베이스 표의 값(67 · 125 · 160 · 265 · 395 · 670 · 1,050 kN)이 현재도 맞는 값인지.
 
 #### `thrust_stem_max_mm` · `thrust_stem_min_mm` — Thrust 베이스에 맞는 스템 지름 (mm)
@@ -436,7 +436,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
     - 추력이 있는 직결 줄에 Coupling dimension(스템 지름)을 적으면 `최소 ≤ 스템 ≤ 최대`인지 확인합니다.
     - 범위를 벗어나면 Fail이고 그 모델이 제외됩니다(Match torque only를 켠 줄은 Check).
     - 결과의 Couplings Max dim에 최대가 표시됩니다.
-    - 스템 지름을 적지 않은 thrust 줄은 비교하지 않습니다. 대신 Check "Coupling dimension이 없다 — 스템 지름은 비교하지 않았다 (… 최대 … mm)"에 최대를 표시합니다.
+    - 스템 지름을 적지 않은 thrust 줄은 비교하지 않습니다. 대신 Check "Coupling dimension 없음 — 스템 지름 비교하지 않음 (… 최대 … mm)"에 최대를 표시합니다.
 - **비어 있으면** — 최대가 비어 있으면 Check "최대 치수 미확인"입니다. 최대 이내인데 최소가 비어 있으면 Check "최소 치수 미확인"입니다. 스템이 들어가는지 도면으로 별도 확인해야 합니다.
 - **문의할 것** — NOAH 기술: 크기 · 플랜지별로 Thrust 베이스에 가공할 수 있는 스템 지름의 최대. 최소는 문의하지 않습니다. 스템 너트는 가공하지 않은 상태로 공급되어 스템에 맞춰 가공하므로 하한이 없습니다. 최소에는 `0`을 적습니다.
 
@@ -446,7 +446,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 - **사이징에서** — 2곳에 씁니다.
     - **Coupling dimension (직결 non-thrust)** — 추력이 없는 직결 줄에 Coupling dimension(축 지름)을 적으면 `최소 ≤ 축 ≤ 최대`인지 확인합니다. 범위를 벗어나면 Fail입니다(Match torque only를 켠 줄은 Check).
     - **Adaption (기어 조합)** — 기어 조합은 항상 Key 베이스로 기어 입력축을 돌립니다. 그래서 기어 입력축 최대 지름(`Gearboxes.input_shaft_max_mm`)을 이 범위와 비교합니다. 범위 이내이면 장착 가능한 조합입니다. 최소보다 작으면 후보에서 제외됩니다. 최대를 넘으면 더 가는 축으로 제작할 수 있는지 확인하라는 Check가 됩니다.
-- **비어 있으면** — 직결 non-thrust 줄은 Check "최대 치수 미확인" 또는 "최소 치수 미확인"입니다. 기어 조합은 하나만 비어 있어도 그 모델의 모든 기어 조합이 Check "원본에 없는 값: 베이스 보어 …"로 남습니다. 기어 쪽 값이 모두 채워져 있어도 OK가 되지 못합니다.
+- **비어 있으면** — 직결 non-thrust 줄은 Check "최대 치수 미확인" 또는 "최소 치수 미확인"입니다. 기어 조합은 하나만 비어 있어도 그 모델의 모든 기어 조합이 Check "마스터 데이터에 없는 값: 베이스 보어 …"로 남습니다. 기어 쪽 값이 모두 채워져 있어도 OK가 되지 못합니다.
 - **문의할 것** — NOAH 기술: 크기 · 플랜지별 Key 베이스 보어의 최대. 최소는 문의하지 않습니다. 보어는 축이나 기어 입력축에 맞춰 가공하므로 하한이 없습니다. 최소에는 `0`을 적습니다.
 
 ### ActuatorSpeeds
@@ -467,7 +467,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 
 - **의미** — 토크표의 그 칸이 어느 크기 · 상 · 모터 출력(kW) · 주파수에 해당하는지 나타냅니다. `rpm`과 함께 5개 열이 키입니다.
 - **사이징에서** — 줄의 Phase · Frequency와 같은 행만 후보가 됩니다. 크기 · kW · rpm은 Matching result의 이름이 됩니다. 크기와 kW는 가격 행(`ActuatorPrices`)을 찾는 키입니다.
-- **비어 있으면** — 키이므로 비울 수 없습니다. 줄의 상 · Hz에 맞는 행이 하나도 없는 계열은 후보가 없습니다. 이때 줄의 Warnings에 "원본에 … 크기 · 속도 값이 없어 이 계열은 후보가 없다"가 표시됩니다.
+- **비어 있으면** — 키이므로 비울 수 없습니다. 줄의 상 · Hz에 맞는 행이 하나도 없는 계열은 후보가 없습니다. 이때 줄의 Warnings에 "마스터 데이터에 … 크기 · 속도 값이 없어 이 계열은 후보 없음"이 표시됩니다.
 - **문의할 것** — NOAH 기술: 토크표에 있는 크기 × 상 × kW × Hz의 모든 칸. 50 Hz와 60 Hz는 행을 별도로 적습니다.
 
 #### `rpm` — 출력 회전수 (rpm)
@@ -490,7 +490,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
     - **결과 값** — % Seating torque(정격 ÷ 밸브 토크 × 100), 모듈레이팅 정격, 토크 스위치 설정 %(필요한 액추에이터 토크 ÷ 이 값 × 100)를 이 값으로 계산합니다.
     - **MAST** — MAST와 비교하는 stall 토크도 이 값으로 계산합니다.
     - **베이스 표의 "최대토크"** — 카탈로그 베이스 표(p.8)의 "최대토크"는 옛 정보이므로 쓰지 않습니다(NOAH 확인 2026-12-15). 그 값으로 토크를 제한하지 않습니다.
-- **비어 있으면** — 그 칸의 조합은 Not evaluable "최대 토크가 비었다"가 되어 선택할 수 없습니다.
+- **비어 있으면** — 그 칸의 조합은 Not evaluable "최대 토크 빈 칸"이 되어 선택할 수 없습니다.
 - **문의할 것** — NOAH 기술: 토크표 칸별 최대 토크. 토크 스위치의 설정 눈금(%)이 이 값을 100 %로 하는지도 확인합니다. 현재는 그렇게 가정하고 설정 %를 표시만 합니다(판정에는 쓰지 않습니다).
 
 ### GearboxRanges
@@ -567,7 +567,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
     - 예: 기어비 40인 웜기어를 24 rpm 액추에이터로 돌리면 10회전 ÷ 24 × 60 = 25초입니다.
     - 결과의 Output RPM(베벨기어: rpm ÷ 기어비)과 Gearbox Ratio, 그리고 Limited turns에도 씁니다.
     - 토크 계산에는 쓰지 않습니다. 토크는 `mech_advantage`로 계산합니다.
-- **비어 있으면** — 그 기어가 포함된 조합은 Not evaluable "…가 비었다"가 되어 선택할 수 없습니다.
+- **비어 있으면** — 그 기어가 포함된 조합은 Not evaluable "… 빈 칸"이 되어 선택할 수 없습니다.
 - **문의할 것** — 삼보: 품명별 기어비.
 
 #### `mech_advantage` — 기계적 이득 (MA)
@@ -578,7 +578,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
     - **Gearbox** — 기어에 필요한 입력 토크 = 요구 토크 ÷ MA입니다. 이 값을 기어 최대 입력과 비교합니다.
     - 예: 요구 토크 1,000 N·m에 MA 10이면 액추에이터는 100 N·m를 내야 합니다.
     - 토크 스위치 설정과 MAST의 stall 토크에도 곱합니다.
-- **비어 있으면** — 그 기어가 포함된 조합은 Not evaluable "…가 비었다"가 되어 선택할 수 없습니다.
+- **비어 있으면** — 그 기어가 포함된 조합은 Not evaluable "… 빈 칸"이 되어 선택할 수 없습니다.
 - **문의할 것** — 삼보: 품명별 기계적 이득(MA). 기어비가 아니라, 토크가 몇 배로 커지는지를 나타내는 값입니다.
 
 #### `max_input_torque_nm` — 기어 최대 입력 토크 (N·m)
@@ -597,7 +597,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
     - 액추에이터 토크 × MA가 이 값보다 커도 정격은 이 값입니다.
     - 예: 액추에이터 150 N·m × MA 10 = 1,500 N·m라도 최대 출력이 1,200 N·m이면 정격은 1,200 N·m입니다.
     - 결과의 Gearbox Torque에 표시됩니다.
-- **비어 있으면** — 그 기어가 포함된 조합은 Not evaluable "…가 비었다"가 되어 선택할 수 없습니다.
+- **비어 있으면** — 그 기어가 포함된 조합은 Not evaluable "… 빈 칸"이 되어 선택할 수 없습니다.
 - **문의할 것** — 삼보: 품명별 최대 출력 토크.
 
 #### `max_thrust_kn` — 기어 최대 추력 (kN)
@@ -605,10 +605,10 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 - **의미** — 베벨기어가 받는 밸브 스템 추력의 한도입니다. 웜기어는 추력을 받지 않으므로 `N/A`를 적습니다.
 - **사이징에서** — 베벨기어 조합에서는 밸브 추력을 액추에이터 베이스가 아니라 기어가 받습니다.
     - **Low thrust** — 추력이 있는 줄에서 `요구 추력 ≤ 이 값`인지 확인합니다. 부족하면 Fail입니다. 토크에 여유가 있어도 그 기어는 제외됩니다.
-    - **Resultant thrust** — 토크 스위치를 정격까지 사용할 때의 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크를 낮춘다"입니다.
+    - **Resultant thrust** — 토크 스위치를 정격까지 사용할 때의 추력(밸브 추력 × 정격 토크 ÷ 밸브 토크)이 이 값을 넘으면 Check "설정 토크 낮춤 필요"입니다.
     - **결과 값** — Rated Thrust와 Gearbox Thrust에 표시됩니다.
     - **추력 값이 없는 줄** — Coupling type을 thrust로 정했는데 추력 값이 없는 줄은 비교하지 않고, Check 사유에 이 값을 표시합니다.
-- **비어 있으면** — 추력을 적은 줄에서 그 베벨기어의 조합이 Not evaluable "… 최대 추력이 비었다"가 되어 선택할 수 없습니다.
+- **비어 있으면** — 추력을 적은 줄에서 그 베벨기어의 조합이 Not evaluable "… 최대 추력 빈 칸"이 되어 선택할 수 없습니다.
 - **문의할 것** — 삼보: 베벨기어 품명별 최대 허용 추력.
 
 #### `max_input_rpm` — 기어 최대 입력 회전수 (rpm)
@@ -627,16 +627,16 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 - **사이징에서** — 그 기어에 그 액추에이터를 장착할 수 있는지 확인합니다(Adaption).
     - **플랜지** — 액추에이터 모델의 출력 플랜지(`Actuators.flange`)가 이 목록에 없으면 그 조합은 후보에서 제외됩니다.
     - **입력축** — 입력축 최대 지름을 Key 베이스 보어(`Actuators.key_bore_min_mm` · `key_bore_max_mm`)와 비교합니다. 보어는 축에 맞춰 가공하므로, 최대 지름이 보어 최대 이내이면 장착 가능한 조합(OK)입니다.
-    - **보어 최대보다 굵은 경우** — 기어가 더 가는 축으로 제작되어야 장착됩니다. 카탈로그에는 최대만 있으므로 Check "축을 … 이하로 낼 수 있는지 확인필요"로 남기고, 후보에서 제외하지 않습니다.
+    - **보어 최대보다 굵은 경우** — 기어가 더 가는 축으로 제작되어야 장착됩니다. 카탈로그에는 최대만 있으므로 Check "축을 … 이하로 제작할 수 있는지 확인필요"로 남기고, 후보에서 제외하지 않습니다.
     - **보어 최소보다 가는 경우** — 가장 굵은 축도 보어 최소에 미치지 못하면 후보에서 제외됩니다.
-- **비어 있으면** — 하나라도 비어 있으면 그 기어의 모든 조합이 Check "원본에 없는 값: 기어 입력 플랜지 · 입력축"으로 남습니다. 장착할 수 없는 조합이 제외되지 않아 Matched와 Alternatives가 길어지고, 장착 여부를 사람이 도면으로 확인해야 합니다.
+- **비어 있으면** — 하나라도 비어 있으면 그 기어의 모든 조합이 Check "마스터 데이터에 없는 값: 기어 입력 플랜지 · 입력축"으로 남습니다. 장착할 수 없는 조합이 제외되지 않아 Matched와 Alternatives가 길어지고, 장착 여부를 사람이 도면으로 확인해야 합니다.
 - **문의할 것** — 삼보: 카탈로그 p.20에 없는 기어의 입력 플랜지와 입력축 최대 지름. 입력축을 Max. ΦD보다 가늘게 제작해 주는지도 확인합니다. 가늘게 제작할 수 있다면 보어가 작은 액추에이터에도 장착할 수 있어 위의 Check가 해소됩니다.
 
 #### `output_flanges` — 기어 출력 플랜지
 
 - **의미** — 기어를 밸브에 장착하는 플랜지의 이름입니다. 여러 종으로 제작되면 세로줄로 구분해 모두 적습니다(`F14|F16`). 여기에 적은 이름은 모델의 `flange`와 함께, 줄과 Batch settings의 Flange 칸에서 선택할 수 있는 이름이 됩니다.
 - **사이징에서** — 줄에 Flange를 적었는지에 따라 다르게 씁니다.
-    - **Flange를 적은 줄 (Adaption)** — 그 플랜지가 이 목록에 있는지 확인합니다. 없으면 Fail입니다. Adaption allowed를 켠 줄은 Check "어댑터가 필요하다"이고, Match torque only를 켠 줄도 Check입니다.
+    - **Flange를 적은 줄 (Adaption)** — 그 플랜지가 이 목록에 있는지 확인합니다. 없으면 Fail입니다. Adaption allowed를 켠 줄은 Check "어댑터 필요"이고, Match torque only를 켠 줄도 Check입니다.
     - **Flange를 적지 않은 줄** — 이 목록의 플랜지마다 규격 한도를 조합의 정격 토크 · Resultant thrust와 비교해 조합의 플랜지 하나를 정합니다. 정격이 한도 이내인 플랜지 중 가장 작은 것이 기본입니다. Product options의 Flange에서 이 목록의 다른 플랜지로 바꿀 수 있습니다.
     - **결과 표시** — 그렇게 정한 플랜지가 기어 조합 결과의 Flange name입니다. Flange rating은 그 플랜지 하나에 대해 표시합니다. Matching result와 Item name에서는 기어 뒤에 표시됩니다(`… / SB-V55M F40`).
 - **비어 있으면** — Flange를 적은 줄에서는 그 기어의 조합이 Check "출력 플랜지 미확인"입니다. Flange를 적지 않은 줄에서는 그 기어의 Flange rating을 비교하지 않습니다(경고가 나오지 않습니다). 이름에도 기어 뒤의 플랜지가 표시되지 않습니다.
@@ -687,7 +687,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
     - **대상 플랜지** — 줄에 Flange를 적었으면 그 플랜지, 적지 않았으면 그 조합의 플랜지 하나입니다.
     - **기어 조합의 플랜지 결정** — 기어는 플랜지가 여러 개이므로 플랜지마다 한도와 비교해, 정격이 한도 이내인 플랜지 중 가장 작은 것을 조합의 플랜지로 정합니다. 그런 플랜지가 없으면 요구가 한도 이내인 가장 작은 것으로, 그것도 없으면 가장 큰 것으로 정합니다. 한도가 비어 있는 플랜지는 선택하지 않습니다.
     - **다른 플랜지** — Product options의 Flange에서 선택합니다. 플랜지별 비교 결과는 그 목록 아래와 Result 탭의 Calculation(출력 플랜지)에 표시됩니다.
-    - **판정** — 한도 이내이면 OK, 넘으면 Check입니다. 요구는 한도 이내이고 정격만 넘으면 "설정 토크를 낮추거나 밸브메이커에 정격을 알린다"입니다. 요구 자체가 한도를 넘으면 "밸브 플랜지를 밸브메이커에 확인한다"입니다.
+    - **판정** — 한도 이내이면 OK, 넘으면 Check입니다. 요구는 한도 이내이고 정격만 넘으면 "설정 토크를 낮추거나 밸브메이커에 정격 전달 필요"입니다. 요구 자체가 한도를 넘으면 "밸브메이커에 밸브 플랜지 확인 필요"입니다.
     - **제외하지 않는 이유** — 넘어도 조합을 제외하지 않습니다. 제조사 정격이 그 플랜지의 규격 값보다 큰 모델과 기어가 많기 때문입니다. 직결의 추력 한도는 제조사의 Thrust 베이스 최대 추력(`Actuators.thrust_max_kn`)입니다.
 - **비어 있으면** — 그 플랜지는 비교하지 않습니다(경고가 나오지 않습니다). 그 규격에 그 이름의 행이 없을 때(현재는 F20)도 마찬가지입니다.
 - **문의할 것** — 없음. 규격의 표에 있는 값입니다. 두 규격에 없는 이름(F20)만 그 이름을 쓴 제조사(삼보)에 한도와 치수를 문의합니다.
@@ -703,7 +703,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 | `name` | 이름 | 옵션 목록에 표시되는 이름 (`코드 — 이름`. 코드와 같으면 코드만) | 집계하지 않습니다. 옵션 코드가 표시됩니다 |
 | `description` | 설명 | 참고용 | 집계하지 않습니다 |
 | `available_for` | 적용할 수 있는 계열 · 크기. 여러 개면 세로줄로 구분 (예: MA) | 그 조합에 옵션을 적용할 수 있는지 | Problems "가능 여부 미확인" |
-| `not_for` | 적용할 수 없는 크기. 없으면 `N/A` | 그 크기에서 "쓸 수 없다" | 적용할 수 없는 크기가 없는 것으로 처리합니다(결과는 `N/A`와 같습니다). 다만 빈 칸은 Blank cells에 집계되므로, 없다고 확인했으면 `N/A`로 적습니다 |
+| `not_for` | 적용할 수 없는 크기. 없으면 `N/A` | 그 크기에서 "사용 불가" | 적용할 수 없는 크기가 없는 것으로 처리합니다(결과는 `N/A`와 같습니다). 다만 빈 칸은 Blank cells에 집계되므로, 없다고 확인했으면 `N/A`로 적습니다 |
 | `added_when` | 이 요구가 있으면 자동으로 추가됩니다: `duty=Modulating` · `enclosure=Explosionproof` · `supply=option`. 자동으로 추가되지 않으면 `N/A` | Configuration의 기본 옵션 | 자동으로 추가되지 않습니다 |
 | `item_name_token` | Item name 표기 (예: PCU → MODULATING) | Item name의 제어 자리 | 집계하지 않습니다. 옵션 코드로 표시됩니다 |
 | `modulating_rating` | 이 옵션을 추가했을 때의 모듈레이팅 정격 재확인 여부 (Y · N) | Item name 아래의 구성 문제(Problems) | 재확인하지 않습니다 |
@@ -720,7 +720,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 
 - **의미** — `available_for`는 그 옵션을 적용할 수 있는 계열 · 크기이고, `not_for`는 적용할 수 없는 크기입니다. 여러 개면 세로줄로 구분합니다. 적용할 수 없는 크기가 없으면 `not_for`에 `N/A`를 적습니다.
 - **사이징에서** — 조합을 선택한 뒤 옵션을 추가할 때 확인합니다.
-    - 그 크기가 `not_for`에 있으면 Problems "…에서 쓸 수 없다"입니다.
+    - 그 크기가 `not_for`에 있으면 Problems "…에서 사용 불가"입니다.
     - 그 크기나 계열이 `available_for`에 있으면 적용할 수 있습니다.
     - 적용할 수 없는 크기를 먼저 확인합니다. 따라서 계열을 `available_for`에 적고, 적용되지 않는 크기만 `not_for`에 적으면 됩니다.
 - **비어 있으면** — 어느 쪽에도 없는 크기 · 계열에서는 Problems "가능 여부 미확인"으로 남습니다. 옵션은 추가되지만, 그 크기에 적용되는지는 별도로 확인해야 합니다.
@@ -729,7 +729,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 #### `added_when` — 자동으로 추가되는 조건
 
 - **의미** — 그 옵션이 줄의 어떤 요구에서 자동으로 추가되는지 나타냅니다. 적을 수 있는 값은 3가지입니다: `duty=Modulating` · `enclosure=Explosionproof` · `supply=option`. 자동으로 추가되지 않는 옵션은 `N/A`입니다.
-- **사이징에서** — 아래 조건 중 하나에 해당하면 그 옵션이 Configuration의 Options에서 기본으로 선택되고 가격에 포함됩니다. 기본으로 추가된 옵션을 해제하면 Problems에 "이 줄의 요구(…)가 붙이는 옵션인데 빠져 있다"가 남습니다.
+- **사이징에서** — 아래 조건 중 하나에 해당하면 그 옵션이 Configuration의 Options에서 기본으로 선택되고 가격에 포함됩니다. 기본으로 추가된 옵션을 해제하면 Problems에 "이 줄의 요구(…)로 추가되는 옵션이 빠져 있음"이 남습니다.
     - 줄의 Duty가 Modulating인 경우
     - Enclosure type이 Explosionproof인 경우
     - 줄의 전압이 그 계열의 옵션 전압(`ActuatorRanges.volts_option`)인 경우
@@ -750,7 +750,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 - **의미** — 그 옵션을 추가하면 액추에이터를 모듈레이팅 정격으로 선정해야 하는지 나타냅니다. `Y` 또는 `N`을 적습니다.
 - **사이징에서** — ON-OFF로 선정한 크기에 모듈레이팅 옵션을 추가해 토크가 부족해지는 경우를 알려 줍니다.
     - `Y`인 옵션을 추가했는데 줄의 Duty가 Modulating이 아니면, 모듈레이팅 정격(`ActuatorRanges.modulating_torque_pct`로 계산한 값)을 모듈레이팅 요구(없으면 시팅 요구)와 비교합니다.
-    - 부족하면 Problems에 "모듈레이팅 정격(최대 토크의 …%)으로 선정한다 — … 줄의 Duty를 Modulating으로 바꿔 다시 Match한다"가 표시됩니다.
+    - 부족하면 Problems에 "모듈레이팅 정격(최대 토크의 …%)으로 선정 필요 — … 줄의 Duty를 Modulating으로 바꿔 다시 Match"가 표시됩니다.
 - **비어 있으면** — 재확인하지 않습니다.
 - **문의할 것** — NOAH 기술: 어느 옵션이 모듈레이팅 운전용인지.
 
@@ -810,7 +810,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 
 - **의미** — `price_krw`는 옵션 하나의 가격이고, `applies_to`는 그 가격의 적용 범위입니다: 크기 이름 · 계열 이름 · `*`(모두). 크기마다 가격이 다른 옵션은 크기별로 행을 둡니다.
 - **사이징에서** — 사이징과 순위에는 쓰지 않습니다(Rank price에 옵션은 포함하지 않습니다). 견적의 원가에 더합니다. 그 조합의 크기 행을 먼저 찾고, 없으면 계열 행, 그것도 없으면 `*` 행을 씁니다.
-- **비어 있으면** — 맞는 행이 없으면 "가격 행이 없다"이고, 행은 있는데 값이 비어 있으면 가격 미확인입니다. 어느 경우든 그 옵션이 추가된 줄의 단가와 금액이 미확인입니다.
+- **비어 있으면** — 맞는 행이 없으면 "가격 행 없음"이고, 행은 있는데 값이 비어 있으면 가격 미확인입니다. 어느 경우든 그 옵션이 추가된 줄의 단가와 금액이 미확인입니다.
 - **문의할 것** — NOAH 영업: 옵션별 가격과, 크기 · 계열에 따라 가격이 다른지.
 
 ### GearboxPrices
@@ -959,8 +959,8 @@ Blank cells(와 `python -m sizing check`)는 빈 칸을 이 표의 순서에 맞
 | 숫자가 아니다 | 숫자 칸에 문자가 있습니다 (단위 · 쉼표 …) |
 | 허용값이 아니다 | 선택 칸에 2행에 없는 값이 있습니다. 상 · 주파수 목록의 항목도 허용값(3 · 1, 50 · 60)만 가능합니다 |
 | '…'이 …에 없다 — 이름이 틀렸거나 그 행이 빠졌다 | 참조하는 이름이 위 시트에 없습니다 (오타 · 누락된 행) |
-| 0보다 커야 한다 | 숫자 칸(rpm · kW · 토크 · 추력 · 치수 · 무게 · 기어비 · MA · 배수 …)에 0 이하의 값이 있습니다. 없는 값은 `N/A`로 적고, 모르는 값은 빈 칸으로 둡니다. 주위온도와 가격 칸에는 이 검사를 적용하지 않습니다 |
-| 0 이상이어야 한다 | 스템 · 보어 최소(`thrust_stem_min_mm` · `key_bore_min_mm`)에 음수가 있습니다. 하한이 없으면 `0`을 적습니다 |
+| 0보다 커야 함 | 숫자 칸(rpm · kW · 토크 · 추력 · 치수 · 무게 · 기어비 · MA · 배수 …)에 0 이하의 값이 있습니다. 없는 값은 `N/A`로 적고, 모르는 값은 빈 칸으로 둡니다. 주위온도와 가격 칸에는 이 검사를 적용하지 않습니다 |
+| 0 이상이어야 함 | 스템 · 보어 최소(`thrust_stem_min_mm` · `key_bore_min_mm`)에 음수가 있습니다. 하한이 없으면 `0`을 적습니다 |
 | 최소가 최대보다 크다 | 같은 행의 스템 · 보어 · 주위온도 최소가 최대보다 큽니다. 두 칸을 바꿔 적지 않았는지 확인합니다 |
 | 0보다 큰 숫자가 아닌 항목 | 전압 목록을 쉼표로 구분했거나, 문자 또는 0 이하의 값이 있습니다. 세로줄로 구분합니다 (2.3절의 예) |
 | 파일을 열 수 없다 | 엑셀이 저장 중이거나 동기화 중입니다. 잠시 뒤에 [Reload]를 클릭합니다. 계속되면 엑셀에서 그 파일을 닫습니다 |

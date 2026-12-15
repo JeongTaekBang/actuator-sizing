@@ -106,12 +106,12 @@ class InputError(ValueError):
         self.name, self.reason = name, reason
 
 
-NOT_A_NUMBER = "숫자로 읽을 수 없다"
+NOT_A_NUMBER = "숫자 아님"
 _PLAIN_NUMBER = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?")
 _THOUSANDS = re.compile(r"[+-]?\d{1,3}(,\d{3})+(\.\d*)?")
 # 설정 숫자 칸의 범위 — (아래 끝, 아래 끝을 넣는가, 틀렸을 때 글). Stroke time tolerance는 막지 않는다 — Time +%가 음수면
 # 허용 구간의 위 끝이 요구 시간보다 짧다는 뜻으로 쓴다(예: −10 = 요구 시간의 90 % 안).
-NUMBER_LIMITS = {"voltage_v": (0.0, False, "0보다 커야 한다"), "min_starts_per_hour": (0.0, True, "0 이상이어야 한다")}
+NUMBER_LIMITS = {"voltage_v": (0.0, False, "0보다 커야 함"), "min_starts_per_hour": (0.0, True, "0 이상이어야 함")}
 
 
 def number_of(value: Any) -> float | None:
@@ -239,7 +239,7 @@ def setting_input(name: str, value: Any) -> Any:
     범위 밖의 숫자(NUMBER_LIMITS)는 InputError(ValueError) — 값이 말없이 기본값이 되지 않게.
     목록은 쉼표나 |로 나눈다("SBWG, SB-V"). 목록 칸에 값 하나(숫자 포함)가 오면 한 항목이다."""
     if name not in SETTING_INPUTS:
-        raise InputError(name, "설정 항목이 아니다")
+        raise InputError(name, "설정 항목이 아님")
     if name in LIST_INPUTS:
         if isinstance(value, str):
             items = value.replace("|", ",").split(",")
@@ -263,13 +263,13 @@ def setting_input(name: str, value: Any) -> Any:
             return value
         text = _plain_text(value).lower()
         if text not in YES + NO:
-            raise InputError(name, f"{value!r}은 고를 수 있는 값이 아니다 (Yes · No)")
+            raise InputError(name, f"{value!r} 선택 불가 (Yes · No)")
         return text in YES
     text = _plain_text(value)  # 60.0 → "60" (Hz · 상)
     if name in INPUT_CHOICES:
         found = next((c for c in INPUT_CHOICES[name] if c.lower() == text.lower()), None)
         if found is None:
-            raise InputError(name, f"{text}은 고를 수 있는 값이 아니다 ({' · '.join(INPUT_CHOICES[name])})")
+            raise InputError(name, f"'{text}' 선택 불가 ({' · '.join(INPUT_CHOICES[name])})")
         return found
     return text
 

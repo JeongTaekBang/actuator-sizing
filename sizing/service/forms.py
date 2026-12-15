@@ -64,7 +64,7 @@ def _rim_pull(base: Settings, value: Any, units: Units) -> float | None:
 def _required(name: str, label: str, value: Any) -> float:
     """폼의 꼭 있어야 하는 숫자 칸 — 비우면 0이 되지 않고 InputError(화면이 그 칸 이름으로 알린다)."""
     if value in (None, ""):
-        raise InputError(label, "비어 있다 — 숫자를 넣는다")
+        raise InputError(label, "빈 칸 — 숫자 입력 필요")
     try:
         return setting_input(name, value)
     except InputError as err:
@@ -82,7 +82,7 @@ def _optional(label: str, value: Any, name: str | None = None) -> float | None:
     except ValueError as err:
         raise InputError(label, f"{err} ({value!r})") from None
     if n < 0:
-        raise InputError(label, f"0 이상이어야 한다 ({value!r})")
+        raise InputError(label, f"0 이상이어야 함 ({value!r})")
     return n
 
 

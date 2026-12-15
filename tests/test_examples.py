@@ -66,7 +66,7 @@ def test_e1_direct_multi_turn(e1: SizingSession) -> None:
                             ("Stroke time", "OK"), ("Coupling dimension", "CHECK"), ("Flange rating", "CHECK"), ("Power supply", "OK")]
     assert [c.message for c in best.checks if c.name in ("Low thrust", "Flange rating")] == [   # 추력은 베이스 정격과 — 플랜지의 규격 한도는 ⚠
         "베이스 125 ≥ 113.2 kN",
-        "F14: 요구 501.4 > 한도 400 N·m · 요구 추력 113.2 > 한도 100 kN (ISO 5210) — 밸브 플랜지를 밸브메이커에 확인한다"]
+        "F14: 요구 501.4 > 한도 400 N·m · 요구 추력 113.2 > 한도 100 kN (ISO 5210) — 밸브메이커에 밸브 플랜지 확인 필요"]
     assert any("최소 치수 미확인" in c.message for c in best.checks)                            # 스템 최소가 빈 칸 → ⚠ (채우면 풀린다)
     nxt = e1.results["1"].matches[1]
     assert (nxt.label, nxt.rank_price) == ("MA03 2.2kW 56rpm", 3147000)                       # 다음 대안은 한 크기 위
@@ -85,7 +85,7 @@ def test_e4_product_options_on_e1(e1: SizingSession) -> None:
     assert [(line.item, line.price_krw) for line in item.cost.lines] == [("MA02 2.2kW", 2397000), ("PCU", 200000)]
     prop = e1.proposal("1")
     assert (prop["total"], prop["multiplier"], prop["proposal"]) == (2597000, 1.25, 3246250)
-    assert any(p.startswith("PCU: 모듈레이팅 정격(최대 토크의 50%)으로 선정한다 — 270 < 501 N·m") for p in item.problems)
+    assert any(p.startswith("PCU: 모듈레이팅 정격(최대 토크의 50%)으로 선정 필요 — 270 < 501 N·m") for p in item.problems)
 
 
 # ── E2: SJV HV-10808 — 버터플라이 540 N·m, "10 ~ 120 s", 440 V 60 Hz, 기어 계열 SBWG, Torque X1 ──

@@ -229,12 +229,12 @@ def _checked(key: str, n: float | None) -> float | None:
         return None
     if key in ("quantity", "stem_starts"):
         if n < 1 or not n.is_integer():
-            raise ValueError("1 이상의 정수여야 한다")
+            raise ValueError("1 이상의 정수여야 함")
     elif key == "stem_pitch_mm":
         if not n > 0:
-            raise ValueError("0보다 커야 한다")
+            raise ValueError("0보다 커야 함")
     elif n < 0:
-        raise ValueError("0 이상이어야 한다")
+        raise ValueError("0 이상이어야 함")
     return n
 
 

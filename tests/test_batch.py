@@ -61,7 +61,7 @@ def test_percent_formatted_sf_is_read_as_percent() -> None:
 def test_unreadable_number_blocks_step_2(session) -> None:
     """'100 kN' 같은 글자를 요구 없음으로 계산하지 않는다 — 엑셀을 고쳐 다시 가져올 때까지 [Match]가 막힌다."""
     out = session.import_batch(workbook([{**GATE, "K": "100 kN"}]), "text.xlsx")
-    assert any("K열" in e and "숫자로 읽을 수 없다" in e for e in out)
+    assert any("K열" in e and "숫자 아님" in e for e in out)
     assert session.project.batch_errors and not valves_done(session)
 
 
@@ -99,8 +99,8 @@ def test_line_settings_columns_override_only_that_line(session) -> None:
 def test_a_wrong_line_setting_is_reported_with_its_cell_and_blocks_match(session) -> None:
     """고를 수 없는 값 · 숫자가 아닌 글자 · 원본에 없는 이름은 말없이 기본값이 되지 않는다 — 칸 자리와 이유를 알리고 막는다."""
     out = session.import_batch(workbook([{**GATE, "BK": "abc", "BI": "Sometimes", "BS": "ZZ", "BV": "maybe"}]), "bad.xlsx")
-    assert any(e.startswith("7행 BK열 Voltage: 숫자로 읽을 수 없다") for e in out)
-    assert any(e.startswith("7행 BI열 Duty: Sometimes은 고를 수 있는 값이 아니다") for e in out)
+    assert any(e.startswith("7행 BK열 Voltage: 숫자 아님") for e in out)
+    assert any(e.startswith("7행 BI열 Duty: 'Sometimes' 선택 불가") for e in out)
     assert any(e.startswith("7행 BS열 Actuator ranges: ZZ은 원본에 없다") for e in out)
     assert any(e.startswith("7행 BV열 Match torque only:") for e in out)
     assert len(session.project.batch_errors) == 4 and not valves_done(session) and session.line_inputs("1") == {}
@@ -130,7 +130,7 @@ def test_a_wrong_settings_value_or_name_is_an_error(session) -> None:
     buf = BytesIO()
     wb.save(buf)
     out = session.import_batch(buf.getvalue(), "bad-settings.xlsx")
-    assert any(e.startswith("Settings B15 Phase: 2은 고를 수 있는 값이 아니다") for e in out)
+    assert any(e.startswith("Settings B15 Phase: '2' 선택 불가") for e in out)
     assert any("Flange: F99은 원본에 없다" in e for e in out)
     assert any(e.startswith("Settings A30: 'Volt'는 설정 이름이 아니다") for e in out)
     assert session.settings.phase == "3" and not valves_done(session)
@@ -138,7 +138,7 @@ def test_a_wrong_settings_value_or_name_is_an_error(session) -> None:
 
 def test_a_safety_factor_that_is_not_a_number_is_an_error() -> None:
     b = read_batch(batch_bytes([GATE], safety={("Part", "Isolating"): ("high", 10)}))
-    assert any(e.startswith("Settings C") and "Safety factor Part · Isolating: 숫자로 읽을 수 없다" in e for e in b.errors)
+    assert any(e.startswith("Settings C") and "Safety factor Part · Isolating: 숫자 아님" in e for e in b.errors)
     assert b.safety == {("Part", "Isolating"): {"modulating_pct": 10.0}}
 
 
@@ -199,8 +199,8 @@ def test_stem_pitch_is_read_in_the_length_unit_of_the_file() -> None:
 def test_a_wrong_stem_value_is_reported_with_its_cell_and_blocks_match(session) -> None:
     """Pitch 0 · Starts 1.5는 나누는 수가 못 된다 — 칸 자리와 함께 알리고 막는다. 격자 칸도 같은 검사를 지난다."""
     out = session.import_batch(workbook([{**GATE, "BX": 0, "BY": 1.5}]), "bad.xlsx")
-    assert any(e.startswith("7행 BX열 Stem pitch: 0보다 커야 한다 (0)") for e in out)
-    assert any(e.startswith("7행 BY열 Stem starts: 1 이상의 정수여야 한다 (1.5)") for e in out)
+    assert any(e.startswith("7행 BX열 Stem pitch: 0보다 커야 함 (0)") for e in out)
+    assert any(e.startswith("7행 BY열 Stem starts: 1 이상의 정수여야 함 (1.5)") for e in out)
     assert len(out) == 2 and not valves_done(session)
     session.import_batch(workbook([GATE]), "gate.xlsx")
     for field, value in (("stem_pitch_mm", 0), ("stem_pitch_mm", -2), ("stem_starts", 0), ("stem_starts", "1.5")):
@@ -259,7 +259,7 @@ def test_a_comma_is_only_a_thousands_separator() -> None:
         with pytest.raises(ValueError):
             number_of(bad)
     b = read_batch(workbook([{**GATE, "I": "1,5", "K": "1,250"}]))
-    assert any(e.startswith("7행 I열 Valve required torque: 숫자로 읽을 수 없다") for e in b.errors)
+    assert any(e.startswith("7행 I열 Valve required torque: 숫자 아님") for e in b.errors)
     assert b.lines[0].seating_torque_nm is None and b.lines[0].seating_thrust_kn == 1250.0
 
 
@@ -267,14 +267,14 @@ def test_negative_values_and_a_fractional_quantity_block_match(session) -> None:
     """음수 토크 · 음수 안전율 · 수량 −2 · 1.5는 금액까지 그대로 가지 않는다 — 칸 자리와 함께 알리고 [Match]를 막는다."""
     rows = [{**GATE, "I": -500}, {**GATE, "A": 2, "C": -2}, {**GATE, "A": 3, "C": 1.5}, {**GATE, "A": 4, "S": -150}]
     out = session.import_batch(workbook(rows), "negative.xlsx")
-    assert any(e.startswith("7행 I열 Valve required torque: 0 이상이어야 한다 (-500)") for e in out)
-    assert any(e.startswith("8행 C열 Quantity: 1 이상의 정수여야 한다 (-2)") for e in out)
-    assert any(e.startswith("9행 C열 Quantity: 1 이상의 정수여야 한다 (1.5)") for e in out)
-    assert any(e.startswith("10행 S열 Torque: 0 이상이어야 한다 (-150)") for e in out)
+    assert any(e.startswith("7행 I열 Valve required torque: 0 이상이어야 함 (-500)") for e in out)
+    assert any(e.startswith("8행 C열 Quantity: 1 이상의 정수여야 함 (-2)") for e in out)
+    assert any(e.startswith("9행 C열 Quantity: 1 이상의 정수여야 함 (1.5)") for e in out)
+    assert any(e.startswith("10행 S열 Torque: 0 이상이어야 함 (-150)") for e in out)
     assert len(out) == 4 and not any("가 없다" in e or "비어 있다" in e for e in out)        # 틀린 칸을 "없다"로 한 번 더 알리지 않는다
     assert not valves_done(session)
     b = read_batch(batch_bytes([GATE], safety={("Multi", "Isolating"): (-20,)}))
-    assert any("Safety factor Multi · Isolating: 0 이상이어야 한다" in e for e in b.errors) and b.safety == {}
+    assert any("Safety factor Multi · Isolating: 0 이상이어야 함" in e for e in b.errors) and b.safety == {}
 
 
 def test_the_grid_refuses_negative_values_too(session) -> None:
@@ -508,10 +508,10 @@ def test_a_column_added_by_name_is_read_and_a_wrong_value_is_reported_with_its_c
     assert session.line_inputs("1") == {"voltage_v": 440.0, "requires_gearbox": "Yes"} and session.line_inputs("2") == {}
     out = session.import_batch(valves_bytes([{**VALVE, "Valve required torque": "abc", "Quantity": 1.5, "Turn type": "Half",
                                               "Voltage [V]": "x"}]), "bad.xlsx")
-    assert any(e.startswith("3행 G열 Valve required torque: 숫자로 읽을 수 없다") for e in out)
-    assert any(e.startswith("3행 B열 Quantity: 1 이상의 정수여야 한다 (1.5)") for e in out)
-    assert any(e.startswith("3행 F열 Turn type: Half은 고를 수 있는 값이 아니다") for e in out)
-    assert any(e.startswith("3행 Q열 Voltage: 숫자로 읽을 수 없다") for e in out)
+    assert any(e.startswith("3행 G열 Valve required torque: 숫자 아님") for e in out)
+    assert any(e.startswith("3행 B열 Quantity: 1 이상의 정수여야 함 (1.5)") for e in out)
+    assert any(e.startswith("3행 F열 Turn type: 'Half' 선택 불가") for e in out)
+    assert any(e.startswith("3행 Q열 Voltage: 숫자 아님") for e in out)
     assert len(out) == 4 and not valves_done(session)
 
 

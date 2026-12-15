@@ -169,7 +169,7 @@ class DirectDrive(Combination):
         return f"{t.plain(actuator_torque)} × {fmt(self.model.modulating_torque_pct)}%", 1
 
     def thrust_support(self) -> tuple[str, str]:
-        return "베이스", f"{self.speed.size} 베이스 최대 추력이 비었다"
+        return "베이스", f"{self.speed.size} 베이스 최대 추력 빈 칸"
 
     @property
     def flange_owner(self) -> str:
@@ -253,7 +253,7 @@ class GearedDrive(Combination):
 
     def thrust_support(self) -> tuple[str, str]:
         g = self.gearbox
-        return g.name, f"{g.name} 최대 추력이 비었다"
+        return g.name, f"{g.name} 최대 추력 빈 칸"
 
     @property
     def flange_owner(self) -> str:
@@ -274,7 +274,7 @@ class GearedDrive(Combination):
         비교하는 잣대는 규칙과 같다(values.at_least · at_most)."""
         g, sp = self.gearbox, self.speed
         if self.model.mates(g) == MATE_NO:
-            return "붙일 수 없는 조합"
+            return "장착 불가 조합"
         motor_t = sp.torque
         if motor_t is None or g.ma is None or g.output_limit is None:
             return None
@@ -292,7 +292,7 @@ class GearedDrive(Combination):
             return f"작동시간 {fmt(g.min_stroke_s)}초 미만"
         window = req.stroke_time_window
         if window and not (at_least(t, window[0]) and at_most(t, window[1])):
-            return "작동시간 구간 밖"
+            return "작동시간 범위 밖"
         return None
 
 

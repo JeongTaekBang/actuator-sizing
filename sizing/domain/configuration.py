@@ -142,7 +142,7 @@ class Configurator:
         for code in sorted(options):
             avail = self.catalog.availability(code, model)
             if avail == "N":
-                problems.append(f"{code}: {size}에서 쓸 수 없다")
+                problems.append(f"{code}: {size}에서 사용 불가")
             elif avail is None:
                 problems.append(f"{code}: {size} 가능 여부 미확인")
         modulating = [c for c in sorted(options) if c in self.catalog.options and self.catalog.options[c].modulating_rating == "Y"]
@@ -157,17 +157,17 @@ class Configurator:
                 problems.append(f"{', '.join(modulating)}: {model.range_name} 모듈레이팅 정격 비율 미확인")
             elif mod_need is not None and not at_least(mod_rated, mod_need):
                 t = req.settings.units.quantity("torque")
-                problems.append(f"{', '.join(modulating)}: 모듈레이팅 정격(최대 토크의 {fmt(pct)}%)으로 선정한다 — "
+                problems.append(f"{', '.join(modulating)}: 모듈레이팅 정격(최대 토크의 {fmt(pct)}%)으로 선정 필요 — "
                                 f"{t.fixed(mod_rated, 0)} < {t.fixed(mod_need, 0)} {t.name}. "
-                                "줄의 Duty를 Modulating으로 바꿔 다시 Match한다")
+                                "줄의 Duty를 Modulating으로 바꿔 다시 Match")
         for code in sorted(self.defaults(req, evaluation) - set(options)):
             added_when = self.catalog.options[code].added_when
             why = "Control type" if code in req.settings.option_cards else TRIGGER_WORDS.get(added_when, added_when)
-            problems.append(f"{code}: 이 줄의 요구({why})가 붙이는 옵션인데 빠져 있다")
+            problems.append(f"{code}: 이 줄의 요구({why})로 추가되는 옵션이 빠져 있음")
         for code in sorted(set(req.settings.option_cards) - set(self.catalog.options)):
-            problems.append(f"{code}: Control type으로 고른 옵션인데 원본 Options에 없다 — 붙이지 못했다")
+            problems.append(f"{code}: Control type으로 선택한 옵션이 마스터 데이터 Options에 없음 — 추가하지 못함")
         if handwheel and handwheel not in {h.hw_type for h in model.handwheels}:
-            problems.append(f"Handwheel {handwheel}: {size}에 없는 핸들이다 — 싣지 않았다")
+            problems.append(f"Handwheel {handwheel}: {size}에 없는 핸드휠 — 포함하지 않음")
             handwheel = None
         tokens = [self.catalog.options[c].item_name_token for c in sorted(options)
                   if c in self.catalog.options and self.catalog.options[c].item_name_token]

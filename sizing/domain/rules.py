@@ -163,7 +163,7 @@ class ActuatorTorque(Rule):
         sp = ctx.combo.speed
         torque = sp.torque
         if torque is None:
-            ctx.check(self.name, Status.NOT_EVALUABLE, f"{sp.label} 최대 토크가 비었다")
+            ctx.check(self.name, Status.NOT_EVALUABLE, f"{sp.label} 최대 토크 빈 칸")
             ctx.stopped = True
             return
         t = ctx.torque
@@ -182,7 +182,7 @@ class GearData(Rule):
         g = ctx.combo.gearbox
         missing = [n for n, x in (("기계적 이득(MA)", g.ma), ("최대 출력", g.output_limit), ("비", g.ratio_value)) if x is None]
         if missing:
-            ctx.check(self.name, Status.NOT_EVALUABLE, f"{g.name} {', '.join(missing)}가 비었다")
+            ctx.check(self.name, Status.NOT_EVALUABLE, f"{g.name} {', '.join(missing)} 빈 칸")
             ctx.stopped = True
             return
         t = ctx.torque
@@ -211,7 +211,7 @@ class SeatingTorque(Rule):
         need = req.required_seating_torque_nm
         ctx.perf["rated_torque"] = rated
         if need is None:
-            ctx.check(self.name, Status.CLARIFY, "Valve required torque가 없다")
+            ctx.check(self.name, Status.CLARIFY, "Valve required torque 없음")
             return
         ctx.explain("요구 토크", _sf_expr(t, req.line.seating_torque_nm, req.seating_safety_factor_pct, req.included_safety_factor_pct),
                     f"{t.fixed(need, 1)} {t.name}")
@@ -222,7 +222,7 @@ class SeatingTorque(Rule):
             ctx.check(self.name, Status.OK, f"{have} ≥ {want} {t.name}")
         else:
             short = (need - rated) / need * 100
-            ctx.check(self.name, Status.FAIL, f"{have} < {want} {t.name} ({short:.1f}% 모자람)")
+            ctx.check(self.name, Status.FAIL, f"{have} < {want} {t.name} ({short:.1f}% 부족)")
 
 
 class GearboxInput(Rule):
@@ -360,10 +360,10 @@ class Thrust(Rule):
         if not need:  # 빈 칸(미확인) 또는 실제 0 kN(추력 요구 없음) — 0을 '요구 있음'으로 보지 않는다
             if req.coupling_type == "thrust":  # thrust라고 정한 줄인데 비교할 추력이 없다
                 limit = blank if capacity is None else f"{where} 최대 {k.plain(capacity)} {k.name}"
-                ctx.check(self.name, Status.CHECK, f"Valve required thrust가 없다 — 추력은 비교하지 않았다 ({limit})")
+                ctx.check(self.name, Status.CHECK, f"Valve required thrust 없음 — 추력 비교하지 않음 ({limit})")
             return
         if req.coupling_type != "thrust":
-            ctx.check(self.name, Status.FAIL, "추력 요구가 있는데 non-thrust 베이스다")
+            ctx.check(self.name, Status.FAIL, "추력 요구가 있으나 non-thrust 베이스")
         elif capacity is None:
             ctx.check(self.name, Status.NOT_EVALUABLE, blank)
         else:
@@ -383,8 +383,8 @@ class Thrust(Rule):
             if capacity is not None and not at_most(resultant, capacity):
                 x = _more_digits(k.fixed, (resultant, 1, capacity, EXACT))
                 ctx.check(CheckName.RESULTANT_THRUST, Status.CHECK,
-                          f"토크 스위치를 정격까지 쓰면 추력 {k.fixed(resultant, 1 + x)} {k.name} > {where} {k.plain(capacity)} {k.name} — "
-                          "설정 토크를 낮춘다")
+                          f"토크 스위치를 정격까지 사용하면 추력 {k.fixed(resultant, 1 + x)} {k.name} > {where} {k.plain(capacity)} {k.name} — "
+                          "설정 토크 낮춤 필요")
 
 
 class ModulatingThrust(Rule):
@@ -403,8 +403,8 @@ class ModulatingThrust(Rule):
         need = req.required_modulating_thrust_kn
         if req.coupling_type != "thrust":
             if not req.line.seating_thrust_kn:   # 시팅 추력이 있으면 Thrust 규칙이 이미 ❌로 막았다
-                ctx.check(self.name, Status.CHECK, f"Modulating thrust {k.plain(req.line.modulating_thrust_kn)} {k.name}가 있는데 "
-                          "Valve required thrust가 없어 non-thrust 베이스로 봤다 (확인필요)")
+                ctx.check(self.name, Status.CHECK, f"Modulating thrust {k.plain(req.line.modulating_thrust_kn)} {k.name} 있음, "
+                          "Valve required thrust 없음 — non-thrust 베이스로 처리 (확인필요)")
             return
         capacity = ctx.combo.thrust_capacity()
         where, blank = ctx.combo.thrust_support()
@@ -443,7 +443,7 @@ class StrokeTime(Rule):
             return
         lead = d.plain(line.stem_lead_mm)
         ctx.explain("스템 리드", f"Pitch {d.plain(line.stem_pitch_mm)} × Starts {fmt(line.stem_starts)}", f"{lead} {d.name}")
-        typed = "" if line.number_of_turns is None else f" (사이징에 쓴 값은 입력한 Turns {shown(line.number_of_turns)})"
+        typed = "" if line.number_of_turns is None else f" (사이징에 사용한 값은 입력한 Turns {shown(line.number_of_turns)})"
         ctx.explain("Turns", f"Stroke length {d.plain(line.stroke_length_mm)} ÷ 리드 {lead}", f"{shown(computed)}{typed}")
 
     @staticmethod
@@ -467,17 +467,17 @@ class StrokeTime(Rule):
             return ""
         size = str(line.valve_size).strip()
         ctx.explain("기본 Stroke time", f"Size {size} = {shown(valve_size_inches(size))} in × {fmt(SECONDS_PER_INCH)} s", f"{shown(t)} s")
-        return f" (Stroke time이 비어 기본 {shown(t)} s — Size {size}, 1 in당 {fmt(SECONDS_PER_INCH)} s)"
+        return f" (Stroke time이 비어 있어 기본 {shown(t)} s 적용 — Size {size}, 1 in당 {fmt(SECONDS_PER_INCH)} s)"
 
     @staticmethod
     def _no_time(line: ValveLine) -> str:
         """요구 시간이 없는 까닭 — Stroke time도 밸브 크기로 낸 기본 시간도 없다."""
         if slow_by_default(line.valve_type):
-            return "Stroke time 요구가 없다 — 작동시간은 비교하지 않았다 (Globe · Choke는 Size로 기본 시간을 정하지 않는다)"
+            return "Stroke time 요구 없음 — 작동시간 비교하지 않음 (Globe · Choke는 Size로 기본 시간을 정하지 않음)"
         size = str(line.valve_size or "").strip()
         if not size:
-            return "Stroke time 요구가 없고 Size도 비었다 — 작동시간은 비교하지 않았다"
-        return f"Stroke time 요구가 없고 Size도 크기로 읽지 못했다: '{size}' (DN100 · 4\"처럼 단위와 함께 적는다) — 작동시간은 비교하지 않았다"
+            return "Stroke time 요구 없음, Size도 빈 칸 — 작동시간 비교하지 않음"
+        return f"Stroke time 요구 없음, Size도 크기로 읽을 수 없음: '{size}' (DN100 · 4\"처럼 단위와 함께 입력) — 작동시간 비교하지 않음"
 
     def apply(self, ctx: Evaluating) -> None:
         combo, req = ctx.combo, ctx.req
@@ -486,10 +486,10 @@ class StrokeTime(Rule):
         by_size = self._default_time(ctx)
         turns_in = combo.input_turns(turns)
         if turns_in is None:
-            ctx.check(self.name, Status.CLARIFY, "Turns가 없어 작동시간을 계산할 수 없다")
+            ctx.check(self.name, Status.CLARIFY, "Turns 없음 — 작동시간 계산 불가")
             return
         if not combo.speed.rpm > 0:   # 원본 점검이 오류로 막는 값이다 — 여기서는 멈추지 않는다
-            ctx.check(self.name, Status.CLARIFY, f"rpm {fmt(combo.speed.rpm)}으로는 작동시간을 계산할 수 없다")
+            ctx.check(self.name, Status.CLARIFY, f"rpm {fmt(combo.speed.rpm)} — 작동시간 계산 불가")
             return
         t = turns_in / combo.speed.rpm * 60
         ctx.explain("작동시간", f"{combo.input_turns_expr(turns)} ÷ {fmt(combo.speed.rpm)} rpm × 60", f"{t:.1f} s")
@@ -536,7 +536,7 @@ class CouplingType(Rule):
     def apply(self, ctx: Evaluating) -> None:
         req = ctx.req
         why = "Valve required thrust가 있어" if req.coupling_type == "thrust" else "Valve required thrust가 없어"
-        ctx.check(self.name, Status.CHECK, f"'{req.coupling_text}'은 아는 Coupling type이 아니다 — {why} {req.coupling_type}로 봤다 (확인필요)")
+        ctx.check(self.name, Status.CHECK, f"'{req.coupling_text}': 알 수 없는 Coupling type — {why} {req.coupling_type}로 처리 (확인필요)")
 
 
 class RimPull(Rule):
@@ -551,7 +551,7 @@ class RimPull(Rule):
     def apply(self, ctx: Evaluating) -> None:
         q = ctx.req.settings.units.quantity("rim_pull")
         ctx.check(self.name, Status.CHECK, f"Max rim pull {q.plain(ctx.req.settings.max_rim_pull_n)} {q.name} — "
-                  f"{ctx.combo.speed.size} 핸드휠 림풀 값이 원본에 없어 비교하지 못했다 (확인필요)")
+                  f"{ctx.combo.speed.size} 핸드휠 림풀 값이 마스터 데이터에 없어 비교 불가 (확인필요)")
 
 
 class Pairing(Rule):
@@ -569,14 +569,14 @@ class Pairing(Rule):
         mate = model.mates(g)
         message = f"{g.name} {self._flange(ctx)} · {self._shaft(ctx)}"
         if mate == MATE_NO:
-            ctx.check(self.name, Status.FAIL, f"{message} — 붙일 수 없다")
+            ctx.check(self.name, Status.FAIL, f"{message} — 장착 불가")
         elif mate == MATE_UNKNOWN:
             gear = [n for n, there in (("입력 플랜지", g.input_flanges is not None), ("입력축", g.shaft_max is not None)) if not there]
             bore = [n for n, v in (("최소", base.dim_min), ("최대", base.dim_max)) if v is None]
             missing = (["기어 " + " · ".join(gear)] if gear else []) + (["베이스 보어 " + " · ".join(bore)] if bore else [])
-            asks = [f"원본에 없는 값: {', '.join(missing)}"] if missing else []
+            asks = [f"마스터 데이터에 없는 값: {', '.join(missing)}"] if missing else []
             if g.shaft_max is not None and base.dim_max is not None and g.shaft_max > base.dim_max:
-                asks.append(f"축을 {ctx.length.plain(base.dim_max)} {ctx.length.name} 이하로 낼 수 있는지 확인필요")
+                asks.append(f"축을 {ctx.length.plain(base.dim_max)} {ctx.length.name} 이하로 제작할 수 있는지 확인필요")
             ctx.check(self.name, Status.CHECK, f"{message} — {'; '.join(asks)}")
         else:
             ctx.check(self.name, Status.OK, message)
@@ -640,7 +640,7 @@ class BaseDimension(Rule):
         if dim is None:
             if base.kind == "thrust":
                 limit = f"{base.name} 최대 치수 미확인" if mx is None else f"{base.name} 최대 {d.plain(mx)} {d.name}"
-                ctx.check(self.name, Status.CHECK, f"Coupling dimension이 없다 — 스템 지름은 비교하지 않았다 ({limit})")
+                ctx.check(self.name, Status.CHECK, f"Coupling dimension 없음 — 스템 지름 비교하지 않음 ({limit})")
             return
         if mx is None:
             ctx.check(self.name, Status.CHECK, f"{base.name} 최대 치수 미확인")
@@ -687,10 +687,10 @@ class ThrustCompensationBase(Rule):
         fast = at_least(mm_min, limit)
         d = _more_digits(_seconds, (mm_min, 0, limit, EXACT))
         against = (f"{kind.capitalize()} 추천 {fmt(limit)} mm/min" if kind
-                   else f"{fmt(limit)} mm/min (Type이 Gate · Globe가 아니어서 낮은 쪽 추천 속도와 비교했다)")
+                   else f"{fmt(limit)} mm/min (Type이 Gate · Globe가 아니어서 낮은 쪽 추천 속도와 비교)")
         ctx.explain(self.name, f"스템 속도 {mm_min:.{d}f} mm/min · {against}", f"{mm_min:.{d}f} {'≥' if fast else '<'} {fmt(limit)} mm/min")
         if fast:
-            ctx.check(self.name, Status.CHECK, f"스템 속도 {mm_min:.{d}f} mm/min ≥ {against} — 완충 베이스(TCB) 적용을 확인한다")
+            ctx.check(self.name, Status.CHECK, f"스템 속도 {mm_min:.{d}f} mm/min ≥ {against} — 완충 베이스(TCB) 적용 확인 필요")
 
 
 class StemDimension(Rule):
@@ -712,7 +712,7 @@ class StemDimension(Rule):
         if dim is None:
             if coupling == "thrust":
                 known_limit = f"{g.name} {what} 미확인" if limit is None else f"{g.name} {what} {d.plain(limit)} {d.name}"
-                ctx.check(self.name, Status.CHECK, f"Coupling dimension이 없다 — 스템 지름은 비교하지 않았다 ({known_limit})")
+                ctx.check(self.name, Status.CHECK, f"Coupling dimension 없음 — 스템 지름 비교하지 않음 ({known_limit})")
             return
         if limit is None:
             ctx.check(self.name, Status.CHECK, f"{g.name} {what} 미확인")
@@ -741,9 +741,9 @@ class OutputFlange(Rule):
         if want in offered:
             ctx.check(self.name, Status.OK, f"{want} = {what} 플랜지")
         elif s.allow_adaption:
-            ctx.check(self.name, Status.CHECK, f"{differs} — 어댑터가 필요하다")
+            ctx.check(self.name, Status.CHECK, f"{differs} — 어댑터 필요")
         elif s.match_torque_only:
-            ctx.check(self.name, Status.CHECK, f"{differs} — Match torque only라 경고만")
+            ctx.check(self.name, Status.CHECK, f"{differs} — Match torque only이므로 경고만 표시")
         else:
             ctx.check(self.name, Status.FAIL, differs)
 
@@ -772,8 +772,8 @@ class FlangeRating(Rule):
     - 직결 모델의 제 플랜지도 같이 본다: 추력 한도(Thrust)는 제조사의 베이스 정격이고, 그 플랜지의 규격 추력은 여기서만 비교한다."""
 
     name = CheckName.FLANGE_RATING
-    LOWER: ClassVar[str] = "설정 토크를 낮추거나 밸브메이커에 정격을 알린다"
-    ASK: ClassVar[str] = "밸브 플랜지를 밸브메이커에 확인한다"
+    LOWER: ClassVar[str] = "설정 토크를 낮추거나 밸브메이커에 정격 전달 필요"
+    ASK: ClassVar[str] = "밸브메이커에 밸브 플랜지 확인 필요"
     ADVICE: ClassVar[dict[int, str]] = {1: LOWER, 2: ASK}
 
     def apply(self, ctx: Evaluating) -> None:
@@ -791,10 +791,10 @@ class FlangeRating(Rule):
         if len(offered) > 1:
             ctx.flange_options = tuple(FlangeOption(f, *judged[f], default=f == default) for f in offered)
             ctx.flange_fixed = fixed
-            why = "줄의 Flange" if fixed else "고른 플랜지" if picked else "기본"
+            why = "줄의 Flange" if fixed else "선택한 플랜지" if picked else "기본"
             for f in offered:
                 fit, compared = judged[f]
-                ctx.explain("출력 플랜지", compared or "비교할 한도가 없다",
+                ctx.explain("출력 플랜지", compared or "비교할 한도 없음",
                             f"{f}: {FlangeOption.WORDS[fit]}" + (f" — {why}" if f == own else ""))
         flange = wanted or own
         fit, compared = judged.get(flange, (None, ""))
@@ -865,11 +865,11 @@ class PowerSupply(Rule):
         supply = model.supply
         avail = supply.availability(s.voltage_v, s.phase, s.frequency_hz)
         if avail == "N":
-            ctx.check(self.name, Status.FAIL, f"{name}은 {model.range} 전원 사양에 없다")
+            ctx.check(self.name, Status.FAIL, f"{name}: {model.range} 전원 사양에 없음")
         elif avail is None:
             ctx.check(self.name, Status.CHECK, f"{name} 가능 여부 미확인")
         elif avail == "옵션":
-            ctx.check(self.name, Status.OK, f"{name} 옵션 전압 — Configuration에서 옵션을 붙인다")
+            ctx.check(self.name, Status.OK, f"{name} 옵션 전압 — Configuration에서 옵션 추가")
         else:
             ctx.check(self.name, Status.OK, f"{name} {avail}")
 
@@ -953,7 +953,7 @@ class Mast(Rule):
             if at_most(s_hi, mast):
                 ctx.check(self.name, Status.OK, f"stall 최대 {q.fixed(s_hi, 1)} ≤ MAST {q.plain(mast)} {q.name}")
             elif factor is None:
-                over = (f"— 2배이면 MAST {q.plain(mast)} {q.name}를 넘는다" if at_most(s_lo, mast)   # MAST가 띠 안에 있다
+                over = (f"— 2배이면 MAST {q.plain(mast)} {q.name} 초과" if at_most(s_lo, mast)   # MAST가 띠 안에 있다
                         else f"> MAST {q.plain(mast)} {q.name}")
                 ctx.check(self.name, Status.CHECK,
                           f"stall {q.fixed(s_lo, 1)}–{q.fixed(s_hi, 1)} {q.name} (1.5–2배, {model.range_name} 배수 미확인) {over} "
@@ -964,7 +964,7 @@ class Mast(Rule):
         if line.mast_thrust_kn is not None and not (line.seating_thrust_kn and line.seating_torque_nm):
             k = ctx.force
             ctx.check(self.name, Status.CHECK, f"MAST 추력 {k.plain(line.mast_thrust_kn)} {k.name} — Valve required thrust · torque가 "
-                      "없어 stall 추력과 비교하지 못했다")
+                      "없어 stall 추력과 비교 불가")
 
 
 class RankPrice(Step):

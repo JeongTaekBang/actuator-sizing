@@ -81,9 +81,9 @@ def test_the_flange_picked_for_a_line_is_saved_and_an_older_file_has_none() -> N
 
 def test_a_batch_file_with_a_unit_that_cannot_convert_is_unreadable_not_a_crash() -> None:
     """모르는 · 빈 단위가 적힌 배치 파일은 열리지 않는다(읽을 수 없음) — 열려서 값을 바꾸다 앱이 죽지 않는다."""
-    with pytest.raises(ValueError, match="토크 단위를 모른다"):
+    with pytest.raises(ValueError, match="알 수 없는 토크 단위"):
         Units(torque=None)
-    with pytest.raises(ValueError, match="힘 단위를 모른다"):
+    with pytest.raises(ValueError, match="알 수 없는 힘 단위"):
         Units(force="stone")
     assert Units(torque="kgm", force="N").torque == "kgm"                                 # 읽을 수 있는 다른 이름은 그대로 둔다
     good = Project(name="멀쩡한 배치")
@@ -91,10 +91,10 @@ def test_a_batch_file_with_a_unit_that_cannot_convert_is_unreadable_not_a_crash(
     bad = good.to_json()
     bad["settings"]["units"]["torque"] = None
     (projects_dir() / "bad-units.json").write_text(json.dumps(bad), encoding="utf-8")
-    with pytest.raises(ValueError, match="토크 단위를 모른다"):
+    with pytest.raises(ValueError, match="알 수 없는 토크 단위"):
         Project.load(projects_dir() / "bad-units.json")
     rows = {row["path"].rsplit(os.sep, 1)[-1]: row["problem"] for row in SizingSession().batches()}
-    assert rows["bad-units.json"].startswith("읽을 수 없음: 토크 단위를 모른다") and rows[good.path.name] == ""
+    assert rows["bad-units.json"].startswith("읽을 수 없음: 알 수 없는 토크 단위") and rows[good.path.name] == ""
 
 
 def test_the_customer_is_kept_in_the_header_only() -> None:

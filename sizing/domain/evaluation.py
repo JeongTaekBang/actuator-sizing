@@ -81,7 +81,7 @@ class FlangeOption:
     reason: str
     default: bool = False
 
-    WORDS: ClassVar[dict[int | None, str]] = {0: "규격 안", 1: "정격이 한도를 넘는다", 2: "요구가 한도를 넘는다", None: "규격 한도 미확인"}
+    WORDS: ClassVar[dict[int | None, str]] = {0: "규격 이내", 1: "정격이 한도 초과", 2: "요구가 한도 초과", None: "규격 한도 미확인"}
 
     @property
     def word(self) -> str:

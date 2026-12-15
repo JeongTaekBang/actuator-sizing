@@ -106,8 +106,8 @@ def test_new_option_token_and_modulating_rating_come_from_data(tmp_path: Path) -
     item = s.final("1")
     assert item.name == "XA10/F12/1kW/30RPM/MODULATING/XP"
     assert [(line.item, line.price_krw) for line in item.cost.lines] == [("XA10 1kW", 1000), ("MOD", 100), ("XP", 50)]   # XP: 계열 가격
-    assert "XP: XA10에서 쓸 수 없다" not in item.problems and "XP: XA10 가능 여부 미확인" in item.problems
-    assert any(p.startswith("MOD: 모듈레이팅 정격(최대 토크의 40%)으로 선정한다 — 100 < 200 N·m") for p in item.problems)
+    assert "XP: XA10에서 사용 불가" not in item.problems and "XP: XA10 가능 여부 미확인" in item.problems
+    assert any(p.startswith("MOD: 모듈레이팅 정격(최대 토크의 40%)으로 선정 필요 — 100 < 200 N·m") for p in item.problems)
 
 
 def test_a_range_value_holds_for_every_size_of_the_range(tmp_path: Path) -> None:
@@ -129,7 +129,7 @@ def test_new_bevel_series_with_mating_known(tmp_path: Path) -> None:
     assert best.status.name == "OK" and not [c for c in best.warnings if c.name == "Adaption"]
     assert [(c.status.name, c.message.split(" · ")[0]) for c in best.checks if c.name == "Adaption"] == [
         ("OK", "XB-1 입력 플랜지 F12 = XA10 F12")]
-    assert s.results["1"].screened.get("붙일 수 없는 조합", 0) >= 1
+    assert s.results["1"].screened.get("장착 불가 조합", 0) >= 1
     assert s.match_rows("1")[0]["range"] == "Xact XA / XB"
 
 

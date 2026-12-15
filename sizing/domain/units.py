@@ -44,7 +44,7 @@ def factor(kind: str, unit: str | None) -> float:
     for name, value in table.items():
         if name.lower() == _key(unit):
             return value
-    raise ValueError(f"{what} 단위를 모른다: {unit!r} (쓸 수 있는 단위: {', '.join(table)})")
+    raise ValueError(f"알 수 없는 {what} 단위: {unit!r} (사용할 수 있는 단위: {', '.join(table)})")
 
 
 def from_unit(kind: str, value: float, unit: str | None) -> float:

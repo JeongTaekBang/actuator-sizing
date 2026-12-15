@@ -100,7 +100,7 @@ def test_rank_price_is_sizing_items_only(ready: SizingSession) -> None:
     assert hv.rank_price == sizing_items(hv)                                              # 미확인이 아니다
     assert "HV600" in ready.selected_options("1")
     quote = ready.quote("1")
-    assert quote.cost.total is None and quote.unit_price is None and "HV600" in quote.cost.missing    # HV600 가격 행이 없다
+    assert quote.cost.total is None and quote.unit_price is None and "HV600" in quote.cost.missing    # HV600 가격 행 없음
 
 
 def test_run_discards_results_when_inputs_change_meanwhile(ready: SizingSession) -> None:
@@ -147,7 +147,7 @@ def test_automatic_options_follow_the_line_after_a_person_changed_the_options(re
     assert not any("빠져 있다" in p for p in ready.final("1").problems)
     ready.set_options("1", {"EXP"})                                                   # 자동으로 붙은 PCU를 뺐다
     assert ready.project.options["1"] == {"add": ["EXP"], "remove": ["PCU"]}
-    assert "PCU: 이 줄의 요구(Duty Modulating)가 붙이는 옵션인데 빠져 있다" in ready.final("1").problems
+    assert "PCU: 이 줄의 요구(Duty Modulating)로 추가되는 옵션이 빠져 있음" in ready.final("1").problems
     ready.set_options("1", {"PCU"})                                                   # 자동 옵션과 같아지면 적어 둘 것이 없다
     assert "1" not in ready.project.options and ready.selected_options("1") == {"PCU"}
 
@@ -236,7 +236,7 @@ def test_match_and_reset_selected_lines(ready: SizingSession) -> None:
     assert ready.line_status("1") == "⚠ Check"
     ready.update_line("1", "seating_torque_nm", "650")
     assert ready.project.lines[0].seating_torque_nm == 650.0 and ready.line_status("1") == "Not sized"
-    with pytest.raises(ValueError, match="숫자로 읽을 수 없다"):
+    with pytest.raises(ValueError, match="숫자 아님"):
         ready.update_line("1", "seating_torque_nm", "육백")
     with pytest.raises(ValueError, match="Line ID"):
         ready.update_line("1", "line_id", "7")
@@ -309,7 +309,7 @@ def test_the_flange_of_a_gear_combination_is_changed_in_product_options(ready: S
     assert s.final("1").name == "MA03/F16/2.2kW/72.5RPM/ON-OFF/SB-V4M/F30"
     d, row = s.line_detail("1"), s.batch_rows()[0]
     assert [(c["status"], c["message"]) for c in d["checks"] if c["name"] == "Flange rating"] == [
-        ("⚠ Check", "F30: 정격 2531 > 한도 2500 ≥ 요구 2400.0 N·m · 요구 추력 360.0 > 한도 325 kN (ISO 5210) — 밸브 플랜지를 밸브메이커에 확인한다")]
+        ("⚠ Check", "F30: 정격 2531 > 한도 2500 ≥ 요구 2400.0 N·m · 요구 추력 360.0 > 한도 325 kN (ISO 5210) — 밸브메이커에 밸브 플랜지 확인 필요")]
     assert (row["matching_result"], row["flange_name"], row["warnings"]) == ("MA03 F16 2.2kW 72.5rpm / SB-V4M F30", "F30", "⚠ 2")
     assert {r["label"]: r["value"] for r in d["performance"][0]["rows"]}["Flange"] == "F30 — 다른 플랜지: F35 · F25"
     assert d["options"]["flange"] == "F30" and d["matched"][0]["matching_result"].endswith("SB-V4M F35")   # 대안 표는 기본 플랜지다
@@ -372,7 +372,7 @@ def test_a_stored_handwheel_does_not_ride_on_to_a_model_that_lacks_it(ready: Siz
     assert "HandwheelType" not in output_values(ready.sheet_line("1"))                # 데이터시트 AG열은 빈 칸이다
     ready.project.handwheels["1"] = "top"                                             # 옛 배치 파일에 남아 있던 값
     final = ready.final("1")
-    assert final.handwheel is None and final.problems[-1] == "Handwheel top: MA03에 없는 핸들이다 — 싣지 않았다"
+    assert final.handwheel is None and final.problems[-1] == "Handwheel top: MA03에 없는 핸드휠 — 포함하지 않음"
     assert ready.product_options("1")["handwheel"] == "side"
 
 
@@ -383,7 +383,7 @@ def test_a_control_type_card_that_left_the_master_is_a_problem_not_a_silent_drop
     ready.match()
     final = ready.final("1")
     assert final.options == ("PCU",)
-    assert "GONE: Control type으로 고른 옵션인데 원본 Options에 없다 — 붙이지 못했다" in final.problems
+    assert "GONE: Control type으로 선택한 옵션이 마스터 데이터 Options에 없음 — 추가하지 못함" in final.problems
 
 
 def test_applying_settings_that_did_not_change_keeps_the_results(ready: SizingSession) -> None:
@@ -640,8 +640,8 @@ def test_the_settings_form_refuses_a_blank_tolerance_and_negative_numbers() -> N
     """Batch settings 폼의 숫자 칸도 같은 검증을 지난다 — 빈 Tol. %가 0 %가 되거나 음수 안전율이 요구를 음수로 만들지 않는다."""
     s = SizingSession()
     before = s.settings
-    for change, where in (({"tol_min": None}, "Tol. − %: 비어 있다"), ({"tol_max": ""}, "Tol. + %: 비어 있다"),
-                          ({"voltage_v": -380}, "Voltage (V): 0보다 커야 한다"), ({"min_starts_per_hour": -1}, "Starts / hour: 0 이상"),
+    for change, where in (({"tol_min": None}, "Tol. − %: 빈 칸"), ({"tol_max": ""}, "Tol. + %: 빈 칸"),
+                          ({"voltage_v": -380}, "Voltage (V): 0보다 커야 함"), ({"min_starts_per_hour": -1}, "Starts / hour: 0 이상"),
                           ({"max_rim_pull": -5}, "Max. rim pull (N): 0 이상")):
         form, sf = s.settings_form()
         with pytest.raises(InputError) as err:
@@ -765,7 +765,7 @@ def test_linear_speed_and_the_thrust_compensation_base_reach_the_card_the_warnin
     output = {r["label"]: r["value"] for r in d["performance"][0]["rows"]}
     assert output["Linear speed"] == "11.94 mm/sec"                                      # 500 ÷ 41.86 → 717 mm/min
     assert ({c["name"]: c["message"] for c in d["checks"]}["Thrust compensation base"]
-            == "스템 속도 717 mm/min ≥ Gate 추천 600 mm/min — 완충 베이스(TCB) 적용을 확인한다")
+            == "스템 속도 717 mm/min ≥ Gate 추천 600 mm/min — 완충 베이스(TCB) 적용 확인 필요")
     slow, none, geared = ready.line_detail("2"), ready.line_detail("3"), ready.line_detail("4")
     assert "Thrust compensation base" not in {c["name"] for c in slow["checks"]}         # 573 mm/min < 600
 
@@ -804,7 +804,7 @@ def test_mast_from_the_input_form_reaches_the_warnings_the_calculation_and_the_d
 
     assert mast(within) == [("✅ OK", "stall 최대 1080.0 ≤ MAST 2000 N·m"), ("✅ OK", "stall 최대 216.0 ≤ MAST 400 kN")]
     assert mast(over) == [                                # 토크: MAST가 1.5–2배 띠 안이다 · 추력: 1.5배로도 넘는다
-        ("⚠ Check", "stall 810.0–1080.0 N·m (1.5–2배, Noah MA 배수 미확인) — 2배이면 MAST 900 N·m를 넘는다 "
+        ("⚠ Check", "stall 810.0–1080.0 N·m (1.5–2배, Noah MA 배수 미확인) — 2배이면 MAST 900 N·m 초과 "
                     "— 토크 스위치 설정과 밸브메이커 확인 (확인필요)"),
         ("⚠ Check", "stall 162.0–216.0 kN (1.5–2배, Noah MA 배수 미확인) > MAST 150 kN — 토크 스위치 설정과 밸브메이커 확인 (확인필요)")]
     assert mast(blank) == []
@@ -837,12 +837,12 @@ def test_the_warnings_view_shows_every_line_against_every_warning_name(ready: Si
     assert within["_warned"] == ["w_coupling_dimension", "w_flange_rating"]
     assert within["_why"]["w_low_thrust"] == "베이스 125 ≥ 100.0 kN"                      # 추력 한도 = thrust 베이스의 정격
     assert within["_why"]["w_flange_rating"] == ("F14: 요구 500.0 > 한도 400 N·m · Resultant thrust 108.0 > 한도 100 ≥ 요구 추력 100.0 kN "
-                                                 "(ISO 5210) — 밸브 플랜지를 밸브메이커에 확인한다")   # 토크 · 추력을 한 줄에
+                                                 "(ISO 5210) — 밸브메이커에 밸브 플랜지 확인 필요")   # 토크 · 추력을 한 줄에
     assert within["_why"]["w_mast"] == "stall 최대 1080.0 ≤ MAST 2000 N·m\nstall 최대 216.0 ≤ MAST 400 kN"   # 토크 · 추력 두 줄
     assert cells(over)["w_mast"] == "⚠" and over["_warned"] == ["w_coupling_dimension", "w_flange_rating", "w_mast"]
     assert over["_why"]["w_mast"].split("\n") == [c["message"] for c in ready.line_detail("2")["checks"] if c["name"] == "MAST"]
     assert (cells(no_turns)["w_input"], cells(no_turns)["w_stroke_time"]) == ("⚠", "❓") and "w_mast" not in cells(no_turns)
-    assert no_turns["_why"]["w_input"] == "Turns가 없다 — 작동시간을 계산할 수 없다"
+    assert no_turns["_why"]["w_input"] == "Turns 없음 — 작동시간 계산 불가"
     assert (no_match["status"], cells(no_match), no_match["_warned"]) == ("No match", {}, [])
     assert (not_sized["status"], cells(not_sized)) == ("Not sized", {}) and "_warned" not in not_sized
     fields = {c["field"] for c in ready.grid_columns("Warnings")}

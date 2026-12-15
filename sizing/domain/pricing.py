@@ -75,12 +75,12 @@ class PriceBook:
 
     def actuator(self, size: str, motor_kw: float) -> PriceLine:
         row = self._act.get((size, float(motor_kw)))
-        return PriceLine(f"{size} {fmt(motor_kw)}kW", self._price(row), None if row else "가격 행이 없다")
+        return PriceLine(f"{size} {fmt(motor_kw)}kW", self._price(row), None if row else "가격 행 없음")
 
     def option(self, option: str, size: str, range_: str | None = None) -> PriceLine:
         """크기 행 → 계열 행 → `*` 행 — 가장 구체적인 것이 이긴다."""
         row = self._opt.get((option, size)) or (self._opt.get((option, range_)) if range_ else None) or self._opt.get((option, "*"))
-        return PriceLine(option, self._price(row), None if row else "가격 행이 없다", option=True)
+        return PriceLine(option, self._price(row), None if row else "가격 행 없음", option=True)
 
     def gearbox(self, gearbox: str) -> PriceLine:
         row = self._gear.get(gearbox)

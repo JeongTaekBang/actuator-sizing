@@ -116,7 +116,7 @@ def test_run_stops_on_input_errors_and_writes_nothing(tmp_path: Path, capsys) ->
     path = tmp_path / "bad.xlsx"
     path.write_bytes(batch_bytes([{**GATE, "BK": "abc"}]))
     assert main(["run", str(path)]) == 1
-    assert "7행 BK열 Voltage: 숫자로 읽을 수 없다" in capsys.readouterr().out
+    assert "7행 BK열 Voltage: 숫자 아님" in capsys.readouterr().out
     assert not path.with_name("bad_datasheet.xlsx").exists()
     assert main(["run", str(tmp_path / "missing.xlsx")]) == 1
     (tmp_path / "not-excel.xlsx").write_bytes(b"hello")

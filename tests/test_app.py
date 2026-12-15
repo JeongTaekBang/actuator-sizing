@@ -415,7 +415,7 @@ async def test_a_number_field_hands_over_what_was_typed_and_never_clears_a_value
         assert torque.value == "500" and torque.props["inputmode"] == "decimal"
         for typed in ("2e", "1,5", "5 0 0"):
             user.find(marker="field seating_torque_nm").trigger("blur", typed)
-            assert user.notify.contains(f"seating_torque_nm: 숫자로 읽을 수 없다 ({typed!r})")
+            assert user.notify.contains(f"seating_torque_nm: 숫자 아님 ({typed!r})")
             assert s.project.lines[0].seating_torque_nm == 500.0 and torque.value == "500"   # 값도 칸도 그대로다
         user.find(marker="field seating_torque_nm").trigger("blur", "1,250.5")            # 천 단위 쉼표는 읽는다
         assert s.project.lines[0].seating_torque_nm == 1250.5 and torque.value == "1250.5"
@@ -656,7 +656,7 @@ async def test_what_the_configuration_cannot_carry_is_shown_under_the_item_name(
         await redrawn()
         assert s.selected_options("1") == set()
         assert "ON-OFF" in user.find(marker="item-name").elements.pop().text.split("/")
-        await user.should_see("PCU: 이 줄의 요구(Duty Modulating)가 붙이는 옵션인데 빠져 있다")
+        await user.should_see("PCU: 이 줄의 요구(Duty Modulating)로 추가되는 옵션이 빠져 있음")
 
 
 async def test_add_duplicate_reset_and_delete_lines() -> None:
@@ -733,7 +733,7 @@ async def test_batch_settings_dialog_keeps_a_voltage_outside_the_list_and_refuse
         assert len(tolerances) == 1                                                       # 대화창은 하나다 — 닫은 대화창의 칸이 남지 않는다
         tolerances[0].value = None
         user.find(marker="apply-settings").click()
-        assert user.notify.contains("Tol. − %: 비어 있다") and s.settings.stroke_time_tolerance_min_pct == 50.0
+        assert user.notify.contains("Tol. − %: 빈 칸") and s.settings.stroke_time_tolerance_min_pct == 50.0
 
 
 async def test_data_admin_shows_the_master_and_reloads_it() -> None:

@@ -136,7 +136,7 @@ def test_a_line_without_a_match_or_a_price_is_listed_and_reported(sized: SizingS
     d = book(sized)["Detail"]
     assert (d["B17"].value, d["T17"].value, d["AL17"].value, d["AR17"].value) == ("GV-103", None, None, "No match")
     assert sized.quotation_notes() == ["Line 3 GV-103: No match — 단가 없이 실린다"]
-    sized.apply_settings(sized.settings.with_(voltage_v=500.0))                           # 500 V → HV600 옵션, 가격 행이 없다
+    sized.apply_settings(sized.settings.with_(voltage_v=500.0))                           # 500 V → HV600 옵션, 가격 행 없음
     sized.match()
     wb = book(sized)
     q, d = wb["Quotation"], wb["Detail"]

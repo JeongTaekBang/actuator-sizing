@@ -38,7 +38,7 @@ def _missing_for_turns(line: ValveLine) -> str | None:
         return None
     blank = [name for name, v in (("Stroke length", line.stroke_length_mm), ("Stem pitch", line.stem_pitch_mm),
                                   ("Stem starts", line.stem_starts)) if not v]
-    return f"{' · '.join(blank)} 값이 없어 Stroke length ÷ (Stem pitch × Stem starts)로 계산할 수 없다"
+    return f"{' · '.join(blank)} 값이 없어 Stroke length ÷ (Stem pitch × Stem starts)로 계산 불가"
 
 
 class Matcher:
@@ -117,15 +117,15 @@ class Matcher:
             if not any(self.catalog.speeds_for(m.size, s.phase, s.frequency_hz) for m in self.catalog.models_in([r])):
                 rng = self.catalog.ranges.get(r)
                 why = f" ({rng.description})" if rng and rng.description else ""
-                out.append(f"{r}: 원본에 {s.phase}상 {s.frequency_hz} Hz 크기 · 속도 값이 없어 이 계열은 후보가 없다{why}")
+                out.append(f"{r}: 마스터 데이터에 {s.phase}상 {s.frequency_hz} Hz 크기 · 속도 값이 없어 이 계열은 후보 없음{why}")
         if req.line.seating_torque_nm is None:
-            out.append("Valve required torque가 없다")
+            out.append("Valve required torque 없음")
         if req.required_turn_type == "Multi" and req.line.turns is None:
-            out.append("Turns가 없다 — " + (_missing_for_turns(req.line) or "작동시간을 계산할 수 없다"))
+            out.append("Turns 없음 — " + (_missing_for_turns(req.line) or "작동시간 계산 불가"))
         if req.required_turn_type == "Part" and req.requires_gearbox == "No":
-            out.append("Part-turn 밸브는 기어박스가 필요하다 — Requires gearbox가 No다")
+            out.append("Part-turn 밸브는 기어박스 필요 — Requires gearbox가 No")
         if req.required_turn_type == "Linear":
-            out.append("Linear는 이 도구의 범위 밖이다")
+            out.append("Linear는 이 도구의 범위 밖")
         return out
 
     def evaluate(self, combo: Combination, req: Requirement) -> Evaluation:
