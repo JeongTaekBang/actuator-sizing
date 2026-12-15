@@ -175,7 +175,7 @@ flowchart LR
 | sizing · GearboxRanges (series) | 3 (SBWG · SB-V · SB-VH) | 기어 계열 — 제조사 · 종류 · IP · 방폭 |
 | sizing · Gearboxes (gearbox) | 52 (웜 29 · 베벨 23) | 기어 한 종 — 종류에 없는 칸은 N/A |
 | sizing · Flanges (standard, flange) | 28 (2026-12-10: ISO 5210 열둘 · ISO 5211 열여섯) | 플랜지 이름 · 규격 한도(Flange rating이 읽는다) · 볼트 원 · 볼트 |
-| sizing · Options (option) | 3 | Product options — 대상 · 붙는 조건(`added_when`) · Item name 표기 |
+| sizing · Options (option) | 16 | Configuration의 Options — 묶음 · 대상 · 붙는 조건(`added_when`) · Item name 표기 |
 | prices · Meta (item) | 4 | 가격표 이름 · 날짜 · 통화 · 기준 |
 | prices · ActuatorPrices · OptionPrices · GearboxPrices · Customers | 22 · 1 · 38 · 1 | 가격 BACK DATA 2024-02-15, 기본 배수 1.25 |
 

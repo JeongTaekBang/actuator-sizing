@@ -80,6 +80,7 @@
 | 2026-12-15 | 보이는 이름과 품명에 플랜지를 적는다(사용자 결정: 둘 다 · 괄호 없이) — Matching result `MA03 F16 3.7kW 56rpm / SB-V55M F40`, Item name `MA03/F16/3.7kW/56RPM/ON-OFF/SB-V55M/F40`. 액추에이터 뒤는 그 모델의 플랜지, 기어 뒤는 그 조합의 출력 플랜지다(원본에서 빈 칸이거나 정하지 못했으면 그 자리는 적지 않는다). MA04만 `MA04(F25)`로 적던 것도 `MA04 F25`가 된다. 고른 대안을 저장하고 찾는 키(`Combination.label`)는 그대로다 — 플랜지는 구성에서 바뀌고 줄의 추력에 따라 기본도 달라지므로, 이름으로 저장하면 고른 대안이 풀린다. 화면 · 데이터시트 · 견적서 · 명령줄은 보이는 이름(`Evaluation.name`)을 쓴다. 이 문서 · `docs/learn.md`의 앞선 표에 적힌 조합 이름(`MA03 3.7kW 56rpm`)은 그때의 표기다 |
 | 2026-12-15 | 화면 셋(사용자 요청): 격자와 고른 줄 카드 사이의 경계를 끌어 격자 높이를 바꾼다(끌기 전에는 줄 수로 정한다 · 끈 높이는 그 페이지를 보는 동안 남는다) · 격자 칸은 한 번 눌러 입력한다(`singleClickEdit`) · Result 탭의 Calculation은 펼친 채로 그린다(접을 수 있다). 한 번 눌러 입력하려면 줄 값을 다시 넣을 때 격자가 새로 만들어지지 않아야 한다 — NiceGUI는 격자 요소의 props · style이 바뀌면 격자를 새로 만들어 방금 연 편집기를 닫는다. 그래서 줄 값은 요소 갱신 없이 `setGridOption("rowData")`로만 넣고, 높이는 격자를 감싼 상자(`.grid-box`)에 준다 — 줄을 바꾸거나 줄 수가 바뀌어도 격자가 그대로라 스크롤 · 체크한 줄 · 정렬이 남는다(지금까지는 그때마다 새로 만들어졌다) |
 | 2026-12-15 | 고른 줄의 구성과 가격은 탭이 다르다(사용자 결정: Configuration · Price) — `Options & price` 탭을 `Configuration`(무엇을 만드는가)과 `Price`(얼마인가 — 내부용)로 나눴다. 옵션은 구성이다: `Product options` = 고른 제품이 내는 것 가운데 고르기(Actuator handwheel · Flange · Coupling · Power supply — SST의 말 그대로), `Options` = 원본 `Options`의 옵션(묶음 머리 아래 체크 — 묶음 차례는 `schema.OPTION_GROUPS`), 그 결과가 `Item name`(+ 구성 문제)이다. `Price (internal)`은 원가 줄 표와 여섯 값(Cost · Missing prices · Multiplier · Price · Quantity · Amount — 데이터시트 내부 시트의 열과 같은 말)이다. 옵션을 보이는 글은 `코드 — 이름`이고 이름이 없거나 코드와 같으면 코드만 적는다(`configuration.option_title` — 화면 · Control type 목록 · 견적서의 옵션 줄). 데이터시트 내부 시트의 이름 `Item & price`와 코드 안의 이름(`product_options` · `proposal`)은 그대로다 |
+| 2026-12-15 | 받은 옵션 항목 14개를 원본 `Options`에 넣었다 — 새 줄 13(SPD · SPL-STAND · SPL-WALL · MECH-IND · LITE · BASIC · MS-X · CPT · HART · MODBUS · PROFIBUS · SIL2 · PAINT), 비례제어는 이미 있는 PCU다. 사용자 결정: MA 전 크기에 쓸 수 있는 것으로 적는다(`available_for` = MA) · INCHING(CPT)은 옵션 코드로 품명 뒤에 붙인다(`…/ON-OFF/CPT` — 제어 자리 표기가 있는 것은 PCU뿐이다). 묶음: control(LITE · BASIC · MS-X) · signal(CPT) · fieldbus(HART · MODBUS · PROFIBUS) — 이 셋은 Control type에서도 고른다 — · power(SPD) · mechanical(SPL-STAND · SPL-WALL) · indicator(MECH-IND) · coating(PAINT) · other(SIL2). 저절로 붙는 것은 없다(`added_when` = N/A). 설명 칸은 NOAH MA 카탈로그에 있는 것만 적었다. 가격은 아직 확인되지 않았다 — `OptionPrices`에 행을 넣지 않았고, 그 옵션을 고른 줄은 Cost · Price가 비며 Missing prices에 나온다(0으로 계산하지 않는다). 같이 고를 수 없는 옵션을 막는 규칙은 두지 않았다(10절 26번) |
 
 ## 3. 데이터 — 평범한 표 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
 **규칙**
@@ -136,7 +137,7 @@
 
 **지금 내용 (2026-12-05)**
 - 예제 줄(E1–E3)의 행에 NOAH BACK DATA(2024-02-15)의 MA 토크표 · 삼보 기어 · 가격을 더했다: 계열 1 · 크기 6 · 모델 3 · 속도 378
-  (MA01–06 × kW × 50/60 Hz) · 기어 계열 3 · 기어 52(웜 29 · 베벨 23) · 플랜지 28(ISO 5210 열둘 · ISO 5211 열여섯) · 옵션 3 / 액추에이터 가격 22 · 옵션 가격 1 · 기어 가격 38 · 고객 1.
+  (MA01–06 × kW × 50/60 Hz) · 기어 계열 3 · 기어 52(웜 29 · 베벨 23) · 플랜지 28(ISO 5210 열둘 · ISO 5211 열여섯) · 옵션 16 / 액추에이터 가격 22 · 옵션 가격 1 · 기어 가격 38 · 고객 1.
   - 토크표는 카탈로그 토크표와 칸마다 같다(378칸). BACK DATA에만 있는 두 칸(MA03 7.5 kW 46/56 rpm)은 넣지 않았다.
   - BACK DATA에 없는 값은 빈 칸이다: 새 속도 행의 정격 토크, 새 기어의 출력 플랜지 · 보어 · 스템 · 무게, MA04–06의 무게 · 사이드 핸들 비.
   - 넣지 않은 것: MS(최신 토크표를 받은 뒤), 옵션 가격(INCHING — Options에 없는 옵션), 기어 사양이 없는 가격 행 셋.
@@ -586,6 +587,7 @@
    추력 × 배수가 한도를 넘는 선정은 4줄, 배수 없이 넘는 선정은 없다(가장 큰 것이 한도의 89 %) — 그런 조합을 쓰려면 그 줄의 추력 안전율을 고쳐 다시 Match한다.
    (2026-12-15) 한도는 Thrust 베이스의 정격이다(ISG대로). 그 플랜지의 ISO 5210 추력을 넘는 선정은 15줄이고(배수 없이는 최대 95 %), 베이스 정격 안인 11줄은 Flange rating Check로 남아 고를 수 있다.
 7. (NOAH 영업) 가격 BACK DATA가 원가인가 판매가인가(`Meta`의 basis가 빈 칸이다). EXP · HV600 등 가격이 없는 옵션(그 옵션이 붙는 줄은 원가 · 견적이 미확인이다).
+   (2026-12-15) 받은 옵션 13개의 가격도 아직 없다 → 26번.
 8. (삼보) 베벨 출력 플랜지 F20이 어떤 플랜지인가 — ISO 5210 · ISO 5211의 표에 없는 이름이다(볼트 원 · 볼트 · 한도. Flanges 행이 없다), 최대 출력에 들어 있는 안전율, M · O · V 입력의 무게 · IP · 방폭.
    (2026-12-13) 웜 SBWG-03 · 03-1S · 35 · 35-1S · 04 · 04-1S에도 F20이 괄호로 적혀 있다(경고가 9행이 됐다). 표의 비고는 "Max Output Torque includes safety factor"뿐이고 안전율 값은 없다.
    IP는 웜 · 베벨 모두 IP67이다(p.90 · p.10). 카탈로그 표지에 방폭 표시가 있으나 계열마다의 방폭은 적혀 있지 않다.
@@ -627,3 +629,6 @@
 25. (NOAH 기술) Thrust 베이스의 추력 정격 — 카탈로그 베이스 표의 최대 추력(67 · 125 · 160 · 265 · 395 · 670 · 1,050 kN)은 맞는 값인가. 같은 표의 최대토크는 옛 정보였다(1번).
     지금은 그 값을 직결의 추력 한도로 쓴다(ISG p.84의 thrust base rating — 2절 2026-12-15). F10–F30은 그 값이 플랜지의 ISO 5210 추력(40 · 100 · 150 · 200 · 325 kN)보다 커서,
     요구 추력 · Resultant thrust가 규격 값을 넘는 조합에는 Flange rating Check가 붙는다(떨어뜨리지 않는다). 맞는 값이 오면 `Actuators.thrust_max_kn`에 적는다.
+26. (NOAH 영업 · 기술) 2026-12-15에 받은 옵션 항목 — SPD · 분리형(10 m 기본) 스탠드형 · 벽부착형 · 기계식 인디케이터 · LITE TYPE · BASIC TYPE · 발전소 전용 MS-X 회로도 타입(62핀 · 리미트 접점 여러 개) · INCHING(CPT) · HART · MODBUS · PROFIBUS · SIL2 · SPECIAL PAINT(비례제어는 이미 있는 PCU).
+    `Options`에 줄만 있고 가격 행이 없다 — 그 옵션을 고른 줄은 원가 · 단가가 미확인이다.
+    남은 물음: 가격(크기마다 다른가) · LITE와 BASIC에 적혀 온 "- 금액"이 표준형에서 빼는 금액인가(그렇다면 `OptionPrices.price_krw`에 음수로 적는다 — 그 열은 음수를 받는다) · 같이 고를 수 없는 것(스탠드형과 벽부착형 · LITE와 BASIC · 통신 셋 — 지금은 막지 않고 품명에 둘 다 적힌다) · MA 전 크기에 되는가(지금은 그렇게 적었다) · SPD와 MS-X 회로도 타입의 내용 · SIL2의 인증 서류 · SPECIAL PAINT의 사양(받은 글이 `SPECIAL PAINT->`에서 끊겼다).

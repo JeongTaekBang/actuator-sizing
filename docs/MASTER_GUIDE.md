@@ -707,9 +707,10 @@ ISO 5211 행의 P.C.D · 볼트는 F07–F16만 적혀 있습니다 — 나머�
 아래는 **2026-12-13의 원본** 기준입니다. 지금의 목록은 Data Admin의 경고와 Blank cells가 늘 맞습니다
 (배포판으로 받은 이 문서의 끝에는 그 배포판을 만들 때의 점검 결과가 붙어 있습니다).
 
-지금 들어 있는 것: MA 계열 1 · 크기 MA01–MA06 · 모델 7(MA01–03 · MA04 F25 · MA04 F30 · MA05 F35 · MA06 F40) · 토크표 378칸 · 삼보 기어 52종(웜 SBWG · 베벨 SB-V · SB-VH — 출력 플랜지 · 보어 · 스템까지, H형 11종 말고는 입력 플랜지 · 입력축 최대까지) · 플랜지 28(ISO 5210 F05–F60 열둘 · ISO 5211 F03–F100 열여섯) · 옵션 3(PCU · EXP · HV600).
+지금 들어 있는 것: MA 계열 1 · 크기 MA01–MA06 · 모델 7(MA01–03 · MA04 F25 · MA04 F30 · MA05 F35 · MA06 F40) · 토크표 378칸 · 삼보 기어 52종(웜 SBWG · 베벨 SB-V · SB-VH — 출력 플랜지 · 보어 · 스템까지, H형 11종 말고는 입력 플랜지 · 입력축 최대까지) · 플랜지 28(ISO 5210 F05–F60 열둘 · ISO 5211 F03–F100 열여섯) · 옵션 16(줄의 요구가 붙이는 PCU · EXP · HV600 + 2026-12-15에 받은 13).
 2026-12-13에 NOAH MA 카탈로그와 삼보 카탈로그 2020으로 MA04–06 모델 행, 기어의 밸브 쪽 값을 채웠습니다 — 무엇을 어디서 옮겼고 무엇을 넣지 않았는지는 `docs/reports/2026-12-13_master_catalog_fill.md`에 있습니다. 그때 같이 넣은 베이스 최대 토크 두 열(Thrust 베이스 · Key 베이스)은 2026-12-15에 원본에서 뺐습니다 — 카탈로그 베이스 표의 "최대토크"가 옛 정보로 확인됐습니다.
 같은 날 베이스의 스템 · 보어 최소에는 아래 한도가 없어 `0`을 적었습니다. 기어의 입력 쪽은 열을 카탈로그의 꼴(붙는 플랜지 목록 · 입력축 최대 지름)로 바꿔 삼보 p.20의 41종을 넣었습니다.
+2026-12-15에 받은 옵션 13개(SPD · SPL-STAND · SPL-WALL · MECH-IND · LITE · BASIC · MS-X · CPT · HART · MODBUS · PROFIBUS · SIL2 · PAINT)는 `Options`에 줄만 넣었습니다 — 가격은 아직 확인되지 않아 `OptionPrices`에 행이 없습니다. 고를 수는 있고 Item name에도 붙지만, 그 옵션을 고른 줄은 Price 탭의 Cost · Price가 비고 Missing prices에 그 옵션이 나옵니다. 모두 MA 전 크기에 쓸 수 있는 것으로 적었고, 설명 칸은 NOAH MA 카탈로그에 있는 것만 적었습니다. 같이 고를 수 없는 옵션(스탠드형과 벽부착형 · LITE와 BASIC)을 막는 규칙은 없습니다.
 예시(`templates\example_batch.xlsx`)의 첫 줄(직결)은 OK입니다. 둘째 · 셋째 줄(웜 · 베벨)이 Check로 나오는 까닭은 Flange rating입니다 —
 요구 · 정격 토크가 플랜지의 규격 한도를 넘는다는 계산의 결과라, 빈 칸을 채워도 남습니다.
 
@@ -718,7 +719,7 @@ ISO 5211 행의 P.C.D · 볼트는 F07–F16만 적혀 있습니다 — 나머�
 | 차례 | 채울 것 (시트.열) | 지금 | 채우면 | 아는 곳 |
 |---|---|---|---|---|
 | 1 | 기어의 입력 쪽: `Gearboxes.input_flanges` · `input_shaft_max_mm` (베벨 H형 11종 — 카탈로그 p.20에 없습니다) | 그 기어 조합의 Adaption이 Check | 붙는 조합은 OK가 되고, 붙지 않는 조합은 후보에서 빠져 Matched가 짧아집니다 | 삼보 |
-| 2 | 가격: 기어 14종의 `GearboxPrices` 행, 옵션 EXP · HV600의 `OptionPrices` 행, `Meta.value`의 basis 행 | 그 기어가 든 조합은 Rank price가 비어 순위가 뒤로 밀리고, 그 옵션이 붙은 줄은 단가가 미확인 | 순위와 단가가 나옵니다 | NOAH 영업 |
+| 2 | 가격: 기어 14종의 `GearboxPrices` 행, 옵션 15개(PCU 말고 모두 — EXP · HV600과 2026-12-15에 받은 13개)의 `OptionPrices` 행, `Meta.value`의 basis 행 | 그 기어가 든 조합은 Rank price가 비어 순위가 뒤로 밀리고, 그 옵션이 붙은 줄은 단가가 미확인 | 순위와 단가가 나옵니다 | NOAH 영업 |
 | 3 | 계열 값: `ActuatorRanges.max_starts_per_hour` · `stall_factor` · `max_turns`, `GearboxRanges.exp` (3행), `Gearboxes.max_input_rpm` (52종) | Starts · Enclosure(기어)는 Check, MAST는 1.5–2배의 띠, Limited turns · Gearbox RPM은 비교하지 않습니다 | 판정이 OK · Fail로 갈립니다 | NOAH 기술 · 삼보 |
 | 4 | 무게 · 핸들: `ActuatorSizes.weight_kg` (6행) · `hw_side_ratio` (MA04–06), `Gearboxes.weight_kg` (52종) | 결과와 데이터시트의 Weight · Handwheel ratio가 빕니다. 두 카탈로그에 없는 값입니다 | 그 칸이 찹니다 | NOAH 기술 · 삼보 |
 | 5 | `Flanges`의 F20 행 — F20은 ISO 5210 · ISO 5211의 표에 없는 이름이라 규격으로는 채우지 못합니다 | 베벨 3종(SB-V2M · SB-V3M · SB-V2HM)과 웜 6종(SBWG-03M · 03-1SM · 35M · 35-1SM · 04M · 04-1SM)의 출력 플랜지 F20이 `Flanges`에 없다는 경고. F20은 Flange rating도 비교하지 않고, 조합의 기본 플랜지로도 고르지 않습니다 | F20이 어떤 플랜지인지(볼트 원 · 볼트 · 한도) 알면 행을 더하고, 경고가 사라집니다 | 삼보 |

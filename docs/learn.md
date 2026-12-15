@@ -84,6 +84,7 @@ source:
 | [T9](#t9-멀티턴인데-coupling-dimension스템-지름-없이-추력만-주고-사이징을-요구하면-대응할-수-있나) | 멀티턴인데 스템 지름 없이 추력만 주고 사이징을 요구하면 | 사이징은 된다(토크 · 추력 · 작동시간). 스템이 베이스에 들어가는지는 보지 않는다 — 2026-12-13부터 그 줄에 Check가 나오고 사유에 베이스가 받는 스템 최대가 적힌다. 스템이 굵으면 붙지 않는 작은 크기가 1순위일 수 있다. 데이터시트의 Coupling max dimension을 견적 조건으로 적는다 |
 | [T10](#t10-게이트-밸브인데-업체가-추력과-스템-지름을-주지-않으면-결과가-나오고-check가-뜨나) | 게이트 밸브인데 업체가 추력과 스템 지름을 주지 않으면 결과가 나오고 Check가 뜨나 | 결과는 나오지만 지금은 그 때문에 Check가 뜨지 않는다. 나온다 — Batch settings의 Coupling type을 thrust로 두면 추력이 빈 칸 · 0이어도 Thrust 베이스로 고르고, 2026-12-13부터 추력 · 스템 지름을 비교하지 못했다는 Check가 한 줄씩 뜬다(사유에 한도가 적힌다). 자동이면 추력이 빈 줄을 Non-thrust로 보고 말이 없다 |
 | [T11](#t11-warnings에-flange-문구가-왜-여러-개-나왔나--플랜지는-어떻게-정해지고-어디서-바꾸나) | Warnings에 Flange 문구가 왜 여러 개 나왔나 | 줄에 Flange를 적지 않으면 기어가 내는 플랜지마다 한 줄씩 냈기 때문이다. 2026-12-15부터 조합의 플랜지는 하나다 — 규격 한도 안의 가장 작은 것이 기본이고, 다른 플랜지는 Configuration의 Flange에서 고른다 |
+| [T12](#t12-옵션은-사이징인가-구성인가--configuration과-price는-왜-탭이-다른가) | 옵션은 사이징인가 구성인가 · Configuration과 Price는 왜 탭이 다른가 | 옵션은 구성이다. 사이징은 액추에이터와 기어박스만 고르고, 옵션은 고른 조합에 붙여 Item name을 만든다. 가격은 그다음 단계라 탭을 나눴다 |
 | [M1](#m1-한-칸에-값이-여럿이면-세로줄로-적나--듀티-정격-s2--s4-ip67--ip68) | 한 칸에 값이 여럿이면 세로줄(`\|`)로 적나 — 듀티 정격 · IP | 아니다. 세로줄로 나누는 열은 일곱뿐이다. 듀티 정격 · 외함 등급은 글 칸이라 글로 같이 적고, 지금 판정에 쓰이지 않는다 |
 | [M2](#m2-표준-핸들-열이-있는데-다른-핸들이-옵션이면-어디에-적나) | 표준 핸들 열이 있는데 다른 핸들이 옵션이면 | 표준은 계열 행에 하나만. 옵션인 핸들은 크기 행의 핸들 비가 `N/A`가 아니면 Product options에서 고른다. 골라도 Item name · 원가는 그대로다 |
 | [M3](#m3-기본-제어-표기가-on-off뿐인데-modulating은-어디에-적나) | 기본 제어 표기가 ON-OFF뿐인데 MODULATING은 | 계열 행에 적지 않는다. 옵션 PCU의 표기(`Options.item_name_token`)에 있고, Duty가 Modulating인 줄에 PCU가 붙으면서 바뀐다 |
@@ -1078,6 +1079,31 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **SST와는** — SST에는 플랜지를 정격과 비교하는 판정이 없다(이 판정은 ISG p.66–67의 손 확인을 옮긴 것 → [M8](#m8-플랜지-이름만-비교한다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나)). SST는 조합 한 줄에 Flange를 결과 값 하나로 싣고, ISG는 도구가 고른 기어의 기본 플랜지를 내니 사람이 표와 비교해 확인하라고 적는다 — 조합마다 플랜지 하나 + 구성에서 바꾸기가 그 꼴이다.
 - 근거: ISG p.66–67 · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `FlangeRating` · [sizing/service/session_product.py](../sizing/service/session_product.py)의 `set_flange` · [tests/test_domain.py](../tests/test_domain.py) · [tests/test_service.py](../tests/test_service.py)의 플랜지 시험 · 엔진 실행(2026-12-15, 원본 `master/`, 고치기 전 · 후)
 
+### T12. 옵션은 사이징인가 구성인가 — Configuration과 Price는 왜 탭이 다른가
+> **짧은 답** — 옵션은 구성(Configuration)이다. 사이징(Match)은 액추에이터와 기어박스만 고르고, 옵션은 고른 조합에 붙여 Item name을 만든다. 가격은 그 구성에 값을 매기는 다음 단계다. 그래서 2026-12-15부터 고른 줄의 `Options & price` 탭을 `Configuration`과 `Price` 둘로 나눴다.
+
+- **세 단계** — 묻는 것이 다르다.
+
+  | 단계 | 묻는 것 | 화면 | 정해지는 것 | 원본 |
+  |---|---|---|---|---|
+  | 사이징 | 이 밸브를 움직이는가 | [Match] · Result · Alternatives | 조합 = 액추에이터 [+ 기어박스]. 순위 가격도 이 둘로만 매긴다 | `sizing.xlsx`의 계열 · 크기 · 모델 · 토크표 · 기어 · 플랜지 |
+  | 구성 (Configuration) | 무엇을 만드는가 | Configuration 탭 | Product options + Options → Item name | `Options` |
+  | 가격 (Price) | 얼마인가 | Price 탭 (내부용) | 원가 줄 → Cost × Multiplier = Price, × Quantity = Amount | `prices.xlsx` |
+
+- **Product options와 Options는 다르다.**
+  - `Product options`는 SST의 말이다 — 고른 제품이 이미 내는 것 가운데 하나를 고른다: Actuator handwheel · Flange · Coupling · Power supply.
+  - `Options`는 원본 `Options` 시트의 옵션을 붙이는 것이다. 묶음(Control · Signal · Fieldbus · Enclosure · Indicator · Power · Mechanical · Coating · Other) 머리 아래에 체크로 보인다.
+- **옵션이 붙는 길은 셋이다.**
+  1. 줄의 요구가 붙인다 — Duty Modulating → PCU · Enclosure type Explosionproof → EXP · 옵션 전압 → HV600(`Options.added_when`).
+  2. 줄이나 Batch settings의 Control type에서 고른다 — 묶음이 control · signal · fieldbus인 옵션.
+  3. Configuration의 Options에서 체크한다.
+- **옵션이 사이징에 닿는 곳은 하나다** — 모듈레이팅 정격으로 다시 보는 옵션(`modulating_rating` = Y, 지금은 PCU)이다. Duty가 Modulating이 아닌 줄에 PCU를 붙였는데 모듈레이팅 정격이 모자라면 Item name 아래에 "줄의 Duty를 Modulating으로 바꿔 다시 Match한다"가 나온다. 나머지 옵션은 조합을 바꾸지 않는다.
+- **Item name** — `크기/플랜지/kW/RPM/제어/옵션…/기어/출력 플랜지`. 제어 자리는 표기가 있는 옵션(PCU → MODULATING)이고, 없으면 계열의 기본(ON-OFF)이다. 나머지 옵션은 코드로 뒤에 붙는다. 지어낸 게이트 줄(500 N·m · 100 kN · 스템 40 mm · 30 turns · 60 s · 안전율 20 %, 원본 `master/`, 2026-12-15 엔진 실행 — 조합 MA03 2.2 kW 34 rpm)에 CPT · HART · SPD를 붙이면 `MA03/F16/2.2kW/34RPM/ON-OFF/CPT/HART/SPD`다.
+- **가격을 모르는 옵션** — 2026-12-15에 받은 옵션 13개(SPD · 분리형 스탠드형 · 벽부착형 · 기계식 인디케이터 · LITE · BASIC · MS-X 회로도 타입 · INCHING(CPT) · HART · MODBUS · PROFIBUS · SIL2 · SPECIAL PAINT)는 가격이 아직 확인되지 않았다. 고를 수는 있고 품명에도 붙는다. 다만 Price 탭의 Cost · Price · Amount가 비고(—) Missing prices에 그 옵션이 나오며, 견적서의 옵션 줄에는 `Price not available`이 붙는다. 0원으로 계산하지 않는다.
+- **아직 막지 않는 것** — 같이 고를 수 없어 보이는 옵션(스탠드형과 벽부착형 · LITE와 BASIC)도 둘 다 체크된다. 어느 것이 그런지 확인되면 규칙으로 넣는다(DESIGN 10절 26번).
+- **데이터시트는 그대로다** — 내부 시트 `Item & price`는 한 줄에 품명 · 옵션 · 원가 · 가격을 싣는 표라 이름도 열도 그대로다.
+- 근거: [docs/sst.md](sst.md)의 "구성 (Product options)" · [sizing/domain/configuration.py](../sizing/domain/configuration.py) · [app/line_panel.py](../app/line_panel.py) · [tests/test_app.py](../tests/test_app.py) · [tests/test_service.py](../tests/test_service.py) · 원본 `master/sizing.xlsx`의 `Options` 16줄 · 엔진 실행(2026-12-15, 원본 `master/`)
+
 ## M. 원본 (master 엑셀)
 원본을 채우다가 생긴 물음이다. 열마다의 뜻 · 쓰이는 곳 · 비었을 때의 동작은 [MASTER_GUIDE.md](MASTER_GUIDE.md)에 있다.
 
@@ -1781,3 +1807,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-15 — V7을 고쳤다: Stroke time을 비운 줄은 밸브 크기 1인치당 5초를 요구 시간으로 쓴다(Size는 단위가 적힌 글만 읽는다 · 단위 설정은 없다 · 글로브 · 초크는 뺀다) — 지어낸 29줄을 고치기 전 · 후로 돌린 표(1순위가 바뀐 줄 17). "거르다"를 "비교하지 않았다 · 제외한다"로 바꿨다. 물음 59개.
 - 2026-12-15 — S8(% of Seating의 뜻 — 정격 ÷ 밸브 요구 × 100 · 토크와 추력, Seating과 Modulating의 네 칸 · 분모는 안전율을 넣기 전 값이라 안전율은 통과 선만 바꾼다 · 클수록 Resultant thrust도 커진다 · 지어낸 게이트 줄의 표)을 적었다. 물음 60개.
 - 2026-12-15 — T11(Warnings에 Flange 문구가 왜 여러 개 나왔나 — 기어가 내는 플랜지마다 한 줄이었다 · 지금은 조합마다 플랜지 하나: 규격 한도 안의 가장 작은 것이 기본, Options & price의 Flange에서 바꾼다 · 지어낸 게이트 줄의 전 · 후 표)을 적고 M8의 "어느 플랜지와"를 고쳤다. 같은 날부터 화면 · 데이터시트의 이름에 플랜지가 붙는다(`MA03 F16 3.7kW 100rpm / SB-V4M F35`) — 이 노트의 앞선 표에 적힌 조합 이름(`MA02 0.75kW 43rpm`)은 그때의 표기다. 물음 61개.
+- 2026-12-15 — T12(옵션은 사이징인가 구성인가 — 사이징 · 구성 · 가격 세 단계 · Product options와 Options · 옵션이 붙는 길 셋 · 가격을 모르는 옵션 13개)를 적고, T11의 "어디서 바꾸나"를 Configuration 탭으로 고쳤다. 물음 62개.
