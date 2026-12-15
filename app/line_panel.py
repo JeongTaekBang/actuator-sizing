@@ -165,7 +165,7 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
                             ui.label(str(r["value"]))
         ui.label("Warnings").classes("panel-title q-mt-md")
         table((("name", "Warning"), ("status", "Status"), ("message", "Reason")), d.get("checks", []))
-        with ui.expansion("Calculation", icon="functions").classes("w-full q-mt-xs"):
+        with ui.expansion("Calculation", icon="functions", value=True).classes("w-full q-mt-xs").mark("calculation"):
             table((("label", "What"), ("expr", "Expression"), ("result", "Result")), d.get("trace", []))
 
     # ── Alternatives ──

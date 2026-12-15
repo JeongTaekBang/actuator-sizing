@@ -27,7 +27,13 @@ CSS = """
 .ag-tooltip { white-space: pre-line; max-width: 560px; }
 .grid-area:focus { outline: none; }
 .grid-area.grid-expanded { position: fixed; inset: 0; z-index: 3000; background-color: #f5f6f7; padding: 4px 16px 12px; }
-.grid-area.grid-expanded > .batch-grid { flex: 1 1 0; min-height: 0; height: auto !important; }
+.grid-area.grid-expanded > .grid-box { flex: 1 1 0; min-height: 0; height: auto !important; }
+.grid-area.grid-expanded > .grid-handle { display: none; }
+.grid-box > .batch-grid { height: 100%; }
+.grid-handle { width: 100%; height: 10px; margin: -12px 0 -10px; cursor: row-resize; touch-action: none;
+               display: flex; align-items: center; justify-content: center; }
+.grid-handle::after { content: ""; width: 48px; height: 3px; border-radius: 2px; background-color: #b0bec5; }
+.grid-handle:hover::after, .grid-handle:active::after { background-color: #00695c; }
 .crumb a { text-decoration: none; }
 .panel-title { font-size: .95rem; font-weight: 600; color: #263238; }
 .band { background-color: #fff; border: 1px solid #e0e0e0; border-radius: 4px; }

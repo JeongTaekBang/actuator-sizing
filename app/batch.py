@@ -33,6 +33,27 @@ WARNED_ORDER = ("(a, b, x, y) => { const rank = (v, n) => n && n.data && n.data.
 # 펼친 격자에서 Esc = 접기 — 칸을 고치는 중(칸 안 편집기 · 고르는 목록)의 Esc는 격자의 것이다(고치기 취소)
 ESCAPE = "(e) => { if (!e.target.closest('.ag-cell-inline-editing, .ag-popup')) emit(); }"
 EXPAND = {False: ("Expand", "open_in_full"), True: ("Collapse", "close_fullscreen")}   # 펼쳤는가 → 단추의 글 · 아이콘
+GRID_MIN, GRID_MAX = 120, 2000   # 끌어서 정하는 격자 높이의 범위 (px)
+# 격자와 아래 카드 사이의 손잡이 줄을 끈다 — 끄는 동안은 브라우저에서 격자 상자(손잡이 바로 앞 요소)의 높이만 바꾸고,
+# 놓으면 그 높이를 서버에 알린다(emit). 서버가 기억해 다시 그릴 때도 그 높이로 그린다.
+DRAG = f"""(e) => {{
+  const handle = e.currentTarget || e.target, box = handle.previousElementSibling;
+  if (!box) return;
+  const startY = e.clientY, start = box.getBoundingClientRect().height;
+  const limit = (h) => Math.max({GRID_MIN}, Math.min(h, {GRID_MAX}, window.innerHeight - 140));
+  const move = (ev) => {{ box.style.height = limit(start + ev.clientY - startY) + 'px'; }};
+  const up = () => {{
+    handle.removeEventListener('pointermove', move);
+    handle.removeEventListener('pointerup', up);
+    handle.removeEventListener('pointercancel', up);
+    emit({{height: Math.round(box.getBoundingClientRect().height)}});
+  }};
+  handle.setPointerCapture(e.pointerId);
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', up);
+  handle.addEventListener('pointercancel', up);
+  e.preventDefault();
+}}"""
 
 
 def column_defs(columns: list[dict[str, Any]], hidden: set[str]) -> list[dict[str, Any]]:
@@ -77,8 +98,8 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
     """data_changed = 앱바의 Data 칩을 다시 그리는 함수 — "Match is blocked" 띠와 같은 것(원본 상태)을 보이므로 같이 그린다."""
     ids = [ln.line_id for ln in session.project.lines]
     state: dict[str, Any] = {"view": VIEWS[0], "line": ids[0] if ids else None, "tab": line_panel.TABS[0], "selected": set(),
-                             "hidden": set(), "rows": [], "height": 0, "grid": None, "panel": None, "matching": False,
-                             "expanded": False, "area": None, "expand": None}
+                             "hidden": set(), "rows": [], "height": 0, "dragged": None, "grid": None, "box": None, "panel": None,
+                             "matching": False, "expanded": False, "area": None, "expand": None}
     crumbs("Home", "Batch")
     popup = ui.dialog()  # 이 페이지의 대화창 하나 — 열 때마다 내용을 새로 채운다(가져오기 · 설정 · 열 · 확인)
 
@@ -157,8 +178,9 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         data_changed()
 
     def refresh_rows() -> bool:
-        """줄 값만 바꿔 넣는다(setGridOption) — 스크롤 · 고른 줄이 그대로다. 높이는 줄 수가 바뀔 때만 바꾼다:
-        요소를 고치면(style · update) NiceGUI가 격자를 새로 만들어 스크롤 · 고른 줄 · 편집 중인 칸을 잃는다.
+        """줄 값만 바꿔 넣는다(setGridOption) — 스크롤 · 고른 줄 · 체크한 줄 · 편집 중인 칸이 그대로다. 높이는 격자를 감싼 상자에 준다:
+        격자 요소를 고치면(style · props · update) NiceGUI가 격자를 새로 만들어 그것들을 잃는다. 그래서 서버 쪽 옵션의 줄 값은
+        갱신을 보내지 않고 바꿔 둔다(options는 바뀌면 갱신을 보내는 사전이다 — 격자를 다시 만들 때 이 값을 쓴다).
         빈 화면 ↔ 격자가 바뀔 때는 아래(격자 + 탭)를 통째로 다시 그리고 True를 돌려준다."""
         rows = current_rows()
         if state["grid"] is None or not rows:
@@ -168,18 +190,28 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
             return True
         state["rows"] = rows
         grid = state["grid"]
-        grid.options["rowData"] = rows
-        height = grid_height(len(rows))
-        if height != state["height"]:
-            state["height"] = height
-            state["selected"].clear()
-            grid.style(f"height: {height}px")
-        else:
-            grid.run_grid_method("setGridOption", "rowData", rows)
+        with grid.props.suspend_updates():
+            grid.options["rowData"] = rows
+        set_height()
+        grid.run_grid_method("setGridOption", "rowData", rows)
         chips.refresh()
         warning_chips.refresh()
         refresh_notes()
         return False
+
+    def set_height() -> None:
+        """격자 상자의 높이 — 끌어서 정했으면 그 높이, 아니면 줄 수로 정한다."""
+        height = state["dragged"] or grid_height(len(state["rows"]))
+        if height != state["height"]:
+            state["height"] = height
+            state["box"].style(f"height: {height}px")
+
+    def on_dragged(e: events.GenericEventArguments) -> None:
+        """손잡이 줄을 끌어 놓았다 — 그 높이를 기억한다(Match · 다른 줄 보기 · 줄 수가 바뀌어도 그대로다)."""
+        height = (e.args or {}).get("height") if isinstance(e.args, dict) else None
+        if isinstance(height, (int, float)) and state["box"] is not None:
+            state["dragged"] = int(max(GRID_MIN, min(height, GRID_MAX)))
+            set_height()
 
     def refresh_lines() -> None:
         """줄이 바뀌었다(더하기 · 지우기 · Reset · Match · 다른 줄 보기) — 격자 줄과 고른 줄의 탭."""
@@ -442,7 +474,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
     @ui.refreshable
     def work() -> None:
         state["rows"] = current_rows()
-        state["grid"] = state["panel"] = state["area"] = state["expand"] = None
+        state["grid"] = state["box"] = state["panel"] = state["area"] = state["expand"] = None
         state["selected"].clear()
         if not state["rows"]:
             state["expanded"] = False  # 펼칠 격자가 없다
@@ -463,7 +495,12 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
                 text, icon = EXPAND[state["expanded"]]
                 state["expand"] = ui.button(text, icon=icon, on_click=lambda: set_expanded(not state["expanded"]))\
                     .props("flat dense no-caps").mark("expand")
-            state["height"] = grid_height(len(state["rows"]))
+            state["height"] = state["dragged"] or grid_height(len(state["rows"]))
+            # 격자는 상자를 가득 채운다 — 높이는 상자에 준다(줄 수 · 끌어서 정한 높이). 상자 아래가 끄는 손잡이 줄이다
+            box = ui.element("div").classes("w-full grid-box").style(f"height: {state['height']}px").mark("grid-box")
+            ui.element("div").classes("grid-handle").mark("grid-handle").on("pointerdown", on_dragged, js_handler=DRAG)\
+                .tooltip("Drag to resize the grid")
+        with box:
             grid = ui.aggrid({
                 "columnDefs": column_defs(session.grid_columns(state["view"]), state["hidden"]),
                 "rowData": state["rows"],
@@ -475,10 +512,11 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
                 "tooltipShowDelay": 300,
                 "autoSizeStrategy": {"type": "fitCellContents"},
                 "stopEditingWhenCellsLoseFocus": True,
+                "singleClickEdit": True,   # 칸을 한 번 누르면 바로 입력한다 (사용자 결정 2026-12-15)
                 "rowHeight": 30,
-            }, theme="balham", auto_size_columns=False).classes("w-full batch-grid").style(f"height: {state['height']}px").mark("batch-grid")
+            }, theme="balham", auto_size_columns=False).classes("w-full batch-grid").mark("batch-grid")
         area.on("keydown.escape", lambda: set_expanded(False), js_handler=ESCAPE)
-        state["area"] = area
+        state["area"], state["box"] = area, box
         grid.on("cellValueChanged", on_edit)
         grid.on("rowSelected", on_row_selected)
         grid.on("cellClicked", on_cell_clicked)

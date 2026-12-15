@@ -14,6 +14,7 @@ from nicegui import ui
 from openpyxl import load_workbook
 from nicegui.testing import user_simulation
 
+from app.batch import GRID_MAX, GRID_MIN, grid_height
 from app.layout import root
 from sizing.domain.requirement import Units
 from sizing.project import projects_dir
@@ -154,6 +155,7 @@ async def test_match_fills_the_grid_and_the_line_tabs() -> None:
         assert user.find(marker="line-tabs").elements.pop().value == "Result"            # Match 뒤에는 결과 탭을 보인다
         grid = user.find(marker="batch-grid").elements.pop()
         assert grid.options["rowData"][0]["matching_result"] == "MA03 2.2kW 43rpm"
+        assert user.find(marker="calculation").elements.pop().value is True              # Calculation은 펼쳐져 있다 (접을 수 있다)
         user.find(marker="matched-grid").trigger("cellClicked", {"data": {"matching_result": "MA03 3.7kW 43rpm"}})
         await user.should_see("MA03 3.7kW 43rpm  (Alt.)")                               # 대안을 고르면 Alt.
         assert grid.options["rowData"][0]["alt"] == "✓"
@@ -497,12 +499,14 @@ async def test_export_downloads_the_view_on_screen(monkeypatch: pytest.MonkeyPat
 
 async def test_expand_covers_the_window_with_the_grid_and_collapse_brings_it_back() -> None:
     """[Expand] — 격자 묶음(칩 줄 + 격자)에 `grid-expanded`가 붙어 창 전체를 덮는다(높이는 CSS). 단추는 [Collapse]가 되고, 누르거나
-    Esc를 누르면 돌아온다. 격자 요소는 그대로다 — 새로 만들지 않아 스크롤 · 체크한 줄 · 정렬이 남는다. 다시 그려져도 펼친 채다."""
+    Esc를 누르면 돌아온다. 격자 요소는 그대로다 — 새로 만들지 않아 스크롤 · 체크한 줄 · 정렬이 남는다. 다시 그려져도 펼친 채다.
+    격자는 높이를 정하는 상자(grid-box) 안에 있고, 펼친 높이는 CSS가 그 상자에 준다."""
     s = prepared()
     async with user_simulation(root) as user:
         await user.open("/batch")
         area, grid = user.find(marker="grid-area").elements.pop(), user.find(marker="batch-grid").elements.pop()
-        assert "grid-expanded" not in area.classes and grid.parent_slot.parent is area
+        box = user.find(marker="grid-box").elements.pop()
+        assert "grid-expanded" not in area.classes and grid.parent_slot.parent is box and box.parent_slot.parent is area
         user.find(marker="expand").click()
         await user.should_see("Collapse")
         assert "grid-expanded" in area.classes and user.find(marker="batch-grid").elements.pop() is grid
@@ -518,6 +522,63 @@ async def test_expand_covers_the_window_with_the_grid_and_collapse_brings_it_bac
         user.find(marker="match").click()
         await user.should_see("Output performance", retries=100)
         await user.should_see("Collapse")
+
+
+async def test_a_cell_is_edited_on_one_click_and_the_grid_is_not_rebuilt_when_lines_change(monkeypatch: pytest.MonkeyPatch) -> None:
+    """칸을 한 번 누르면 입력한다(singleClickEdit). 다른 줄의 칸을 눌러 보는 줄이 바뀌어도 격자 요소에는 갱신을 보내지 않는다 —
+    NiceGUI는 격자 요소가 바뀌면(props · style) 격자를 새로 만들어 방금 연 편집기 · 스크롤 · 체크한 줄을 잃는다. 줄 값은
+    setGridOption으로만 넣는다. 열 보기를 바꾸면(열이 달라진다) 새로 만든다."""
+    s = prepared([GATE, {**GATE, "A": 2, "B": "GV-102"}])
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        grid = user.find(marker="batch-grid").elements.pop()
+        assert grid.options["singleClickEdit"] is True and grid.options["stopEditingWhenCellsLoseFocus"] is True
+        updates: list[int] = []
+        monkeypatch.setattr(grid, "update", lambda: updates.append(1))
+        user.find(marker="batch-grid").trigger("cellClicked", {"data": {"line_id": "2"}})  # 다른 줄의 칸을 눌렀다
+        await user.should_see("Line 2")
+        assert [r["_current"] for r in grid.options["rowData"]] == [False, True] and updates == []
+        user.find(marker="batch-grid").trigger("cellValueChanged", {"data": {"line_id": "2"}, "colId": "valve_tag", "newValue": "GV-102A"})
+        await redrawn()
+        assert s.project.lines[1].valve_tag == "GV-102A" and grid.options["rowData"][1]["valve_tag"] == "GV-102A" and updates == []
+        user.find(marker="add-line").click()                                              # 줄 수가 바뀌어도 격자는 그대로다
+        await user.should_see("Line 3")
+        assert len(grid.options["rowData"]) == 3 and updates == [] and user.find(marker="batch-grid").elements.pop() is grid
+        user.find(marker="views").elements.pop().set_value(VIEWS[1])                      # 열 보기 — 열이 달라져 새로 만든다
+        await redrawn()
+        assert updates != []
+
+
+async def test_the_border_under_the_grid_is_dragged_and_the_height_is_kept() -> None:
+    """격자와 아래 카드 사이의 손잡이 줄을 끌어 격자 높이를 바꾼다. 끄는 동안은 브라우저가 상자 높이만 바꾸고, 놓으면 그 높이를
+    알려 온다 — 서버가 기억해 Match · 줄 수가 바뀌어도 그 높이다. 끌기 전에는 줄 수로 정한다. 높이는 상자의 것이라 격자는 그대로다."""
+    s = prepared()
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        box, grid = user.find(marker="grid-box").elements.pop(), user.find(marker="batch-grid").elements.pop()
+        handle = user.find(marker="grid-handle").elements.pop()
+        assert box.style["height"] == f"{grid_height(1)}px" and "height" not in grid.style
+        assert [slot_child for slot_child in box.parent_slot.children].index(handle) == box.parent_slot.children.index(box) + 1   # 상자 바로 아래
+        user.find(marker="add-line").click()
+        user.find(marker="add-line").click()
+        user.find(marker="add-line").click()
+        await user.should_see("Line 4")
+        assert box.style["height"] == f"{grid_height(4)}px" != f"{grid_height(1)}px"       # 끌기 전 — 줄 수로 정한다
+        user.find(marker="grid-handle").trigger("pointerdown", {"height": 300})           # 끌어 놓았다 (브라우저가 높이를 알린다)
+        assert box.style["height"] == "300px"
+        user.find(marker="add-line").click()
+        await user.should_see("Line 5")
+        assert box.style["height"] == "300px"                                             # 줄 수가 바뀌어도 그대로다
+        s.import_batch(batch_bytes([GATE]), "gate.xlsx")                                  # 배치가 통째로 바뀌어 다시 그려도 그대로다
+        user.find(marker="match").click()
+        await user.should_see("Output performance", retries=100)
+        assert user.find(marker="grid-box").elements.pop().style["height"] == "300px"
+        user.find(marker="grid-handle").trigger("pointerdown", {"height": 10})            # 너무 작게 · 크게는 범위 안으로
+        assert user.find(marker="grid-box").elements.pop().style["height"] == f"{GRID_MIN}px"
+        user.find(marker="grid-handle").trigger("pointerdown", {"height": 99999})
+        assert user.find(marker="grid-box").elements.pop().style["height"] == f"{GRID_MAX}px"
+        user.find(marker="grid-handle").trigger("pointerdown", {})                        # 높이가 없는 알림은 흘려보낸다
+        assert user.find(marker="grid-box").elements.pop().style["height"] == f"{GRID_MAX}px"
 
 
 async def test_add_duplicate_reset_and_delete_lines() -> None:
