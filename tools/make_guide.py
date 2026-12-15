@@ -1,10 +1,10 @@
-"""원본 안내를 그림으로 만든다 — 브라우저로 여는 한 파일이다 (바깥 글꼴 · 스크립트를 부르지 않는다).
+"""마스터 데이터 안내(원본 안내)를 그림으로 만든다 — 브라우저로 여는 한 파일이다 (바깥 글꼴 · 스크립트를 부르지 않는다).
 
     python -X utf8 tools/make_guide.py            # docs/MASTER_GUIDE.html
 
 재료는 셋이고 같은 내용을 두 번 적지 않는다.
-- 글: `docs/MASTER_GUIDE.md`의 표 (뜻 · 쓰이는 곳 · 비어 있으면 · 결과가 읽는 열 · 채울 차례)와 1절의 글 나무 (위 시트 └ 아래 시트 — 글 자리에 그림으로 그린다),
-  4절의 열 풀이 (`####` 제목 "열 — 이름" 아래 네 줄 — 지도에서 그 열을 누르면 같이 나온다)
+- 글: `docs/MASTER_GUIDE.md`의 표 (의미 · 쓰이는 곳 · 비어 있으면 · 결과가 읽는 열 · 채울 우선순위)와 1절의 글 나무 (위 시트 └ 아래 시트 — 글 자리에 그림으로 그린다),
+  4절의 열 설명 (`####` 제목 "열 — 이름" 아래 네 항목 — 대응표에서 그 열을 누르면 같이 나온다)
 - 구조: `sizing/master/schema.py` (시트 · 열 · 키 · 시트 사이 관계)
 - 숫자: 원본 폴더를 읽어 센다 (행 수 · 빈 칸 · 점검 오류 · 경고) — `master_state`
 
@@ -42,7 +42,8 @@ SHEETS = {s.name: s for book in WORKBOOKS for s in book.sheets}
 BOOK_OF = {s.name: book.filename for book in WORKBOOKS for s in book.sheets}
 MARKDOWN = {"tables": None, "fenced-code-blocks": None, "header-ids": None, "toc": {"depth": 3}}
 TREE_MARK = "tree-of-the-sheets"  # 안내 1절의 글 나무가 있던 자리 — 글을 HTML로 바꾼 뒤 그림을 끼운다
-NOTE_LABELS = ("**무엇인가**", "**사이징에서**", "**없으면**", "**물을 것**")  # 4절의 풀이 하나에 적는 네 줄
+NOTE_LABELS = ("**의미**", "**사이징에서**", "**비어 있으면**", "**문의할 것**")  # 4절의 열 설명 하나에 적는 네 항목
+_LABEL = re.compile(r"<li><strong>(" + "|".join(label.strip("*") for label in NOTE_LABELS) + r")</strong> — ")
 STATUS = {"OK": "✅", "Check": "⚠", "Input missing": "❓", "Not evaluable": "⬜", "Fail": "❌"}  # 판정 이름 → 기호 (안내 3절)
 _STATUS = re.compile(r"(?<![A-Za-z])(" + "|".join(sorted(STATUS, key=len, reverse=True)) + r")(?![A-Za-z])")
 # 3절의 표 — 제목 줄의 머리와 칸의 자리 (이름 · 설명 · 원본 열 · 비면). 없는 칸은 None
@@ -139,7 +140,7 @@ def read_guide(text: str) -> dict[str, Any]:
     parts = re.split(r"^### (\w+)\n", _part(text, "## 4."), flags=re.M)
     for name, body in zip(parts[1::2], parts[2::2]):
         table, *noted = re.split(r"^#### (.+)\n", body, flags=re.M)  # 표까지의 글, 그 뒤로 풀이의 (제목, 글)이 번갈아 온다
-        intro = " ".join(line for line in table.splitlines() if line and not line.startswith("|"))
+        intro = table.strip().partition("\n\n")[0].replace("\n", " ")  # 시트 제목 아래의 첫 문단
         sheets[name] = {"intro": intro, "columns": {row[0].strip("*`"): row[1:] for row in _table(table, 4)[1]},
                         "notes": [{"title": title.strip(), "text": words.strip(),
                                    "columns": re.findall(r"`([^`]+)`", title.partition(" — ")[0])}
@@ -216,6 +217,11 @@ def plain(text: str) -> str:
     return re.sub(r"[`*]", "", text)
 
 
+def labelled(words: str) -> str:
+    """열 설명의 네 항목(HTML) — 라벨(의미 · 사이징에서 …)을 글 위의 작은 제목으로 놓는다: 그 항목에 class를 달고 라벨 뒤의 줄표를 뺀다."""
+    return _LABEL.sub(r'<li class="nt"><strong>\1</strong> ', words)
+
+
 def meter(count: tuple[int, int], keys: Sequence[str] = ()) -> str:
     """채운 비율의 막대와 "채운 칸 / 행 수". 올리면 빈 행의 이름이 보인다."""
     filled, total = count
@@ -231,7 +237,7 @@ def column_now(counts: Counts, sheet: str, key: str) -> str:
     count = counts.column(sheet, key)
     if count:
         return meter(count, counts.keys(sheet, key))
-    return '<span class="fig">키</span>' if key in SHEETS[sheet].key else '<span class="fig">세지 않는 설명 열</span>'
+    return '<span class="fig">키</span>' if key in SHEETS[sheet].key else '<span class="fig">집계하지 않는 참고용 열</span>'
 
 
 def state_html(state: dict[str, Any], counts: Counts) -> str:
@@ -240,8 +246,8 @@ def state_html(state: dict[str, Any], counts: Counts) -> str:
     warnings = [w for book in state["books"] for w in book["warnings"]]
     share = f"{100 * filled / cells:.0f}%" if cells else "—"
     tiles = [("시트", len(SHEETS), f"파일 {len(WORKBOOKS)}"), ("행", f"{sum(counts.rows.values()):,}", "값이 적힌 행"),
-             ("채운 칸", share, meter((filled, cells))), ("빈 칸 (미확인)", f"{cells - filled:,}", "키 · 설명 열은 세지 않습니다"),
-             ("점검 오류", len(errors), "[Match]를 막습니다" if errors else "없음"), ("점검 경고", len(warnings), "읽었지만 볼 것")]
+             ("채운 칸", share, meter((filled, cells))), ("빈 칸 (미확인)", f"{cells - filled:,}", "키 · 참고용 열은 집계하지 않습니다"),
+             ("점검 오류", len(errors), "[Match]를 실행할 수 없습니다" if errors else "없음"), ("점검 경고", len(warnings), "읽었지만 확인할 것")]
     out = ['<div class="tiles">']
     out += [f'<div class="tile"><div class="tile-label">{esc(label)}</div><div class="tile-value">{esc(value)}</div>'
             f'<div class="tile-note">{note}</div></div>' for label, value, note in tiles]
@@ -298,7 +304,7 @@ def relations_html(guide: dict[str, Any], counts: Counts) -> str:
         raise SystemExit("관계 그림의 길(ROUTES)에 정의에 없는 관계가 있다")
     width = max(x for x, _ in PLACE.values()) + BOX_W + 30
     height = max(y for _, y in PLACE.values()) + BOX_H + 30
-    out = [f'<div class="rel"><svg viewBox="0 0 {width} {height}" role="img" aria-label="원본 시트 {len(SHEETS)}개와 시트 사이의 관계">']
+    out = [f'<div class="rel"><svg viewBox="0 0 {width} {height}" role="img" aria-label="마스터 시트 {len(SHEETS)}개와 시트 간 관계">']
     for book in WORKBOOKS:
         xs, ys = zip(*(PLACE[s.name] for s in book.sheets))
         out.append(f'<rect class="frame" x="{min(xs) - 16}" y="{min(ys) - 46}" width="{max(xs) - min(xs) + BOX_W + 32}" '
@@ -311,8 +317,8 @@ def relations_html(guide: dict[str, Any], counts: Counts) -> str:
     for name, (x, y) in PLACE.items():
         points = [f"{key} → {to}" for (source, _), edge in edges.items() if source == name for key, to in edge["columns"]]
         pointed = [f"{source}.{key}" for (source, target), edge in edges.items() if target == name for key, _ in edge["columns"]]
-        tip = "\n".join(filter(None, ["가리킨다: " + ", ".join(points) if points else "",
-                                       "이 시트를 가리킨다: " + ", ".join(pointed) if pointed else ""])) or "다른 시트와 이어지지 않습니다"
+        tip = "\n".join(filter(None, ["참조한다: " + ", ".join(points) if points else "",
+                                       "이 시트를 참조한다: " + ", ".join(pointed) if pointed else ""])) or "다른 시트와 관계가 없습니다"
         filled, cells = counts.sheet(name)
         width_pct = 100 * filled / cells if cells else 0
         out.append(
@@ -322,7 +328,7 @@ def relations_html(guide: dict[str, Any], counts: Counts) -> str:
             f'<span class="nd-role">{esc(guide["roles"][name][0])}</span><span class="nd-fill"><span class="meter">'
             f'<i style="width:{width_pct:.1f}%"></i></span><em>{counts.rows.get(name, 0)}행 · 빈 칸 {cells - filled}</em></span></div>'
             f'</foreignObject></a>')
-    out.append('</svg></div>\n<p class="legend"><span class="key-line"></span> 가리키는 이름이 없으면 오류 — [Match]가 막힙니다 &nbsp; '
+    out.append('</svg></div>\n<p class="legend"><span class="key-line"></span> 참조하는 이름이 없으면 오류 ([Match]를 실행할 수 없습니다) &nbsp; '
                '<span class="key-line dashed"></span> 없으면 경고 &nbsp; <span class="meter"><i style="width:60%"></i></span> 채운 칸의 비율</p>')
     return "\n".join(out)
 
@@ -350,14 +356,14 @@ def tree_html(guide: dict[str, Any]) -> str:
         return (f'<li style="--leaves:{leaves(name)}">{card}'
                 + ("<ul>" + "".join(map(branch, below(name))) + "</ul>" if below(name) else "") + "</li>")
 
-    out = [f'<figure class="tree" aria-label="원본 시트 {len(SHEETS)}개 — 위 시트와 그 아래 시트">']
+    out = [f'<figure class="tree" aria-label="마스터 시트 {len(SHEETS)}개 — 위 시트와 그 아래 시트">']
     for book in WORKBOOKS:
         roots = [name for name, above in parents.items() if above is None and BOOK_OF[name] == book.filename]
         out.append(f'<div class="tr-book"><div class="tr-file">{esc(book.filename)}</div><ul class="tr">'
                    + "".join(map(branch, roots)) + "</ul></div>")
-    out.append('<figcaption class="legend"><span class="lg"><span class="key-line"></span> 아래 시트의 행이 위 시트의 행을 이름으로 가리킵니다 — '
-               '그 이름이 없으면 오류</span> <span class="lg"><span class="key-line dashed"></span> <b>→ 시트</b> 그 시트의 이름을 쓰는 열이 있습니다 — '
-               '없으면 경고</span> <span class="lg">화살표를 모두 그린 그림은 <a href="#v-relations">표 사이의 관계</a>에 있습니다</span></figcaption></figure>')
+    out.append('<figcaption class="legend"><span class="lg"><span class="key-line"></span> 아래 시트의 행이 위 시트의 행을 이름으로 참조합니다. '
+               '그 이름이 없으면 오류입니다</span> <span class="lg"><span class="key-line dashed"></span> <b>→ 시트</b> 그 시트의 이름을 참조하는 열이 있습니다. '
+               '없으면 경고입니다</span> <span class="lg">모든 화살표를 그린 그림은 <a href="#v-relations">시트 간 관계</a>에 있습니다</span></figcaption></figure>')
     return "\n".join(out)
 
 
@@ -398,7 +404,7 @@ def map_html(guide: dict[str, Any], counts: Counts) -> str:
         detail += [f"<p><b>{esc(group[label])}</b> {inline(item[label], marks=True)}</p>" for label in ("how", "effect") if item[label]]
         detail.append(f"<p><b>{esc(group['refs'])}</b> {inline(item['cell'])}</p>")
         if item["refs"]:
-            detail.append('<table class="mini"><tr><th>열</th><th>지금 (채운 칸 / 행)</th><th>비어 있으면</th></tr>'
+            detail.append('<table class="mini"><tr><th>열</th><th>현재 (채운 칸 / 행)</th><th>비어 있으면</th></tr>'
                           + _column_rows(guide, counts, item["refs"]) + "</table>")
         details.append("".join(detail) + "</div>")
     cards = []
@@ -417,26 +423,26 @@ def map_html(guide: dict[str, Any], counts: Counts) -> str:
             details.append(
                 f'<div class="detail" id="d-{name}.{column.key}" hidden><h3><code>{name}.{column.key}</code> '
                 f'<small>{esc(BOOK_OF[name])}{" · 키" if kind == " key" else ""}</small></h3>'
-                f"<p><b>뜻</b> {inline(meaning)}</p><p><b>쓰이는 곳</b> {inline(where)}</p>"
-                f"<p><b>비어 있으면</b> {inline(blank, marks=True)}</p><p><b>지금</b> {column_now(counts, name, column.key)}"
+                f"<p><b>의미</b> {inline(meaning)}</p><p><b>쓰이는 곳</b> {inline(where)}</p>"
+                f"<p><b>비어 있으면</b> {inline(blank, marks=True)}</p><p><b>현재</b> {column_now(counts, name, column.key)}"
                 + (f" — 빈 행: {esc(', '.join(counts.keys(name, column.key)))}"
                    + (" …" if count and count[1] - count[0] > len(counts.keys(name, column.key)) else "")
                    if counts.keys(name, column.key) else "") + "</p>"
-                + ("<p><b>이 열을 읽는 결과</b> " + " ".join(f'<button class="go" data-go-item="{i}">{esc(label)}</button>' for i, label in readers)
+                + ("<p><b>이 열을 사용하는 결과</b> " + " ".join(f'<button class="go" data-go-item="{i}">{esc(label)}</button>' for i, label in readers)
                    + "</p>" if readers else "")
-                + (f'<div class="note"><h4>{inline(note["title"])}</h4>{markdown2.markdown(note["text"])}</div>' if note else "")
+                + (f'<div class="note"><h4>{inline(note["title"])}</h4>{labelled(markdown2.markdown(note["text"]))}</div>' if note else "")
                 + "</div>")
         cards.append(f'<div class="sh" data-sheet="{name}"><h4>{name} <small>{esc(guide["roles"][name][0])}</small></h4>'
                      f'<div class="chips">{"".join(chips)}</div></div>')
     return ('<div class="map"><div class="map-items">' + "".join(left) + '</div><div class="map-right"><div class="map-detail" aria-live="polite">'
-            '<button class="clear" hidden>고른 것 지우기</button><p class="hint">왼쪽의 결과나 아래의 열을 누르면 여기에 풀이가 나옵니다.</p>'
+            '<button class="clear" hidden>선택 해제</button><p class="hint">왼쪽의 결과나 아래의 열을 클릭하면 여기에 설명이 표시됩니다.</p>'
             + "".join(details) + '</div><div class="map-sheets">' + "".join(cards) + "</div></div></div>")
 
 
 def fill_html(guide: dict[str, Any], counts: Counts) -> str:
     tags = list(dict.fromkeys(tag for row in guide["fill"] for tag in row["who"]))
     head = guide["fill_head"]
-    out = ['<p class="filters"><span>아는 곳만 보기</span> <button class="who" data-who="" aria-pressed="true">모두</button>'
+    out = ['<p class="filters"><span>문의처별로 보기</span> <button class="who" data-who="" aria-pressed="true">전체</button>'
            + "".join(f'<button class="who" data-who="{esc(tag)}" aria-pressed="false">{esc(tag)}</button>' for tag in tags) + "</p>",
            '<div class="cards">']
     for row in guide["fill"]:
@@ -449,9 +455,9 @@ def fill_html(guide: dict[str, Any], counts: Counts) -> str:
         out.append(f'<article class="card" data-who="{esc("|".join(row["who"]))}"><div class="card-n">{esc(row["n"])}</div>'
                    f'<h3>{inline(row["what"])}</h3><p><b>{esc(head[2])}</b> {inline(row["now"], marks=True)}</p>'
                    f'<p><b>{esc(head[3])}</b> {inline(row["then"], marks=True)}</p><ul class="card-cols">{"".join(lines)}</ul>'
-                   + ('<p class="done">✅ 이 묶음의 열은 다 찼습니다</p>' if full else "")
+                   + ('<p class="done">✅ 이 항목의 열은 모두 채워졌습니다</p>' if full else "")
                    + f'<p class="who-line"><b>{esc(head[4])}</b> {inline(row["who_text"])}</p></article>')
-    out.append('</div>\n<h3 class="by-sheet">시트별 열의 채움</h3>')
+    out.append('</div>\n<h3 class="by-sheet">시트별 채움 현황</h3>')
     for name, sheet in SHEETS.items():
         filled, cells = counts.sheet(name)
         rows = "".join(f"<tr><td><code>{'<strong>' + c.key + '</strong>' if c.key in sheet.key else c.key}</code></td>"
@@ -459,18 +465,21 @@ def fill_html(guide: dict[str, Any], counts: Counts) -> str:
                        f"<td>{inline(guide['sheets'][name]['columns'][c.key][2], marks=True)}</td></tr>" for c in sheet.columns)
         out.append(f'<details class="sheet-fill" id="fill-{name}"><summary><b>{name}</b> <span class="role">{esc(guide["roles"][name][0])} · '
                    f'{counts.rows.get(name, 0)}행</span> {meter((filled, cells))}</summary>'
-                   f'<p class="sheet-intro">{inline(guide["sheets"][name]["intro"])} <a href="#{name.lower()}">글로 보기</a></p>'
-                   f'<table class="mini"><tr><th>열</th><th>지금 (채운 칸 / 행)</th><th>뜻 (단위)</th><th>비어 있으면</th></tr>{rows}</table></details>')
+                   f'<p class="sheet-intro">{inline(guide["sheets"][name]["intro"])} <a href="#{name.lower()}">열 설명 보기</a></p>'
+                   f'<table class="mini"><tr><th>열</th><th>현재 (채운 칸 / 행)</th><th>의미 (단위)</th><th>비어 있으면</th></tr>{rows}</table></details>')
     return "\n".join(out)
 
 
-VISUALS = (  # (id, 제목, 한 줄 풀이)
-    ("v-state", "원본의 지금 상태", "<code>master</code> 폴더의 엑셀을 읽어 센 숫자입니다. 원본을 고치면 달라집니다 — 화면의 Data Admin이 늘 지금의 숫자입니다."),
-    ("v-relations", "표 사이의 관계", "화살표는 ‘이 시트의 칸이 저 시트의 이름을 가리킨다’입니다. 상자에 올리면 그 시트의 화살표만 남고, 누르면 그 시트의 열로 갑니다."),
-    ("v-flow", "결과 한 줄이 만들어지는 길", "단계마다 읽는 시트입니다. 시트 이름을 누르면 그 시트의 열로 갑니다."),
-    ("v-map", "결과 ↔ 열 — 눌러 보는 지도", "왼쪽은 화면에 보이는 것, 오른쪽은 원본의 열입니다. 왼쪽을 누르면 그것이 읽는 열에 불이 들어오고, 열을 누르면 그 열을 쓰는 결과에 "
-     "불이 들어옵니다. 굵은 열은 키, 열 아래의 막대는 채운 칸의 비율입니다(키 · 설명 열은 세지 않아 막대가 없습니다)."),
-    ("v-fill", "무엇을 채우면 되나", "채우면 풀리는 것이 큰 차례입니다. 열 옆의 숫자는 지금 채운 칸 / 행 수입니다."),
+VISUALS = (  # (id, 제목, 한 줄 설명)
+    ("v-state", "마스터 데이터의 현재 상태", "<code>master</code> 폴더의 엑셀을 읽어 집계한 숫자입니다. 마스터를 수정하면 달라집니다. "
+     "최신 숫자는 화면의 Data Admin에서 항상 확인할 수 있습니다."),
+    ("v-relations", "시트 간 관계", "화살표는 ‘이 시트의 칸이 저 시트의 이름을 참조한다’는 뜻입니다. 상자에 마우스를 올리면 그 시트의 화살표만 남고, "
+     "클릭하면 그 시트의 열 목록으로 이동합니다."),
+    ("v-flow", "결과가 나오는 과정", "단계별로 읽는 시트입니다. 시트 이름을 클릭하면 그 시트의 열 목록으로 이동합니다."),
+    ("v-map", "결과 ↔ 열 대응표", "왼쪽은 화면에 표시되는 결과, 오른쪽은 마스터의 열입니다. 결과를 클릭하면 그 결과가 읽는 열이 강조 표시되고, "
+     "열을 클릭하면 그 열을 사용하는 결과가 강조 표시됩니다. 굵게 표시된 열은 키이고, 열 아래의 막대는 채운 칸의 비율입니다"
+     "(키 · 참고용 열은 집계하지 않으므로 막대가 없습니다)."),
+    ("v-fill", "지금 채울 항목", "채웠을 때 효과가 큰 순서입니다. 열 옆의 숫자는 현재 채운 칸 / 행 수입니다."),
 )
 
 
@@ -482,11 +491,11 @@ def build(text: str, state: dict[str, Any], report: str = "") -> str:
     rest = ("## " + rest).replace(guide["tree"], TREE_MARK, 1)
     if report:
         report = re.sub(r"\([^()]*[\\/](master[\\/][^()\\/]+)\)", r"(\1)", report.strip())
-        rest += ("\n\n## 이 배포판의 원본 점검 결과\n\n"
-                 f"{state['stamp']}에 담긴 원본을 점검한 결과입니다. 화면의 Data Admin이 보이는 것과 같은 목록이고, 원본을 고치면 달라집니다.\n\n"
+        rest += ("\n\n## 이 배포판의 마스터 데이터 점검 결과\n\n"
+                 f"{state['stamp']}에 포함된 마스터 데이터를 점검한 결과입니다. 화면의 Data Admin에 표시되는 목록과 같으며, 마스터를 수정하면 달라집니다.\n\n"
                  f"```\n{report}\n```\n")
     body = markdown2.markdown(rest, extras=MARKDOWN)
-    words = str(body).replace(f"<p>{TREE_MARK}</p>", tree_html(guide))
+    words = labelled(str(body)).replace(f"<p>{TREE_MARK}</p>", tree_html(guide))
     if TREE_MARK in words:
         raise SystemExit("안내 1절의 나무 자리에 그림을 끼우지 못했다")
     made = {"v-state": state_html(state, counts), "v-relations": relations_html(guide, counts), "v-flow": flow_html(guide),

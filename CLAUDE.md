@@ -7,7 +7,9 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 구현이 달라지면 그 문서도 같이 고친다. 숲을 보는 지도는 `docs/MAP.md`다 — 단계를 마치거나 구조가 바뀌면 지도도 같이 고친다.
 사용자가 사이징을 이해하려고 묻고 답한 것은 `docs/learn.md`(배움 노트)에 모은다 — 그런 물음에 답하면 그 문서에도 적는다.
 원본을 채우는 사람이 읽는 안내는 `docs/MASTER_GUIDE.md`다 — 원본의 열 · 경고 이름 · 빈 칸일 때의 동작이 바뀌면 그 문서도 같이 고친다
-(4절의 열 풀이는 판정 규칙을 글로 옮긴 것이다 — 규칙이 무엇과 비교하는지 · 넘으면 어떻게 되는지가 바뀌면 그 풀이도 고친다).
+(4절의 열 설명은 판정 규칙을 글로 옮긴 것이다 — 규칙이 무엇과 비교하는지 · 넘으면 어떻게 되는지가 바뀌면 그 설명도 고친다).
+그 안내서와 페이지에서만 원본을 "마스터 데이터"라고 쓴다(사용자 결정 2026-12-15) — 화면 메시지 · 다른 문서의 "원본"은 그대로 두고, 안내서는 화면 메시지를 글자 그대로 인용한다.
+안내서의 글은 흔한 업무 용어로, 한 문장에 한 가지를 적는다(자세한 조건 · 예외는 4절의 열 설명 한 곳에만 둔다 — 3.3절의 표는 요약이다).
 그 안내를 그림으로 만든 페이지가 `docs/MASTER_GUIDE.html`이다 — 안내 글을 고치면 `python -X utf8 tools/make_guide.py`로 다시 만든다(시험이 비교한다).
 멀티턴 사이징을 한 페이지로 보이는 자료가 `docs/MULTITURN_SIZING.html`이다(탭 둘: 직결 · Gearbox — 탭마다 상자 셋: Input → Sizing(master + 계산식 + 판정) → Result. 숫자 · 판정의 값은 예시 줄을 엔진이 계산한 것) — 원본 · 판단 규칙 · 틀을 고치면
 `python -X utf8 tools/make_sizing_page.py`로 다시 만들고, 규칙에 계산 근거 · 경고가 생기면 그 도구의 표(식 `FORMULAS` · 판정 `CHECKS` — 판정에는 뜻과 그 값을 낸 수식(`uses`)을, 그 수식에는 수식의 뜻을 적는다)에 한 줄을 더한다(시험이 알린다).
@@ -78,7 +80,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
   실견적 전부를 세는 시험은 `@pytest.mark.quotes`이고 1분쯤 걸려 기본 실행에서 건너뛴다(`-m quotes`) — 판단 규칙 · 시험 고정본을 고친 뒤에 돌려 숫자의 움직임을 본다.
 - 배포판(다른 PC용): `python -X utf8 tools/make_dist.py` → `dist/actuator-sizing-<커밋 날짜>-<커밋>.zip`. HEAD를 담는다(커밋하지 않은 변경은 빠진다) ·
   Python과 실행 패키지(`requirements.txt`의 `# dev` 윗줄과 그 의존)를 `runtime/`에 함께 담는다 ·
-  원본 안내를 그림과 함께 `MASTER_GUIDE.html`로 담는다(`tools/make_guide.py` — 숫자는 담긴 원본을 센다) · 가격표가 들어 있어 `dist/`는 커밋하지 않는다.
+  마스터 데이터 안내를 그림과 함께 `MASTER_GUIDE.html`로 담는다(`tools/make_guide.py` — 숫자는 담긴 원본을 센다) · 가격표가 들어 있어 `dist/`는 커밋하지 않는다.
   `run_app.bat` · `run_sizing.bat`은 옆에 `runtime\python.exe`가 있으면 그것을, 없으면 conda env를 쓴다.
 - PDF 추출(pymupdf·pdfplumber)은 env `rotork-work`로 돌린다. 이 도구의 실행 의존성에 넣지 않는다.
 - 패키지를 더할 때는 사용자 승인을 받고 `requirements.txt`에 버전을 고정한다.

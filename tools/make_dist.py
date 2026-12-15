@@ -7,7 +7,7 @@
 (= 시험이 통과한) 파일을 `runtime/Lib/site-packages`에 그대로 복사한다 — requirements.txt의 `# dev` 윗줄과 그 의존 패키지다.
 `runtime/python3xx._pth`가 모듈을 찾는 길을 배포판 폴더 안으로만 한정한다(받는 PC의 다른 Python · 환경 변수를 보지 않는다).
 조립은 시스템 임시 폴더에서 하고(OneDrive 밖), 담은 Python으로 스스로 점검한 뒤에만 zip을 쓴다.
-원본 안내(HEAD의 `docs/MASTER_GUIDE.md`)는 브라우저로 여는 `MASTER_GUIDE.html`로 담는다 — `tools/make_guide.py`가 담긴 원본으로 숫자를 세어
+마스터 데이터 안내(HEAD의 `docs/MASTER_GUIDE.md`)는 브라우저로 여는 `MASTER_GUIDE.html`로 담는다 — `tools/make_guide.py`가 담긴 원본으로 숫자를 세어
 그림과 함께 만들고, 끝에 그 배포판의 원본 점검 결과를 붙인다.
 
 Python 판이 바뀌면 python.org가 적은 SHA-256을 EMBED_SHA256에 더한다 — 없는 판은 받지 않고 멈춘다.
@@ -44,7 +44,7 @@ from tools import make_guide  # noqa: E402
 NAME = "actuator-sizing"  # zip 안의 폴더 이름 · zip 이름의 머리
 PAYLOAD = ("app", "sizing", "main.py", "master", "templates", "run_app.bat", "run_sizing.bat")  # HEAD에서 뽑는 것
 README = ROOT / "tools" / "dist_readme.txt"  # 받는 사람이 읽는 안내 — 배포판의 README.txt가 된다
-GUIDE = "docs/MASTER_GUIDE.md"  # 원본 안내 — 담는 원본 · 정의와 짝이라 HEAD의 것으로 MASTER_GUIDE.html을 만들어 담는다
+GUIDE = "docs/MASTER_GUIDE.md"  # 마스터 데이터 안내 — 담는 원본 · 정의와 짝이라 HEAD의 것으로 MASTER_GUIDE.html을 만들어 담는다
 DIST = ROOT / "dist"
 EMBED_URL = "https://www.python.org/ftp/python/{v}/python-{v}-embed-amd64.zip"
 # python.org가 적은 값 (www.python.org/api/v2/downloads/release_file — 2026-12-08에 받은 파일과 대조했다)
@@ -163,7 +163,7 @@ def self_check(folder: Path, work: Path) -> str:
     """담은 Python으로 배포판을 돌려 본다 — 받는 PC처럼 Python · conda 환경 변수 없이, PATH에는 Windows 폴더만 두고, 다른 폴더에서.
     LOCALAPPDATA도 빈 폴더로 돌린다 — bat이 이 PC의 conda env로 넘어가 통과하는 일이 없게.
     원본 점검(check) · run_sizing.bat으로 예시 사이징 · 화면 모듈 import(PROBE). 하나라도 실패하면 그 출력과 함께 멈춘다.
-    원본 점검의 출력(담긴 원본의 경고 · 빈 칸)을 돌려준다 — 원본 안내의 끝에 붙는다."""
+    원본 점검의 출력(담긴 원본의 경고 · 빈 칸)을 돌려준다 — 마스터 데이터 안내의 끝에 붙는다."""
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("PYTHON", "CONDA", "ACTUATOR_SIZING"))}
     windows = Path(os.environ.get("SystemRoot", r"C:\Windows"))
     env.update({"PATH": os.pathsep.join([str(windows / "System32"), str(windows)]),

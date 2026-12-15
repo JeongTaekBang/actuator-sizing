@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>원본 안내 — {{stamp}}</title>
+<title>마스터 데이터 안내 — {{stamp}}</title>
 <style>
-/* 원본 안내 페이지의 틀 — tools/make_guide.py가 {{ }} 자리에 내용을 끼워 넣는다. 파일 하나로 열린다(바깥 글꼴 · 스크립트 없음). */
+/* 마스터 데이터 안내 페이지의 틀 — tools/make_guide.py가 {{ }} 자리에 내용을 끼워 넣는다. 파일 하나로 열린다(바깥 글꼴 · 스크립트 없음). */
 :root {
   color-scheme: light;
   --plane: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
@@ -32,7 +32,7 @@ nav .nav-head { margin: 12px 0 4px; color: var(--ink-2); font-size: 12px; }
 .stamp { margin: 0; color: var(--ink-2); }
 main { max-width: 1260px; padding: 20px 28px 80px; }
 h1 { margin: 6px 0 8px; font-size: 24px; line-height: 1.3; }
-.intro { max-width: 900px; }
+.intro { max-width: 800px; }
 section.v, article.text { margin: 18px 0; padding: 18px 22px 20px; border: 1px solid var(--hair); border-radius: 10px; background: var(--surface); }
 section.v > h2 { margin: 0 0 2px; font-size: 19px; }
 .sub { max-width: 940px; margin: 0 0 14px; color: var(--ink-2); font-size: 14px; }
@@ -43,7 +43,7 @@ section.v > h2 { margin: 0 0 2px; font-size: 19px; }
 .fig { margin-left: 6px; color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .st { padding: 0 6px; border: 1px solid var(--hair); border-radius: 10px; background: var(--plane); font-size: 0.92em; font-weight: 600; white-space: nowrap; }
 
-/* 1. 원본의 지금 상태 */
+/* 1. 마스터 데이터의 현재 상태 */
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .tile { padding: 12px 14px; border: 1px solid var(--hair); border-radius: 8px; }
 .tile-label { color: var(--ink-2); font-size: 13px; }
@@ -55,7 +55,7 @@ section.v > h2 { margin: 0 0 2px; font-size: 19px; }
 .issues summary { cursor: pointer; color: var(--link); }
 .issues ul { margin: 6px 0 0; padding-left: 20px; }
 
-/* 2. 표 사이의 관계 */
+/* 2. 시트 간 관계 */
 .rel { overflow-x: auto; }
 .rel svg { display: block; width: 100%; min-width: 820px; height: auto; font-family: inherit; }
 .frame { fill: var(--plane); stroke: var(--hair); }
@@ -79,7 +79,7 @@ section.v > h2 { margin: 0 0 2px; font-size: 19px; }
 .key-line.dashed { border-top-style: dashed; }
 .legend .meter { width: 40px; }
 
-/* 3. 결과 한 줄이 만들어지는 길 */
+/* 3. 결과가 나오는 과정 */
 .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 26px; }
 .step { position: relative; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 8px; }
 .step:not(:last-child)::after { content: "→"; position: absolute; top: 50%; right: -21px; color: var(--ink-2); transform: translateY(-50%); }
@@ -88,7 +88,7 @@ section.v > h2 { margin: 0 0 2px; font-size: 19px; }
 .step .reads { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
 .sheet-link { padding: 1px 7px; border: 1px solid var(--hair); border-radius: 10px; background: var(--plane); font-size: 12px; text-decoration: none; }
 
-/* 4. 결과 ↔ 열 */
+/* 4. 결과 ↔ 열 대응표 */
 .map { display: grid; grid-template-columns: 290px 1fr; gap: 16px; height: min(88vh, 900px); }
 .map-items { padding-right: 4px; overflow-y: auto; }
 .map-items h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 8px 10px 4px; background: var(--surface); color: var(--ink-2); font-size: 12.5px; }
@@ -105,7 +105,7 @@ section.v > h2 { margin: 0 0 2px; font-size: 19px; }
 .map-detail .note { margin-top: 8px; padding-top: 6px; border-top: 1.5px dashed var(--axis); }
 .map-detail .note h4 { margin: 0 0 4px; font-size: 13.5px; }
 .map-detail .note ul { margin: 0; padding-left: 18px; }
-.map-detail .note li { margin: 4px 0; }
+.map-detail .note li { margin: 2px 0; }
 .hint { color: var(--ink-2); }
 .clear { float: right; margin-left: 10px; }
 .clear, .go, .who { padding: 2px 9px; border: 1px solid var(--hair); border-radius: 12px; background: var(--surface); color: var(--link); font: inherit; font-size: 12.5px; cursor: pointer; }
@@ -130,7 +130,7 @@ table.mini th, table.mini td { padding: 4px 8px; border-top: 1px solid var(--gri
 table.mini th { color: var(--ink-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
 table.mini td:nth-child(2) { white-space: nowrap; }
 
-/* 5. 무엇을 채우면 되나 */
+/* 5. 지금 채울 항목 */
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; font-size: 13px; }
 .filters span { margin-right: 4px; color: var(--ink-2); }
 .who { color: var(--ink); font-size: 13px; padding: 3px 12px; }
@@ -157,16 +157,23 @@ table.mini td:nth-child(2) { white-space: nowrap; }
 .sheet-fill[open] { padding-bottom: 12px; }
 .sheet-intro { margin: 2px 4px 4px; color: var(--ink-2); font-size: 13.5px; }
 
-/* 6. 안내 글 전체 */
-article.text { padding-top: 6px; }
-article.text h2 { margin-top: 36px; padding-bottom: 4px; border-bottom: 2px solid var(--grid); font-size: 20px; }
-article.text h3 { margin-top: 26px; font-size: 16px; }
-article.text h4 { margin: 22px 0 4px; font-size: 14.5px; }
-article.text h4 + ul { margin-top: 4px; }
-article.text h4 + ul li { margin: 3px 0; }
-article.text table { margin: 12px 0; border-collapse: collapse; font-size: 14px; }
-article.text th, article.text td { padding: 5px 9px; border: 1px solid var(--grid); text-align: left; vertical-align: top; }
+/* 6. 안내문 전체 — 문단 · 목록은 읽기 좋은 폭으로 제한하고 표는 넓게 둔다 */
+article.text { padding-top: 6px; line-height: 1.75; }
+article.text > p, article.text > ul, article.text > ol { max-width: 800px; }
+article.text h2 { margin-top: 40px; padding-bottom: 4px; border-bottom: 2px solid var(--grid); font-size: 20px; }
+article.text h3 { margin-top: 30px; font-size: 16.5px; }
+article.text h4 { margin: 28px 0 4px; font-size: 15px; }
+article.text li { margin: 3px 0; }
+article.text table { margin: 12px 0; border-collapse: collapse; font-size: 14px; line-height: 1.6; }
+article.text th, article.text td { padding: 6px 10px; border: 1px solid var(--grid); text-align: left; vertical-align: top; }
 article.text th { background: var(--plane); white-space: nowrap; }
+article.text td:first-child code { white-space: nowrap; }
+article.text td:nth-child(2) { min-width: 16em; }
+/* 열 설명의 네 항목(의미 · 사이징에서 · 비어 있으면 · 문의할 것) — 라벨을 글 위의 작은 제목으로 놓는다 */
+article.text ul:has(> li.nt), .note ul:has(> li.nt) { margin: 0; padding-left: 0; }
+article.text li.nt, .note li.nt { margin: 9px 0 0; list-style: none; }
+li.nt > strong:first-child { display: block; color: var(--ink-2); font-size: 12.5px; }
+li.nt > ul { margin: 2px 0 0; padding-left: 20px; }
 article.text pre { padding: 12px; background: var(--plane); line-height: 1.35; overflow-x: auto; }
 article.text pre code { padding: 0; background: none; white-space: pre-wrap; }
 /* 1절의 나무 — 위 시트 아래에 그 아래 시트. 상자의 너비는 모두 한 칸이다(--leaves = 그 시트 아래의 끝 상자 수) */
@@ -237,7 +244,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 <p class="nav-head">그림으로 보기</p>
 {{toc-visual}}
 <div class="nav-text">
-<p class="nav-head">안내 글 전체</p>
+<p class="nav-head">안내문 전체</p>
 {{toc-text}}
 </div>
 </nav>
@@ -257,7 +264,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 (() => {
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
 
-  // 결과 ↔ 열 — 결과를 고르면 그것이 읽는 열에, 열을 고르면 그 열을 읽는 결과에 불이 들어온다
+  // 결과 ↔ 열 대응표 — 결과를 고르면 그것이 읽는 열이, 열을 고르면 그 열을 읽는 결과가 강조 표시된다
   const map = document.querySelector(".map");
   if (map) {
     const items = all(".item", map), chips = all(".chip", map), sheets = all(".sh", map), details = all(".detail", map);
@@ -310,7 +317,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
     });
   }
 
-  // 표 사이의 관계 — 상자에 올리면 그 시트의 화살표만 남는다
+  // 시트 간 관계 — 상자에 올리면 그 시트의 화살표만 남는다
   const rel = document.querySelector(".rel");
   if (rel) {
     const nodes = all(".node", rel), edges = all(".edge", rel);
@@ -340,14 +347,14 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
   addEventListener("hashchange", openTarget);
   openTarget();
 
-  // 무엇을 채우면 되나 — 아는 곳만 본다
+  // 지금 채울 항목 — 문의처별로 본다
   const who = all(".who"), cards = all(".card");
   who.forEach(button => button.addEventListener("click", () => {
     who.forEach(other => other.setAttribute("aria-pressed", String(other === button)));
     cards.forEach(card => { card.hidden = !!button.dataset.who && !card.dataset.who.split("|").includes(button.dataset.who); });
   }));
 
-  // 올리면 보이는 풀이 — 글은 textContent로만 넣는다
+  // 올리면 보이는 설명 — 글은 textContent로만 넣는다
   const tip = document.getElementById("tip");
   const showTip = element => {
     tip.textContent = element.dataset.tip;

@@ -204,8 +204,8 @@ actuatorSizing/
 ├─ main.py · run_app.bat          화면 진입점 (http://localhost:8510)
 ├─ run_sizing.bat                 입력 엑셀(여러 파일도)을 끌어다 놓으면 파일마다 데이터시트 (python -m sizing run)
 ├─ docs/  MAP.md(이 지도) · DESIGN.md(지금 설계 · 정한 것 · 열린 질문) · sst.md · rqm.md · learn.md(배움 노트 — 묻고 답한 것) ·
-│         MASTER_GUIDE.md(원본 안내 — 원본을 채우는 사람이 읽는다: 열마다 쓰이는 곳 · 비면 어떻게 되나 · 결과가 읽는 열의 풀이(왜 필요한가 · 무엇을 물으면 되나) · 무엇을 채우면 되나) ·
-│         MASTER_GUIDE.html(그 안내를 그림으로 — 표 사이의 관계 · 결과 ↔ 열 · 지금 빈 칸. `tools/make_guide.py`가 만든다)
+│         MASTER_GUIDE.md(마스터 데이터 안내 — 원본을 채우는 사람이 읽는다: 열마다 쓰이는 곳 · 비면 어떻게 되나 · 결과가 읽는 열의 설명(왜 필요한가 · 무엇을 문의하면 되나) · 지금 채울 항목) ·
+│         MASTER_GUIDE.html(그 안내를 그림으로 — 시트 간 관계 · 결과 ↔ 열 대응표 · 지금 빈 칸. `tools/make_guide.py`가 만든다)
 │         MULTITURN_SIZING.html(멀티턴 사이징 한 페이지 — 탭 둘(직결 · Gearbox), 탭마다 상자 셋: Input → Sizing(master + 계산식 + 판정) → Result. 미팅 전에 읽는 자료. `tools/make_sizing_page.py`가 만든다)
 │         reports/(한 번 한 일의 보고서 — 2026-12-13 카탈로그로 원본 채우기: 옮긴 값의 쪽수 · 비교한 값 · 넣지 않은 값 · 물을 것)
 ├─ templates/                     ① valve_input.xlsx(빈 입력 양식 — 밸브 값 16칸) · example_batch.xlsx(지어낸 예시 세 줄) · ⑤ quotation.xlsx(견적서 양식)
@@ -229,8 +229,8 @@ actuatorSizing/
 │  └─ cli.py · __main__.py        ⑥ 명령줄 (run · template · check)
 ├─ app/                           ⑥ layout · home · batch(격자) · line_panel(탭 다섯) · settings_dialog · admin · parts
 ├─ tools/                         make_master_templates.py(빈 원본) · make_templates.py(입력 양식 · 예시) ·
-│                                 make_dist.py(배포판 zip — 다른 PC용, Python 내장 · 원본 안내 페이지) ·
-│                                 make_guide.py(원본 안내를 그림으로 → docs/MASTER_GUIDE.html · 틀은 guide_page.html) ·
+│                                 make_dist.py(배포판 zip — 다른 PC용, Python 내장 · 마스터 데이터 안내 페이지) ·
+│                                 make_guide.py(마스터 데이터 안내를 그림으로 → docs/MASTER_GUIDE.html · 틀은 guide_page.html) ·
 │                                 make_sizing_page.py(멀티턴 사이징 한 페이지 → docs/MULTITURN_SIZING.html · 틀은 sizing_page.html) · dist_readme.txt(받는 사람 안내)
 ├─ dist/                          배포판 zip · 받은 Python zip(cache) — 커밋하지 않는다(가격표가 들어 있다)
 └─ tests/                         시험 490개 + 실견적 세기 4개(`-m quotes`) (아래) · builders.py · fixtures/master(예제 원본) ·
@@ -256,7 +256,7 @@ actuatorSizing/
 | `test_service.py` | 배치 · 줄: 입력 양식의 MAST 칸 → Warnings · Calculation · 데이터시트 G · H열 · 줄 입력 상속 · Match/Reset 고른 줄 · 줄 더하기/베끼기/지우기/고치기 · 대안 고르기 · Match 막힘(오류 · 파일 바뀜) · Batch 단위 · 격자 열/줄/폼/패널 · 열 보기 넷 · Warnings 보기(줄 × 경고 이름: 아이콘 · 사유 글 · 빈 칸 = 비교하지 않음 · 경고 이름별 줄 수) · 격자 내보내기(보이는 열 × 모든 줄 · 숨긴 열 · 머리 행과 묶음 합침 · 틀 고정 · 필터 · 노란 칸 · 사유 시트 · "="로 시작하는 태그는 글 · 덮어쓴 칸 굵게) · 견적 · 자동 저장 · 저장된 핸들은 다른 모델에 실리지 않는다 · 사라진 Control type 카드 · 바뀐 것이 없는 [Apply] · 다시 계산이 깨져도 열린다 · Match는 한 번에 하나 · 림풀 단위 |
 | `test_app.py` | 화면(user_simulation): Home 배치 전부 + 읽을 수 없는 파일 · 배치 지우기 · Match 두 번 눌러도 한 번 · 처리기가 잡지 못한 오류 알림 · 대화창 하나 · 빈 화면 카드 · 도구 줄 · Match → 탭 다섯 · Configuration의 묶음별 옵션과 Price의 여섯 값 · Item name 아래의 구성 문제 · Input 폼에서 고치기 · 물려받은 칸 · Duplicate · 열 보기 · Warnings 보기(경고 이름 열 · 노란 칸 규칙 · 사유 글 툴팁 · Match 뒤의 개수 칩) · Export 내려받기(파일 이름 · 지금 보기 · 숨긴 열) · Expand · Collapse(격자는 그대로 · Esc · 다시 그려도 펼친 채) · Batch settings(목록에 없는 저장 값 · 림풀 단위) · Data Admin · Datasheet · Quotation 내려받기 · 숫자 칸은 친 글자를 넘긴다 · Match 도는 중에 떠나기 · 돌아오기 · 열자마자 세션 알림 · 알림 묶기 · 막힌 띠와 Data 칩 |
 | `test_dist.py` | 배포판에 담는 패키지: `requirements.txt`의 `# dev` 아래(시험용)는 빠진다 · extra로 오는 의존(`uvicorn[standard]`의 httptools · websockets)은 든다 · `app` · `sizing` · `main.py`가 import하는 바깥 패키지는 모두 담긴다. 배포판 자체는 `make_dist.py`가 만들 때마다 담은 Python으로 돌려 본다 |
-| `test_master_guide.py` | 원본 안내(`docs/MASTER_GUIDE.md`)가 정의와 어긋나지 않는다: 4절의 시트 · 열 = `schema.py`(차례 · 키까지) · 3.3절에 경고 이름 17개가 화면 차례로 · 글 속의 `시트.열` · 열 이름이 모두 있는 이름 · 3절의 결과가 읽는 열마다 4절에 풀이가 있다(그 시트의 열 · 한 열에 하나 · 네 줄). 그림으로 만든 페이지(`docs/MASTER_GUIDE.html`): 지도의 결과가 가리키는 열이 정의에 있다 · 지금의 안내 글로 만든 것과 같다(고치고 다시 만들지 않으면 걸린다) · 1절의 글 나무가 정의의 "없으면 오류"인 관계와 같고 페이지에서는 상자와 선으로 나온다 · 바깥 파일을 부르지 않는다 · 배포판의 페이지는 끝에 점검 결과가 붙는다(임시 폴더 경로는 싣지 않는다) |
+| `test_master_guide.py` | 마스터 데이터 안내(`docs/MASTER_GUIDE.md`)가 정의와 어긋나지 않는다: 4절의 시트 · 열 = `schema.py`(차례 · 키까지) · 3.3절에 경고 이름 17개가 화면 차례로 · 글 속의 `시트.열` · 열 이름이 모두 있는 이름 · 3절의 결과가 읽는 열마다 4절에 열 설명이 있다(그 시트의 열 · 한 열에 하나 · 네 항목 — 페이지에서는 라벨이 글 위의 작은 제목이다). 그림으로 만든 페이지(`docs/MASTER_GUIDE.html`): 대응표의 결과가 가리키는 열이 정의에 있다 · 지금의 안내 글로 만든 것과 같다(고치고 다시 만들지 않으면 걸린다) · 1절의 글 나무가 정의의 "없으면 오류"인 관계와 같고 페이지에서는 상자와 선으로 나온다 · 바깥 파일을 부르지 않는다 · 배포판의 페이지는 끝에 점검 결과가 붙는다(임시 폴더 경로는 싣지 않는다) |
 | `test_sizing_page.py` | 멀티턴 사이징 한 페이지(`docs/MULTITURN_SIZING.html`): 고정 원본으로 만들어 보면 탭 둘이고(직결 · Gearbox — 결과가 직결 · 기어 조합) 탭마다 상자 셋이다(Input · Sizing — 그 안에 master · 계산식 · 판정 · Result) · Input에 입력 16칸 · 그 줄이 더 적은 열 · Batch settings가 다 있다 · 탭마다 예시 줄의 계산 근거가 하나도 빠지지 않고 그 이름의 식 줄에 값으로 실리고 Result는 엔진의 값이다 · 경고 이름 17개마다 판정 줄과 뜻이 있고, 엔진이 낸 판정 줄(결과 + 사유 글)이 하나도 빠지지 않고 그 이름의 줄에 있다 · 판정 줄에 비교하는 값을 낸 수식이 엔진이 숫자를 넣은 식 · 결과 · 수식의 뜻과 함께 있다 · 엔진이 계산 근거에 붙이는 이름마다 식이 있다(규칙에 계산이 생기면 걸린다) · 식 · 판정의 틀린 이름 · 빠진 경고 이름 · 빈 뜻 · 없는 수식 · 빠진 탭은 만들기를 멈춘다 · 가격 금액 · 출처가 없고 바깥 파일을 부르지 않는다 · `docs/`의 페이지는 지금의 틀 · 식으로 만든 것과 같다 |
 | `test_structure.py` | 층 규칙(domain 순수 · app/cli는 service만 · batch는 domain만) · 세션 조각은 아래 조각만 부르고 아래 조각 파일만 import한다(상태는 맨 아래 한 곳 · 이름은 한 조각에) · kgf 상수 한 곳 · 경고 이름 차례(`WARNING_NAMES`)가 판정 이름 전부를 한 번씩 담는다 · 상대 import 없음 · 실주문 자료를 읽지 않음 · tests/ 밖(양식 포함) · 데이터시트 · 견적서에 속어 · 실주문 이름 · 견적 번호 없음 · 화면 · 결과에 출처 없음 |
 
@@ -277,7 +277,7 @@ actuatorSizing/
 | 입력 | 입력 엑셀 한 파일(밸브 값 16칸의 `Valves` 시트 · 더한 열 · Settings 시트) · SST Batch 표 꼴 · 화면 직접 입력(격자 · Input 폼 · Duplicate) | ✅ | |
 | 입력 | 명령줄 `run` · `template` · `check`, `run_sizing.bat` | ✅ | |
 | 배포 | 배포판 zip(`tools/make_dist.py`) — 다른 PC에서 풀고 `run_app.bat`만 누른다(Python · 패키지 내장, 설치 없음) | ✅ | 2026-12-08. 커밋 하나를 담는다 · 만들 때 스스로 점검. 다른 PC에서의 첫 실행은 받는 사람이 본다 |
-| 문서 | 원본 안내(`docs/MASTER_GUIDE.md`) — 열마다 쓰이는 결과 · 경고, 비면 어떻게 되나, 결과가 읽는 열의 풀이(무엇인가 · 사이징에서 · 없으면 · 물을 것), 지금 채울 것과 아는 곳. 그것을 그림으로 만든 페이지(`docs/MASTER_GUIDE.html`, 배포판에도 담긴다) — 표 사이의 관계 · 결과 ↔ 열을 눌러 보는 지도 · 지금 빈 칸 | ✅ | 2026-12-09. 열 · 경고 이름을 바꾸면 시험이 알린다. 5절(지금 채울 것)은 사람이 고친다. 안내를 고치면 페이지를 다시 만든다(`tools/make_guide.py`) — 페이지의 숫자는 만든 날의 원본이다 |
+| 문서 | 마스터 데이터 안내(`docs/MASTER_GUIDE.md`) — 열마다 쓰이는 결과 · 경고, 비면 어떻게 되나, 결과가 읽는 열의 설명(의미 · 사이징에서 · 비어 있으면 · 문의할 것), 지금 채울 항목과 문의처. 그것을 그림으로 만든 페이지(`docs/MASTER_GUIDE.html`, 배포판에도 담긴다) — 시트 간 관계 · 결과 ↔ 열 대응표 · 지금 빈 칸 | ✅ | 2026-12-09. 2026-12-15에 말과 배치를 다듬었다(안내서와 페이지에서만 원본을 "마스터 데이터"라고 쓴다). 열 · 경고 이름을 바꾸면 시험이 알린다. 5절(지금 채울 것)은 사람이 고친다. 안내를 고치면 페이지를 다시 만든다(`tools/make_guide.py`) — 페이지의 숫자는 만든 날의 원본이다 |
 | 문서 | 멀티턴 사이징 한 페이지(`docs/MULTITURN_SIZING.html`) — 시연 미팅 전에 읽는 자료. 탭 둘(직결 · Gearbox)이고 탭마다 상자 셋: 위에 Input(밸브 한 줄 + Batch settings), 가운데 Sizing(master의 표 + 계산식 18줄 + 판정 17줄 — 식의 이름은 Input에서 온 것 · master에서 온 것 두 색, 판정마다 비교하는 식 · 그 값을 낸 수식(식 · 숫자를 넣은 식 · 수식의 뜻) · 엔진이 낸 결과 줄 · 판정의 뜻), 아래에 Result. master만 잘 갖춰져 있으면 계산식이 사이징을 한다는 한 가지를 전한다. 예시는 탭마다 한 줄(직결 · 베벨기어) · 가격 금액은 싣지 않는다 | ✅ | 2026-12-10. 숫자는 엔진이 낸 값이고 만든 날의 원본 것이다 — 원본 · 규칙 · 틀을 고치면 다시 만든다(`tools/make_sizing_page.py`). 규칙에 계산 · 경고가 생기면 도구의 식 · 판정 표에 한 줄을 더한다(판정에는 뜻도 — 시험이 알린다). 배포판에는 담지 않는다 |
 | 판단 | 직결 · 웜 · 베벨, 미리 제외 · 규칙 · 계산 근거 · 순위 · 직결 우선 | ✅ | |
 | 판단 | 기어 짝(H형 입력 · 보어보다 굵은 입력축) · MA starts · stall | ⏳ | 빈 칸 · 확인필요라 Check — 기어 입력은 41종을 넣었다. H형 11종의 입력과 삼보가 가는 축을 내 주는지가 남았다(DESIGN 열린 질문 2) |

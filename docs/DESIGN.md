@@ -81,6 +81,7 @@
 | 2026-12-15 | 화면 셋(사용자 요청): 격자와 고른 줄 카드 사이의 경계를 끌어 격자 높이를 바꾼다(끌기 전에는 줄 수로 정한다 · 끈 높이는 그 페이지를 보는 동안 남는다) · 격자 칸은 한 번 눌러 입력한다(`singleClickEdit`) · Result 탭의 Calculation은 펼친 채로 그린다(접을 수 있다). 한 번 눌러 입력하려면 줄 값을 다시 넣을 때 격자가 새로 만들어지지 않아야 한다 — NiceGUI는 격자 요소의 props · style이 바뀌면 격자를 새로 만들어 방금 연 편집기를 닫는다. 그래서 줄 값은 요소 갱신 없이 `setGridOption("rowData")`로만 넣고, 높이는 격자를 감싼 상자(`.grid-box`)에 준다 — 줄을 바꾸거나 줄 수가 바뀌어도 격자가 그대로라 스크롤 · 체크한 줄 · 정렬이 남는다(지금까지는 그때마다 새로 만들어졌다) |
 | 2026-12-15 | 고른 줄의 구성과 가격은 탭이 다르다(사용자 결정: Configuration · Price) — `Options & price` 탭을 `Configuration`(무엇을 만드는가)과 `Price`(얼마인가 — 내부용)로 나눴다. 옵션은 구성이다: `Product options` = 고른 제품이 내는 것 가운데 고르기(Actuator handwheel · Flange · Coupling · Power supply — SST의 말 그대로), `Options` = 원본 `Options`의 옵션(묶음 머리 아래 체크 — 묶음 차례는 `schema.OPTION_GROUPS`), 그 결과가 `Item name`(+ 구성 문제)이다. `Price (internal)`은 원가 줄 표와 여섯 값(Cost · Missing prices · Multiplier · Price · Quantity · Amount — 데이터시트 내부 시트의 열과 같은 말)이다. 옵션을 보이는 글은 `코드 — 이름`이고 이름이 없거나 코드와 같으면 코드만 적는다(`configuration.option_title` — 화면 · Control type 목록 · 견적서의 옵션 줄). 데이터시트 내부 시트의 이름 `Item & price`와 코드 안의 이름(`product_options` · `proposal`)은 그대로다 |
 | 2026-12-15 | 받은 옵션 항목 14개를 원본 `Options`에 넣었다 — 새 줄 13(SPD · SPL-STAND · SPL-WALL · MECH-IND · LITE · BASIC · MS-X · CPT · HART · MODBUS · PROFIBUS · SIL2 · PAINT), 비례제어는 이미 있는 PCU다. 사용자 결정: MA 전 크기에 쓸 수 있는 것으로 적는다(`available_for` = MA) · INCHING(CPT)은 옵션 코드로 품명 뒤에 붙인다(`…/ON-OFF/CPT` — 제어 자리 표기가 있는 것은 PCU뿐이다). 묶음: control(LITE · BASIC · MS-X) · signal(CPT) · fieldbus(HART · MODBUS · PROFIBUS) — 이 셋은 Control type에서도 고른다 — · power(SPD) · mechanical(SPL-STAND · SPL-WALL) · indicator(MECH-IND) · coating(PAINT) · other(SIL2). 저절로 붙는 것은 없다(`added_when` = N/A). 설명 칸은 NOAH MA 카탈로그에 있는 것만 적었다. 가격은 아직 확인되지 않았다 — `OptionPrices`에 행을 넣지 않았고, 그 옵션을 고른 줄은 Cost · Price가 비며 Missing prices에 나온다(0으로 계산하지 않는다). 같이 고를 수 없는 옵션을 막는 규칙은 두지 않았다(10절 26번) |
+| 2026-12-15 | 안내서(`docs/MASTER_GUIDE.md`)의 말과 배치를 다듬는다(사용자 요청: 읽기 어렵고 한국어가 어색하다) — 내용(규칙 · 숫자 · 열 이름 · 화면 메시지)은 그대로 두고 흔한 업무 용어로 바꾼다. 안내서와 그 페이지에서만 원본을 "마스터 데이터"라고 쓴다(사용자 결정 — 화면 메시지 · 다른 문서의 "원본"은 그대로이고, 안내서는 화면 메시지를 글자 그대로 인용하며 첫머리에 그 뜻을 한 번 적는다). 열 설명의 네 항목은 의미 · 사이징에서 · 비어 있으면 · 문의할 것이다. 3.3절의 표는 요약이고 자세한 조건 · 예외는 4절의 열 설명 한 곳에 둔다. 2절은 셋(빈 칸 · N/A · 0 / 행과 열 / 값을 적는 법)으로 나눴다. 페이지는 문단의 폭을 800px로 제한하고(표는 넓게 둔다) 네 항목의 라벨을 글 위의 작은 제목으로 놓는다. 다듬으면서 고친 것: 한 칸에 여러 값을 적는 열은 8개다(`Gearboxes.input_flanges`가 빠져 있었다) · 7절 오류 표의 한 칸에 세로줄이 있어 그 행이 깨져 있었다 · 옵션의 조건 문구와 요구가 붙이는 옵션이 보이는 곳은 Configuration의 Options 카드다 |
 
 ## 3. 데이터 — 평범한 표 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
 **규칙**
@@ -170,7 +171,7 @@
 **채우는 길**: 엑셀에 행을 더한다 → `python -m sizing check` 또는 Data Admin [Reload] → 오류 · 경고 · 빈 칸을 본다. 불러오기 단추 · 불러온 기록은 없다 —
 읽을 때마다 점검하고, 읽은 뒤 파일이 바뀌면 [Match]가 "[Reload]로 다시 읽는다"로 막힌다.
 한 크기를 더할 때 고치는 곳: `ActuatorSizes` 1행 · `Actuators` · `ActuatorSpeeds` · `ActuatorPrices`.
-원본을 채우는 사람이 읽는 안내는 `docs/MASTER_GUIDE.md`다(열마다 쓰이는 결과 · 경고, 비면 어떻게 되나, 결과가 읽는 열의 풀이 — 무엇인가 · 사이징에서 · 없으면 · 물을 것, 지금 채울 것). 열 · 경고 이름 · 빈 칸일 때의 동작을 바꾸면 그 문서도 고친다 —
+원본을 채우는 사람이 읽는 안내는 `docs/MASTER_GUIDE.md`(마스터 데이터 안내)다(열마다 쓰이는 결과 · 경고, 비면 어떻게 되나, 결과가 읽는 열의 설명 — 의미 · 사이징에서 · 비어 있으면 · 문의할 것, 지금 채울 항목). 그 안내서와 페이지에서만 원본을 "마스터 데이터"라고 쓰고, 화면 메시지는 글자 그대로 인용한다. 열 · 경고 이름 · 빈 칸일 때의 동작을 바꾸면 그 문서도 고친다 —
 빠진 열 · 없는 이름은 시험(`tests/test_master_guide.py`)이 알리고, 글(쓰이는 곳 · 비어 있으면 · 지금 채울 것)은 사람이 맞춘다.
 그 안내를 그림으로 만든 페이지가 `docs/MASTER_GUIDE.html`이다(`python -X utf8 tools/make_guide.py`) — 안내 글을 고치면 다시 만든다(시험이 비교한다).
 멀티턴 사이징을 한 페이지로 보이는 자료는 `docs/MULTITURN_SIZING.html`이다(`python -X utf8 tools/make_sizing_page.py [--master 폴더] [--out 파일]`) — 탭마다 예시 한 줄(직결 · 베벨기어)을 그 원본으로 사이징해 만든다(프로젝트 파일을 쓰지 않는다). 페이지의 숫자는 만든 날의 원본 것이라 원본 · 규칙 · 틀을 고치면 다시 만든다. 엔진이 도구의 표(식 `FORMULAS` · 판정 `CHECKS`)에 없는 계산 근거 · 경고의 이름을 내면 만들기를 멈춘다 — 그 표에 한 줄을 더한다(판정에는 뜻 `why`도 적는다 — 비면 멈춘다).
@@ -372,7 +373,7 @@
   `runtime/python3xx._pth`가 모듈을 찾는 길을 폴더 안으로만 한정한다(받는 PC의 다른 Python · 환경 변수를 보지 않는다).
   `run_app.bat` · `run_sizing.bat`은 옆에 `runtime\python.exe`가 있으면 그것을, 없으면 conda env를 쓴다 — 저장소와 배포판이 같은 bat이다.
   안내 글 `tools/dist_readme.txt`가 `README.txt`로, 버전(커밋 · Python · 패키지 판)이 `VERSION.txt`로 들어간다.
-  원본 안내(HEAD의 `docs/MASTER_GUIDE.md`)는 `MASTER_GUIDE.html` 한 파일로 담는다 — `tools/make_guide.py`가 담긴 원본으로 숫자를 세어 그림과 함께 만들고(글 → HTML은 `markdown2` — nicegui와 함께 깔리는 패키지다), 끝에 스스로 점검 때 담은 Python이 낸
+  마스터 데이터 안내(HEAD의 `docs/MASTER_GUIDE.md`)는 `MASTER_GUIDE.html` 한 파일로 담는다 — `tools/make_guide.py`가 담긴 원본으로 숫자를 세어 그림과 함께 만들고(글 → HTML은 `markdown2` — nicegui와 함께 깔리는 패키지다), 끝에 스스로 점검 때 담은 Python이 낸
   `check`의 출력(그 배포판의 경고 · 빈 칸)을 붙인다. 시험 · 그 밖의 문서는 담지 않는다.
   만들 때마다 담은 Python으로 스스로 점검하고, 실패하면 zip을 쓰지 않는다 — Python · conda 환경 변수 없이, PATH는 Windows 폴더만,
   LOCALAPPDATA는 빈 폴더로(bat이 이 PC의 conda env로 넘어가 통과하지 않게): `check` · `run_sizing.bat`으로 예시 사이징 ·
@@ -546,11 +547,11 @@
 - 규칙 시험(`tests/test_domain.py`, 빌더 `tests/builders.py`) · 원본 시험(스키마 · 읽기 · 점검) · 입력 엑셀 · 서비스 · 화면(user_simulation) 시험.
 - 배포판 시험(`tests/test_dist.py`): 담는 패키지 — 시험용(`# dev` 아래)은 빠지고, extra로 오는 의존은 들고, `app` · `sizing` · `main.py`가
   import하는 바깥 패키지는 모두 담긴다. 배포판 자체는 만들 때마다 스스로 점검한다(6절).
-- 원본 안내 시험(`tests/test_master_guide.py`): 문서 4절의 시트 · 열이 정의(`schema.py`)와 같고, 3.3절에 경고 이름이 모두 있고, 글 속의 열 이름이 있는 이름이다.
+- 마스터 데이터 안내 시험(`tests/test_master_guide.py`): 문서 4절의 시트 · 열이 정의(`schema.py`)와 같고, 3.3절에 경고 이름이 모두 있고, 글 속의 열 이름이 있는 이름이다.
   그림으로 만든 페이지(`docs/MASTER_GUIDE.html`)는 지금의 안내 글 · 정의 · 틀로 만든 것과 같고(페이지에 담긴 원본 상태 그대로 다시 만들어 비교한다), 바깥 파일을 부르지 않는다.
   4절의 풀이는 그 시트의 열을 가리키고 한 열에 하나이며, 3절의 결과 · 경고가 읽는 열에는 모두 있다(네 줄이 다 있어야 한다).
 - 멀티턴 사이징 한 페이지 시험(`tests/test_sizing_page.py`): 고정 원본(`tests/fixtures/master_backdata`)으로 만든 페이지가 탭 둘(직결 · Gearbox)이고 탭마다 상자 셋(Input · Sizing · Result)이며, 예시 줄의 계산 근거가 빠짐없이 그 이름의 식 줄에 값으로, 엔진이 낸 판정 줄(결과 + 사유 글)이 빠짐없이 그 경고 이름의 줄에 실리고, 엔진이 계산 근거에 붙이는 이름마다 식이, 경고 이름마다 판정 줄과 뜻이 있으며, 판정 줄에 그 값을 낸 수식이 엔진의 숫자 · 수식의 뜻과 함께 실린다. 가격 · 출처가 없다.
-  적은 `시트.열`은 정의에 있고 판정마다의 열은 원본 안내 3.3절과 같다. 가격 금액 · 출처 · 바깥 파일이 없다. `docs/`의 페이지는 지금의 틀 · 풀이 표로 만든 것과 같다(페이지에 담긴 내용 그대로 다시 만들어 비교한다).
+  적은 `시트.열`은 정의에 있고 판정마다의 열은 마스터 데이터 안내 3.3절과 같다. 가격 금액 · 출처 · 바깥 파일이 없다. `docs/`의 페이지는 지금의 틀 · 풀이 표로 만든 것과 같다(페이지에 담긴 내용 그대로 다시 만들어 비교한다).
 - 구조 시험(`tests/test_structure.py`): 층 규칙(domain 순수 · app과 cli는 service만 · batch는 domain만), kgf 상수 한 곳, tests/ 밖(양식 · 예시 파일 포함)에
   속어 · 실주문 이름 · 견적 번호가 없다, 화면 · 결과에 출처가 없다.
 - 2026-12-04 정리는 다시 짓기 전에 뜬 결과(예제 + 지어낸 변형 줄의 Matched · Rejected · 계산 · 품명 · 원가 · 데이터시트 칸)와 단계마다 비교하며 했다.
