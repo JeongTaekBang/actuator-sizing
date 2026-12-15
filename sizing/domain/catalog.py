@@ -107,24 +107,22 @@ class Base:
     """액추에이터 베이스 하나 (모델 행의 Thrust · Key 열 묶음, MA 카탈로그 2025 p.9).
 
     thrust = 나사 스템(rising stem)을 받아 추력을 받는다 — 치수는 스템 최대 · 최소.
-    non-thrust(key) = 보어와 키로 돌린다(추력 없음) — 치수는 보어 최대 · 최소. 기어 조합은 이 베이스로 기어 입력축을 돌린다."""
+    non-thrust(key) = 보어와 키로 돌린다(추력 없음) — 치수는 보어 최대 · 최소. 기어 조합은 이 베이스로 기어 입력축을 돌린다.
+
+    베이스에는 토크 한도가 없다 — 액추에이터 토크는 토크 테이블(`Speed.torque`)의 값이다. 카탈로그 베이스 표(p.8)의 "최대토크"는
+    옛 정보라 원본에 두지 않는다(NOAH 확인 2026-12-15, docs/DESIGN.md 열린 질문 1)."""
 
     kind: str  # "thrust" | "non-thrust"
     size: str
     flange: str
     max_dim_mm: Any
     min_dim_mm: Any
-    max_torque_nm: Any
     max_thrust_kn: Any  # key 베이스는 N/A
 
     @property
     def name(self) -> str:
         """계산 근거 · 판정에 보이는 이름 (예: MA01 F10 NON-THRUST)."""
         return f"{self.size} {self.flange} {'THRUST' if self.kind == 'thrust' else 'NON-THRUST'}"
-
-    @cached_property
-    def torque_limit(self) -> float | None:
-        return num(self.max_torque_nm)
 
     @cached_property
     def dim_max(self) -> float | None:
@@ -238,9 +236,8 @@ class ActuatorModel:
         s, flange = r["size"], r["flange"]
         return from_columns(
             cls, r, actuator_size=size,
-            thrust_base=Base("thrust", s, flange, r.get("thrust_stem_max_mm"), r.get("thrust_stem_min_mm"),
-                             r.get("thrust_max_torque_nm"), r.get("thrust_max_kn")),
-            key_base=Base("non-thrust", s, flange, r.get("key_bore_max_mm"), r.get("key_bore_min_mm"), r.get("key_max_torque_nm"), NA),
+            thrust_base=Base("thrust", s, flange, r.get("thrust_stem_max_mm"), r.get("thrust_stem_min_mm"), r.get("thrust_max_kn")),
+            key_base=Base("non-thrust", s, flange, r.get("key_bore_max_mm"), r.get("key_bore_min_mm"), NA),
         )
 
     # ── 크기 · 계열의 값 ──

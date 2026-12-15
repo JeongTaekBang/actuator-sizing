@@ -63,7 +63,7 @@ def test_actual_selections_are_matched_and_three_rank_first(backdata_master: Non
     assert [tag for (tag, *_, actual), label in zip(LINES, first) if label == actual] == ["HV-10808", "HV-10818", "HV-10828"]
     cheaper = s.chosen("1")                                                             # 4,808 N·m: 같은 기어, 한 단계 작은 모터
     assert cheaper.rank_price == 1883000 + 401010 * 1.2
-    assert cheaper.values["CbRatedTorque"] == pytest.approx(138 * 40.6)                 # min(모터 150, Key 베이스 138) × MA = 5,603 ≥ 4,808
+    assert cheaper.values["CbRatedTorque"] == pytest.approx(150 * 40.6)                 # 모터 최대 150(토크표) × MA 40.6 = 6,090 ≥ 4,808
 
 
 def test_the_revised_window_leaves_out_the_three_small_lines(backdata_master: None) -> None:

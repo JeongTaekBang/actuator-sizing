@@ -17,10 +17,10 @@ from sizing.domain.units import Quantity, from_unit, to_unit, unit_name
 from sizing.domain.values import NA
 from tests.builders import actuator_range, gearbox, gearbox_range, model, size, sizing, speed
 
-# MA01: Thrust 베이스 토크 한도는 미확인(빈 칸), Key 베이스 최대토크 138 · 보어 20–30. MA02: Thrust 토크 미확인, Key 415.
+# MA01: Thrust 베이스 최대 추력 67 kN · 스템 최대 40, Key 베이스 보어 20–30. MA02: 125 kN · 58, 보어 최대 46(최소는 빈 칸).
 SIZING = sizing(
-    [model("MA01", "F10", thrust_max_kn=67, thrust_stem_max_mm=40, key_bore_max_mm=30, key_bore_min_mm=20, key_max_torque_nm=138),
-     model("MA02", "F14", thrust_max_kn=125, thrust_stem_max_mm=58, key_bore_max_mm=46, key_max_torque_nm=415)],
+    [model("MA01", "F10", thrust_max_kn=67, thrust_stem_max_mm=40, key_bore_max_mm=30, key_bore_min_mm=20),
+     model("MA02", "F14", thrust_max_kn=125, thrust_stem_max_mm=58, key_bore_max_mm=46)],
     [speed("MA01", 0.2, 19, 75), speed("MA01", 0.4, 19, 150), speed("MA01", 0.4, 43, 101), speed("MA02", 0.75, 19, 390)],
 )
 CONFIGURATION = {
@@ -90,22 +90,26 @@ def test_required_torque_and_time_window() -> None:
     assert r.stroke_time_window == (40.0, 120.0)
 
 
-def test_torque_time_and_non_thrust_cap(catalog) -> None:
+def test_torque_and_stroke_time(catalog) -> None:
     res = Matcher(catalog).match(req())                                                 # 추력 없음 → non-thrust 베이스
     assert by_label(res, "MA01 0.2kW 19rpm").status is Status.FAIL                    # 75 < 120
-    capped = by_label(res, "MA01 0.4kW 19rpm")
-    assert capped.values["CbRatedTorque"] == 138                                        # min(모터 150, Non-Thrust 최대 138)
-    assert capped.status is Status.OK
-    assert capped.values["StrokeTimeResult"] == pytest.approx(30 / 19 * 60)
-    assert by_label(res, "MA01 0.4kW 43rpm").status is Status.FAIL                     # min(101, 138) < 120
+    direct = by_label(res, "MA01 0.4kW 19rpm")
+    assert direct.values["CbRatedTorque"] == 150                                        # 직결의 정격 = 토크 테이블의 최대 토크
+    assert direct.status is Status.OK
+    assert direct.values["StrokeTimeResult"] == pytest.approx(30 / 19 * 60)
+    assert by_label(res, "MA01 0.4kW 43rpm").status is Status.FAIL                     # 101 < 120
     assert by_label(res, "MA02 0.75kW 19rpm").status is Status.OK
     assert res.best.label == "MA01 0.4kW 19rpm", "가격이 없으면 정격 토크가 작은 쪽이 먼저다"
 
 
-def test_thrust_base_torque_limit_unknown_is_check(catalog) -> None:
-    m = by_label(Matcher(catalog).match(req(seating_thrust_kn=10.0)), "MA01 0.4kW 19rpm")
-    assert m.values["CbRatedTorque"] == 150                                             # Thrust 베이스는 토크로 자르지 않는다
-    assert any(c.status is Status.CHECK and "최대 토크 미확인" in c.message for c in m.checks)
+def test_the_base_does_not_limit_the_torque(catalog) -> None:
+    """액추에이터 토크는 토크 테이블의 값이다 — thrust · non-thrust 베이스 어느 쪽도 토크를 제한하지 않고, 베이스 토크에 대한 줄도 없다.
+    카탈로그 베이스 표의 최대토크(MA01 138 N·m)는 옛 정보라 원본에 없다(NOAH 확인 2026-12-15)."""
+    for thrust in (None, 10.0):
+        m = by_label(Matcher(catalog).match(req(seating_thrust_kn=thrust)), "MA01 0.4kW 19rpm")
+        assert m.values["CbRatedTorque"] == 150
+        assert [(c.status, c.message) for c in m.checks if c.name == "Low torque"] == [(Status.OK, "150 ≥ 120.0 N·m")]
+        assert [(t.expr, t.result) for t in m.trace if t.label == "액추에이터 토크"] == [("모터 최대 150", "150 N·m")]
 
 
 def test_percent_of_seating_uses_valve_torque_before_sf(catalog) -> None:
@@ -299,21 +303,19 @@ def test_rank_price_and_ties(catalog) -> None:
     assert res.matches[0].rank_price == 1883000
 
 
-def test_in_a_same_price_tie_the_combination_that_meets_the_torque_comes_first() -> None:
-    """한 크기에 모델이 둘이고(플랜지 F25 · F30 — 베이스 최대 토크만 다르다) 가격이 같다: 정격이 요구 토크를 채운 쪽이 먼저다.
-    못 채운 쪽은 베이스 '최대토크'의 뜻이 확인필요라 ⚠로 남은 것이다 — 양쪽의 ⚠ 수가 같아도(여기서는 하나씩) 앞에 서지 않는다.
-    순위 숫자는 가격이 정하므로 넷 다 "=1"이고, 채운 것끼리 · 못 채운 것끼리는 요구 시간에 가까운 순서다."""
+def test_two_models_of_one_size_share_the_torque_table() -> None:
+    """한 크기에 모델이 둘이어도(플랜지 F25 · F30) 토크 테이블은 하나다 — 정격이 같고 가격도 같아 넷 다 "=1"이다.
+    순서는 요구 시간에 가까운 것 → 판정 수준이다(ranking.py). 베이스 표의 최대토크로 F25의 정격을 1,750으로 제한하던 것과
+    "정격이 요구를 채운 조합이 먼저"라는 순서는 없앴다(2026-12-15)."""
     twins = sizing(
-        [model("MA04", "F25", key_bore_max_mm=95, key_bore_min_mm=0, key_max_torque_nm=1750),
-         model("MA04", "F30", key_bore_max_mm=95, key_max_torque_nm=3920)],             # 보어 최소가 빈 칸 → Coupling dimension ⚠
+        [model("MA04", "F25", key_bore_max_mm=95, key_bore_min_mm=0),
+         model("MA04", "F30", key_bore_max_mm=95)],                                       # 보어 최소가 빈 칸 → Coupling dimension ⚠
         [speed("MA04", 7.5, 34, 3000), speed("MA04", 7.5, 19, 3000)],
     )
     res = Matcher(Catalog(twins), lambda m: 7000000).match(req(seating_torque_nm=2000.0, coupling_dimension_mm=50.0))   # 요구 2400 N·m
-    assert [(m.label, m.rank, m.performance.rated_torque) for m in res.matches] == [
-        ("MA04(F30) 7.5kW 19rpm", "=1", 3000), ("MA04(F30) 7.5kW 34rpm", "=1", 3000),    # 80 s 요구 — 19 rpm 94.7 s가 34 rpm 52.9 s보다 가깝다
-        ("MA04(F25) 7.5kW 19rpm", "=1", 1750), ("MA04(F25) 7.5kW 34rpm", "=1", 1750)]
-    assert {m.status for m in res.matches} == {Status.CHECK}
-    assert [sum(c.status.severity for c in m.checks) for m in res.matches] == [1, 1, 1, 1]   # ⚠ 수로는 가릴 수 없는 동순위다
+    assert [(m.label, m.rank, m.performance.rated_torque, m.status) for m in res.matches] == [
+        ("MA04(F25) 7.5kW 19rpm", "=1", 3000, Status.OK), ("MA04(F30) 7.5kW 19rpm", "=1", 3000, Status.CHECK),   # 80 s 요구 — 19 rpm 94.7 s가 먼저
+        ("MA04(F25) 7.5kW 34rpm", "=1", 3000, Status.OK), ("MA04(F30) 7.5kW 34rpm", "=1", 3000, Status.CHECK)]   # 34 rpm 52.9 s
 
 
 def test_configuration_defaults_and_price(catalog) -> None:
@@ -375,12 +377,12 @@ def test_only_a_multi_turn_range_gives_candidates() -> None:
 def test_worm_combination_values() -> None:
     res = Matcher(Catalog(WORM)).match(part())
     m = by_label(res, "MA01 0.4kW 19rpm / SBWG-01-1SM")
-    # 액추에이터 min(150, Non-Thrust 138) → 기어 입력 한도 71.8 → × MA 27.8 = 1996 (≤ 최대 출력 2000)
+    # 액추에이터 토크 150 → 기어 최대 입력 71.8까지만 쓴다 → × MA 27.8 = 1996 (≤ 최대 출력 2000)
     assert m.values["CbRatedTorque"] == pytest.approx(71.8 * 27.8)
     assert m.values["StrokeTimeResult"] == pytest.approx(22 / 19 * 60)                 # 비 88 ÷ 4 = 22 turns ÷ rpm × 60
     assert m.values["GearboxRatio"] == 88 and m.performance.weight is None             # MA 무게 미확인이면 합계도 미확인
     gear_checks = [c for c in m.checks if c.name == "Gearbox"]
-    assert [c.status for c in gear_checks] == [Status.CHECK]                           # 138 > 71.8 → 토크 스위치 설정
+    assert [c.status for c in gear_checks] == [Status.CHECK]                           # 150 > 71.8 → 토크 스위치 설정
     assert m.status is Status.CHECK
 
 
@@ -394,13 +396,13 @@ def test_torque_switch_setting_is_shown_not_judged(catalog: Catalog) -> None:
     assert trace["토크 스위치 설정 (필요)"] == ("1000.0 ÷ MA 27.8 ÷ 모터 최대 150", "36.0 N·m (24.0%)")
     assert trace["토크 스위치 설정 (상한)"] == ("정격 1996 ÷ MA 27.8 ÷ 모터 최대 150", "71.8 N·m (47.9%)")
     assert [c.name for c in worm.checks] == ["Low torque", "Gearbox", "Stroke time", "Adaption", "Coupling dimension", "Power supply"]
-    direct = by_label(Matcher(catalog).match(req()), "MA01 0.4kW 19rpm")                 # 직결: 요구 120, 베이스 한도 138, 모터 최대 150
+    direct = by_label(Matcher(catalog).match(req()), "MA01 0.4kW 19rpm")                 # 직결: 요구 120, 모터 최대 150 — 상한은 100 %다
     assert {t.label: (t.expr, t.result) for t in direct.trace if "설정" in t.label} == {
         "토크 스위치 설정 (필요)": ("120.0 ÷ 모터 최대 150", "120.0 N·m (80.0%)"),
-        "토크 스위치 설정 (상한)": ("정격 138 ÷ 모터 최대 150", "138.0 N·m (92.0%)")}
+        "토크 스위치 설정 (상한)": ("정격 150 ÷ 모터 최대 150", "150.0 N·m (100.0%)")}
     blank = by_label(Matcher(catalog).match(req(seating_torque_nm=None)), "MA01 0.4kW 19rpm").performance
     assert blank.torque_setting is None and blank.torque_setting_pct is None            # 요구가 없으면 상한만 낸다
-    assert (blank.torque_setting_max, blank.torque_setting_max_pct) == (138, pytest.approx(92.0))
+    assert (blank.torque_setting_max, blank.torque_setting_max_pct) == (150, pytest.approx(100.0))
 
 
 def tcb(evaluation) -> list[tuple[Status, str]]:
@@ -622,7 +624,7 @@ def multi(requires_gearbox: str = "Any", **line) -> Requirement:
 
 def test_bevel_combination_values() -> None:
     m = by_label(Matcher(Catalog(BEVEL)).match(multi()), "MA01 0.4kW 43rpm / SB-V1M")
-    # 액추에이터 min(모터 101, Non-Thrust 138) = 101 (≤ 기어 입력 294.7) → × MA 3.3 = 333.3 (≤ 최대 출력 980)
+    # 액추에이터 토크 101 (≤ 기어 입력 294.7) → × MA 3.3 = 333.3 (≤ 최대 출력 980)
     assert m.values["CbRatedTorque"] == pytest.approx(101 * 3.3)
     assert m.values["StrokeTimeResult"] == pytest.approx(10 * 3.5 / 43 * 60)          # 밸브 turns × 비 ÷ rpm × 60
     assert m.values["CbOutputRPM"] == pytest.approx(43 / 3.5)
@@ -719,11 +721,12 @@ def test_zero_modulating_torque_is_real_zero(catalog) -> None:
     assert mod(None).status is Status.FAIL                                              # 195 < 360 (시팅 요구)
 
 
-def test_base_torque_cap_that_decides_is_check(catalog) -> None:
-    """베이스 '최대토크'(MA01 Non-Thrust 138)는 뜻이 확인필요다(DESIGN 7) — 그 값 때문에만 모자라면 ❌가 아니라 ⚠."""
-    m = by_label(Matcher(catalog).match(req(seating_torque_nm=120.0)), "MA01 0.4kW 19rpm")   # 요구 144: 138 < 144 ≤ 모터 150
-    assert m.status is Status.CHECK
-    assert any(c.name == "Low torque" and c.status is Status.CHECK and "베이스" in c.message for c in m.checks)
+def test_a_torque_above_the_old_base_value_is_judged_by_the_torque_table(catalog) -> None:
+    """카탈로그 베이스 표의 최대토크(MA01 138 N·m)는 옛 정보라 쓰지 않는다(NOAH 확인 2026-12-15, DESIGN 열린 질문 1) —
+    요구가 그 값보다 커도 토크 테이블의 값(150) 안이면 ✅이고, 토크 테이블의 값을 넘으면 ❌다."""
+    m = by_label(Matcher(catalog).match(req(seating_torque_nm=120.0)), "MA01 0.4kW 19rpm")   # 요구 144 ≤ 150
+    assert m.status is Status.OK and m.performance.rated_torque == 150
+    assert [(c.status, c.message) for c in m.checks if c.name == "Low torque"] == [(Status.OK, "150 ≥ 144.0 N·m")]
     assert by_label(Matcher(catalog).match(req(seating_torque_nm=130.0)), "MA01 0.4kW 19rpm").status is Status.FAIL  # 156 > 150
 
 
@@ -748,9 +751,9 @@ def test_pcu_check_uses_engine_modulating_rating() -> None:
     """PCU 점검은 엔진의 모듈레이팅 정격(액추에이터 50%를 기어로 올린 값)을 쓴다 — 기어 조합 정격의 절반이 아니다."""
     r = part()                                                                          # 1000 N·m, Isolating
     m = by_label(Matcher(Catalog(WORM)).match(r), "MA01 0.4kW 19rpm / SBWG-01-1SM")
-    assert m.values["CbRatedModulatingTorque"] == pytest.approx(69 * 27.8)              # min(138 × 50%, 71.8) × MA
+    assert m.values["CbRatedModulatingTorque"] == pytest.approx(71.8 * 27.8)            # min(150 × 50%, 기어 최대 입력 71.8) × MA
     final = configurator().final(m, r, {"PCU"})
-    assert not any("PCU" in p for p in final.problems)                                  # 1918 ≥ 1000 (전에는 1996 × 50% = 998로 막았다)
+    assert not any("PCU" in p for p in final.problems)                                  # 1996 ≥ 1000 (기어 조합 정격의 절반 998이 아니다)
 
 
 def test_match_torque_only_turns_flange_and_bore_into_warnings() -> None:
@@ -937,14 +940,14 @@ def test_a_requirement_exactly_met_is_met() -> None:
     assert at_least(187.0, 170 * (1 + 10 / 100)) and at_most(123.0, 41 / 20 * 60)
     assert not at_least(186.999, 187.0) and not at_most(123.001, 123.0)
     sf = {(turn, "Isolating"): SafetyFactor(seating_pct=10) for turn in ("Multi", "Part")}
-    cat = Catalog(sizing([model("MA01", "F10", key_bore_max_mm=30, key_max_torque_nm=500)], [speed("MA01", 0.4, 20, 187)]))
+    cat = Catalog(sizing([model("MA01", "F10", key_bore_max_mm=30)], [speed("MA01", 0.4, 20, 187)]))
     r = Requirement(ValveLine(line_id="1", seating_torque_nm=170.0, number_of_turns=41.0, stroke_time_s=246.0),
                     Settings(safety=sf, voltage_v=380.0))
     assert r.required_seating_torque_nm > 187 and r.stroke_time_window[0] > 41 / 20 * 60     # 끝자리만 다른 값이다
     m = by_label(Matcher(cat).match(r), "MA01 0.4kW 20rpm")
     assert [(c.name, c.status) for c in m.checks if c.name in ("Low torque", "Stroke time")] == \
         [("Low torque", Status.OK), ("Stroke time", Status.OK)]
-    geared = Catalog({**sizing([model("MA01", "F10", key_bore_max_mm=30, key_bore_min_mm=20, key_max_torque_nm=500)],
+    geared = Catalog({**sizing([model("MA01", "F10", key_bore_max_mm=30, key_bore_min_mm=20)],
                                [speed("MA01", 0.4, 20, 300)]),
                       "GearboxRanges": [gearbox_range("SBWG", "worm")],
                       "Gearboxes": [gearbox("G1", "SBWG", ratio=40, mech_advantage=1.0, max_input_torque_nm=400,
@@ -955,23 +958,22 @@ def test_a_requirement_exactly_met_is_met() -> None:
     assert not res.screened.get("토크 부족") and [m.label for m in res.matches] == ["MA01 0.4kW 20rpm / G1"]
 
 
-def test_modulating_torque_decided_by_the_base_cap_is_check(catalog) -> None:
-    """모듈레이팅도 시팅과 같다: 베이스 '최대토크'(뜻 확인필요)로 깎은 값으로만 모자라면 ❌가 아니라 ⚠."""
+def test_modulating_torque_is_half_the_torque_table_value(catalog) -> None:
+    """모듈레이팅도 시팅과 같다: 정격은 토크 테이블의 값 × 계열 비율(150 × 50 % = 75)이고, 그 값으로 ✅ · ❌가 갈린다."""
     def mod(torque):
         r = req(seating_torque_nm=torque)
         r = Requirement(r.line, r.settings.with_(duty="Modulating", safety={("Multi", "Modulating"): SafetyFactor(seating_pct=20)}))
         m = by_label(Matcher(catalog).match(r), "MA01 0.4kW 19rpm")
         return [(c.status, c.message) for c in m.checks if "모듈레이팅" in c.message]
-    assert [s for s, _ in mod(50.0)] == [Status.OK]                                     # 138 × 50% = 69 ≥ 60
-    status, message = mod(60.0)[0]                                                      # 요구 72: 69 < 72 ≤ 모터 150 × 50% = 75
-    assert status is Status.CHECK and "베이스" in message and "75" in message
+    assert mod(50.0) == [(Status.OK, "모듈레이팅 75.0 ≥ 60.0 N·m")]
+    assert mod(60.0) == [(Status.OK, "모듈레이팅 75.0 ≥ 72.0 N·m")]                    # 옛 베이스 표 값으로는 138 × 50 % = 69 < 72였다
     assert [s for s, _ in mod(65.0)] == [Status.FAIL]                                   # 요구 78 > 75
 
 
 def test_a_blank_base_minimum_is_unknown() -> None:
     """직결 베이스의 최소 치수가 빈 칸이면 ⚠(미확인) — 기어 짝 맞추기(mates)와 같다. 0은 실제 0(아래 한도 없음)이다."""
     def dimension(minimum, dim=25.0):
-        cat = Catalog(sizing([model("MA01", "F10", key_bore_max_mm=30, key_bore_min_mm=minimum, key_max_torque_nm=138)],
+        cat = Catalog(sizing([model("MA01", "F10", key_bore_max_mm=30, key_bore_min_mm=minimum)],
                              [speed("MA01", 0.4, 19, 150)]))
         m = by_label(Matcher(cat).match(req(coupling_dimension_mm=dim)), "MA01 0.4kW 19rpm")
         return [(c.status, c.message) for c in m.checks if c.name == "Coupling dimension"]
@@ -1004,7 +1006,7 @@ def test_a_thrust_coupling_without_thrust_or_stem_is_flagged_not_dropped(catalog
     assert judged(req(coupling_type="non-thrust")) == (Status.OK, [])
 
     # 추력 한도 · 스템 최대가 원본에 비었으면 그 말을 적는다
-    blank = Catalog(sizing([model("MA02", "F14", key_bore_max_mm=46, key_max_torque_nm=415)], [speed("MA02", 0.75, 19, 390)]))
+    blank = Catalog(sizing([model("MA02", "F14", key_bore_max_mm=46)], [speed("MA02", 0.75, 19, 390)]))
     assert [m for _n, _s, m in judged(req(coupling_type="thrust"), cat=blank)[1]] == [
         "Valve required thrust가 없다 — 추력으로 거르지 않았다 (MA02 베이스 최대 추력이 비었다)",
         "Coupling dimension이 없다 — 스템 지름으로 거르지 않았다 (MA02 F14 THRUST 최대 치수 미확인)"]
@@ -1032,18 +1034,18 @@ def test_the_modulating_trace_shows_the_gear_input_limit_when_it_decides() -> No
     """계산 근거의 식이 값과 맞는다 — 액추에이터 모듈레이팅 토크가 기어 최대 입력을 넘으면 식에 그 한도가 보인다."""
     r = part(seating_torque_nm=500.0, stroke_time_s=40.0)
     r = Requirement(r.line, r.settings.with_(duty="Modulating"))
-    m = by_label(Matcher(Catalog(WORM)).match(r), "MA01 0.4kW 19rpm / SBWG-0M")          # 138 × 50% = 69 > 기어 최대 입력 58.1
+    m = by_label(Matcher(Catalog(WORM)).match(r), "MA01 0.4kW 19rpm / SBWG-0M")          # 150 × 50% = 75 > 기어 최대 입력 58.1
     expr = {t.label: (t.expr, t.result) for t in m.trace}["모듈레이팅 정격"]
-    assert expr == ("min(min(138 × 50%, 기어 최대 입력 58.1) × MA 13.4, 780)", "779 N·m")
+    assert expr == ("min(min(150 × 50%, 기어 최대 입력 58.1) × MA 13.4, 780)", "779 N·m")
     fits = by_label(Matcher(Catalog(WORM)).match(Requirement(part().line, part().settings.with_(duty="Modulating"))),
-                    "MA01 0.4kW 19rpm / SBWG-01-1SM")                                   # 69 ≤ 71.8 — 한도가 걸리지 않는다
-    assert {t.label: t.expr for t in fits.trace}["모듈레이팅 정격"] == "min(138 × 50% × MA 27.8, 2000)"
+                    "MA01 0.2kW 19rpm / SBWG-01-1SM")                                   # 75 × 50% = 37.5 ≤ 71.8 — 한도가 걸리지 않는다
+    assert {t.label: t.expr for t in fits.trace}["모듈레이팅 정격"] == "min(75 × 50% × MA 27.8, 2000)"
 
 
 def test_a_message_never_reads_against_its_verdict() -> None:
     """반올림한 글자가 판정과 어긋나게 읽히지 않는다 — 19.08 < 19.09 kgf·m를 '19.1 < 19.09'로 적지 않는다."""
     from sizing.domain.requirement import Units
-    cat = Catalog(sizing([model("MA01", "F10", key_bore_max_mm=30, key_max_torque_nm=500)], [speed("MA01", 0.4, 19, 187)]))
+    cat = Catalog(sizing([model("MA01", "F10", key_bore_max_mm=30)], [speed("MA01", 0.4, 19, 187)]))
     r = Requirement(ValveLine(line_id="1", seating_torque_nm=187.1, number_of_turns=30.0, stroke_time_s=80.0),
                     Settings(voltage_v=380.0, units=Units(torque="kgf.m")))
     low = next(c for c in by_label(Matcher(cat).match(r), "MA01 0.4kW 19rpm").checks if c.name == "Low torque")
@@ -1145,3 +1147,82 @@ def test_flange_rating_reads_the_part_turn_standard_for_a_part_turn_line() -> No
     kgf = Requirement(line.line, line.settings.with_(units=Units(torque="kgf.m")))         # 숫자는 그 줄의 Batch 단위로 적는다
     assert flange_rating(by_label(Matcher(cat).match(kgf), "MA01 0.2kW 19rpm / SBWG-0M")) == [    # 778.5 · 500 · 400 N·m ÷ 9.8
         (Status.CHECK, f"F10: 정격 79.4 > 한도 51.02 ≥ 요구 40.82 kgf·m (ISO 5211) — {LOWER}")]
+
+
+# ── 직결의 추력 한도: 베이스 최대 추력과 플랜지의 규격 추력(ISO 5210) 가운데 작은 값 (사용자 결정 2026-12-15) ──
+THRUST_MODELS = sizing(  # MA02 F14: 베이스 125 > ISO 100 → 규격 값이 한도. MA05 F35: 베이스 670 < ISO 700 → 베이스 값이 한도
+    [model("MA02", "F14", thrust_max_kn=125, thrust_stem_max_mm=58, key_bore_max_mm=46),
+     model("MA05", "F35", thrust_max_kn=670, thrust_stem_max_mm=120, key_bore_max_mm=120)],
+    [speed("MA02", 0.75, 19, 390), speed("MA05", 11, 19, 7840)])
+THRUST_FLANGES = FLANGE_LIMITS + [{"standard": "ISO5210", "flange": "F35", "max_torque_nm": 5000, "max_thrust_kn": 700}]
+THRUST_NAMES = ("Low thrust", "Resultant thrust", "Flange rating")
+SMALL, BIG = "MA02 0.75kW 19rpm", "MA05 11kW 19rpm"
+
+
+def thrust_judged(r: Requirement, label: str = SMALL, tables: dict | None = None) -> list[tuple[str, Status, str]]:
+    """그 조합이 추력에 대해 낸 줄 — (경고 이름, 판정, 사유). 원본을 주지 않으면 두 값이 다 있는 THRUST_MODELS다."""
+    m = by_label(Matcher(Catalog(tables or {**THRUST_MODELS, "Flanges": THRUST_FLANGES})).match(r), label)
+    return [(c.name, c.status, c.message) for c in m.checks if c.name in THRUST_NAMES]
+
+
+def test_the_direct_thrust_limit_is_the_smaller_of_the_base_and_the_flange_standard() -> None:
+    """직결 thrust 베이스의 추력 한도 = min(베이스 최대 추력, 그 플랜지의 ISO 5210 추력). 넘으면 ❌, 안이면 ✅이고
+    사유 글에 어느 값이 한도가 됐는지 적는다. Rated thrust(CbRatedThrust) · Resultant thrust도 그 한도로 본다."""
+    cat = Catalog({**THRUST_MODELS, "Flanges": THRUST_FLANGES})
+    torque_ok = ("Flange rating", Status.OK, "F14: 정격 390 ≤ 한도 400 N·m (ISO 5210)")
+    # 규격 값이 작은 플랜지 (F14: 125 · 100) — 요구 추력은 값 × 1.2
+    assert thrust_judged(req(seating_torque_nm=300.0, seating_thrust_kn=50.0)) == [
+        ("Low thrust", Status.OK, "ISO 5210 F14 100 ≥ 60.0 kN"), torque_ok]
+    over = by_label(Matcher(cat).match(req(seating_torque_nm=300.0, seating_thrust_kn=90.0)), SMALL)   # 요구 108: 베이스 125 안, 규격 100 밖
+    assert over.status is Status.FAIL and over.values["CbRatedThrust"] == 100
+    assert [(c.name, c.status, c.message) for c in over.checks if c.name in THRUST_NAMES] == [
+        ("Low thrust", Status.FAIL, "ISO 5210 F14 100 < 108.0 kN"),
+        ("Resultant thrust", Status.CHECK, "토크 스위치를 정격까지 쓰면 추력 117.0 kN > ISO 5210 F14 100 kN — 설정 토크를 낮춘다"), torque_ok]
+    assert [(t.expr, t.result) for t in over.trace if t.label == "추력 한도"] == [("베이스 125, ISO 5210 F14 100 중 작은 값", "100 kN")]
+    # 베이스 값이 작은 플랜지 (F35: 670 · 700)
+    big = dict(seating_torque_nm=5000.0, stroke_time_s=95.0)                                 # 요구 토크 6000 ≤ 7840
+    assert thrust_judged(req(seating_thrust_kn=500.0, **big), BIG)[0] == ("Low thrust", Status.OK, "베이스 670 ≥ 600.0 kN")
+    assert thrust_judged(req(seating_thrust_kn=570.0, **big), BIG)[0] == ("Low thrust", Status.FAIL, "베이스 670 < 684.0 kN")   # 규격 700으로는 됐다
+    heavy = by_label(Matcher(cat).match(req(seating_thrust_kn=500.0, **big)), BIG)
+    assert heavy.values["CbRatedThrust"] == 670
+    assert [(t.expr, t.result) for t in heavy.trace if t.label == "추력 한도"] == [("베이스 670, ISO 5210 F35 700 중 작은 값", "670 kN")]
+    # 모듈레이팅 추력도 같은 한도다
+    line = req(seating_torque_nm=300.0, seating_thrust_kn=50.0, modulating_thrust_kn=90.0)
+    mod = Requirement(line.line, line.settings.with_(duty="Modulating",
+                                                     safety={("Multi", "Modulating"): SafetyFactor(seating_pct=20, modulating_pct=20)}))
+    assert ("Low thrust", Status.FAIL, "모듈레이팅 추력 108.0 > ISO 5210 F14 100 kN") in thrust_judged(mod)
+    # 추력을 적지 않은 thrust 줄은 그 한도를 적어 알린다. non-thrust 베이스는 추력을 받지 않는다 — 한도가 없다
+    assert thrust_judged(req(coupling_type="thrust"))[0] == (
+        "Low thrust", Status.CHECK, "Valve required thrust가 없다 — 추력으로 거르지 않았다 (ISO 5210 F14 최대 100 kN)")
+    key = by_label(Matcher(cat).match(req()), SMALL)
+    assert key.values.get("CbRatedThrust") is None and not [c for c in key.checks if c.name == "Low thrust"]
+
+
+def test_the_direct_thrust_limit_uses_the_value_that_is_known() -> None:
+    """한쪽 값만 알면 아는 값이 한도다(계산 근거에 "작은 값" 줄은 없다). 둘 다 모르면 평가하지 못한다 — 지어내지 않는다."""
+    line = req(seating_torque_nm=300.0, seating_thrust_kn=50.0)
+    no_base = sizing([model("MA02", "F14", thrust_stem_max_mm=58, key_bore_max_mm=46)], [speed("MA02", 0.75, 19, 390)])   # 베이스 최대 추력이 빈 칸
+    assert thrust_judged(line, tables={**no_base, "Flanges": FLANGE_LIMITS})[0] == ("Low thrust", Status.OK, "ISO 5210 F14 100 ≥ 60.0 kN")
+    assert thrust_judged(line, tables=THRUST_MODELS) == [("Low thrust", Status.OK, "베이스 125 ≥ 60.0 kN")]          # 플랜지 표가 없다
+    blank_row = [{"standard": "ISO5210", "flange": "F14", "max_torque_nm": 400, "max_thrust_kn": None}]           # 규격 추력이 빈 칸
+    assert thrust_judged(line, tables={**THRUST_MODELS, "Flanges": blank_row})[0] == ("Low thrust", Status.OK, "베이스 125 ≥ 60.0 kN")
+    for tables in ({**no_base, "Flanges": FLANGE_LIMITS}, THRUST_MODELS):
+        m = by_label(Matcher(Catalog(tables)).match(line), SMALL)
+        assert not [t for t in m.trace if t.label == "추력 한도"]
+    nothing = by_label(Matcher(Catalog(no_base)).match(line), SMALL)
+    assert nothing.status is Status.NOT_EVALUABLE and nothing.values.get("CbRatedThrust") is None
+    assert thrust_judged(line, tables=no_base) == [("Low thrust", Status.NOT_EVALUABLE, "MA02 베이스 최대 추력이 비었다")]
+
+
+def test_flange_rating_does_not_compare_the_thrust_of_the_models_own_flange_again() -> None:
+    """직결의 제 플랜지는 규격 추력이 이미 추력 한도에 들어 있다 — Flange rating은 토크만 적는다(같은 사실에 판정이 두 줄 나오지 않는다).
+    줄에 적은 플랜지가 다른 이름이면(밸브의 플랜지 — 어댑터) 그 플랜지의 추력은 비교한다. 기어 조합은 전과 같다."""
+    line = req(seating_torque_nm=300.0, seating_thrust_kn=50.0)                              # Resultant thrust 50 × 390 ÷ 300 = 65 kN
+    own = Requirement(line.line, line.settings.with_(output_flange="F14"))
+    for r in (line, own):
+        assert thrust_judged(r)[-1] == ("Flange rating", Status.OK, "F14: 정격 390 ≤ 한도 400 N·m (ISO 5210)")
+    other = Requirement(line.line, line.settings.with_(output_flange="F16", allow_adaption=True))
+    assert thrust_judged(other)[-1] == (
+        "Flange rating", Status.OK, "F16: 정격 390 ≤ 한도 700 N·m · Resultant thrust 65.0 ≤ 한도 150 kN (ISO 5210)")
+    geared = by_label(Matcher(Catalog({**BEVEL, "Flanges": FLANGE_LIMITS})).match(multi()), "MA01 0.4kW 43rpm / SB-V1M")
+    assert flange_rating(geared)[0] == (Status.OK, "F16: 정격 333 ≤ 한도 700 N·m · Resultant thrust 111.1 ≤ 한도 150 kN (ISO 5210)")

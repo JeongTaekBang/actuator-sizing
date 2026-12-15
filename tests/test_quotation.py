@@ -25,7 +25,8 @@ from tests.test_examples import TIME_10_120
 WORM = {"A": 2, "B": "BV-201", "C": 1, "D": "Butterfly", "E": "DN300", "F": "150#", "I": 540, "Q": 120, "S": 0,
         "BH": "Part", "BK": 440, "BT": "SBWG", "BQ": TIME_10_120, "BR": 0}
 TOO_BIG = {**GATE, "A": 3, "B": "GV-103", "I": 50000}
-MODULATING = {**GATE, "A": 2, "B": "CV-102", "C": 3, "I": 200, "BI": "Modulating"}       # Modulating → PCU 옵션 (원가 200,000)
+# Modulating → PCU 옵션 (원가 200,000). 추력 80 kN × 1.2 = 96 kN — MA02(F14)의 추력 한도 100 kN 안이다
+MODULATING = {**GATE, "A": 2, "B": "CV-102", "C": 3, "I": 200, "K": 80, "BI": "Modulating"}
 OPTION_CELLS = ("A", "C", "R", "T")                                                      # 1쪽 옵션 줄: No. · Description · Q'ty · Price
 TODAY = date(2026, 12, 5)
 

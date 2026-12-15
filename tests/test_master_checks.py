@@ -90,7 +90,7 @@ def test_a_child_row_whose_parent_cell_is_blank_is_an_error(sheet, column, blank
     ("Gearboxes", "ratio", 0.0), ("Gearboxes", "mech_advantage", -1.0), ("Gearboxes", "max_output_torque_nm", 0.0),
     ("ActuatorRanges", "stall_factor", 0.0), ("ActuatorRanges", "max_starts_per_hour", 0.0), ("ActuatorRanges", "max_turns", -1.0),
     ("ActuatorSizes", "weight_kg", 0.0), ("ActuatorSizes", "hw_side_ratio", 0.0),
-    ("Actuators", "thrust_max_kn", 0.0), ("Actuators", "key_bore_max_mm", -5.0), ("Actuators", "key_max_torque_nm", 0.0),
+    ("Actuators", "thrust_max_kn", 0.0), ("Actuators", "key_bore_max_mm", -5.0), ("Actuators", "thrust_stem_max_mm", 0.0),
     ("Gearboxes", "bore_max_mm", 0.0), ("Gearboxes", "max_thrust_kn", 0.0), ("Gearboxes", "weight_kg", -1.0),
     ("Flanges", "max_torque_nm", 0.0), ("Flanges", "pcd_mm", 0.0),
 ])

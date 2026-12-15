@@ -3,7 +3,7 @@
 - `DirectDrive`: Multi-turn 밸브에 액추에이터 모델을 바로 단다 — 요구 커플링 형식의 베이스(thrust · non-thrust)로.
 - `GearedDrive`: 액추에이터 모델 + 기어. 액추에이터는 non-thrust(key) 베이스로 기어 입력축을 돌린다(ISG p.80–81).
   기어 종류(웜 part-turn · 베벨 multi-turn)의 차이는 기어박스 하위 클래스(catalog.py)가 안다.
-- 조합은 계산만 한다: 밸브 쪽 정격 · 깎지 않은 정격 · 모듈레이팅 정격 · stall 배수 · 입력 회전수 · 추력 · 스템 한도 ·
+- 조합은 계산만 한다: 밸브 쪽 정격 · 모듈레이팅 정격 · stall 배수 · 입력 회전수 · 추력 · 스템 한도 ·
   플랜지 · 무게 · 미리 거르기 · 조합에서 바로 나오는 성능 값. 판정과 계산 근거 줄은 규칙(rules.py)이 이 값으로 낸다.
 """
 
@@ -33,7 +33,7 @@ class Combination(ABC):
     @property
     @abstractmethod
     def base(self) -> Base:
-        """액추에이터 토크 · 치수를 정하는 베이스."""
+        """치수 · 추력을 정하는 베이스."""
 
     @property
     def label(self) -> str:
@@ -43,7 +43,7 @@ class Combination(ABC):
 
     @abstractmethod
     def rated_torque(self, actuator_torque: float) -> float:
-        """밸브 쪽 정격 (CbRatedTorque) — 액추에이터 토크(베이스 한도로 깎은 값 또는 모터 최대)에서."""
+        """밸브 쪽 정격 (CbRatedTorque) — 액추에이터 토크(토크 테이블의 최대 토크)에서."""
 
     @abstractmethod
     def actuator_torque_for(self, valve_torque: float) -> float:
@@ -76,7 +76,8 @@ class Combination(ABC):
 
     @abstractmethod
     def thrust_capacity(self) -> float | None:
-        """추력 한도 — 직결 thrust 베이스 최대 추력, 베벨기어 최대 추력."""
+        """이 조합의 부품이 받는 추력 — 직결 thrust 베이스 최대 추력, 베벨기어 최대 추력.
+        직결의 한도는 이 값과 플랜지의 규격 추력 가운데 작은 값이다(rules.Evaluating.thrust_limit)."""
 
     @property
     @abstractmethod
@@ -258,8 +259,8 @@ class GearedDrive(Combination):
                 "actuator_weight": a, "gearbox_weight": gw, "weight": total, "flange": ", ".join(g.output_flanges or ()) or None}
 
     def screen(self, req: Requirement) -> str | None:
-        """확실히 안 되는 조합을 평가 전에 거른다. 토크는 모터 최대로 본다 — 베이스 '최대토크'는 뜻이 확인필요라
-        (DESIGN 확인할 것 7) 거르지 않고 평가에서 ⚠로 본다. 비교하는 잣대는 규칙과 같다(values.at_least · at_most)."""
+        """확실히 안 되는 조합을 평가 전에 거른다. 토크는 모터 최대(토크 테이블 값)로 본다 — 평가와 같은 값이다.
+        비교하는 잣대는 규칙과 같다(values.at_least · at_most)."""
         g, sp = self.gearbox, self.speed
         if self.model.mates(g) == MATE_NO:
             return "붙일 수 없는 조합"

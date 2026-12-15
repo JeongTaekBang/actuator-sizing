@@ -31,9 +31,9 @@ def tables() -> dict:
                               {"size": "XA20", "range": "XA", "weight_kg": 35, "hw_side_ratio": 20, "hw_side_diameter_mm": 300,
                                "hw_top_ratio": NA, "hw_top_diameter_mm": NA}],
             "Actuators": [{"size": "XA10", "flange": "F12", "thrust_max_kn": 50, "thrust_stem_max_mm": 30, "thrust_stem_min_mm": 8,
-                           "thrust_max_torque_nm": 300, "key_bore_max_mm": 28, "key_bore_min_mm": 10, "key_max_torque_nm": 300},
+                           "key_bore_max_mm": 28, "key_bore_min_mm": 10},
                           {"size": "XA20", "flange": "F14", "thrust_max_kn": 100, "thrust_stem_max_mm": 45, "thrust_stem_min_mm": 10,
-                           "thrust_max_torque_nm": 700, "key_bore_max_mm": 40, "key_bore_min_mm": 12, "key_max_torque_nm": 700}],
+                           "key_bore_max_mm": 40, "key_bore_min_mm": 12}],
             "ActuatorSpeeds": [{"size": s, "phase": "3", "motor_kw": kw, "frequency_hz": "50", "rpm": rpm, "max_torque_nm": t,
                                 "rated_torque_nm": t / 2}
                                for s, kw, rpm, t in (("XA10", 1.0, 30, 250), ("XA10", 1.0, 60, 200),

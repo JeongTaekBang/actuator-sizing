@@ -181,7 +181,6 @@ class Outcome:
     actual_time: float | None = None
     first_nm: float | None = None
     first_time: float | None = None
-    first_below_need: bool = False         # 엔진 맨 위의 정격(베이스 한도로 깎은 값)이 요구보다 작다 — ⚠로 남은 조합
     speed_choice: str = ""                 # 같은 가격의 속도들 가운데 실제 선정의 자리 (같다 · 동순위일 때)
     rpm_read_as: float | None = None       # 옛 표의 rpm을 지금 표의 단으로 읽었으면 그 단
 
@@ -243,8 +242,7 @@ def outcome(session: SizingSession, line: Line, line_id: str, condition: str) ->
     base: dict[str, Any] = dict(line=line, condition=condition, actual=actual, first=first.label if first else "", need_nm=need,
                                 rpm_read_as=rpm if rpm != line.rpm else None)
     if first is not None:
-        base |= dict(first_nm=first.values.get("CbRatedTorque"), first_time=first.values.get("StrokeTimeResult"),
-                     first_below_need=bool(need and first.values.get("CbRatedTorque", need) < need))
+        base |= dict(first_nm=first.values.get("CbRatedTorque"), first_time=first.values.get("StrokeTimeResult"))
     if res.input_issues:
         return Outcome(kind=NO_INPUT, why=" / ".join(res.input_issues), **base)
     found = next((m for m in res.matches if m.label == actual), None)
@@ -314,13 +312,20 @@ def table_torque(session: SizingSession, line: Line) -> float | None:
                  if (s.size, s.frequency_hz, s.motor_kw, s.rpm) == (line.model, line.hz, line.kw, rpm)), None)
 
 
+def thrust_limit(session: SizingSession, model: Any) -> float:
+    """직결 모델의 추력 한도 — 엔진과 같이 Thrust 베이스 최대 추력과 그 플랜지의 ISO 5210 추력 가운데 작은 값(고정본에는 둘 다 있다)."""
+    flange = session.catalog.flanges[("ISO5210", model.flange)]
+    return min(model.thrust_base.max_thrust_kn, flange.max_thrust_kn)
+
+
 def facts(lines: list[Line], session: SizingSession | None = None) -> dict[str, dict[str, Any]]:
     """실제 선정 쪽의 사실 — 엔진을 돌리지 않고 문서의 값과 고정본만 본다. 문서 → 값, "모두" 포함.
 
     setting_over · time_over: 설정 % · 작동시간 ÷ 상한이 0.9를 넘는 줄 / 그 값이 있는 줄
     faster_than_window: 실제 작동시간이 요구 구간의 아래쪽보다 빠른 줄
-    thrust_over: 직결 선정에서 추력 × 배수가 그 크기의 추력 한도를 넘는 줄, 배수 없이도 넘는 줄 / 추력이 있는 직결 줄
-    torque_over_key: 직결 선정에서 요구 토크 × 배수가 그 크기의 Key 베이스 최대 토크를 넘는 줄 / 직결 줄
+    thrust_over: 직결 선정에서 추력 × 배수가 그 크기의 추력 한도를 넘는 줄, 배수 없이도 넘는 줄 / 추력이 있는 직결 줄.
+        추력 한도는 엔진과 같다 — Thrust 베이스 최대 추력과 그 플랜지의 ISO 5210 추력 가운데 작은 값(rules.Evaluating.thrust_limit)
+    thrust_over_base: 같은 것을 베이스 최대 추력만으로 센 수 — 규격 값을 같이 보기 전(2026-12-15 전)의 한도
     rated_differs: 문서에 적힌 정격 토크가 고정본 토크표와 2 % 넘게 다른 줄 / 정격이 적힌 줄
     """
     session = session or SizingSession(master_dir=BACKDATA_MASTER, persist=False)
@@ -331,7 +336,8 @@ def facts(lines: list[Line], session: SizingSession | None = None) -> dict[str, 
         settings = [ln.setting for ln in rows if ln.setting is not None]
         ratios = [ln.op_time_s / ln.window[1] for ln in rows if ln.op_time_s and ln.window[1]]
         direct = [ln for ln in rows if not ln.gear and ln.model in models]
-        thrust = [(ln.thrust_kn, ln.thrust_kn * ln.margin, models[ln.model].thrust_base.max_thrust_kn) for ln in direct if ln.thrust_kn]
+        thrust = [(ln.thrust_kn, ln.thrust_kn * ln.margin, thrust_limit(session, models[ln.model])) for ln in direct if ln.thrust_kn]
+        on_base = [(ln.thrust_kn, ln.thrust_kn * ln.margin, models[ln.model].thrust_base.max_thrust_kn) for ln in direct if ln.thrust_kn]
         rated = [(ln.rated_nm, table_torque(session, ln)) for ln in rows if ln.rated_nm is not None and not ln.gear.startswith("SBWG")]
         out[doc] = {
             "n": len(rows),
@@ -341,7 +347,7 @@ def facts(lines: list[Line], session: SizingSession | None = None) -> dict[str, 
             "time_over": (sum(x > LIMIT + 1e-9 for x in ratios), len(ratios)),
             "faster_than_window": sum(1 for ln in rows if ln.window[0] and ln.op_time_s and ln.op_time_s < ln.window[0] - 1e-6),
             "thrust_over": (sum(need > limit for _, need, limit in thrust), sum(raw > limit for raw, _, limit in thrust), len(thrust)),
-            "torque_over_key": (sum(ln.torque_nm * ln.margin > models[ln.model].key_base.max_torque_nm for ln in direct), len(direct)),
+            "thrust_over_base": (sum(need > limit for _, need, limit in on_base), sum(raw > limit for raw, _, limit in on_base), len(on_base)),
             "rated_differs": (sum(t is None or abs(t - r) > 0.02 * t for r, t in rated), len(rated)),
         }
     return out
@@ -365,14 +371,13 @@ def report(results: dict[str, list[Outcome]], lines: list[Line]) -> str:
         for (kind, why), n in sorted(reasons(outcomes).items(), key=lambda kv: (KINDS.index(kv[0][0]), -kv[1])):
             out.append(f"    {n:3d}  {kind} — {why}")
         out.append(f"  같은 가격의 속도들 가운데 실제 선정: {speed_choices(outcomes)}")
-        out.append(f"  엔진 맨 위의 정격이 요구보다 작은(⚠로 남은) 줄: {sum(o.first_below_need for o in outcomes)}")
     out.append("\n실제 선정의 사실 (최소 · 중앙 · 최대)")
     for doc, f in facts(lines).items():
         out.append(f"  {doc.ljust(10)} 설정 % {spread(f['setting'])} (0.9 넘음 {f['setting_over'][0]}/{f['setting_over'][1]})"
                    f" | 시간 ÷ 상한 {spread(f['time'])} (0.9 넘음 {f['time_over'][0]}/{f['time_over'][1]})"
                    f" | 구간보다 빠름 {f['faster_than_window']}"
                    f" | 추력 한도 넘음 {f['thrust_over'][0]}/{f['thrust_over'][2]} (배수 없이 {f['thrust_over'][1]})"
-                   f" | Key 한도보다 큰 토크 {f['torque_over_key'][0]}/{f['torque_over_key'][1]}"
+                   f" | 베이스 최대 추력만으로는 {f['thrust_over_base'][0]} (배수 없이 {f['thrust_over_base'][1]})"
                    f" | 정격이 토크표와 다름 {f['rated_differs'][0]}/{f['rated_differs'][1]}")
     return "\n".join(out)
 
@@ -386,13 +391,13 @@ def write_compare(results: dict[str, list[Outcome]], path: Path = COMPARE_CSV) -
         w = csv.writer(f)
         w.writerow(["조건", "문서", "행", "줄 수", "Tag", "종류", "MODE", "요구 시간", "요구 토크 N·m", "실제 선정", "설정 %",
                     "실제 정격 N·m", "실제 작동시간 s", "결과", "까닭", "엔진 맨 위", "맨 위 정격 N·m", "맨 위 작동시간 s",
-                    "맨 위 정격 < 요구", "실제 선정의 순위", "가격 비(실제 ÷ 맨 위)", "속도의 자리"])
+                    "실제 선정의 순위", "가격 비(실제 ÷ 맨 위)", "속도의 자리"])
         for condition, outcomes in results.items():
             for o in outcomes:
                 ln = o.line
                 w.writerow([condition, ln.doc, ln.row, ln.lines, ln.tag, ln.valve_type, ln.mode, ln.required_time, n(o.need_nm),
                             o.actual, n(ln.setting, 2), n(o.actual_nm), n(o.actual_time), o.kind, o.why, o.first or "No match",
-                            n(o.first_nm), n(o.first_time), "Y" if o.first_below_need else "", o.actual_rank, n(o.price_ratio, 3),
+                            n(o.first_nm), n(o.first_time), o.actual_rank, n(o.price_ratio, 3),
                             o.speed_choice])
 
 

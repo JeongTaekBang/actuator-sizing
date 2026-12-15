@@ -72,20 +72,23 @@ FORMULAS: tuple[Formula, ...] = (  # 읽는 차례 — 입력만으로 정해지
             why="끝에서 끝까지(Stroke length) 가려면 몇 바퀴를 돌려야 하는가입니다. Turns를 직접 적은 줄은 적은 값을 그대로 씁니다."),
     Formula(WINDOW, "[in:Stroke time] × (1 − [set:Time −] %)  …  [in:Stroke time] × (1 + [set:Time +] %)", "Stroke time을 적은 줄에만",
             why="요구한 Stroke time을 한 점이 아니라 범위로 받아들입니다 — 아래로 Time − %, 위로 Time + %까지."),
-    Formula("액추에이터 토크",
-            f"min( {MOTOR}, [ms:Actuators.thrust_max_torque_nm|Thrust 베이스 최대 토크] 또는 [ms:Actuators.key_max_torque_nm|Key 베이스 최대 토크] )",
-            why="그 모델 · 속도의 모터가 낼 수 있는 가장 큰 토크입니다. 베이스가 견디는 토크가 더 작으면 그 값까지만 씁니다. 직결에서는 이 값이 정격입니다."),
+    Formula("액추에이터 토크", MOTOR,
+            why="그 모델 · 속도의 모터가 낼 수 있는 가장 큰 토크입니다 — 토크 테이블에 적힌 값 그대로입니다. 직결에서는 이 값이 정격입니다."),
     Formula("밸브 쪽 정격 (CbRatedTorque)",
             f"min( min( 액추에이터 토크, [ms:Gearboxes.max_input_torque_nm|기어 최대 입력] ) × {MA}, [ms:Gearboxes.max_output_torque_nm|기어 최대 출력] )",
             "기어 조합에만",
             why="액추에이터 토크를 기어가 MA배로 키워 밸브 쪽에 내는 토크입니다(MA = 기어가 토크를 키우는 배수). "
-                "기어가 받을 수 있는 입력과 낼 수 있는 출력을 넘는 만큼은 잘라 냅니다. 기어 조합에서는 이 값이 정격입니다."),
+                "기어가 받을 수 있는 입력과 낼 수 있는 출력까지만 씁니다(그 한도로 제한합니다). 기어 조합에서는 이 값이 정격입니다."),
     Formula("모듈레이팅 정격", "액추에이터 토크 × [ms:ActuatorRanges.modulating_torque_pct|모듈레이팅 비율] %", "Duty가 Modulating인 줄에만",
             why="모듈레이팅으로 쓸 때 낼 수 있는 토크입니다. 계속 움직이는 듀티라 액추에이터 토크의 일부(계열의 모듈레이팅 비율)만 씁니다."),
     Formula("기어 입력 토크", f"요구 토크 ÷ {MA}", "기어 조합에만",
             why="요구 토크를 밸브에 내려면 기어의 입력축에 넣어야 하는 토크입니다. 기어가 토크를 MA배로 키우므로 요구 토크를 MA로 나눕니다."),
     Formula("토크 스위치 설정 (필요)", f"요구 토크 ÷ {MA} ÷ {MOTOR}"),
     Formula("토크 스위치 설정 (상한)", f"정격 ÷ {MA} ÷ {MOTOR}"),
+    Formula("추력 한도", "min( [ms:Actuators.thrust_max_kn|베이스 최대 추력], [ms:Flanges.max_thrust_kn|플랜지 규격 추력] )",
+            "직결 thrust 베이스 · 추력을 적은 줄에만",
+            why="직결에서 스템의 추력을 받을 수 있는 한도입니다. 베이스가 받는 추력과 그 플랜지 이름에 규격(ISO 5210)이 정한 추력, 둘 중 작은 값을 씁니다. "
+                "한쪽이 master에 빈 칸이면 아는 값을 씁니다. 기어 조합은 기어의 추력 한도를 씁니다."),
     Formula("Resultant thrust", "[in:Valve required thrust] × 정격 ÷ [in:Valve required torque]", "추력을 적은 줄에만",
             why="토크 스위치를 정격까지 올려 썼을 때 스템에 걸리는 추력입니다. 추력은 토크에 비례하므로, 밸브가 요구한 추력에 (정격 ÷ 밸브가 요구한 토크)를 곱합니다."),
     Formula("작동시간", "Turns × [ms:Gearboxes.ratio|기어비] ÷ [ms:ActuatorSpeeds.rpm|rpm] × 60",
@@ -115,22 +118,23 @@ class Check(NamedTuple):
     uses: tuple[str, ...] = ()
 
 
-LIMIT = "[ms:Actuators.thrust_max_kn|베이스 추력 한도] 또는 [ms:Gearboxes.max_thrust_kn|기어 추력 한도]"
+LIMIT = "추력 한도 또는 [ms:Gearboxes.max_thrust_kn|기어 추력 한도]"
 GEAR_IN = "[ms:Gearboxes.max_input_torque_nm|기어 최대 입력]"
 CHECKS: tuple[Check, ...] = (  # 판정 — 경고 이름마다 한 줄
     Check("Low torque", "정격 ≥ 요구 토크  ·  Duty가 Modulating이면 모듈레이팅 정격 ≥ 모듈레이팅 요구",
           "밸브가 요구하는 토크를 이 조합이 낼 수 있는가를 봅니다. 정격이 모자라면 Fail(탈락)입니다. "
-          "베이스 최대 토크가 master에 빈 칸이면 모터 최대 토크로만 보고 Check를 남깁니다.",
+          "모터 최대 토크가 master에 빈 칸이면 Not evaluable입니다.",
           uses=("요구 토크", "액추에이터 토크", "밸브 쪽 정격 (CbRatedTorque)", "모듈레이팅 정격")),
     Check("Low thrust", f"{LIMIT} ≥ 요구 추력",
           "스템을 밀고 당기는 힘(추력)을 thrust 베이스 — 기어 조합은 기어 — 가 받아낼 수 있는가를 봅니다. "
+          "직결의 한도는 베이스 최대 추력과 플랜지 규격 추력 중 작은 값입니다 — 사유에 어느 값인지 적습니다. "
           "한도보다 크거나 추력을 받지 못하는 베이스이면 Fail, 한도가 master에 빈 칸이면 Not evaluable입니다. "
           "Coupling type이 thrust인데 추력을 적지 않은 줄은 비교하지 않고 Check로 알립니다 — 사유에 한도를 적습니다.",
-          "추력을 적었거나 Coupling type이 thrust인 줄에만", uses=("요구 추력", "모듈레이팅 요구 추력")),
+          "추력을 적었거나 Coupling type이 thrust인 줄에만", uses=("요구 추력", "추력 한도", "모듈레이팅 요구 추력")),
     Check("Resultant thrust", f"Resultant thrust ≤ {LIMIT}",
           "토크 스위치를 정격까지 올려 쓰면 스템에 걸리는 추력(Resultant thrust)이 한도를 넘는가를 봅니다. "
           "넘으면 Check입니다 — 탈락은 아니고, 설정 토크를 낮춰 씁니다.",
-          "한도를 넘을 때만", uses=("Resultant thrust",)),
+          "한도를 넘을 때만", uses=("Resultant thrust", "추력 한도")),
     Check("Stroke time", f"작동시간 ∈ {WINDOW}",
           "이 속도(rpm)로 끝에서 끝까지 가는 시간이 요구한 Stroke time의 허용 범위 안인가를 봅니다. "
           "벗어나면 Fail(Match torque only면 Check)이고, Stroke time을 적지 않은 줄은 Input missing입니다.",
@@ -160,7 +164,8 @@ CHECKS: tuple[Check, ...] = (  # 판정 — 경고 이름마다 한 줄
     Check("Flange rating",
           "정격 ≤ [ms:Flanges.max_torque_nm|플랜지 최대 토크]  ·  Resultant thrust ≤ [ms:Flanges.max_thrust_kn|플랜지 최대 추력]",
           "플랜지 이름마다 규격이 정한 토크 · 추력 한도를 조합의 출력(정격 · Resultant thrust)이 넘는가를 봅니다. "
-          "넘어도 탈락이 아니라 Check입니다 — 설정 토크를 낮추거나 밸브메이커에 확인합니다.",
+          "넘어도 탈락이 아니라 Check입니다 — 설정 토크를 낮추거나 밸브메이커에 확인합니다. "
+          "직결의 제 플랜지는 추력을 여기서 다시 비교하지 않습니다 — 그 규격 추력은 이미 추력 한도에 들어 있습니다(Low thrust · Resultant thrust).",
           "플랜지와 그 한도를 알 때만", uses=("액추에이터 토크", "밸브 쪽 정격 (CbRatedTorque)", "Resultant thrust")),
     Check("Gearbox", f"기어 입력 토크 ≤ {GEAR_IN}  ·  액추에이터 토크 ≤ {GEAR_IN}",
           "기어가 받을 수 있는 입력 토크 안에서 요구 토크를 낼 수 있는가를 봅니다. 필요한 입력(요구 토크 ÷ MA)이 기어 최대 입력보다 크면 Fail입니다. "

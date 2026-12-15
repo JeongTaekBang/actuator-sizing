@@ -602,7 +602,7 @@ async def test_data_admin_shows_the_master_and_reloads_it() -> None:
         await user.open("/admin")
         for text in ("Data Admin", "sizing.xlsx — Sizing data — actuators, gearboxes, options", "prices.xlsx — Prices (internal)",
                      "Price list: NOAH 가격 BACK DATA · 2024-02-15 · KRW",
-                     "Blank cells (unknown) — Sizing 39 · Display only 12 · Not read 20", "Data ✓"):
+                     "Blank cells (unknown) — Sizing 36 · Display only 12 · Not read 20", "Data ✓"):
             await user.should_see(text)
         await user.should_not_see("configuration.xlsx")
         await user.should_not_see("Load")                                                 # 따로 불러오는 단계가 없다

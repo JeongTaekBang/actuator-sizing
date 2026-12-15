@@ -1,14 +1,16 @@
 """예제 — 시험이 검증하는 실주문 세 줄(E1–E3)과 Product options 한 줄(E4). 예제는 시험에서만 쓴다.
 
 원본은 tests/fixtures/master(예제 원본: 이 줄들에 필요한 제품 행과 가까운 경쟁 행만)이다.
-줄마다 NOAH가 실제로 고른 조합을 엔진이 1순위로 고르는지, 값이 식대로인지 본다. 조건(안전율 · 작동시간 구간 ·
+줄마다 NOAH가 실제로 고른 조합과 엔진의 1순위를 비교하고, 값이 식대로인지 본다. 조건(안전율 · 작동시간 구간 ·
 Requires gearbox)은 그 줄의 NOAH 조건 그대로다 — 앱 기본값이 아니다.
-- E1 직결 multi-turn: NOAH 견적서 양식-2 50번 (P-GATE 900# DN150) → MA02 2.2 kW 56 rpm
+- E1 직결 multi-turn: NOAH 견적서 양식-2 50번 (P-GATE 900# DN150) → NOAH 선정 MA02 2.2 kW 56 rpm.
+  엔진의 1순위는 한 크기 위(MA03 2.2 kW 56 rpm)다 — 요구 추력 113.2 kN이 MA02(F14)의 추력 한도 100 kN을 넘는다
+  (한도 = 베이스 최대 추력 125와 ISO 5210 F14 100 가운데 작은 값, 2026-12-15). 규칙은 이 줄에 맞추지 않는다.
 - E2 웜 part-turn: SJV 수원 EPC HV-10808 (버터플라이 540 N·m) → MA01 0.2 kW 19 rpm + SBWG-0M
 - E3 베벨 multi-turn: SABIYA2 MOV 19번 (12" 2500# P-GATE) → MA03 3.7 kW 60 rpm + SB-V2HM
 - E4 Product options: E1 + PCU → Item name · 원가 · 고객 배수, PCU 50 % 점검
 
-판정이 ✅가 아니라 ⚠인 이유는 원본의 빈 칸이다(Thrust 베이스 최대 토크, 기어 입력 플랜지 · 축). 사람이 그 칸을 채우면 풀린다.
+판정이 ✅가 아니라 ⚠인 이유는 원본의 빈 칸이다(기어 입력 플랜지 · 축). 사람이 그 칸을 채우면 풀린다.
 """
 
 from io import BytesIO
@@ -53,26 +55,29 @@ def e1() -> SizingSession:
 
 
 def test_e1_direct_multi_turn(e1: SizingSession) -> None:
+    """E1은 엔진의 1순위가 NOAH 선정과 다른 줄이다. NOAH 선정 MA02 2.2 kW 56 rpm(F14)은 토크 · 작동시간은 맞지만
+    요구 추력 113.2 kN(밸브 75.5 kN × 1.5)이 추력 한도 100 kN을 넘어 떨어진다 — 엔진은 한 크기 위를 낸다."""
     best = e1.chosen("1")
-    assert (best.label, best.rank, best.rank_price) == ("MA02 2.2kW 56rpm", "1", 2397000)    # NOAH 선정 = 1순위
+    assert (best.label, best.rank, best.rank_price) == ("MA03 2.2kW 56rpm", "1", 3147000)
     v = best.values
-    assert v["CbRatedTorque"] == 540                                                          # 모터 최대 토크 (Thrust 베이스는 자르지 않는다)
+    assert v["CbRatedTorque"] == 561                                                          # 토크 테이블의 최대 토크
+    assert v["CbRatedThrust"] == 150                                                          # min(베이스 160, ISO 5210 F16 150)
     assert v["StrokeTimeResult"] == pytest.approx(23 / 56 * 60)                               # turns ÷ rpm × 60 = 24.6 s ≤ 27 s
-    assert v["RatedTorqueSafetyFactorResult"] == pytest.approx(540 / E1_TORQUE * 100)        # % of Seating = 정격 ÷ 밸브 토크
-    assert v["ResultantThrustResult"] == pytest.approx(E1_THRUST * 540 / E1_TORQUE)           # 요구 추력 × 정격 ÷ 요구 토크
+    assert v["RatedTorqueSafetyFactorResult"] == pytest.approx(561 / E1_TORQUE * 100)        # % of Seating = 정격 ÷ 밸브 토크
+    assert v["ResultantThrustResult"] == pytest.approx(E1_THRUST * 561 / E1_TORQUE)           # 요구 추력 × 정격 ÷ 요구 토크 = 140.7 kN
     assert e1.requirement("1").stroke_time_window == (0.0, 27.0)
-    assert checks(best) == [("Low torque", "CHECK"), ("Low torque", "OK"), ("Low thrust", "OK"), ("Resultant thrust", "CHECK"),
-                            ("Stroke time", "OK"), ("Coupling dimension", "CHECK"), ("Flange rating", "CHECK"), ("Power supply", "OK")]
-    assert [c.message for c in best.checks if c.name == "Flange rating"] == [                # 요구부터 F14의 규격 한도를 넘는다 → ⚠
-        "F14: 요구 501.4 > 한도 400 N·m · 요구 추력 113.2 > 한도 100 kN (ISO 5210) — 밸브 플랜지를 밸브메이커에 확인한다"]
-    assert any("최대 토크 미확인" in c.message for c in best.checks)                            # 빈 칸 → ⚠ (NOAH가 채우면 풀린다)
+    assert checks(best) == [("Low torque", "OK"), ("Low thrust", "OK"), ("Stroke time", "OK"), ("Coupling dimension", "CHECK"),
+                            ("Flange rating", "OK"), ("Power supply", "OK")]
+    assert [c.message for c in best.checks if c.name in ("Low thrust", "Flange rating")] == [  # 추력은 한도와, 플랜지는 토크만
+        "ISO 5210 F16 150 ≥ 113.2 kN", "F16: 정격 561 ≤ 한도 700 N·m (ISO 5210)"]
     assert any("최소 치수 미확인" in c.message for c in best.checks)                            # 스템 최소가 빈 칸 → ⚠ (채우면 풀린다)
     nxt = e1.results["1"].matches[1]
-    assert (nxt.label, nxt.rank_price) == ("MA03 2.2kW 56rpm", 3147000)                       # 다음 대안은 한 크기 위
-    rejected = {m.label: [c.name for c in m.checks if c.status.name == "FAIL"] for m in e1.results["1"].rejected}
-    assert rejected["MA02 2.2kW 43rpm"] == ["Stroke time"]                                    # 32.1 s > 27 s
-    assert rejected["MA02 2.2kW 72.5rpm"] == ["Low torque"]                                   # 420 < 501.4 N·m
-    assert rejected["MA02 1.5kW 56rpm"] == ["Low torque"]                                     # 376 < 501.4 N·m
+    assert (nxt.label, nxt.rank_price) == ("MA03 3.7kW 56rpm", 3397000)                       # 다음 대안은 같은 크기의 큰 모터
+    rejected = {m.label: [(c.name, c.message) for c in m.checks if c.status.name == "FAIL"] for m in e1.results["1"].rejected}
+    assert rejected["MA02 2.2kW 56rpm"] == [("Low thrust", "ISO 5210 F14 100 < 113.2 kN")]   # NOAH 선정 — 추력만 걸린다
+    assert [n for n, _ in rejected["MA02 2.2kW 43rpm"]] == ["Low thrust", "Stroke time"]      # 32.1 s > 27 s
+    assert [n for n, _ in rejected["MA02 2.2kW 72.5rpm"]] == ["Low torque", "Low thrust"]     # 420 < 501.4 N·m
+    assert [n for n, _ in rejected["MA02 1.5kW 56rpm"]] == ["Low torque", "Low thrust"]       # 376 < 501.4 N·m
 
 
 def test_e4_product_options_on_e1(e1: SizingSession) -> None:
@@ -80,11 +85,11 @@ def test_e4_product_options_on_e1(e1: SizingSession) -> None:
     PCU의 모듈레이팅 정격(최대 토크의 50 %)이 모자란 것을 Product options가 알린다."""
     e1.set_options("1", {"PCU"})
     item = e1.final("1")
-    assert item.name == "MA02/2.2kW/56RPM/MODULATING"
-    assert [(line.item, line.price_krw) for line in item.cost.lines] == [("MA02 2.2kW", 2397000), ("PCU", 200000)]
+    assert item.name == "MA03/2.2kW/56RPM/MODULATING"
+    assert [(line.item, line.price_krw) for line in item.cost.lines] == [("MA03 2.2kW", 3147000), ("PCU", 200000)]
     prop = e1.proposal("1")
-    assert (prop["total"], prop["multiplier"], prop["proposal"]) == (2597000, 1.25, 3246250)
-    assert any(p.startswith("PCU: 모듈레이팅 정격(최대 토크의 50%)으로 선정한다 — 270 < 501 N·m") for p in item.problems)
+    assert (prop["total"], prop["multiplier"], prop["proposal"]) == (3347000, 1.25, 4183750)
+    assert any(p.startswith("PCU: 모듈레이팅 정격(최대 토크의 50%)으로 선정한다 — 280 < 501 N·m") for p in item.problems)
 
 
 # ── E2: SJV HV-10808 — 버터플라이 540 N·m, "10 ~ 120 s", 440 V 60 Hz, 기어 계열 SBWG, Torque X1 ──
@@ -162,7 +167,7 @@ def test_one_batch_holds_all_three_examples_with_line_inputs() -> None:
     assert s.line_inputs("3") == {"voltage_v": 415.0, "frequency_hz": "50", **tol, "requires_gearbox": "Yes"}
     assert s.match()
     picked = {i: (s.chosen(i).label, s.chosen(i).rank, s.chosen(i).rank_price) for i in ("1", "2", "3")}
-    assert picked == {"1": ("MA02 2.2kW 56rpm", "1", 2397000),
+    assert picked == {"1": ("MA03 2.2kW 56rpm", "1", 3147000),
                       "2": ("MA01 0.2kW 19rpm / SBWG-0M", "=1", 1822000 + 101160 * 1.2),
                       "3": ("MA03 3.7kW 60rpm / SB-V2HM", "=1", 3397000 + 714260 * 1.2)}
     assert [s.final(i).name for i in ("2", "3")] == ["MA01/0.2kW/19RPM/ON-OFF/SBWG-0M", "MA03/3.7kW/60RPM/ON-OFF/SB-V2HM"]

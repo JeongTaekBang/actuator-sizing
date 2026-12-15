@@ -202,10 +202,8 @@ ACTUATORS = Sheet(
         pos("thrust_max_kn", "Thrust 베이스 최대 추력", "kN"),
         pos("thrust_stem_max_mm", "Thrust 베이스 스템 최대", "mm"),
         num("thrust_stem_min_mm", "Thrust 베이스 스템 최소", "mm", at_least=0),
-        pos("thrust_max_torque_nm", "Thrust 베이스 최대 토크", "N·m"),
         pos("key_bore_max_mm", "Key 베이스 보어 최대", "mm"),
         num("key_bore_min_mm", "Key 베이스 보어 최소", "mm", at_least=0),
-        pos("key_max_torque_nm", "Key 베이스 최대 토크", "N·m"),
     ),
     ordered=(("thrust_stem_min_mm", "thrust_stem_max_mm"), ("key_bore_min_mm", "key_bore_max_mm")),
 )
