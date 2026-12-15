@@ -113,7 +113,7 @@ def test_options_are_listed_on_the_one_page_quote_apart_from_the_base_price() ->
     wb = book(s)
     q, d = wb["Quotation"], wb["Detail"]
     quotes = [s.quote(i) for i in "123"]
-    assert [s.final(i).name for i in "23"] == ["MA02/2.2kW/43RPM/MODULATING", "MA02/1.5kW/43RPM/MODULATING"]
+    assert [s.final(i).name for i in "23"] == ["MA02/F14/2.2kW/43RPM/MODULATING", "MA02/F14/1.5kW/43RPM/MODULATING"]
     assert [d[f"AL{r}"].value for r in (15, 16, 17)] == [3933750, round(2397000 * 1.25), round(2282000 * 1.25)]
     assert quotes[1].unit_price == round(2397000 * 1.25) + 250000                         # 제안가 = 물건 값 + 옵션 값
     assert [q[f"{c}37"].value for c in (*OPTION_CELLS, "Y")] == [1, "PCU — 비례제어 (PCU)", 4, 250000, "=R37*T37"]   # 수량 3 + 1
@@ -219,7 +219,7 @@ def test_a_line_that_was_not_matched_blocks_the_quotation_and_is_blank_in_the_da
     assert sized.datasheet_notes() == ["Match를 돌리지 않은 줄(Line 2)은 Output 칸이 빈 채로 나간다 — [Match]를 먼저 한다"]
     wb = load_workbook(BytesIO(sized.datasheet()))
     table, internal = wb["Table"], wb["Item & price"]
-    assert [table[f"W{FIRST_ROW + i}"].value for i in range(3)] == [sized.chosen("1").label, None, "No match"]
+    assert [table[f"W{FIRST_ROW + i}"].value for i in range(3)] == [sized.chosen("1").name, None, "No match"]
     assert not [c.value for c in table[FIRST_ROW + 1][22:55] if c.value is not None]      # W–BC가 모두 빈 칸
     assert [internal[f"C{4 + i}"].value for i in range(3)] == [sized.chosen("1").status.text, "Not sized", "No match"]
     sized.match()

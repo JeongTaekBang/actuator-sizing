@@ -34,11 +34,11 @@ def test_run_sizes_one_file_and_writes_the_datasheet(examples: Path, app_home: P
     before = examples.read_bytes()
     assert main(["run", str(examples)]) == 0
     out = capsys.readouterr().out
-    for label in ("MA02 2.2kW 56rpm", "MA01 0.2kW 19rpm / SBWG-0M", "MA03 3.7kW 60rpm / SB-V2HM"):
+    for label in ("MA02 F14 2.2kW 56rpm", "MA01 F10 0.2kW 19rpm / SBWG-0M F10", "MA03 F16 3.7kW 60rpm / SB-V2HM F25"):
         assert label in out
     sheet = examples.with_name("examples_datasheet.xlsx")
     ws = load_workbook(sheet)["Table"]
-    assert [ws[f"W{r}"].value for r in (7, 8, 9)] == ["MA02 2.2kW 56rpm", "MA01 0.2kW 19rpm / SBWG-0M", "MA03 3.7kW 60rpm / SB-V2HM"]
+    assert [ws[f"W{r}"].value for r in (7, 8, 9)] == ["MA02 F14 2.2kW 56rpm", "MA01 F10 0.2kW 19rpm / SBWG-0M F10", "MA03 F16 3.7kW 60rpm / SB-V2HM F25"]
     assert examples.read_bytes() == before and not list(app_home.rglob("*.json"))
 
 

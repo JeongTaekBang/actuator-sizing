@@ -172,14 +172,15 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
     def alternatives_label(d: dict[str, Any]) -> str:
         return f"{ALTERNATIVES} ({len(d['matched'])})" if d["sized"] else ALTERNATIVES
 
-    def pick(label: str) -> None:
+    def pick(key: str, name: str) -> None:
+        """대안을 고른다 — key로 고르고(조합을 가리키는 이름) 보이는 이름으로 알린다."""
         try:
-            session.select(state["line"], label)
+            session.select(state["line"], key)
         except ValueError as err:
             ui.notify(str(err), type="negative")
             return
         changed()
-        ui.notify(f"Line {state['line']}: {label}")
+        ui.notify(f"Line {state['line']}: {name}")
 
     @ui.refreshable
     def alternatives(d: dict[str, Any]) -> None:
@@ -195,7 +196,7 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
                 "defaultColDef": {"suppressHeaderMenuButton": True}, "rowHeight": 28,
             }, theme="balham", auto_size_columns=False).classes("w-full")\
                 .style(f"height: {min(330, 64 + 28 * len(d['matched']))}px").mark("matched-grid")
-            matched.on("cellClicked", lambda e: pick(e.args["data"]["matching_result"]))
+            matched.on("cellClicked", lambda e: pick(e.args["data"]["key"], e.args["data"]["matching_result"]))
             matched.tooltip("Click a row to make it the Matching result of this line")
         if d["rejected"]:
             ui.label(f"Rejected — first {len(d['rejected'])}").classes("panel-title q-mt-md")
@@ -204,6 +205,14 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
     # ── Options & price ──
     def set_handwheel(value: str | None) -> None:
         session.set_handwheel(state["line"], value)
+        changed()
+
+    def set_flange(value: str | None) -> None:
+        try:
+            session.set_flange(state["line"], value)
+        except ValueError as err:
+            ui.notify(str(err), type="negative")
+            return
         changed()
 
     def toggle_option(code: str, on: bool) -> None:
@@ -224,6 +233,15 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
                           on_change=lambda e: set_handwheel(e.value)).props("dense").classes("w-full")
             else:
                 ui.input("Actuator handwheel", value="—").props("dense readonly").classes("w-full")
+            if o["flanges"]:   # 기어가 내는 출력 플랜지가 둘 이상이다 — 다른 것으로 바꿀 수 있다
+                ui.select(o["flanges"], value=o["flange"], label="Flange",
+                          on_change=lambda e: set_flange(e.value)).props("dense").classes("w-full").mark("flange-select")
+            else:
+                ui.input("Flange", value=o["flange"] or "—").props("dense readonly").classes("w-full")
+            if o["flange_fixed"]:
+                ui.label("Set by the Flange of this line").classes("text-caption text-grey-7")
+            for note in o["flange_notes"]:
+                ui.label(note["text"]).classes("text-caption " + ("text-warning" if note["warn"] else "text-grey-7"))
             ui.input("Coupling", value=o["coupling"] or "—").props("dense readonly").classes("w-full")
             ui.input("Power supply", value=o["power_supply"] or "—").props("dense readonly").classes("w-full")
             ui.label("Options").classes("text-weight-medium q-mt-sm")

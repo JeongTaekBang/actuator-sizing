@@ -20,6 +20,9 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 - 결과 한 줄은 조합(액추에이터 [+ 기어박스])이다. 조합 값은 SST `Cb*` 이름을 쓴다(CbRatedTorque, CbRatedThrust,
   CbMaxStartsPerHour, CbWeight, CbRankPrice). 순위는 순위 가격 오름차순, 같으면 동순위("=n").
 - 결과 용어: Matching result, % of Seating(= 정격 ÷ 밸브 요구 × 100), Stroke time, Resultant thrust, Warnings.
+- 기어 조합의 출력 플랜지는 조합마다 하나다 — 엔진이 기본을 정하고(규격 한도 안의 가장 작은 것), 다른 플랜지는 Product options의 Flange에서 고른다
+  (플랜지마다 조합 한 줄로 늘리지 않는다 — 사용자 결정 2026-12-15). 보이는 이름 · 품명에는 플랜지가 붙고(`MA03 F16 3.7kW 56rpm / SB-V55M F40` ·
+  `MA03/F16/3.7kW/56RPM/ON-OFF/SB-V55M/F40`), 고른 대안을 찾는 키(`Combination.label`)에는 붙지 않는다.
 - 데이터시트는 SST Batch Table 양식(A–BC 55열)이다. 입력 양식(`templates/valve_input.xlsx`)은 밸브 값 16칸만 있는 시트 `Valves`와
   `Settings` 시트(견적 머리말 · 배치 공통)다. `Valves`의 열은 머리 이름으로 읽는다 — 단위는 머리 글의 `[ ]` 안이고, 그 줄만 다른 조건 · 드문 밸브 값은
   이름을 적어 열을 더한다(`Voltage [V]` · `Requires gearbox` …). Turns가 비면 Stroke length ÷ (Stem pitch × Stem starts)로 계산한다. Stroke time이 비면 Size(단위와 함께 적은 것 — `DN100` · `4"`) 1인치당 5초를 요구 시간으로 쓴다(글로브 · 초크는 뺀다).

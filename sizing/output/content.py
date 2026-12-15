@@ -57,7 +57,7 @@ def output_values(item: SheetLine) -> dict[str, Any]:
     v = dict(m.values)
     base = m.base
     out: dict[str, Any] = {
-        "SizingResultExternal": m.label,
+        "SizingResultExternal": m.name,
         "ActuatorSpeedRPM": v.get("ActuatorSpeedRPM"),
         "GearboxRatio": v.get("GearboxRatio"),
         "CouplingType": (GEAR_COUPLING_NAMES.get(v.get("CouplingType")) if m.gearbox
@@ -92,7 +92,8 @@ def range_name(m: Evaluation) -> str:
 
 
 def match_row(m: Match, units: Units) -> dict[str, Any]:
-    """SST 결과 격자 한 줄 (multi-turn 열: docs/sst.md). 토크 · 추력 · 무게는 Batch 단위다."""
+    """SST 결과 격자 한 줄 (multi-turn 열: docs/sst.md). 토크 · 추력 · 무게는 Batch 단위다.
+    matching_result = 보이는 이름(플랜지가 붙는다), key = 그 조합을 고를 때 넘기는 이름(Evaluation.label)."""
     v = m.values
 
     def shown(kind: str, name: str, digits: int) -> float | None:
@@ -107,7 +108,7 @@ def match_row(m: Match, units: Units) -> dict[str, Any]:
 
     return {
         "rank": m.rank, "warn": "⚠" if m.warnings else "", "status": m.status.text,
-        "range": range_name(m), "matching_result": m.label, "torque": shown("torque", "CbRatedTorque", 1),
+        "range": range_name(m), "matching_result": m.name, "key": m.label, "torque": shown("torque", "CbRatedTorque", 1),
         "pct_seating": plain("RatedTorqueSafetyFactorResult", 0),
         "thrust": shown("force", "CbRatedThrust", 3),
         "resultant_thrust": shown("force", "ResultantThrustResult", 1),

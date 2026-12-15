@@ -21,13 +21,14 @@ from sizing.domain.values import at_least, at_most
 
 @dataclass(frozen=True)
 class Combination(ABC):
-    """조합 하나. flange_note = 같은 크기에 모델이 둘 이상이면(MA04 F25 · F30) 결과 이름에 붙이는 플랜지."""
+    """조합 하나. flange_note = 같은 크기에 모델이 둘 이상이면(MA04 F25 · F30) 키(label)에 붙이는 플랜지."""
 
     model: ActuatorModel
     speed: Speed
     flange_note: str
 
     gearbox: ClassVar[Gearbox | None] = None
+    output_flange: ClassVar[str | None] = None   # 구성에서 고른 출력 플랜지 — 기어 조합만 (GearedDrive)
     kind: ClassVar[str]           # "direct" | "geared" — 규칙이 어느 조합에 쓰이는지 (rules.Step.kinds)
 
     @property
@@ -37,9 +38,19 @@ class Combination(ABC):
 
     @property
     def label(self) -> str:
-        """SST Matching result 꼴 (예: MA01 0.4kW 19rpm / SBWG-35-1SM). 모델이 둘인 크기는 플랜지를 붙인다."""
+        """조합을 가리키는 키 (예: MA01 0.4kW 19rpm / SBWG-35-1SM) — 고른 대안을 이 글로 저장하고 찾는다. 모델이 둘인 크기는
+        플랜지를 붙여 가른다. 출력 플랜지는 넣지 않는다(구성에서 바뀐다). 보이는 이름은 `name`이다."""
         head = self.speed.label if not self.flange_note else self.speed.label.replace(" ", f"({self.flange_note}) ", 1)
         return head + (f" / {self.gearbox.name}" if self.gearbox else "")
+
+    def name(self, output_flange: str | None = None) -> str:
+        """보이는 이름 (Matching result) — 액추에이터 뒤에 그 모델의 플랜지, 기어 뒤에 그 조합의 출력 플랜지를 붙인다
+        (예: MA03 F16 3.7kW 56rpm / SB-V55M F40, 사용자 결정 2026-12-15). 모르는 플랜지는 적지 않는다."""
+        own = self.model.flange if known(self.model.flange) else None
+        head = self.speed.label.replace(" ", f" {own} ", 1) if own else self.speed.label
+        if not self.gearbox:
+            return head
+        return f"{head} / {self.gearbox.name}" + (f" {output_flange}" if output_flange else "")
 
     @abstractmethod
     def rated_torque(self, actuator_torque: float) -> float:
@@ -175,6 +186,7 @@ class GearedDrive(Combination):
     """액추에이터 + 삼보 기어: 밸브 쪽 정격 = min(min(액추에이터 토크, 기어 최대 입력) × MA, 기어 최대 출력) (ISG p.80–81)."""
 
     gearbox: Gearbox  # type: ignore[assignment]  # 기어 조합에서는 늘 있다
+    output_flange: str | None = None  # type: ignore[misc]  # 구성(Product options)에서 고른 출력 플랜지 — 비면 Flange rating이 기본을 정한다
 
     kind: ClassVar[str] = "geared"
 

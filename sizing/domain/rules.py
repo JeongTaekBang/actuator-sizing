@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+import math
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -18,7 +20,7 @@ from typing import Any, Callable, ClassVar
 
 from sizing.domain.catalog import MATE_NO, MATE_UNKNOWN, ActuatorModel, Catalog, Gearbox, Speed, fmt, known, num, shown
 from sizing.domain.combination import Combination
-from sizing.domain.evaluation import Check, CheckName, Evaluation, Performance, TraceLine
+from sizing.domain.evaluation import Check, CheckName, Evaluation, FlangeOption, Performance, TraceLine
 from sizing.domain.requirement import SECONDS_PER_INCH, VALVE_KINDS, Requirement, ValveLine, slow_by_default, valve_kind, valve_size_inches
 from sizing.domain.status import Status
 from sizing.domain.units import Quantity
@@ -74,6 +76,8 @@ class Evaluating:
     trace: list[TraceLine] = field(default_factory=list)
     perf: dict[str, Any] = field(default_factory=dict)  # Performance 필드 이름 → 값
     stopped: bool = False
+    flange_options: tuple[FlangeOption, ...] = ()  # 낼 수 있는 출력 플랜지마다 규격 비교 (FlangeRating이 정한다)
+    flange_fixed: bool = False                     # 출력 플랜지가 줄의 Flange로 정해졌다
     actuator_torque: float = 0.0  # 토크 테이블의 최대 토크 (ActuatorTorque가 정한다)
 
     # 순위 가격(price_of)이 Evaluation처럼 읽는다
@@ -119,7 +123,8 @@ class Evaluating:
         self.trace.append(TraceLine(label, expr, result))
 
     def finish(self) -> Evaluation:
-        return Evaluation(self.combo, tuple(self.checks), tuple(self.trace), Performance(**self.perf))
+        return Evaluation(self.combo, tuple(self.checks), tuple(self.trace), Performance(**self.perf),
+                          flange_options=self.flange_options, flange_fixed=self.flange_fixed)
 
 
 class Step(ABC):
@@ -753,7 +758,12 @@ class FlangeRating(Rule):
 
     - 비교하는 값: 정격 토크(CbRatedTorque)와 Resultant thrust(Thrust 규칙이 앞에서 낸 값 — 추력이 있는 줄만).
     - 어느 플랜지: 줄에 Flange가 있으면 그 플랜지(밸브의 플랜지 — 어댑터로 붙일 때도 견딜 것은 그쪽이다, ISG p.14),
-      없으면 조합이 내는 플랜지마다 한 줄 — 어느 것을 골라야 규격 안인지 보인다.
+      없으면 그 조합의 플랜지 하나다 — 판정은 한 줄이다(사용자 결정 2026-12-15. 그 전에는 조합이 내는 플랜지마다 한 줄이었다).
+    - 조합의 플랜지(기어는 낼 수 있는 플랜지가 둘 이상이다): 구성(Product options)에서 고른 것(GearedDrive.output_flange)이 있으면
+      그것, 없으면 기본이다 — 위 ISG의 손 확인대로 ① 정격 토크 · Resultant thrust가 한도 안인 것 가운데 가장 작은 것,
+      ② 없으면 요구 값이 한도 안인 가장 작은 것, ③ 그것도 없으면 가장 큰 것. 한도를 모르는 플랜지는 기본으로 고르지 않는다.
+      ISG p.66: 도구는 고른 기어의 기본 플랜지를 내고 사람이 확인한다 — 다른 플랜지는 구성에서 바꾼다(AX의 configuration처럼).
+      낼 수 있는 플랜지마다의 비교는 계산 근거(출력 플랜지)와 Evaluation.flange_options에 남긴다.
     - 넘어도 떨어뜨리지 않는다(OK · ⚠뿐): 표는 플랜지를 고르는 길잡이이고(ISG p.88 · p.93), 제조사 정격이 제 플랜지의 규격 값보다 큰
       제품이 있다(원본의 토크표가 그렇다). 요구가 한도 안이면 토크 스위치 설정을 낮추거나 정격 토크 · 추력을 밸브메이커에 알리고
       (ISG p.14: 더 작은 밸브 플랜지에 맞출 때는 정격을 밸브메이커에 알려야 한다), 요구부터 넘으면 밸브의 플랜지가 그 힘에 맞는지
@@ -764,36 +774,77 @@ class FlangeRating(Rule):
     name = CheckName.FLANGE_RATING
     LOWER: ClassVar[str] = "설정 토크를 낮추거나 밸브메이커에 정격을 알린다"
     ASK: ClassVar[str] = "밸브 플랜지를 밸브메이커에 확인한다"
+    ADVICE: ClassVar[dict[int, str]] = {1: LOWER, 2: ASK}
 
     def apply(self, ctx: Evaluating) -> None:
-        req = ctx.req
+        req, combo = ctx.req, ctx.combo
         standard = "ISO5211" if req.required_turn_type == "Part" else "ISO5210"
         wanted = req.settings.output_flange
+        offered = tuple(combo.offered_flanges or ())
+        judged = {f: self._judge(ctx, standard, f) for f in dict.fromkeys(((wanted,) if wanted else ()) + offered)}
+        fixed = wanted in offered
+        default = wanted if fixed else offered[0] if len(offered) == 1 else self._default(offered, judged)
+        picked = combo.output_flange if not fixed and combo.output_flange in offered else None
+        own = picked or default
+        if own:
+            ctx.perf["flange"] = own
+        if len(offered) > 1:
+            ctx.flange_options = tuple(FlangeOption(f, *judged[f], default=f == default) for f in offered)
+            ctx.flange_fixed = fixed
+            why = "줄의 Flange" if fixed else "고른 플랜지" if picked else "기본"
+            for f in offered:
+                fit, compared = judged[f]
+                ctx.explain("출력 플랜지", compared or "비교할 한도가 없다",
+                            f"{f}: {FlangeOption.WORDS[fit]}" + (f" — {why}" if f == own else ""))
+        flange = wanted or own
+        fit, compared = judged.get(flange, (None, ""))
+        if compared:
+            ctx.check(self.name, Status.CHECK if fit else Status.OK,
+                      f"{flange}: {compared}" + (f" — {self.ADVICE[fit]}" if fit else ""))
+
+    @staticmethod
+    def _judge(ctx: Evaluating, standard: str, flange: str) -> tuple[int | None, str]:
+        """그 플랜지의 규격 한도와 조합의 출력을 비교한 것 — (FlangeOption.fit, 비교한 글). 비교할 한도가 없으면 (None, "")."""
+        req = ctx.req
+        row = ctx.catalog.flanges.get((standard, flange))
         loads = ((ctx.torque, "max_torque_nm", "정격", "요구", ctx.rated, 0, req.required_seating_torque_nm),
                  (ctx.force, "max_thrust_kn", "Resultant thrust", "요구 추력", ctx.perf.get("resultant_thrust"), 1,
                   req.required_seating_thrust_kn))
-        for flange in ((wanted,) if wanted else ctx.combo.offered_flanges or ()):
-            row = ctx.catalog.flanges.get((standard, flange))
-            parts, worst = [], ""
-            for q, column, rated_word, need_word, rated, digits, need in loads:
-                limit = num(getattr(row, column)) if row else None
-                if limit is None or rated is None:
-                    continue
-                pairs = [(rated, digits, limit, EXACT)] + ([(need, 1, limit, EXACT)] if need is not None else [])
-                x = _more_digits(q.fixed, *pairs)
-                have, top = q.fixed(rated, digits + x), f"한도 {q.plain(limit)}"
-                want = q.fixed(need, 1 + x) if need is not None else ""
-                if need is not None and not at_most(need, limit):
-                    parts.append(f"{need_word} {want} > {top} {q.name}")
-                    worst = self.ASK
-                elif not at_most(rated, limit):
-                    parts.append(f"{rated_word} {have} > {top}{f' ≥ {need_word} {want}' if want else ''} {q.name}")
-                    worst = worst or self.LOWER
-                else:
-                    parts.append(f"{rated_word} {have} ≤ {top} {q.name}")
-            if parts:
-                ctx.check(self.name, Status.CHECK if worst else Status.OK,
-                          f"{flange}: {' · '.join(parts)} (ISO {standard[3:]})" + (f" — {worst}" if worst else ""))
+        parts, fit = [], 0
+        for q, column, rated_word, need_word, rated, digits, need in loads:
+            limit = num(getattr(row, column)) if row else None
+            if limit is None or rated is None:
+                continue
+            pairs = [(rated, digits, limit, EXACT)] + ([(need, 1, limit, EXACT)] if need is not None else [])
+            x = _more_digits(q.fixed, *pairs)
+            have, top = q.fixed(rated, digits + x), f"한도 {q.plain(limit)}"
+            want = q.fixed(need, 1 + x) if need is not None else ""
+            if need is not None and not at_most(need, limit):
+                parts.append(f"{need_word} {want} > {top} {q.name}")
+                fit = 2
+            elif not at_most(rated, limit):
+                parts.append(f"{rated_word} {have} > {top}{f' ≥ {need_word} {want}' if want else ''} {q.name}")
+                fit = max(fit, 1)
+            else:
+                parts.append(f"{rated_word} {have} ≤ {top} {q.name}")
+        return (fit, f"{' · '.join(parts)} (ISO {standard[3:]})") if parts else (None, "")
+
+    @staticmethod
+    def _default(offered: tuple[str, ...], judged: dict[str, tuple[int | None, str]]) -> str | None:
+        """기본 플랜지 — 한도 안의 가장 작은 것, 없으면 요구가 한도 안인 가장 작은 것, 그것도 없으면 가장 큰 것.
+        비교할 한도가 없는 플랜지는 고르지 않는다(하나도 비교하지 못하면 None)."""
+        comparable = [f for f in offered if judged[f][0] is not None]
+        for level in (0, 1):
+            fits = [f for f in comparable if judged[f][0] == level]
+            if fits:
+                return min(fits, key=_flange_size)
+        return max(comparable, key=_flange_size, default=None)
+
+
+def _flange_size(name: str) -> float:
+    """플랜지 이름의 숫자 (F16 → 16) — 클수록 큰 플랜지다. 숫자가 없는 이름은 가장 큰 것으로 본다."""
+    found = re.search(r"\d+(?:\.\d+)?", name)
+    return float(found.group()) if found else math.inf
 
 
 # ── 전원 · 외함 · starts · MAST ───────────────────────────────

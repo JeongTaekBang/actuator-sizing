@@ -4,7 +4,9 @@
 - `TraceLine`: 계산 근거 한 줄 — 무엇을 · 식 · 결과.
 - `Performance`: 조합의 성능 값 — 타입 있는 필드. `as_sst()`가 SST 이름(CbRatedTorque …)으로 낸다. 계산하지 않았거나
   미확인인 값(None)은 빼고 낸다(SST 데이터시트의 빈 칸과 같다).
+- `FlangeOption`: 조합이 낼 수 있는 출력 플랜지 하나와 그 규격 비교 — Flange rating이 낸다(구성의 Flange 드롭다운이 읽는다).
 - `Evaluation`: 평가가 끝난 결과 — 바뀌지 않는다. 순위(ranking.py)는 순위를 붙인 새 결과를 낸다.
+  `label`은 조합을 가리키는 키(고른 대안을 저장하고 찾는다), `name`은 플랜지를 붙여 보이는 이름이다(사용자 결정 2026-12-15).
 """
 
 from __future__ import annotations
@@ -70,6 +72,23 @@ class TraceLine:
 
 
 @dataclass(frozen=True)
+class FlangeOption:
+    """조합이 낼 수 있는 출력 플랜지 하나. fit = 규격 한도와 비교한 결과: 0 정격이 한도 안 · 1 정격이 넘는다(요구는 안) ·
+    2 요구가 넘는다 · None 비교할 한도가 없다. reason = 비교한 글(비교하지 못했으면 빈 글). default = 구성에서 고르지 않았을 때의 플랜지."""
+
+    name: str
+    fit: int | None
+    reason: str
+    default: bool = False
+
+    WORDS: ClassVar[dict[int | None, str]] = {0: "규격 안", 1: "정격이 한도를 넘는다", 2: "요구가 한도를 넘는다", None: "규격 한도 미확인"}
+
+    @property
+    def word(self) -> str:
+        return self.WORDS[self.fit]
+
+
+@dataclass(frozen=True)
 class Performance:
     """조합의 성능 값 (SST Cb* · 결과 칸). None = 계산하지 않았거나 미확인."""
 
@@ -131,6 +150,8 @@ class Evaluation:
     trace: tuple[TraceLine, ...] = ()
     performance: Performance = field(default_factory=Performance)
     rank: str = ""
+    flange_options: tuple[FlangeOption, ...] = ()   # 낼 수 있는 출력 플랜지가 둘 이상일 때 — 플랜지마다 규격 비교
+    flange_fixed: bool = False                      # 출력 플랜지가 줄의 Flange로 정해졌다 — 구성에서 바꾸지 못한다
 
     @property
     def model(self) -> ActuatorModel:
@@ -150,7 +171,24 @@ class Evaluation:
 
     @property
     def label(self) -> str:
+        """조합을 가리키는 키 — 고른 대안을 저장하고 찾는다. 플랜지를 고르거나 줄 값이 바뀌어도 그대로다."""
         return self.combo.label
+
+    @property
+    def output_flange(self) -> str | None:
+        """밸브 쪽 출력 플랜지 하나 — 정해졌을 때만(조합이 내는 플랜지 가운데 하나)."""
+        flange = self.performance.flange
+        return flange if flange in (self.combo.offered_flanges or ()) else None
+
+    @property
+    def name(self) -> str:
+        """보이는 이름 (화면 · 데이터시트 · 견적서) — 조합 이름에 플랜지를 붙인다."""
+        return self.combo.name(self.output_flange)
+
+    @property
+    def flange_choices(self) -> tuple[FlangeOption, ...]:
+        """구성(Product options)에서 고를 수 있는 출력 플랜지 — 낼 수 있는 것이 둘 이상이고 줄의 Flange로 정해지지 않았을 때."""
+        return () if self.flange_fixed else self.flange_options
 
     @property
     def rank_price(self) -> float | None:

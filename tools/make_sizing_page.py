@@ -93,6 +93,13 @@ FORMULAS: tuple[Formula, ...] = (  # 읽는 차례 — 입력만으로 정해지
     Formula("토크 스위치 설정 (상한)", f"정격 ÷ {MA} ÷ {MOTOR}"),
     Formula("Resultant thrust", "[in:Valve required thrust] × 정격 ÷ [in:Valve required torque]", "추력을 적은 줄에만",
             why="토크 스위치를 정격까지 올려 썼을 때 스템에 걸리는 추력입니다. 추력은 토크에 비례하므로, 밸브가 요구한 추력에 (정격 ÷ 밸브가 요구한 토크)를 곱합니다."),
+    Formula("출력 플랜지",
+            "[ms:Gearboxes.output_flanges|기어 출력 플랜지] 가운데  정격 ≤ [ms:Flanges.max_torque_nm|플랜지 최대 토크]  ·  "
+            "Resultant thrust ≤ [ms:Flanges.max_thrust_kn|플랜지 최대 추력]인 가장 작은 것",
+            "기어가 내는 출력 플랜지가 둘 이상일 때만",
+            why="기어박스는 크기마다 낼 수 있는 출력 플랜지가 둘 이상이라, 조합의 플랜지를 하나로 정합니다. 플랜지마다 규격의 한도와 조합의 출력을 비교해 "
+                "한도 안인 것 가운데 가장 작은 것을 기본으로 씁니다 — 한도 안인 것이 없으면 요구 값이 한도 안인 가장 작은 것, 그것도 없으면 가장 큰 것입니다. "
+                "값은 플랜지마다 비교한 것을 차례대로 적은 것이고, 다른 플랜지는 Product options의 Flange에서 고릅니다. 줄에 Flange를 적었으면 그 플랜지입니다."),
     Formula("작동시간", "Turns × [ms:Gearboxes.ratio|기어비] ÷ [ms:ActuatorSpeeds.rpm|rpm] × 60",
             why="끝에서 끝까지 가는 데 걸리는 시간(초)입니다. 액추에이터가 돌아야 하는 바퀴 수(Turns, 기어 조합은 × 기어비)를 1분에 도는 바퀴 수(rpm)로 나누고, "
                 "60을 곱해 초로 바꿉니다."),
@@ -166,8 +173,9 @@ CHECKS: tuple[Check, ...] = (  # 판정 — 경고 이름마다 한 줄
     Check("Flange rating",
           "정격 ≤ [ms:Flanges.max_torque_nm|플랜지 최대 토크]  ·  Resultant thrust ≤ [ms:Flanges.max_thrust_kn|플랜지 최대 추력]",
           "플랜지 이름마다 규격이 정한 토크 · 추력 한도를 조합의 출력(정격 · Resultant thrust)이 넘는가를 봅니다. "
+          "보는 플랜지는 하나입니다 — 줄에 Flange를 적었으면 그 플랜지, 아니면 그 조합의 플랜지(기어는 출력 플랜지에서 정한 것). "
           "넘어도 탈락이 아니라 Check입니다 — 설정 토크를 낮추거나 밸브메이커에 확인합니다.",
-          "플랜지와 그 한도를 알 때만", uses=("액추에이터 토크", "밸브 쪽 정격 (CbRatedTorque)", "Resultant thrust")),
+          "플랜지와 그 한도를 알 때만", uses=("액추에이터 토크", "밸브 쪽 정격 (CbRatedTorque)", "Resultant thrust", "출력 플랜지")),
     Check("Gearbox", f"기어 입력 토크 ≤ {GEAR_IN}  ·  액추에이터 토크 ≤ {GEAR_IN}",
           "기어가 받을 수 있는 입력 토크 안에서 요구 토크를 낼 수 있는가를 봅니다. 필요한 입력(요구 토크 ÷ MA)이 기어 최대 입력보다 크면 Fail입니다. "
           "액추에이터 토크가 기어 최대 입력보다 크면 Check — 토크 스위치를 최대 입력 이하로 설정합니다.",
@@ -257,6 +265,14 @@ def collect(master: Path, stamp: str) -> dict[str, Any]:
     return {"stamp": stamp, "tabs": [tab(session, key, lines[tag], tag) for key, _, tag in TABS]}
 
 
+def by_name(trace: list[dict[str, str]], key: str) -> dict[str, str]:
+    """계산 근거를 이름 → 값으로. 같은 이름의 줄이 여럿이면(출력 플랜지 — 기어가 내는 플랜지마다 한 줄) 낸 차례대로 " / "로 잇는다 — 하나도 빼지 않는다."""
+    out: dict[str, str] = {}
+    for line in trace:
+        out[line["label"]] = f'{out[line["label"]]} / {line[key]}' if line["label"] in out else line[key]
+    return out
+
+
 def tab(session: SizingSession, key: str, line_id: str, tag: str) -> dict[str, Any]:
     """탭 하나에 실을 것 — 그 예시 줄의 입력 · 계산 근거 · 판정 줄 · 결과."""
     form = {f["field"]: f for group in session.input_form(line_id) for f in group["fields"]}
@@ -280,8 +296,7 @@ def tab(session: SizingSession, key: str, line_id: str, tag: str) -> dict[str, A
                 for c, _ in batch.SETTINGS_ROWS]
     safety = (req.seating_safety_factor_pct, req.modulating_safety_factor_pct, req.included_safety_factor_pct)
     settings += [[name, show(value, "%")] for name, value in zip(SAFETY_NAMES, safety, strict=True)]
-    values = {line["label"]: line["result"] for line in detail["trace"]}
-    exprs = {line["label"]: line["expr"] for line in detail["trace"]}  # 엔진이 숫자를 넣어 적은 식
+    values, exprs = by_name(detail["trace"], "result"), by_name(detail["trace"], "expr")  # exprs = 엔진이 숫자를 넣어 적은 식
     if req.stroke_time_window:
         values[WINDOW] = "{:.1f}–{:.1f} s".format(*req.stroke_time_window)
         t, lo, hi = show(req.line.stroke_time_s), show(req.settings.stroke_time_tolerance_min_pct), show(req.settings.stroke_time_tolerance_max_pct)

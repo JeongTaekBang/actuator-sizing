@@ -62,7 +62,7 @@ def test_choose_configure_and_datasheet(ready: SizingSession) -> None:
     assert ready.chosen("1").label == "MA03 2.2kW 43rpm"
     ready.set_options("1", {"PCU"})
     final = ready.final("1")
-    assert final.name == "MA03/2.2kW/43RPM/MODULATING"
+    assert final.name == "MA03/F16/2.2kW/43RPM/MODULATING"
     assert final.cost.total == 3147000 + 200000
     prop = ready.proposal("1")
     assert prop["multiplier"] == 1.25 and prop["proposal"] == round((3147000 + 200000) * 1.25)
@@ -70,13 +70,13 @@ def test_choose_configure_and_datasheet(ready: SizingSession) -> None:
     wb = load_workbook(BytesIO(ready.datasheet()))
     ws = wb["Table"]
     assert ws["A6"].value == "Line ID" and ws["W6"].value == "Matching result"
-    assert ws["W7"].value == "MA03 2.2kW 43rpm" and ws["AL7"].value == 616
+    assert ws["W7"].value == "MA03 F16 2.2kW 43rpm" and ws["AL7"].value == 616
     assert ws["B8"].value == "GV-102" and ws["W8"].value                       # 둘째 줄(추력 없음 → non-thrust)도 채운다
     internal = wb["Item & price"]
     assert internal["A1"].value.startswith("Internal — do not send")
     assert [c.value for c in internal[3]][:5] == ["Line ID", "Valve tag", "Status", "Matching result", "Item name"]
     assert (internal["E4"].value, internal["I4"].value, internal["J4"].value) == \
-        ("MA03/2.2kW/43RPM/MODULATING", 1.25, round((3147000 + 200000) * 1.25))   # Item name · 배수 · 제안가
+        ("MA03/F16/2.2kW/43RPM/MODULATING", 1.25, round((3147000 + 200000) * 1.25))   # Item name · 배수 · 제안가
 
 
 def test_rank_price_is_sizing_items_only(ready: SizingSession) -> None:
@@ -91,7 +91,7 @@ def test_rank_price_is_sizing_items_only(ready: SizingSession) -> None:
     ready.match()
     best = ready.chosen("1")
     assert best.rank_price == sizing_items(best)
-    assert ready.selected_options("1") == {"PCU"} and ready.final("1").name.split("/")[3] == "MODULATING"
+    assert ready.selected_options("1") == {"PCU"} and "MODULATING" in ready.final("1").name.split("/")
     assert ready.final("1").cost.total == best.rank_price + 200000                       # 최종 원가에는 PCU가 붙는다
     ready.apply_settings(ready.settings.with_(duty="Isolating", voltage_v=500.0))
     ready.match()
@@ -270,6 +270,87 @@ def test_saved_alternative_missing_after_match_goes_back_to_first(ready: SizingS
     assert ready.chosen("1").label == "MA03 3.7kW 46rpm" and not ready.is_alternative("1")
     assert "1" not in ready.project.choices and "1" not in ready.project.options
     assert ready.notices == ["Line 1: 고른 대안 MA03 3.7kW 43rpm이 새 결과에 없어 1순위로 돌렸다"]
+
+
+GEARED = {**GATE, "I": 2000, "K": 300, "Q": 120}   # Requires gearbox Yes → MA03 2.2kW 72.5rpm / SB-V4M (출력 플랜지 F35 · F30 · F25)
+
+
+def geared(ready: SizingSession) -> SizingSession:
+    ready.import_batch(batch_bytes([GEARED]), "gear.xlsx")
+    ready.set_input("1", "requires_gearbox", "Yes")
+    ready.match()
+    return ready
+
+
+def test_the_flange_of_a_gear_combination_is_changed_in_product_options(ready: SizingSession) -> None:
+    """기어가 내는 출력 플랜지가 둘 이상이면 엔진이 기본을 하나 정하고(한도 안의 가장 작은 것), Product options의 Flange에서 다른 것으로
+    바꾼다(사용자 결정 2026-12-15). 바꾸면 그 줄의 Matching result가 그 플랜지로 다시 평가한 것이 된다 — 이름 · 품명 · Flange 값 ·
+    Flange rating · 경고 수 · 데이터시트가 따라온다. 순위 · Alt.는 그대로다. 기본을 고르면 저장하지 않는다."""
+    s = geared(ready)
+    m = s.chosen("1")
+    assert (m.label, m.name, m.rank) == ("MA03 2.2kW 72.5rpm / SB-V4M", "MA03 F16 2.2kW 72.5rpm / SB-V4M F35", "1")
+    assert s.final("1").name == "MA03/F16/2.2kW/72.5RPM/ON-OFF/SB-V4M/F35" and s.batch_rows()[0]["warnings"] == "⚠ 1"
+    o = s.product_options("1")
+    assert (o["flanges"], o["flange"], o["flange_fixed"]) == ({"F35": "F35 (default)", "F30": "F30 ⚠", "F25": "F25 ⚠"}, "F35", False)
+    assert o["flange_notes"] == [
+        {"text": "F35: 정격 2531 ≤ 한도 5000 N·m · Resultant thrust 379.6 ≤ 한도 700 kN (ISO 5210)", "warn": False},
+        {"text": "F30: 정격 2531 > 한도 2500 ≥ 요구 2400.0 N·m · 요구 추력 360.0 > 한도 325 kN (ISO 5210)", "warn": True},
+        {"text": "F25: 요구 2400.0 > 한도 1200 N·m · 요구 추력 360.0 > 한도 200 kN (ISO 5210)", "warn": True}]
+    d = s.line_detail("1")
+    assert {r["label"]: r["value"] for r in d["performance"][0]["rows"]}["Flange"] == "F35 — 다른 플랜지: F30 · F25"
+    assert [(c["status"], c["message"]) for c in d["checks"] if c["name"] == "Flange rating"] == [   # 쓰지 않을 플랜지의 줄은 나오지 않는다
+        ("✅ OK", "F35: 정격 2531 ≤ 한도 5000 N·m · Resultant thrust 379.6 ≤ 한도 700 kN (ISO 5210)")]
+
+    s.set_flange("1", "F30")
+    m = s.chosen("1")
+    assert (m.label, m.name, m.rank) == ("MA03 2.2kW 72.5rpm / SB-V4M", "MA03 F16 2.2kW 72.5rpm / SB-V4M F30", "1")
+    assert not s.is_alternative("1") and s.project.flanges == {"1": "F30"}
+    assert s.final("1").name == "MA03/F16/2.2kW/72.5RPM/ON-OFF/SB-V4M/F30"
+    d, row = s.line_detail("1"), s.batch_rows()[0]
+    assert [(c["status"], c["message"]) for c in d["checks"] if c["name"] == "Flange rating"] == [
+        ("⚠ Check", "F30: 정격 2531 > 한도 2500 ≥ 요구 2400.0 N·m · 요구 추력 360.0 > 한도 325 kN (ISO 5210) — 밸브 플랜지를 밸브메이커에 확인한다")]
+    assert (row["matching_result"], row["flange_name"], row["warnings"]) == ("MA03 F16 2.2kW 72.5rpm / SB-V4M F30", "F30", "⚠ 2")
+    assert {r["label"]: r["value"] for r in d["performance"][0]["rows"]}["Flange"] == "F30 — 다른 플랜지: F35 · F25"
+    assert d["options"]["flange"] == "F30" and d["matched"][0]["matching_result"].endswith("SB-V4M F35")   # 대안 표는 기본 플랜지다
+    table = load_workbook(BytesIO(s.datasheet()))["Table"]
+    assert table["W7"].value == "MA03 F16 2.2kW 72.5rpm / SB-V4M F30" and s.result_lines()[0]["matching_result"] == table["W7"].value
+
+    s.set_flange("1", "F35")                                                              # 기본으로 — 저장하지 않는다
+    assert s.project.flanges == {} and s.chosen("1").name.endswith("SB-V4M F35") and s.batch_rows()[0]["warnings"] == "⚠ 1"
+    with pytest.raises(ValueError, match="고를 수 있는 플랜지가 아니다"):
+        s.set_flange("1", "F99")
+
+
+def test_the_picked_flange_goes_back_to_the_default_with_another_combination_or_a_new_result(ready: SizingSession) -> None:
+    """고른 플랜지는 고른 조합의 것이다(SST Product options처럼) — 다른 대안을 고르면 기본으로 돌아간다. 다시 Match해 그 조합이 그 플랜지를
+    내지 않게 되거나 줄의 Flange가 플랜지를 정하면 지우고 알린다. 같은 조합으로 다시 나오면 그대로다. 배치 파일에 남아 다시 열어도 그대로다."""
+    s = geared(ready)
+    s.set_flange("1", "F30")
+    again = SizingSession(project=Project.load(s.project.path))                           # 저장 → 다시 열기
+    again.match()
+    assert again.project.flanges == {"1": "F30"} and again.chosen("1").name == "MA03 F16 2.2kW 72.5rpm / SB-V4M F30"
+    s.match()                                                                             # 같은 조합으로 다시 나왔다
+    assert s.project.flanges == {"1": "F30"} and s.notices == []
+    s.update_line("1", "seating_torque_nm", 500)                                          # 1순위가 SB-V2HM이 된다 — F25 · F20뿐이다
+    s.match()
+    assert s.chosen("1").gearbox.name == "SB-V2HM" and s.project.flanges == {}
+    assert s.notices == ["Line 1: 고른 플랜지(F30)를 기본으로 돌렸다 — SB-V2HM에 없는 플랜지다"]
+    s.notices.clear()
+    s.update_line("1", "seating_torque_nm", 2000)
+    s.match()
+    s.set_flange("1", "F30")
+    other = s.results["1"].matches[1].label
+    s.select("1", other)                                                                  # 다른 조합 → 기본 플랜지
+    assert s.project.flanges == {} and s.chosen("1").label == other
+    s.select("1", "MA03 2.2kW 72.5rpm / SB-V4M")
+    s.set_flange("1", "F30")
+    s.set_input("1", "output_flange", "F35")                                              # 줄에 Flange를 적었다 — 그 플랜지로 정해진다
+    s.match()
+    o = s.product_options("1")
+    assert (o["flanges"], o["flange"], o["flange_fixed"]) == ({}, "F35", True) and s.project.flanges == {}
+    assert s.notices == ["Line 1: 고른 플랜지(F30)를 기본으로 돌렸다 — 줄의 Flange가 플랜지를 정한다"]
+    with pytest.raises(ValueError, match="고를 수 있는 플랜지가 아니다"):
+        s.set_flange("1", "F30")
 
 
 def test_a_stored_handwheel_does_not_ride_on_to_a_model_that_lacks_it(ready: SizingSession) -> None:
@@ -590,10 +671,11 @@ def test_a_real_zero_in_a_result_row_is_not_shown_as_blank() -> None:
     """0 = 실제 0, 빈 칸 = 값 없음 — 결과 줄에서 둘을 섞지 않는다."""
     values = {"RatedTorqueSafetyFactorResult": 0, "ResultantThrustResult": 0.0, "StrokeTimeResult": 0, "CbOutputRPM": 0,
               "CbRatedTorque": 0, "CbRatedThrust": None}
-    m = SimpleNamespace(values=values, rank="1", warnings=[], status=SimpleNamespace(text="OK"), label="X", rank_price=None,
+    m = SimpleNamespace(values=values, rank="1", warnings=[], status=SimpleNamespace(text="OK"), label="X", name="X F10", rank_price=None,
                         model=SimpleNamespace(range_name="MA"), gearbox=None, speed=SimpleNamespace(motor_kw=0.2))
     row = match_row(m, Units())
     assert [row[k] for k in ("pct_seating", "resultant_thrust", "stroke_time", "output_rpm", "torque", "thrust")] == [0, 0, 0, 0, 0, None]
+    assert (row["matching_result"], row["key"]) == ("X F10", "X")                         # 보이는 이름과 고를 때 넘기는 이름
 
 
 def test_grid_columns_follow_the_four_views(ready: SizingSession) -> None:
@@ -725,7 +807,7 @@ def test_mast_from_the_input_form_reaches_the_warnings_the_calculation_and_the_d
                     "— 토크 스위치 설정과 밸브메이커 확인 (확인필요)"),
         ("⚠ Check", "stall 162.0–216.0 kN (1.5–2배, Noah MA 배수 미확인) > MAST 150 kN — 토크 스위치 설정과 밸브메이커 확인 (확인필요)")]
     assert mast(blank) == []
-    assert {d["matching_result"] for d in (within, over, blank)} == {"MA02 2.2kW 43rpm"}
+    assert {d["matching_result"] for d in (within, over, blank)} == {"MA02 F14 2.2kW 43rpm"}
     stall = [{t["label"]: t["result"] for t in d["trace"]}.get("Stall (MAST 비교)") for d in (within, over, blank)]
     assert stall == ["810–1080 N·m", "810–1080 N·m", None]
     ws = load_workbook(BytesIO(ready.datasheet()))["Table"]
@@ -854,9 +936,9 @@ def test_batch_rows_show_inherited_and_overridden_inputs_and_results(ready: Sizi
     assert one["status"] == "Not sized" and "matching_result" not in one and one["gearbox_ranges"] == "All"
     ready.match()
     one, two = ready.batch_rows()
-    assert (one["matching_result"], one["alt"], one["status"]) == ("MA03 2.2kW 43rpm", "", "⚠ Check")
+    assert (one["matching_result"], one["alt"], one["status"], one["flange_name"]) == ("MA03 F16 2.2kW 43rpm", "", "⚠ Check", "F16")
     assert two["power_supply"] == "415-3-50" and two["alternatives"] >= 1 and two["warnings"].startswith("⚠")
-    assert one["item_name"] == "MA03/2.2kW/43RPM/ON-OFF" and one["price"] == round(3147000 * 1.25)
+    assert one["item_name"] == "MA03/F16/2.2kW/43RPM/ON-OFF" and one["price"] == round(3147000 * 1.25)
 
 
 def test_edit_cell_routes_valve_values_and_line_inputs(ready: SizingSession) -> None:
@@ -895,15 +977,16 @@ def test_line_detail_has_the_sst_panels_and_ours(ready: SizingSession) -> None:
     assert ready.line_detail("1")["sized"] is False
     ready.match()
     d = ready.line_detail("1")
-    assert d["status"] == "⚠ Check" and d["matched"][0]["matching_result"] == "MA03 2.2kW 43rpm"
+    assert d["status"] == "⚠ Check" and (d["matched"][0]["matching_result"], d["matched"][0]["key"]) == ("MA03 F16 2.2kW 43rpm", "MA03 2.2kW 43rpm")
     assert [p["title"] for p in d["performance"]] == ["Output performance", "Coupling", "Actuator performance",
                                                       "Gearbox performance"]
     output = {r["label"]: r["value"] for r in d["performance"][0]["rows"]}
-    assert output["Rated torque"] == "616 N·m" and output["Matching result"] == "MA03 2.2kW 43rpm"
+    assert output["Rated torque"] == "616 N·m" and output["Matching result"] == "MA03 F16 2.2kW 43rpm" and output["Flange"] == "F16"
     assert (output["Torque switch setting (min)"], output["Torque switch setting (max)"]) == ("600 N·m · 97.4 %", "616 N·m · 100 %")
     o = d["options"]
     assert o["power_supply"] == "380-3-60" and o["coupling"] == "Thrust Base - Threaded" and "PCU" in [c["code"] for c in o["options"]]
-    assert d["item"]["name"] == "MA03/2.2kW/43RPM/ON-OFF" and d["item"]["multiplier"] == 1.25
+    assert (o["flanges"], o["flange"], o["flange_fixed"], o["flange_notes"]) == ({}, "F16", False, [])   # 직결 — 플랜지는 모델의 것 하나다
+    assert d["item"]["name"] == "MA03/F16/2.2kW/43RPM/ON-OFF" and d["item"]["multiplier"] == 1.25
     assert {c["name"] for c in d["checks"]} >= {"Low torque", "Stroke time"} and d["trace"]
 
 

@@ -119,9 +119,15 @@ def test_the_page_is_two_tabs_direct_and_gearbox_each_with_the_three_boxes() -> 
         assert typed[len(cells):len(cells) + len(extra[key])] == extra[key]
         marks = ("<b>master</b>", "<h3>Calculation", '<ol class="calc">', "<h3>Check", '<ol class="calc check">', 'class="pick"')
         assert [sizing.index(mark) for mark in marks] == sorted(sizing.index(mark) for mark in marks)
-        assert sizing.count("<li ") == len(tool.FORMULAS) + len(tool.CHECKS) == 18 + 17
+        assert sizing.count("<li ") == len(tool.FORMULAS) + len(tool.CHECKS) == 19 + 17
         assert (" / " in d["matching_result"]) == (key == "geared")
     assert dict(pairs(box(panel(page, "direct"), "input")))["Turns"] == "빈 칸"  # 직결 예시의 Turns는 스템 값으로 계산한 것이다
+
+
+def joined(trace: list[dict[str, str]], key: str) -> dict[str, str]:
+    """계산 근거의 이름 → 값. 같은 이름의 줄이 여럿이면(출력 플랜지 — 플랜지마다 한 줄) 낸 차례대로 ' / '로 이은 것 — 페이지에 하나도 빠지지 않는다."""
+    names = list(dict.fromkeys(t["label"] for t in trace))
+    return {name: " / ".join(t[key] for t in trace if t["label"] == name) for name in names}
 
 
 def test_every_calculation_line_of_the_engine_is_in_the_box_with_its_value_and_the_result_is_the_engines() -> None:
@@ -134,8 +140,8 @@ def test_every_calculation_line_of_the_engine_is_in_the_box_with_its_value_and_t
         result, lines = box(text, "result"), rows(text)
         shown = {label: value for kind, label, value in lines if kind == "on"}
         assert len(d["trace"]) > 8 and [label for _, label, _ in lines] == [f.label for f in tool.FORMULAS]
-        assert shown == {**{t["label"]: t["result"] for t in d["trace"]}, tool.WINDOW: windows[key]} == tab["values"]
-        assert {name: expr for name, expr in tab["exprs"].items() if name != tool.WINDOW} == {t["label"]: t["expr"] for t in d["trace"]}
+        assert shown == {**joined(d["trace"], "result"), tool.WINDOW: windows[key]} == tab["values"]
+        assert {name: expr for name, expr in tab["exprs"].items() if name != tool.WINDOW} == joined(d["trace"], "expr")
         assert {label: value for kind, label, value in lines if kind == "off"} == {f.label: f"— {f.when}" for f in tool.FORMULAS if f.label not in shown} != {}
         shows = d["performance"][0]
         values = {row["label"]: "빈 칸" if row["value"] == "—" else row["value"] for row in shows["rows"]}
@@ -179,7 +185,7 @@ def test_every_check_shows_the_formulas_behind_its_values_with_the_engines_numbe
     assert sum(1 for c in tool.CHECKS if c.uses) >= 8 and all(formulas[name].why for c in tool.CHECKS for name in c.uses)
     for tab, (key, d) in zip(content["tabs"], details().items(), strict=True):
         text = panel(page, key)
-        trace = {t["label"]: f'= {t["expr"]} → {t["result"]}' for t in d["trace"]}
+        trace = {name: f'= {expr} → {joined(d["trace"], "result")[name]}' for name, expr in joined(d["trace"], "expr").items()}
         trace[tool.WINDOW] = f'= {tab["exprs"][tool.WINDOW]} → {tab["values"][tool.WINDOW]}'
         for row, c in zip(checks(text), tool.CHECKS, strict=True):
             assert row.used == [("on" if name in trace else "off", name, trace.get(name, f"— {formulas[name].when}"), formulas[name].why) for name in c.uses]

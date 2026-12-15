@@ -98,8 +98,10 @@ class SessionScreen(SessionDocuments):
         return d
 
     def product_options(self, line_id: str) -> dict[str, Any]:
-        """Product options — SST 드롭다운 셋(Actuator handwheel · Coupling · Power supply) + 원본의 옵션(Options — 가능 여부 ·
-        조건). Coupling · Power supply는 엔진이 정한 하나다(요구 전원 · 베이스로 고른다)."""
+        """Product options — SST 드롭다운 셋(Actuator handwheel · Coupling · Power supply) + Flange + 원본의 옵션(Options —
+        가능 여부 · 조건). Coupling · Power supply는 엔진이 정한 하나다(요구 전원 · 베이스로 고른다).
+        Flange(사용자 결정 2026-12-15): flanges = 고를 수 있는 출력 플랜지(이름 → 보이는 글 — 기본에 (default), 규격을 넘는 것에 ⚠),
+        비면 고를 것이 없다(하나뿐이거나 줄의 Flange로 정해졌다 — flange만 보인다). flange_notes = 플랜지마다 규격과 비교한 글."""
         item = self.sheet_line(line_id)
         m = item.match
         if m is None:
@@ -110,6 +112,9 @@ class SessionScreen(SessionDocuments):
         return {
             "handwheels": {h.hw_type: h.hw_type.title() + (" (standard)" if h.standard else "") for h in hws},
             "handwheel": current, "coupling": output_values(item).get("CouplingType"),
+            "flanges": {o.name: o.name + (" (default)" if o.default else "") + (" ⚠" if o.fit else "") for o in m.flange_choices},
+            "flange": m.output_flange or m.values.get("Flange"), "flange_fixed": m.flange_fixed,
+            "flange_notes": [{"text": f"{o.name}: {o.reason or o.word}", "warn": bool(o.fit)} for o in m.flange_options],
             "power_supply": m.values.get("PowerSupplyName"),
             "options": [{"code": c.code, "name": c.name, "available": c.available, "condition": c.condition,
                          "on": c.code in chosen} for c in self.option_choices(line_id)],

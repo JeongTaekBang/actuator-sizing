@@ -45,7 +45,7 @@ def datasheet_bytes(items: list[SheetLine], units: Units, header: dict[str, Any]
     for i, item in enumerate(items, start=4):
         m, f, q = item.match, item.final, item.quote
         status = m.status.text if m else NO_MATCH if item.sized else NOT_SIZED
-        values = (item.line.line_id, item.line.valve_tag, status, m.label if m else None,
+        values = (item.line.line_id, item.line.valve_tag, status, m.name if m else None,
                   f.name if f else None, ", ".join(f.options) if f else None, f.cost.total if f else None,
                   ", ".join(f.cost.missing) if f else None, q.multiplier if q else None, q.unit_price if q else None,
                   q.quantity if q else None, q.amount if q else None, "; ".join(f.problems) if f else None)

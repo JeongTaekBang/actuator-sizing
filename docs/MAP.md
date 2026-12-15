@@ -78,14 +78,14 @@ flowchart LR
 | 도구 줄 | 왼쪽 [Import Excel] [+ Line] [Duplicate] [Delete] [Reset] · 오른쪽 [Match] [Datasheet] [Quotation]. 막힌 이유는 한 줄 띠(앱바 Data 칩과 같이 바뀐다). 세션 알림은 열자마자 보인다 | `batch.py` | `import_batch(_path)` · `add_line` · `duplicate_line` · `delete_lines` · `reset` · `match`(스레드, 한 번에 하나) · `matching` · `match_blocked` · `datasheet` · `quotation_blocked` · `quotation` · `quotation_notes` |
 | Batch defaults | 한 줄 요약 + [Edit] → Batch settings(RQM General 기본값 · 안전율 표 · 단위 · 머리말) | `batch.py` · `settings_dialog.py` | `defaults_summary` · `settings_choices` · `settings_form` · `apply_settings_form` |
 | 상태 칩 · 열 보기 | Lines · OK · Check · No match · Not sized, 보기 Input · Result · Warnings · All, [Columns] [Export] [Expand]. Warnings · All 보기에서는 경고 이름별 줄 수("Lines with  MAST 2") | `batch.py` | `status_counts` · `grid_columns` · `warning_counts` |
-| 줄 격자 | 칸에서 바로 고친다(밸브 값 · 줄 입력, Batch 단위). 덮어쓴 칸 굵게 | `batch.py` | `batch_rows` · `edit_cell` |
+| 줄 격자 | 칸을 한 번 눌러 바로 고친다(밸브 값 · 줄 입력, Batch 단위). 덮어쓴 칸 굵게. 격자 아래 경계를 끌어 높이를 바꾼다(끌기 전에는 줄 수로 정한다) | `batch.py` | `batch_rows` · `edit_cell` |
 | 줄 격자 — Warnings 보기 | 전체 줄 × 경고 이름(`Input` + 17개)을 한 표로 본다 — 줄마다 누르지 않는다. 칸 = ✅ · ⚠ · ❓(충족이 아니면 노란 칸) · 빈 칸 = 비교하지 않았다. 마우스를 올리면 사유 글, 열 머리를 누르면 그 경고가 있는 줄이 위로 | `batch.py` | `grid_columns("Warnings")` · `batch_rows`(`w_…` · `_why` · `_warned`) |
 | 줄 격자 — Expand | 줄이 많을 때 [Expand] → 칩 줄 + 격자가 창 전체를 덮는다. [Collapse] · Esc로 접는다. 스크롤 · 체크한 줄 · 정렬은 그대로(격자를 새로 만들지 않는다) | `batch.py` · `layout.py`(CSS `.grid-expanded`) | — (화면만) |
 | 줄 격자 — Export | [Export] → 지금 보는 표를 엑셀로 받는다(`<배치>_<보기>.xlsx`): 보이는 열 × 모든 줄. 경고 열이 실리면 사유 글이 시트 `Warning reasons`에 | `batch.py` | `grid_export(view, hidden)` → `output/grid_sheet.py` |
 | 고른 줄 — Input | 묶음별 입력 폼. 물려받은 값은 흐리게, 지우면 다시 물려받는다. 숫자 칸도 글자 칸(친 글자를 서비스가 읽는다) | `line_panel.py` | `input_form` · `edit_cell` |
-| 고른 줄 — Result | 성능 패널 넷 · Warnings · 접힌 Calculation | `line_panel.py` | `line_detail` |
+| 고른 줄 — Result | 성능 패널 넷 · Warnings · Calculation(펼친 채 — 접을 수 있다) | `line_panel.py` | `line_detail` |
 | 고른 줄 — Alternatives | Matched(누르면 Alt.) · Rejected와 이유 | `line_panel.py` | `line_detail` · `select` |
-| 고른 줄 — Options & price | Product options · Item & price (internal) | `line_panel.py` | `set_options` · `set_handwheel` · `apply_options_to_all` |
+| 고른 줄 — Options & price | Product options(핸들 · 기어의 출력 플랜지 · 옵션) · Item & price (internal) | `line_panel.py` | `set_options` · `set_handwheel` · `set_flange` · `apply_options_to_all` |
 | Data Admin | 원본 둘의 시트 · 행 수 · 오류 · 경고 · 빈 칸, [Reload] | `admin.py` | `master_status` · `reload_master` · `blank_cells` |
 
 줄 입력은 물려받는다: 격자 칸 = 줄이 덮어쓴 값 ?? Batch settings. 줄을 고치면 그 줄만 Not sized가 되고, Batch settings · 원본이 바뀌면 모든 줄이 Not sized다.
@@ -135,11 +135,15 @@ flowchart TB
 - **NOAH 관행은 고르기로:** 규칙은 Inside Sales Guide · SST대로 둔다(사용자 결정 2026-12-06). 1순위는 규칙이 낸 답이고, NOAH가 다르게 고르는 줄
   (속도 · 한 단계 큰 모터 · 기어의 크기와 형)은 사용자가 Alternatives의 Matched에서 고른다(Alt.). 떨어진 조합(Rejected)은 고를 수 없다 —
   그 줄의 입력(작동시간 허용 % · 안전율)을 고쳐 다시 Match한다. 고르기는 화면에만 있고, 명령줄은 늘 1순위를 낸다.
+- **출력 플랜지는 조합마다 하나:** 기어는 낼 수 있는 출력 플랜지가 둘 이상이다. 엔진이 기본을 하나 정하고(규격 한도 안의 가장 작은 것 → 요구가 한도 안인
+  가장 작은 것 → 가장 큰 것, ISG p.66–67), 다른 플랜지는 Options & price의 Flange에서 고른다(`set_flange` — 배치 파일의 `flanges`). `Flange rating`은 그 플랜지
+  한 줄이다. 줄에 Flange를 적었으면 그 플랜지다. 보이는 이름(`Evaluation.name`)과 품명에는 플랜지가 붙고(`MA03 F16 3.7kW 56rpm / SB-V55M F40`),
+  고른 대안을 찾는 키(`Combination.label`)에는 붙지 않는다.
 - **사유 글:** 무엇이 비었는지 · 무엇이 모자란지만 말한다. 출처 · 문서 이름 · 제조사 꼬리표가 없고, 숫자는 그 줄의 Batch 단위다.
 - **제품 사실은 데이터다:** 모듈레이팅 % · stall 배수 · max starts/h · 기어 방폭 · 외부 이름 · 기본 계열 · 제어 표기 · 모듈레이팅 정격 점검 · 옵션이 붙는 조건. 비면 Check.
 - **Product options · 가격** (`configuration.py` · `pricing.py`) — 엔진은 옵션을 모른다
   - 기본 옵션 = 그 줄의 Control type 카드 + `Options.added_when`(Modulating → PCU · Explosionproof → EXP · 옵션 전압 → HV600)
-  - Item name = 크기/kW/RPM/제어 표기/옵션/기어 (예: `MA03/3.7kW/60RPM/ON-OFF/SB-V2HM`)
+  - Item name = 크기/플랜지/kW/RPM/제어 표기/옵션/기어/출력 플랜지 (예: `MA03/F16/3.7kW/60RPM/ON-OFF/SB-V2HM/F25`)
   - 순위 가격 = 액추에이터 + 기어 원가 × 배율. 원가 = 액추에이터 + 옵션 + 기어 — 둘 다 `PriceBook.cost(Bom)`. 견적 = 원가 × 고객 배수 × 수량
 
 ---
@@ -215,7 +219,7 @@ actuatorSizing/
 │  │  ├─ evaluation.py · ranking.py   Evaluation · Performance(SST Cb*) · 순위
 │  │  └─ configuration.py · pricing.py   Product options · Item name · 원가 줄 · 견적
 │  ├─ master/                     ②③ schema(정의) · reader(읽기) · checks(점검)
-│  ├─ batch.py · project.py       ① 입력 엑셀(Valves + Settings · SST 표 꼴도 읽는다) · 배치 JSON v4
+│  ├─ batch.py · project.py       ① 입력 엑셀(Valves + Settings · SST 표 꼴도 읽는다) · 배치 JSON v5
 │  ├─ service/                    SizingSession(session) · MasterData(master) · forms · views(격자 열 · 줄 · 폼 · 패널)
 │  │  └─ session_*.py             SizingSession의 조각 — 아래에서 위로: state(상태 · 원본) → inputs(Batch settings · 줄) → import(입력 엑셀)
 │  │                              → match(Match · 대안) → product(옵션 · 가격) → documents(데이터시트 · 견적서) → screen(화면 내용)

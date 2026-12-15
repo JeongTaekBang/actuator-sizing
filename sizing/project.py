@@ -25,11 +25,12 @@ from sizing.domain.requirement import SafetyFactor, Settings, Units, ValveLine
 FORMAT = "actuator-sizing project"
 # v2: 줄 입력(inputs) — v1의 줄 requires_gearbox는 열 때 inputs로 옮긴다. v3: 옵션은 줄마다 더한 것 · 뺀 것(options).
 # v4: 고객은 머리말(header["customer"]) 한 곳에만 적는다 — v3까지 따로 적던 customer는 열 때 머리말로 옮긴다
-VERSION = 4
+# v5: 줄마다 구성에서 고른 출력 플랜지(flanges) — 옛 파일에는 없다(기본 플랜지다)
+VERSION = 5
 ENV_HOME = "ACTUATOR_SIZING_HOME"
 DELETED_DIR = "_deleted"  # 지운 배치 파일이 가는 곳 (프로젝트 폴더 안)
 DEFAULT_NAME = "New batch"  # 이름을 주지 않은 배치 — 이름이 아니라 자리 표시다(견적서 머리말에 싣지 않는다)
-PER_LINE = ("inputs", "choices", "options", "handwheels")  # Line ID로 묶인 저장 — 줄에 딸린 것을 더하면 여기에 더한다
+PER_LINE = ("inputs", "choices", "options", "handwheels", "flanges")  # Line ID로 묶인 저장 — 줄에 딸린 것을 더하면 여기에 더한다
 
 
 def home() -> Path:
@@ -82,6 +83,7 @@ class Project:
     # v2 파일의 값은 고른 옵션 전체 목록이다(그 목록 그대로 쓴다 — 옵션을 다시 고르면 새 꼴이 된다)
     options: dict[str, Any] = field(default_factory=dict)
     handwheels: dict[str, str] = field(default_factory=dict)
+    flanges: dict[str, str] = field(default_factory=dict)  # 줄 → 구성에서 고른 출력 플랜지 (기본 플랜지는 적지 않는다)
     created: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
     path: Path | None = field(default=None, compare=False, repr=False)  # 연 파일 · 처음 저장한 파일 (JSON에는 넣지 않는다)
     _saved: str | None = field(default=None, init=False, compare=False, repr=False)  # 마지막으로 쓴 내용 (updated 빼고)
@@ -96,7 +98,7 @@ class Project:
         self.header = {**self.header, "customer": value or None}
 
     def forget(self, line_ids: Iterable[str] | None = None, keep: tuple[str, ...] = ()) -> None:
-        """줄에 딸린 저장(PER_LINE — 덮어쓴 칸 · 고른 대안 · Product options · 핸들)을 비운다. line_ids가 없으면 모든 줄.
+        """줄에 딸린 저장(PER_LINE — 덮어쓴 칸 · 고른 대안 · Product options · 핸들 · 플랜지)을 비운다. line_ids가 없으면 모든 줄.
         keep = 남길 저장: 고른 대안이 바뀌면 덮어쓴 칸은 남고(keep=("inputs",)), 대안을 새로 고르면 그 대안도 남는다."""
         ids = None if line_ids is None else list(line_ids)
         for name in PER_LINE:
@@ -117,6 +119,7 @@ class Project:
             "settings": settings_to_json(self.settings), "batch_file": self.batch_file, "lines": [asdict(ln) for ln in self.lines], "inputs": self.inputs,
             "batch_issues": self.batch_issues,
             "batch_errors": self.batch_errors, "choices": self.choices, "options": self.options, "handwheels": self.handwheels,
+            "flanges": self.flanges,
         }
 
     @classmethod
@@ -137,7 +140,7 @@ class Project:
                    inputs=inputs,
                    batch_issues=d.get("batch_issues", []), batch_errors=d.get("batch_errors", []),
                    choices=d.get("choices", {}), options={k: _options(v) for k, v in d.get("options", {}).items()},
-                   handwheels=d.get("handwheels", {}), created=d.get("created", ""))
+                   handwheels=d.get("handwheels", {}), flanges=d.get("flanges", {}), created=d.get("created", ""))
 
     def save(self, folder: Path | None = None) -> Path:
         """연 파일(또는 처음 저장한 파일)에 다시 쓴다. 처음이면 빈 이름을 골라 다른 프로젝트를 덮어쓰지 않는다.

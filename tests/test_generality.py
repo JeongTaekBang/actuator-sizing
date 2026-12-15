@@ -94,17 +94,17 @@ def test_new_range_sizes_directly_with_no_code_change(tmp_path: Path) -> None:
     row = s.match_rows("1")[0]
     assert row["range"] == "Xact XA"                                                     # 계열 이름은 원본에서
     item = s.final("1")
-    assert item.name == "XA10/1kW/30RPM/OPEN-CLOSE" and item.cost.total == 1000          # 기본 제어 표기도 원본에서
+    assert item.name == "XA10/F12/1kW/30RPM/OPEN-CLOSE" and item.cost.total == 1000          # 기본 제어 표기도 원본에서
     assert s.proposal("1")["proposal"] == 2000                                           # × 고객 배수 2.0
     ws = load_workbook(BytesIO(s.datasheet()))["Table"]
-    assert ws["W7"].value == "XA10 1kW 30rpm"
+    assert ws["W7"].value == "XA10 F12 1kW 30rpm"
 
 
 def test_new_option_token_and_modulating_rating_come_from_data(tmp_path: Path) -> None:
     s = session(tmp_path, {}, DIRECT)
     s.set_options("1", {"MOD", "XP"})
     item = s.final("1")
-    assert item.name == "XA10/1kW/30RPM/MODULATING/XP"
+    assert item.name == "XA10/F12/1kW/30RPM/MODULATING/XP"
     assert [(line.item, line.price_krw) for line in item.cost.lines] == [("XA10 1kW", 1000), ("MOD", 100), ("XP", 50)]   # XP: 계열 가격
     assert "XP: XA10에서 쓸 수 없다" not in item.problems and "XP: XA10 가능 여부 미확인" in item.problems
     assert any(p.startswith("MOD: 모듈레이팅 정격(최대 토크의 40%)으로 선정한다 — 100 < 200 N·m") for p in item.problems)
@@ -142,7 +142,7 @@ def test_new_worm_series_for_part_turn(tmp_path: Path) -> None:
     assert best.values["CbRatedTorque"] == pytest.approx(1200) and best.values["StrokeTimeResult"] == pytest.approx(20)
     gear = [c for c in best.checks if c.name == "Gearbox"]
     assert [c.status.name for c in gear] == ["CHECK"] and "토크 스위치" in gear[0].message
-    assert s.final("1").name == "XA10/1kW/30RPM/OPEN-CLOSE/XW-1"
+    assert s.final("1").name == "XA10/F12/1kW/30RPM/OPEN-CLOSE/XW-1/F12"
 
 
 def test_engine_messages_name_the_data_not_noah_or_sambo(tmp_path: Path) -> None:

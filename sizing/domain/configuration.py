@@ -21,7 +21,7 @@ from sizing.domain.catalog import ActuatorModel, Tables, fmt, from_columns, item
 from sizing.domain.evaluation import Evaluation
 from sizing.domain.pricing import Bom, CostBreakdown, PriceBook
 from sizing.domain.requirement import Requirement
-from sizing.domain.values import at_least
+from sizing.domain.values import at_least, known
 
 
 @dataclass(frozen=True)
@@ -167,6 +167,9 @@ class Configurator:
         modes = tokens or ([model.default_control] if model.default_control else [])  # 표기가 여럿이면 모두 적는다 — 하나만 남기지 않는다
         extra = [c for c in sorted(options) if not (c in self.catalog.options and self.catalog.options[c].item_name_token)]
         gearbox = evaluation.gearbox.name if evaluation.gearbox else None
-        parts = [size, f"{fmt(kw)}kW", f"{fmt(speed.rpm)}RPM", *modes, *extra, *([gearbox] if gearbox else [])]
+        # 품명에 플랜지를 적는다(사용자 결정 2026-12-15): 크기 뒤에 그 모델의 플랜지, 기어 뒤에 그 조합의 출력 플랜지 — 모르면 적지 않는다
+        own = [model.flange] if known(model.flange) else []
+        out = [evaluation.output_flange] if gearbox and evaluation.output_flange else []
+        parts = [size, *own, f"{fmt(kw)}kW", f"{fmt(speed.rpm)}RPM", *modes, *extra, *([gearbox, *out] if gearbox else [])]
         cost = self.prices.cost(Bom(size, kw, gearbox, tuple(sorted(options)), model.range))
         return FinalModel(evaluation, tuple(sorted(options)), handwheel, "/".join(parts), cost, problems)

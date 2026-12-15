@@ -331,7 +331,7 @@ def batch_row(line: ValveLine, settings: Settings, inputs: dict[str, Any], res: 
     m, out, v = item.match, output_values(item), item.match.values
     hw = _handwheel(m, item.final)
     row.update({
-        "range_name": range_name(m), "matching_result": m.label, "alt": "✓" if alternative else "",
+        "range_name": range_name(m), "matching_result": m.name, "alt": "✓" if alternative else "",
         "size_name": m.speed.size, "stroke_time": _round(v.get("StrokeTimeResult")), "output_rpm": _round(v.get("CbOutputRPM"), 2),
         "gearbox_ratio": v.get("GearboxRatio"), "gearbox_torque": _in(u, "torque", v.get("GearboxRatedTorque")),
         "gearbox_thrust": _in(u, "force", v.get("GearboxRatedThrust")), "rated_torque": _in(u, "torque", out.get("CbRatedTorque")),
@@ -381,6 +381,13 @@ def _tcb(m: Evaluation) -> str:
     return f"{Status.CHECK.text} — {compared}" if asked else compared
 
 
+def _flange(m: Evaluation) -> str:
+    """Result의 Flange 칸 — 그 조합의 출력 플랜지, 낼 수 있는 다른 플랜지가 있으면 함께 적는다(구성의 Flange에서 바꾼다)."""
+    own = m.values.get("Flange")
+    others = [o.name for o in m.flange_options if o.name != own]
+    return _shown(own) + (f" — 다른 플랜지: {' · '.join(others)}" if others else "")
+
+
 def performance(item: SheetLine) -> list[dict[str, Any]]:
     """SST 성능 패널 넷 — Output performance · Coupling · Actuator performance · Gearbox performance. 빈 값은 — (미확인).
     토크 · 추력 · 치수 · 무게는 Batch 단위로 적는다. Thrust compensation base 칸은 SST에 없는 칸이다(NOAH 옵션 — `_tcb`)."""
@@ -401,7 +408,7 @@ def performance(item: SheetLine) -> list[dict[str, Any]]:
 
     panels = [
         {"title": "Output performance", "rows": [
-            ("Matching result", m.label), ("Stroke time", _shown(v.get("StrokeTimeResult"), "s")),
+            ("Matching result", m.name), ("Stroke time", _shown(v.get("StrokeTimeResult"), "s")),
             ("Linear speed", _shown(v.get("ActuatorLinearSpeed"), "mm/sec", 2)),
             ("Rated torque", qty("torque", out.get("CbRatedTorque"))), ("Rated thrust", qty("force", out.get("CbRatedThrust"))),
             ("Resultant thrust", qty("force", v.get("ResultantThrustResult"))),
@@ -410,7 +417,7 @@ def performance(item: SheetLine) -> list[dict[str, Any]]:
             ("% of Seating (thrust)", _shown(v.get("RatedThrustSafetyFactorResult"), "%", 0)),
             ("Torque switch setting (min)", setting(v.get("TorqueSwitchSetting"), v.get("TorqueSwitchSettingPercent"))),
             ("Torque switch setting (max)", setting(v.get("TorqueSwitchSettingMax"), v.get("TorqueSwitchSettingMaxPercent"))),
-            ("Flange", _shown(v.get("Flange"))), ("Weight", qty("mass", v.get("CbWeight")))]},
+            ("Flange", _flange(m)), ("Weight", qty("mass", v.get("CbWeight")))]},
         {"title": "Coupling", "rows": [
             ("Coupling", _shown(out.get("CouplingType"))),
             ("Type", _shown(v.get("CouplingType") if m.gearbox else base.kind)),
@@ -449,7 +456,7 @@ def rejected_rows(res: LineResult | None, limit: int = 10) -> list[dict[str, Any
     rows = []
     for m in res.rejected[:limit]:
         reasons = [c.message for c in m.checks if not c.status.selectable]
-        rows.append({"matching_result": m.label, "status": status_text(m.status), "reasons": "; ".join(reasons)})
+        rows.append({"matching_result": m.name, "status": status_text(m.status), "reasons": "; ".join(reasons)})
     return rows
 
 
@@ -458,7 +465,7 @@ def detail(m: Evaluation | None, res: LineResult | None) -> dict[str, Any]:
     if not m:
         return {"input_issues": res.input_issues if res else []}
     return {
-        "matching_result": m.label, "status": status_text(m.status),
+        "matching_result": m.name, "status": status_text(m.status),
         "checks": [{"name": c.name, "status": status_text(c.status), "message": c.message} for c in m.checks],
         "trace": [{"label": t.label, "expr": t.expr, "result": t.result} for t in m.trace],
         "values": m.values, "input_issues": res.input_issues if res else [],

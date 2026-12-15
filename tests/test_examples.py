@@ -81,7 +81,7 @@ def test_e4_product_options_on_e1(e1: SizingSession) -> None:
     PCU의 모듈레이팅 정격(최대 토크의 50 %)이 모자란 것을 Product options가 알린다."""
     e1.set_options("1", {"PCU"})
     item = e1.final("1")
-    assert item.name == "MA02/2.2kW/56RPM/MODULATING"
+    assert item.name == "MA02/F14/2.2kW/56RPM/MODULATING"
     assert [(line.item, line.price_krw) for line in item.cost.lines] == [("MA02 2.2kW", 2397000), ("PCU", 200000)]
     prop = e1.proposal("1")
     assert (prop["total"], prop["multiplier"], prop["proposal"]) == (2597000, 1.25, 3246250)
@@ -105,14 +105,15 @@ def test_e2_worm_part_turn() -> None:
     assert tied == ["MA01 0.2kW 19rpm / SBWG-0M", "MA01 0.2kW 24.5rpm / SBWG-0M", "MA01 0.2kW 34rpm / SBWG-0M",
                     "MA01 0.2kW 43rpm / SBWG-0M"]                   # 같은 순위 가격 안에서는 요구 시간(120 s)에 가까운 것이 먼저 (ISG p.70)
     assert checks(best) == [("Low torque", "OK"), ("Gearbox", "CHECK"), ("Stroke time", "OK"), ("Adaption", "CHECK"),
-                            ("Flange rating", "CHECK"), ("Flange rating", "CHECK"), ("Power supply", "OK")]
-    assert [c.message.split(" — ")[0] for c in best.checks if c.name == "Flange rating"] == [   # 기어가 내는 플랜지마다 한 줄, part-turn 규격
-        "F10: 요구 540.0 > 한도 500 N·m (ISO 5211)", "F07: 요구 540.0 > 한도 250 N·m (ISO 5211)"]
+                            ("Flange rating", "CHECK"), ("Power supply", "OK")]
+    assert [c.message.split(" — ")[0] for c in best.checks if c.name == "Flange rating"] == [   # 조합의 플랜지 하나, part-turn 규격
+        "F10: 요구 540.0 > 한도 500 N·m (ISO 5211)"]                                          # F10 · F07 둘 다 요구가 넘는다 → 큰 F10
+    assert (best.name, best.performance.flange) == ("MA01 F10 0.2kW 19rpm / SBWG-0M F10", "F10")
     assert s.results["1"].screened.get("토크 부족", 0) >= 1         # SBWG-BFM(최대 출력 360 N·m)은 평가 전에 제외한다
-    assert s.final("1").name == "MA01/0.2kW/19RPM/ON-OFF/SBWG-0M"
+    assert s.final("1").name == "MA01/F10/0.2kW/19RPM/ON-OFF/SBWG-0M/F10"
     ws = load_workbook(BytesIO(s.datasheet()))["Table"]
     assert (ws["W7"].value, ws["X7"].value, ws["Y7"].value, ws["AA7"].value, ws["AB7"].value) == \
-        ("MA01 0.2kW 19rpm / SBWG-0M", 19, 36, "Bore and Key (gearbox output)", 28)
+        ("MA01 F10 0.2kW 19rpm / SBWG-0M F10", 19, 36, "Bore and Key (gearbox output)", 28)
     assert ws["AL7"].value == pytest.approx(778.54) and ws["AS7"].value == pytest.approx(9 / 19 * 60, abs=1e-3)
 
 
@@ -138,9 +139,9 @@ def test_e3_bevel_multi_turn() -> None:
     assert [c.message.split(" — ")[0] for c in best.checks if c.name == "Flange rating"] == [   # F20은 한도를 몰라 말이 없다
         "F25: 요구 2015.9 > 한도 1200 N·m · 요구 추력 366.0 > 한도 200 kN (ISO 5210)"]
     final = s.final("1")
-    assert final.name == "MA03/3.7kW/60RPM/ON-OFF/SB-V2HM" and final.cost.total == 3397000 + round(714260 * 1.2)
+    assert final.name == "MA03/F16/3.7kW/60RPM/ON-OFF/SB-V2HM/F25" and final.cost.total == 3397000 + round(714260 * 1.2)
     ws = load_workbook(BytesIO(s.datasheet()))["Table"]
-    assert (ws["W7"].value, ws["X7"].value, ws["Y7"].value) == ("MA03 3.7kW 60rpm / SB-V2HM", 60, 4)
+    assert (ws["W7"].value, ws["X7"].value, ws["Y7"].value) == ("MA03 F16 3.7kW 60rpm / SB-V2HM F25", 60, 4)
     assert (ws["AA7"].value, ws["AB7"].value) == ("Thrust Base - Threaded (gearbox output)", 65)   # TW (나사 스템 최대)
     assert (ws["AL7"].value, ws["AN7"].value, ws["AQ7"].value, ws["AS7"].value) == (2850, 1080, 15, 112)
     assert ws["AP7"].value == pytest.approx(E3_THRUST * 2850 / E3_TORQUE, abs=1e-3)
@@ -166,6 +167,7 @@ def test_one_batch_holds_all_three_examples_with_line_inputs() -> None:
     assert picked == {"1": ("MA02 2.2kW 56rpm", "1", 2397000),
                       "2": ("MA01 0.2kW 19rpm / SBWG-0M", "=1", 1822000 + 101160 * 1.2),
                       "3": ("MA03 3.7kW 60rpm / SB-V2HM", "=1", 3397000 + 714260 * 1.2)}
-    assert [s.final(i).name for i in ("2", "3")] == ["MA01/0.2kW/19RPM/ON-OFF/SBWG-0M", "MA03/3.7kW/60RPM/ON-OFF/SB-V2HM"]
+    assert [s.final(i).name for i in ("2", "3")] == ["MA01/F10/0.2kW/19RPM/ON-OFF/SBWG-0M/F10", "MA03/F16/3.7kW/60RPM/ON-OFF/SB-V2HM/F25"]
     ws = load_workbook(BytesIO(s.datasheet()))["Table"]
-    assert [ws[f"W{r}"].value for r in (7, 8, 9)] == [picked[i][0] for i in ("1", "2", "3")]
+    assert [ws[f"W{r}"].value for r in (7, 8, 9)] == ["MA02 F14 2.2kW 56rpm", "MA01 F10 0.2kW 19rpm / SBWG-0M F10",
+                                                     "MA03 F16 3.7kW 60rpm / SB-V2HM F25"]   # 보이는 이름 — 플랜지가 붙는다

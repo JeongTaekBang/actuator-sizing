@@ -68,6 +68,19 @@ class SessionProduct(SessionMatch):
             self.project.handwheels.pop(line_id, None)
         self._changed()
 
+    def set_flange(self, line_id: str, flange: str | None) -> None:
+        """Flange — 고른 조합의 출력 플랜지를 바꾼다(기어가 내는 플랜지 가운데서). 기본 플랜지를 고르면 기록하지 않는다.
+        그 조합이 내지 않는 플랜지이거나 줄의 Flange로 정해진 줄이면 ValueError."""
+        m = self._picked(line_id)
+        choices = {o.name: o for o in m.flange_choices} if m else {}
+        if flange and flange not in choices:
+            raise ValueError(f"Line {line_id}: 이 조합에서 고를 수 있는 플랜지가 아니다 — {flange}")
+        if flange and not choices[flange].default:
+            self.project.flanges[line_id] = flange
+        else:
+            self.project.flanges.pop(line_id, None)
+        self._changed()
+
     # ── 최종 모델 · 가격 ──
     def final(self, line_id: str) -> FinalModel | None:
         m = self.chosen(line_id)

@@ -2,11 +2,13 @@
 
 [Match]는 고른 줄을(없으면 모든 줄을) 사이징한다. 계산하는 사이 무엇이든 바뀌면 섞인 결과를 들여놓지 않는다(세대).
 줄마다 Matched(대안)에서 조합을 고를 수 있다(`select`) — 1순위가 아니면 Alt.가 켜진다.
+고른 조합의 출력 플랜지는 구성(Product options)에서 바꿀 수 있다 — 바꾸면 그 조합을 그 플랜지로 다시 평가한 것이 Matching result다.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import replace
 from typing import Any
 
 from sizing.domain.evaluation import Evaluation
@@ -51,7 +53,7 @@ class SessionMatch(SessionImport):
 
         시작할 때의 원본 · 설정 · 줄로 계산하고, 그사이 무엇이든 바뀌었으면(세대가 다르면) 섞인 결과를 들여놓지 않고 False를
         돌려준다. 막는 것(match_blocked)이 있거나 이미 돌고 있으면(한 번에 하나만 돈다) RuntimeError.
-        다시 계산한 줄의 고른 대안 · 핸들이 새 결과에 없으면 1순위 · 표준 핸들로 돌리고 알린다.
+        다시 계산한 줄의 고른 대안 · 플랜지 · 핸들이 새 결과에 없으면 1순위 · 기본 플랜지 · 표준 핸들로 돌리고 알린다.
         """
         blocked = self.match_blocked()
         if blocked:
@@ -73,8 +75,9 @@ class SessionMatch(SessionImport):
 
     def _reconcile(self, line_ids: list[str]) -> None:
         """다시 계산한 줄에 저장해 둔 고르기를 새 결과에 맞춘다 — 말없이 다른 조합 · 없는 핸들이 되지 않게 알린다.
-        고른 대안이 새 Matched에 없으면 1순위로 돌린다(그 대안의 Product options · 핸들도 지운다). 핸들은 고른 모델의 것이다:
-        1순위 모델이 바뀌어 새 모델에 그 핸들이 없으면 지운다(표준 핸들이 된다)."""
+        고른 대안이 새 Matched에 없으면 1순위로 돌린다(그 대안의 Product options · 핸들 · 플랜지도 지운다). 핸들은 고른 모델의 것이다:
+        1순위 모델이 바뀌어 새 모델에 그 핸들이 없으면 지운다(표준 핸들이 된다). 플랜지도 같다: 그 조합이 그 플랜지를 내지 않거나
+        줄의 Flange로 정해졌으면 지운다(기본 플랜지가 된다)."""
         changed = False
         for i in line_ids:
             label = self.project.choices.get(i)
@@ -82,6 +85,13 @@ class SessionMatch(SessionImport):
                 self.project.forget([i], keep=("inputs",))
                 changed = True
                 self.notices.append(f"Line {i}: 고른 대안 {label}이 새 결과에 없어 1순위로 돌렸다")
+            flange, base = self.project.flanges.get(i), self._picked(i)
+            if flange and not (base and any(o.name == flange for o in base.flange_choices)):
+                del self.project.flanges[i]
+                changed = True
+                why = ("맞는 조합이 없다" if not base else "줄의 Flange가 플랜지를 정한다" if base.flange_fixed
+                       else f"{base.combo.flange_owner}에 없는 플랜지다")
+                self.notices.append(f"Line {i}: 고른 플랜지({flange})를 기본으로 돌렸다 — {why}")
             handwheel, m = self.project.handwheels.get(i), self.chosen(i)
             if handwheel and not (m and any(h.hw_type == handwheel for h in m.model.handwheels)):
                 del self.project.handwheels[i]
@@ -92,17 +102,32 @@ class SessionMatch(SessionImport):
             self._changed()
 
     # ── 고른 조합 · 줄 상태 ──
-    def chosen(self, line_id: str) -> Evaluation | None:
-        """그 줄의 Matching result — 고른 대안, 없으면 1순위."""
+    def _picked(self, line_id: str) -> Evaluation | None:
+        """Matched에서 고른 대안, 없으면 1순위 — 출력 플랜지는 엔진이 정한 기본이다."""
         res = self.results.get(line_id)
         if not res:
             return None
         label = self.project.choices.get(line_id)
         return next((m for m in res.matches if m.label == label), res.best) if label else res.best
 
+    def chosen(self, line_id: str) -> Evaluation | None:
+        """그 줄의 Matching result — 고른 대안, 없으면 1순위. 구성에서 출력 플랜지를 골랐으면 그 조합을 그 플랜지로 다시 평가한
+        것이다 — 이름 · Flange 값 · Flange rating · 판정이 그 플랜지의 것이 된다. 순위는 그대로다(플랜지는 순위 가격을 바꾸지 않는다)."""
+        m = self._picked(line_id)
+        flange = self.project.flanges.get(line_id)
+        if m is None or not flange or not any(o.name == flange for o in m.flange_choices):
+            return m
+        cached = self._variants.get(line_id)
+        if cached and cached[0] is m and cached[1] == flange:  # 같은 조합 · 같은 플랜지는 한 번만 계산한다
+            return cached[2]
+        again = Matcher(self.catalog, self._price_of).evaluate(replace(m.combo, output_flange=flange), self.requirement(line_id))
+        again = replace(again, rank=m.rank)
+        self._variants[line_id] = (m, flange, again)
+        return again
+
     def select(self, line_id: str, label: str) -> None:
         """Matched에서 대안을 고른다 — 그 줄의 Matching result가 된다(1순위가 아니면 Alt.). 그 줄의 Matched에 없는 이름은
-        ValueError. 조합이 바뀌면 그 줄의 Product options · 핸들은 기본으로 돌아간다."""
+        ValueError. 조합이 바뀌면 그 줄의 Product options · 핸들 · 플랜지는 기본으로 돌아간다."""
         res = self.results.get(line_id)
         if not res or not any(m.label == label for m in res.matches):
             raise ValueError(f"Line {line_id}: {label}은 이 줄의 Matched 결과에 없다 — 먼저 Match한다")
@@ -140,5 +165,5 @@ class SessionMatch(SessionImport):
             elif res:
                 warnings += [f"{r['matching_result']} — {r['reasons']}" for r in views.rejected_rows(res, 3)]
             out.append({"line_id": i, "valve_tag": ln.valve_tag or "", "status": self.line_status(i),
-                        "matching_result": m.label if m else "", "warnings": warnings})
+                        "matching_result": m.name if m else "", "warnings": warnings})
         return out

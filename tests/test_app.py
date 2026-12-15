@@ -147,18 +147,21 @@ async def test_match_fills_the_grid_and_the_line_tabs() -> None:
         user.find(marker="match").click()
         await user.should_see("Output performance", retries=100)
         for text in ("Matched — ", "Product options", "Actuator handwheel", "Coupling", "Power supply", "Actuator performance",
-                     "Gearbox performance", "Warnings", "Item & price (internal)", "Calculation", "MA03/2.2kW/43RPM/ON-OFF",
+                     "Gearbox performance", "Warnings", "Item & price (internal)", "Calculation", "MA03/F16/2.2kW/43RPM/ON-OFF",
                      "⚠ Check 1", "Alternatives ("):
             await user.should_see(text)
         for text in ("Source", "Inside Sales Guide"):                                     # 화면에 출처 · 문서 이름이 없다
             await user.should_not_see(text)
         assert user.find(marker="line-tabs").elements.pop().value == "Result"            # Match 뒤에는 결과 탭을 보인다
         grid = user.find(marker="batch-grid").elements.pop()
-        assert grid.options["rowData"][0]["matching_result"] == "MA03 2.2kW 43rpm"
+        assert grid.options["rowData"][0]["matching_result"] == "MA03 F16 2.2kW 43rpm"
         assert user.find(marker="calculation").elements.pop().value is True              # Calculation은 펼쳐져 있다 (접을 수 있다)
-        user.find(marker="matched-grid").trigger("cellClicked", {"data": {"matching_result": "MA03 3.7kW 43rpm"}})
-        await user.should_see("MA03 3.7kW 43rpm  (Alt.)")                               # 대안을 고르면 Alt.
+        row = next(r for r in user.find(marker="matched-grid").elements.pop().options["rowData"] if r["key"] == "MA03 3.7kW 43rpm")
+        assert row["matching_result"] == "MA03 F16 3.7kW 43rpm"                           # 보이는 이름에는 플랜지가 붙고, 고를 때는 key를 넘긴다
+        user.find(marker="matched-grid").trigger("cellClicked", {"data": row})
+        await user.should_see("MA03 F16 3.7kW 43rpm  (Alt.)")                           # 대안을 고르면 Alt.
         assert grid.options["rowData"][0]["alt"] == "✓"
+        await user.should_not_see(marker="flange-select")                                # 직결 — 고를 플랜지가 없다
 
 
 async def test_match_pressed_twice_runs_once(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -286,7 +289,7 @@ async def test_the_datasheet_button_downloads_the_sized_batch() -> None:
         user.find(marker="datasheet").click()
         response = await user.download.next()
         sheet = load_workbook(BytesIO(response.content))["Table"]
-        assert (sheet["W6"].value, sheet["W7"].value) == ("Matching result", "MA03 2.2kW 43rpm")
+        assert (sheet["W6"].value, sheet["W7"].value) == ("Matching result", "MA03 F16 2.2kW 43rpm")
 
 
 async def test_the_quotation_button_downloads_the_quote_once_the_batch_is_sized() -> None:
@@ -494,7 +497,7 @@ async def test_export_downloads_the_view_on_screen(monkeypatch: pytest.MonkeyPat
         wb = load_workbook(BytesIO(content))
         heads = [c.value for c in wb["Warnings"][1]]
         assert wb.sheetnames == ["Warnings", "Warning reasons"] and "Gearbox" in heads and "Gearbox RPM" not in heads
-        assert wb["Warnings"]["F2"].value == "MA03 2.2kW 43rpm"
+        assert wb["Warnings"]["F2"].value == "MA03 F16 2.2kW 43rpm"
 
 
 async def test_expand_covers_the_window_with_the_grid_and_collapse_brings_it_back() -> None:
@@ -579,6 +582,31 @@ async def test_the_border_under_the_grid_is_dragged_and_the_height_is_kept() -> 
         assert user.find(marker="grid-box").elements.pop().style["height"] == f"{GRID_MAX}px"
         user.find(marker="grid-handle").trigger("pointerdown", {})                        # 높이가 없는 알림은 흘려보낸다
         assert user.find(marker="grid-box").elements.pop().style["height"] == f"{GRID_MAX}px"
+
+
+async def test_the_flange_of_a_gear_combination_is_picked_in_options_and_price() -> None:
+    """Options & price의 Product options에 Flange 드롭다운이 있다 — 기어가 내는 출력 플랜지가 둘 이상일 때. 고르면 그 줄의
+    Matching result · 품명 · 줄 판정이 그 플랜지의 것으로 바뀐다. 플랜지마다 규격과 비교한 글이 아래에 보인다."""
+    s = prepared([{**GATE, "I": 2000, "K": 300, "Q": 120}])                               # Requires gearbox Yes → SB-V4M (F35 · F30 · F25)
+    s.set_input("1", "requires_gearbox", "Yes")
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="match").click()
+        await user.should_see("Output performance", retries=100)
+        select = user.find(marker="flange-select").elements.pop()
+        assert select.value == "F35" and select.options == {"F35": "F35 (default)", "F30": "F30 ⚠", "F25": "F25 ⚠"}
+        grid = user.find(marker="batch-grid").elements.pop()
+        assert grid.options["rowData"][0]["warnings"] == "⚠ 1"
+        for text in ("MA03 F16 2.2kW 72.5rpm / SB-V4M F35", "MA03/F16/2.2kW/72.5RPM/ON-OFF/SB-V4M/F35", "F35 — 다른 플랜지: F30 · F25",
+                     "F30: 정격 2531 > 한도 2500 ≥ 요구 2400.0 N·m · 요구 추력 360.0 > 한도 325 kN (ISO 5210)"):
+            await user.should_see(text)
+        select.set_value("F30")
+        await user.should_see("MA03/F16/2.2kW/72.5RPM/ON-OFF/SB-V4M/F30")
+        for text in ("MA03 F16 2.2kW 72.5rpm / SB-V4M F30", "F30 — 다른 플랜지: F35 · F25"):
+            await user.should_see(text)
+        assert s.project.flanges == {"1": "F30"} and user.find(marker="flange-select").elements.pop().value == "F30"
+        row = grid.options["rowData"][0]
+        assert (row["matching_result"], row["warnings"]) == ("MA03 F16 2.2kW 72.5rpm / SB-V4M F30", "⚠ 2")
 
 
 async def test_add_duplicate_reset_and_delete_lines() -> None:

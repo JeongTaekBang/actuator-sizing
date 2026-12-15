@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from sizing.domain.requirement import Units
-from sizing.project import DELETED_DIR, FORMAT, PER_LINE, Project, delete_project, projects_dir, recent_projects
+from sizing.project import DELETED_DIR, FORMAT, PER_LINE, VERSION, Project, delete_project, projects_dir, recent_projects
 from sizing.service import SizingSession
 
 
@@ -53,20 +53,30 @@ def test_unknown_fields_are_ignored_newer_version_is_refused() -> None:
 
 
 def test_what_hangs_on_a_line_is_forgotten_in_one_place() -> None:
-    """줄에 딸린 저장(덮어쓴 칸 · 고른 대안 · Product options · 핸들)은 Project.forget 한 곳에서 비운다 — 저장이 늘어도 한 곳만 고친다."""
+    """줄에 딸린 저장(덮어쓴 칸 · 고른 대안 · Product options · 핸들 · 플랜지)은 Project.forget 한 곳에서 비운다 — 저장이 늘어도 한 곳만 고친다."""
     def filled() -> Project:
         return Project(inputs={"1": {"duty": "Modulating"}, "2": {"phase": "1"}}, choices={"1": "a", "2": "b"},
-                       options={"1": ["PCU"], "2": ["EXP"]}, handwheels={"1": "top", "2": "top"})
+                       options={"1": ["PCU"], "2": ["EXP"]}, handwheels={"1": "top", "2": "top"}, flanges={"1": "F30", "2": "F35"})
 
     p = filled()
     p.forget(["1"])
     assert all(list(getattr(p, name)) == ["2"] for name in PER_LINE)
     p = filled()
     p.forget(["1"], keep=("inputs",))                                                     # 고른 대안이 바뀌었다 — 덮어쓴 칸은 남는다
-    assert list(p.inputs) == ["1", "2"] and list(p.choices) == list(p.options) == list(p.handwheels) == ["2"]
+    assert list(p.inputs) == ["1", "2"] and list(p.choices) == list(p.options) == list(p.handwheels) == list(p.flanges) == ["2"]
     p.forget()
     assert not any(getattr(p, name) for name in PER_LINE)
     assert set(PER_LINE) <= {f.name for f in fields(Project)} and "header" not in PER_LINE  # 머리말은 줄에 딸린 것이 아니다
+
+
+def test_the_flange_picked_for_a_line_is_saved_and_an_older_file_has_none() -> None:
+    """줄마다 구성에서 고른 출력 플랜지는 배치 파일에 남는다(v5). 그 전 판의 파일에는 없다 — 열면 모든 줄이 기본 플랜지다."""
+    p = Project(name="플랜지", flanges={"1": "F30"})
+    written = p.to_json()
+    assert (written["version"], written["flanges"]) == (VERSION, {"1": "F30"}) and VERSION >= 5
+    assert Project.from_json(written).flanges == {"1": "F30"}
+    old = {k: v for k, v in written.items() if k != "flanges"} | {"version": 4}
+    assert Project.from_json(old).flanges == {}
 
 
 def test_a_batch_file_with_a_unit_that_cannot_convert_is_unreadable_not_a_crash() -> None:
@@ -94,7 +104,7 @@ def test_the_customer_is_kept_in_the_header_only() -> None:
     assert moved.customer == "고객A" and moved.header == {"quote_number": "Q-1", "customer": "고객A"}
     assert Project.from_json({**old, "header": {"customer": "고객B"}}).customer == "고객B"
     written = moved.to_json()
-    assert "customer" not in written and written["header"]["customer"] == "고객A" and written["version"] == 4
+    assert "customer" not in written and written["header"]["customer"] == "고객A" and written["version"] == VERSION
     moved.customer = None
     assert moved.customer is None and moved.header["quote_number"] == "Q-1"
 
