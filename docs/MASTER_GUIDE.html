@@ -334,7 +334,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 <p class="files">
 ✓ <code>sizing.xlsx</code> &nbsp;·&nbsp; ✓ <code>prices.xlsx</code> — Price list: NOAH 가격 BACK DATA · 2024-02-15 · KRW
 </p>
-<details class="issues"><summary>점검 경고 3개</summary><ul><li>[경고] Gearboxes output_flanges: &#x27;F20&#x27;이 Flanges.flange에 없다 — 9행: SBWG-03M, SBWG-03-1SM, SBWG-35M, SBWG-35-1SM, SBWG-04M, SBWG-04-1SM, SB-V2M, SB-V3M, SB-V2HM</li><li>[경고] GearboxPrices: GearboxPrices 행이 없는 기어박스 14개: SBWG-04M, SBWG-05M, SBWG-55M, SBWG-06M, SBWG-07M, SBWG-75M, SBWG-08M, SBWG-09M, SB-V75M, SB-V8M, SB-V85M, SB-V6HM, SB-V75HM, SB-V85HM</li><li>[경고] OptionPrices: OptionPrices 행이 없는 옵션 15개: EXP, HV600, SPD, SPL-STAND, SPL-WALL, MECH-IND, LITE, BASIC, MS-X, CPT, HART, MODBUS, PROFIBUS, SIL2, PAINT — 그 옵션이 붙은 줄은 단가가 미확인이 된다</li></ul></details>
+<details class="issues"><summary>점검 경고 3개</summary><ul><li>[경고] Gearboxes output_flanges: &#x27;F20&#x27;: Flanges.flange에 없음 — 9행: SBWG-03M, SBWG-03-1SM, SBWG-35M, SBWG-35-1SM, SBWG-04M, SBWG-04-1SM, SB-V2M, SB-V3M, SB-V2HM</li><li>[경고] GearboxPrices: GearboxPrices 행이 없는 기어박스 14개: SBWG-04M, SBWG-05M, SBWG-55M, SBWG-06M, SBWG-07M, SBWG-75M, SBWG-08M, SBWG-09M, SB-V75M, SB-V8M, SB-V85M, SB-V6HM, SB-V75HM, SB-V85HM</li><li>[경고] OptionPrices: OptionPrices 행이 없는 옵션 15개: EXP, HV600, SPD, SPL-STAND, SPL-WALL, MECH-IND, LITE, BASIC, MS-X, CPT, HART, MODBUS, PROFIBUS, SIL2, PAINT — 그 옵션이 추가된 줄은 단가 미확인</li></ul></details>
 </section>
 <section class="v" id="v-relations"><h2>시트 간 관계</h2><p class="sub">화살표는 ‘이 시트의 칸이 저 시트의 이름을 참조한다’는 뜻입니다. 상자에 마우스를 올리면 그 시트의 화살표만 남고, 클릭하면 그 시트의 열 목록으로 이동합니다.</p>
 <div class="rel"><svg viewBox="0 0 960 584" role="img" aria-label="마스터 시트 13개와 시트 간 관계">
@@ -395,7 +395,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 <li class="nt"><strong>비어 있으면</strong> <code>range</code>에 적은 이름을 그대로 씁니다. 판정은 달라지지 않습니다.</li>
 <li class="nt"><strong>문의할 것</strong> 없음. 견적과 데이터시트에 표시할 이름을 정해서 적습니다.</li>
 </ul>
-</div></div><div class="detail" id="d-ActuatorRanges.turn_type" hidden><h3><code>ActuatorRanges.turn_type</code> <small>sizing.xlsx</small></h3><p><b>의미</b> 회전 형식 (Multi-turn · Part-turn · Linear)</p><p><b>쓰이는 곳</b> <code>Multi-turn</code>인 계열의 액추에이터만 후보가 됩니다(밸브에 직결하거나 기어의 입력축을 돌립니다)</p><p><b>비어 있으면</b> 그 계열의 액추에이터가 모두 후보에서 제외됩니다. 경고 "회전 형식이 비었다"</p><p><b>현재</b> <span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></p></div><div class="detail" id="d-ActuatorRanges.default_selected" hidden><h3><code>ActuatorRanges.default_selected</code> <small>sizing.xlsx</small></h3><p><b>의미</b> 새 배치에서 이 계열을 기본으로 선택할지 여부 (Y · N)</p><p><b>쓰이는 곳</b> 줄의 Actuator ranges를 비웠을 때 쓰는 계열</p><p><b>비어 있으면</b> 선택하지 않는 것으로 처리합니다. Y인 계열이 하나도 없으면 모든 계열을 씁니다</p><p><b>현재</b> <span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></p></div><div class="detail" id="d-ActuatorRanges.description" hidden><h3><code>ActuatorRanges.description</code> <small>sizing.xlsx</small></h3><p><b>의미</b> 설명</p><p><b>쓰이는 곳</b> 계열 선택 목록 · "후보 없음" 알림</p><p><b>비어 있으면</b> 집계하지 않습니다</p><p><b>현재</b> <span class="fig">집계하지 않는 참고용 열</span></p></div><div class="detail" id="d-ActuatorRanges.phases" hidden><h3><code>ActuatorRanges.phases</code> <small>sizing.xlsx</small></h3><p><b>의미</b> 상 (3 · 1). 여러 개면 세로줄로 구분</p><p><b>쓰이는 곳</b> Power supply</p><p><b>비어 있으면</b> <span class="st">⚠ Check</span> "가능 여부 미확인"</p><p><b>현재</b> <span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></p><p><b>이 열을 사용하는 결과</b> <button class="go" data-go-item="i35">Power supply</button></p><div class="note"><h4><code>phases</code> · <code>frequencies</code> · <code>volts_std</code> · <code>volts_option</code> — 계열이 지원하는 전원</h4><ul>
+</div></div><div class="detail" id="d-ActuatorRanges.turn_type" hidden><h3><code>ActuatorRanges.turn_type</code> <small>sizing.xlsx</small></h3><p><b>의미</b> 회전 형식 (Multi-turn · Part-turn · Linear)</p><p><b>쓰이는 곳</b> <code>Multi-turn</code>인 계열의 액추에이터만 후보가 됩니다(밸브에 직결하거나 기어의 입력축을 돌립니다)</p><p><b>비어 있으면</b> 그 계열의 액추에이터가 모두 후보에서 제외됩니다. 경고 "회전 형식 빈 칸"</p><p><b>현재</b> <span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></p></div><div class="detail" id="d-ActuatorRanges.default_selected" hidden><h3><code>ActuatorRanges.default_selected</code> <small>sizing.xlsx</small></h3><p><b>의미</b> 새 배치에서 이 계열을 기본으로 선택할지 여부 (Y · N)</p><p><b>쓰이는 곳</b> 줄의 Actuator ranges를 비웠을 때 쓰는 계열</p><p><b>비어 있으면</b> 선택하지 않는 것으로 처리합니다. Y인 계열이 하나도 없으면 모든 계열을 씁니다</p><p><b>현재</b> <span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></p></div><div class="detail" id="d-ActuatorRanges.description" hidden><h3><code>ActuatorRanges.description</code> <small>sizing.xlsx</small></h3><p><b>의미</b> 설명</p><p><b>쓰이는 곳</b> 계열 선택 목록 · "후보 없음" 알림</p><p><b>비어 있으면</b> 집계하지 않습니다</p><p><b>현재</b> <span class="fig">집계하지 않는 참고용 열</span></p></div><div class="detail" id="d-ActuatorRanges.phases" hidden><h3><code>ActuatorRanges.phases</code> <small>sizing.xlsx</small></h3><p><b>의미</b> 상 (3 · 1). 여러 개면 세로줄로 구분</p><p><b>쓰이는 곳</b> Power supply</p><p><b>비어 있으면</b> <span class="st">⚠ Check</span> "가능 여부 미확인"</p><p><b>현재</b> <span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></p><p><b>이 열을 사용하는 결과</b> <button class="go" data-go-item="i35">Power supply</button></p><div class="note"><h4><code>phases</code> · <code>frequencies</code> · <code>volts_std</code> · <code>volts_option</code> — 계열이 지원하는 전원</h4><ul>
 <li class="nt"><strong>의미</strong> 이 계열이 지원하는 전원 사양의 목록 4개입니다: 상(3 · 1), 주파수(50 · 60 Hz), 표준 전압, 옵션 전압. 값이 여러 개면 세로줄로 구분합니다(<code>380|400|440</code>). 옵션 전압이 없는 계열은 <code>volts_option</code>에 <code>N/A</code>를 적습니다.</li>
 <li class="nt"><strong>사이징에서</strong> Power supply 판정에 씁니다. 줄의 전원(전압-상-Hz, 예: 380-3-60)을 이 목록과 비교합니다.
 <ul>
@@ -1072,7 +1072,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 빈 행: ISO5211|F03, ISO5211|F04, ISO5211|F05, ISO5211|F25, ISO5211|F30, ISO5211|F35 …"><i style="width:60.7%"></i></span><span class="fig">17 / 28</span></span></li></ul><p class="who-line"><b>문의처</b> NOAH 기술 · ISO 5211의 치수 표</p></article>
 </div>
 <h3 class="by-sheet">시트별 채움 현황</h3>
-<details class="sheet-fill" id="fill-ActuatorRanges"><summary><b>ActuatorRanges</b> <span class="role">계열 (MA) · 1행</span> <span class="meter" data-tip="채운 칸 15 · 빈 칸 3 (18행)"><i style="width:83.3%"></i></span><span class="fig">15 / 18</span></summary><p class="sheet-intro">계열 하나가 한 행입니다. 그 계열의 모든 크기와 모델에 공통으로 적용되는 값입니다. <a href="#actuatorranges">열 설명 보기</a></p><table class="mini"><tr><th>열</th><th>현재 (채운 칸 / 행)</th><th>의미 (단위)</th><th>비어 있으면</th></tr><tr><td><code><strong>range</strong></code></td><td><span class="fig">키</span></td><td>계열 이름 (예: MA)</td><td>키. 비울 수 없습니다</td></tr><tr><td><code>maker</code></td><td><span class="fig">집계하지 않는 참고용 열</span></td><td>제조사</td><td>집계하지 않습니다</td></tr><tr><td><code>name_external</code></td><td><span class="fig">집계하지 않는 참고용 열</span></td><td>표시용 계열 이름 (예: Noah MA)</td><td><code>range</code> 값을 씁니다</td></tr><tr><td><code>turn_type</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>회전 형식 (Multi-turn · Part-turn · Linear)</td><td>그 계열의 액추에이터가 모두 후보에서 제외됩니다. 경고 "회전 형식이 비었다"</td></tr><tr><td><code>default_selected</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>새 배치에서 이 계열을 기본으로 선택할지 여부 (Y · N)</td><td>선택하지 않는 것으로 처리합니다. Y인 계열이 하나도 없으면 모든 계열을 씁니다</td></tr><tr><td><code>description</code></td><td><span class="fig">집계하지 않는 참고용 열</span></td><td>설명</td><td>집계하지 않습니다</td></tr><tr><td><code>phases</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>상 (3 · 1). 여러 개면 세로줄로 구분</td><td><span class="st">⚠ Check</span> "가능 여부 미확인"</td></tr><tr><td><code>frequencies</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>주파수 Hz (50 · 60). 여러 개면 세로줄로 구분</td><td><span class="st">⚠ Check</span> "가능 여부 미확인"</td></tr><tr><td><code>volts_std</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>표준 전압 (V). 세로줄로 구분</td><td>어느 목록에도 없는 전압이 <span class="st">⚠ Check</span>가 됩니다</td></tr><tr><td><code>volts_option</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>옵션 전압 (V). 세로줄로 구분. 없으면 <code>N/A</code></td><td>표준 목록에 없는 전압이 <span class="st">⚠ Check</span>가 됩니다</td></tr><tr><td><code>duty_rating</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>듀티 정격 (예: S2-15분). 문자를 적는 칸입니다. 정격이 2개면 한 칸에 함께 적습니다 (예: S2-15분 (ON-OFF), S4-35% (MODULATING))</td><td>결과는 달라지지 않습니다. Blank cells의 <code>Not read</code>로 집계됩니다</td></tr><tr><td><code>ip</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>외함 등급 (예: IP68). 문자를 적는 칸입니다. 등급이 2개면 한 칸에 함께 적습니다</td><td>결과는 달라지지 않습니다. Blank cells의 <code>Not read</code>로 집계됩니다</td></tr><tr><td><code>ambient_min_c</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>주위온도 최저 (°C)</td><td>결과는 달라지지 않습니다. Blank cells의 <code>Not read</code>로 집계됩니다</td></tr><tr><td><code>ambient_max_c</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>주위온도 최고 (°C)</td><td>결과는 달라지지 않습니다. Blank cells의 <code>Not read</code>로 집계됩니다</td></tr><tr><td><code>exp</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>방폭(Ex d) 사양 제작 가능 여부 (Y · N)</td><td>Explosionproof 줄이 <span class="st">⚠ Check</span></td></tr><tr><td><code>max_starts_per_hour</code></td><td><span class="meter" data-tip="채운 칸 0 · 빈 칸 1 (1행)
+<details class="sheet-fill" id="fill-ActuatorRanges"><summary><b>ActuatorRanges</b> <span class="role">계열 (MA) · 1행</span> <span class="meter" data-tip="채운 칸 15 · 빈 칸 3 (18행)"><i style="width:83.3%"></i></span><span class="fig">15 / 18</span></summary><p class="sheet-intro">계열 하나가 한 행입니다. 그 계열의 모든 크기와 모델에 공통으로 적용되는 값입니다. <a href="#actuatorranges">열 설명 보기</a></p><table class="mini"><tr><th>열</th><th>현재 (채운 칸 / 행)</th><th>의미 (단위)</th><th>비어 있으면</th></tr><tr><td><code><strong>range</strong></code></td><td><span class="fig">키</span></td><td>계열 이름 (예: MA)</td><td>키. 비울 수 없습니다</td></tr><tr><td><code>maker</code></td><td><span class="fig">집계하지 않는 참고용 열</span></td><td>제조사</td><td>집계하지 않습니다</td></tr><tr><td><code>name_external</code></td><td><span class="fig">집계하지 않는 참고용 열</span></td><td>표시용 계열 이름 (예: Noah MA)</td><td><code>range</code> 값을 씁니다</td></tr><tr><td><code>turn_type</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>회전 형식 (Multi-turn · Part-turn · Linear)</td><td>그 계열의 액추에이터가 모두 후보에서 제외됩니다. 경고 "회전 형식 빈 칸"</td></tr><tr><td><code>default_selected</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>새 배치에서 이 계열을 기본으로 선택할지 여부 (Y · N)</td><td>선택하지 않는 것으로 처리합니다. Y인 계열이 하나도 없으면 모든 계열을 씁니다</td></tr><tr><td><code>description</code></td><td><span class="fig">집계하지 않는 참고용 열</span></td><td>설명</td><td>집계하지 않습니다</td></tr><tr><td><code>phases</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>상 (3 · 1). 여러 개면 세로줄로 구분</td><td><span class="st">⚠ Check</span> "가능 여부 미확인"</td></tr><tr><td><code>frequencies</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>주파수 Hz (50 · 60). 여러 개면 세로줄로 구분</td><td><span class="st">⚠ Check</span> "가능 여부 미확인"</td></tr><tr><td><code>volts_std</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>표준 전압 (V). 세로줄로 구분</td><td>어느 목록에도 없는 전압이 <span class="st">⚠ Check</span>가 됩니다</td></tr><tr><td><code>volts_option</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>옵션 전압 (V). 세로줄로 구분. 없으면 <code>N/A</code></td><td>표준 목록에 없는 전압이 <span class="st">⚠ Check</span>가 됩니다</td></tr><tr><td><code>duty_rating</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>듀티 정격 (예: S2-15분). 문자를 적는 칸입니다. 정격이 2개면 한 칸에 함께 적습니다 (예: S2-15분 (ON-OFF), S4-35% (MODULATING))</td><td>결과는 달라지지 않습니다. Blank cells의 <code>Not read</code>로 집계됩니다</td></tr><tr><td><code>ip</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>외함 등급 (예: IP68). 문자를 적는 칸입니다. 등급이 2개면 한 칸에 함께 적습니다</td><td>결과는 달라지지 않습니다. Blank cells의 <code>Not read</code>로 집계됩니다</td></tr><tr><td><code>ambient_min_c</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>주위온도 최저 (°C)</td><td>결과는 달라지지 않습니다. Blank cells의 <code>Not read</code>로 집계됩니다</td></tr><tr><td><code>ambient_max_c</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>주위온도 최고 (°C)</td><td>결과는 달라지지 않습니다. Blank cells의 <code>Not read</code>로 집계됩니다</td></tr><tr><td><code>exp</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>방폭(Ex d) 사양 제작 가능 여부 (Y · N)</td><td>Explosionproof 줄이 <span class="st">⚠ Check</span></td></tr><tr><td><code>max_starts_per_hour</code></td><td><span class="meter" data-tip="채운 칸 0 · 빈 칸 1 (1행)
 빈 행: MA"><i style="width:0.0%"></i></span><span class="fig">0 / 1</span></td><td>시간당 최대 기동 횟수 (starts/h)</td><td>Starts / hour를 적은 줄이 <span class="st">⚠ Check</span></td></tr><tr><td><code>max_turns</code></td><td><span class="meter" data-tip="채운 칸 0 · 빈 칸 1 (1행)
 빈 행: MA"><i style="width:0.0%"></i></span><span class="fig">0 / 1</span></td><td>최대 출력 회전수 (turns)</td><td>비교하지 않습니다</td></tr><tr><td><code>modulating_torque_pct</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>모듈레이팅 정격 = 최대 토크 × 이 값 (%)</td><td>Modulating 줄이 <span class="st">⚠ Check</span></td></tr><tr><td><code>stall_factor</code></td><td><span class="meter" data-tip="채운 칸 0 · 빈 칸 1 (1행)
 빈 행: MA"><i style="width:0.0%"></i></span><span class="fig">0 / 1</span></td><td>stall 배수. stall 토크 = 모터 최대 토크 × 이 값</td><td>1.5–2배 범위로 판정합니다</td></tr><tr><td><code>hw_standard</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>표준 핸드휠 (top · side). 하나만 적습니다</td><td>표준 핸드휠을 정하지 못합니다. 핸드휠을 선택하기 전에는 Handwheel Type · Ratio가 빈 칸으로 표시됩니다</td></tr><tr><td><code>default_control</code></td><td><span class="fig">집계하지 않는 참고용 열</span></td><td>Item name의 제어 표기 기본값 (예: ON-OFF). 문구 하나를 적습니다</td><td>집계하지 않습니다. 제어 표기가 생략됩니다</td></tr><tr><td><code>tcb_gate_mm_min</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>완충 베이스(TCB) 추천 동작 속도, gate 밸브 (mm/min)</td><td>비교하지 않습니다</td></tr><tr><td><code>tcb_globe_mm_min</code></td><td><span class="meter" data-tip="채운 칸 1 · 빈 칸 0 (1행)"><i style="width:100.0%"></i></span><span class="fig">1 / 1</span></td><td>완충 베이스(TCB) 추천 동작 속도, globe 밸브 (mm/min)</td><td>비교하지 않습니다</td></tr></table></details>
@@ -1704,7 +1704,7 @@ applies_to → ActuatorSizes.size
   <td><code>turn_type</code></td>
   <td>회전 형식 (Multi-turn · Part-turn · Linear)</td>
   <td><code>Multi-turn</code>인 계열의 액추에이터만 후보가 됩니다(밸브에 직결하거나 기어의 입력축을 돌립니다)</td>
-  <td>그 계열의 액추에이터가 모두 후보에서 제외됩니다. 경고 "회전 형식이 비었다"</td>
+  <td>그 계열의 액추에이터가 모두 후보에서 제외됩니다. 경고 "회전 형식 빈 칸"</td>
 </tr>
 <tr>
   <td><code>default_selected</code></td>
@@ -3265,27 +3265,27 @@ applies_to → ActuatorSizes.size
 </thead>
 <tbody>
 <tr>
-  <td>1행 열 키가 정의와 다르다</td>
+  <td>1행 열 키가 정의와 다름</td>
   <td>1행의 이름을 바꿨거나 열을 추가 · 삭제했습니다</td>
 </tr>
 <tr>
-  <td>2행은 설명 · 단위 행이다</td>
+  <td>2행은 설명 · 단위 행</td>
   <td>값을 2행에 적었습니다. 3행부터 적습니다</td>
 </tr>
 <tr>
-  <td>키가 비었거나 N/A다 · 키가 n행과 겹친다</td>
+  <td>키가 빈 칸이거나 N/A · 키가 n행과 중복</td>
   <td>굵게 표시된 열이 비어 있거나 키가 같은 행이 2개입니다</td>
 </tr>
 <tr>
-  <td>숫자가 아니다</td>
+  <td>숫자 아님</td>
   <td>숫자 칸에 문자가 있습니다 (단위 · 쉼표 …)</td>
 </tr>
 <tr>
-  <td>허용값이 아니다</td>
+  <td>허용값 아님</td>
   <td>선택 칸에 2행에 없는 값이 있습니다. 상 · 주파수 목록의 항목도 허용값(3 · 1, 50 · 60)만 가능합니다</td>
 </tr>
 <tr>
-  <td>'…'이 …에 없다 — 이름이 틀렸거나 그 행이 빠졌다</td>
+  <td>'…': …에 없음 — 이름이 틀렸거나 그 행이 없음</td>
   <td>참조하는 이름이 위 시트에 없습니다 (오타 · 누락된 행)</td>
 </tr>
 <tr>
@@ -3297,7 +3297,7 @@ applies_to → ActuatorSizes.size
   <td>스템 · 보어 최소(<code>thrust_stem_min_mm</code> · <code>key_bore_min_mm</code>)에 음수가 있습니다. 하한이 없으면 <code>0</code>을 적습니다</td>
 </tr>
 <tr>
-  <td>최소가 최대보다 크다</td>
+  <td>최소가 최대보다 큼</td>
   <td>같은 행의 스템 · 보어 · 주위온도 최소가 최대보다 큽니다. 두 칸을 바꿔 적지 않았는지 확인합니다</td>
 </tr>
 <tr>
@@ -3305,7 +3305,7 @@ applies_to → ActuatorSizes.size
   <td>전압 목록을 쉼표로 구분했거나, 문자 또는 0 이하의 값이 있습니다. 세로줄로 구분합니다 (2.3절의 예)</td>
 </tr>
 <tr>
-  <td>파일을 열 수 없다</td>
+  <td>파일을 열 수 없음</td>
   <td>엑셀이 저장 중이거나 동기화 중입니다. 잠시 뒤에 [Reload]를 클릭합니다. 계속되면 엑셀에서 그 파일을 닫습니다</td>
 </tr>
 </tbody>
@@ -3326,7 +3326,7 @@ applies_to → ActuatorSizes.size
   <td>그 크기는 후보가 되지 않습니다</td>
 </tr>
 <tr>
-  <td>회전 형식이 … — 이 계열의 액추에이터는 후보가 되지 않는다</td>
+  <td>회전 형식 … — 이 계열의 액추에이터는 후보에서 제외</td>
   <td><code>ActuatorRanges.turn_type</code>이 <code>Multi-turn</code>이 아니거나 비어 있습니다. 프로그램은 Multi-turn 액추에이터만 다룹니다</td>
 </tr>
 <tr>
@@ -3334,11 +3334,11 @@ applies_to → ActuatorSizes.size
   <td>해당 항목이 포함된 조합의 Rank price와 단가가 미확인입니다</td>
 </tr>
 <tr>
-  <td>'…'이 Flanges.flange에 없다</td>
+  <td>'…': Flanges.flange에 없음</td>
   <td>플랜지 이름이 기준표에 없습니다. 오타이거나 <code>Flanges</code>에 행이 없습니다</td>
 </tr>
 <tr>
-  <td>… 기어에는 없는 값이다 — N/A로 적는다</td>
+  <td>… 기어에는 없는 값 — N/A로 입력</td>
   <td>웜기어의 추력 · 스템 칸이 빈 칸입니다</td>
 </tr>
 <tr>
@@ -3346,7 +3346,7 @@ applies_to → ActuatorSizes.size
   <td>값끼리 서로 맞지 않습니다. 옮겨 적다가 틀렸을 수 있으므로 원문서와 다시 비교합니다</td>
 </tr>
 <tr>
-  <td>기본 배수(*) 행이 없다</td>
+  <td>기본 배수(*) 행 없음</td>
   <td><code>Customers</code>에 이름이 없는 고객의 단가가 미확인이 됩니다</td>
 </tr>
 </tbody>
@@ -3367,7 +3367,7 @@ applies_to → ActuatorSizes.size
 </article>
 </main>
 <div id="tip" role="tooltip" hidden></div>
-<script type="application/json" id="guide-state">{"stamp": "2026-12-15", "books": [{"workbook": "sizing.xlsx", "mark": "✓", "about": "", "errors": [], "warnings": ["[경고] Gearboxes output_flanges: 'F20'이 Flanges.flange에 없다 — 9행: SBWG-03M, SBWG-03-1SM, SBWG-35M, SBWG-35-1SM, SBWG-04M, SBWG-04-1SM, SB-V2M, SB-V3M, SB-V2HM"], "rows": {"ActuatorRanges": 1, "ActuatorSizes": 6, "Actuators": 7, "ActuatorSpeeds": 378, "GearboxRanges": 3, "Gearboxes": 52, "Flanges": 28, "Options": 16}}, {"workbook": "prices.xlsx", "mark": "✓", "about": "Price list: NOAH 가격 BACK DATA · 2024-02-15 · KRW", "errors": [], "warnings": ["[경고] GearboxPrices: GearboxPrices 행이 없는 기어박스 14개: SBWG-04M, SBWG-05M, SBWG-55M, SBWG-06M, SBWG-07M, SBWG-75M, SBWG-08M, SBWG-09M, SB-V75M, SB-V8M, SB-V85M, SB-V6HM, SB-V75HM, SB-V85HM", "[경고] OptionPrices: OptionPrices 행이 없는 옵션 15개: EXP, HV600, SPD, SPL-STAND, SPL-WALL, MECH-IND, LITE, BASIC, MS-X, CPT, HART, MODBUS, PROFIBUS, SIL2, PAINT — 그 옵션이 붙은 줄은 단가가 미확인이 된다"], "rows": {"Meta": 4, "ActuatorPrices": 22, "OptionPrices": 1, "GearboxPrices": 38, "Customers": 1}}], "blanks": {"ActuatorRanges.max_starts_per_hour": {"count": 1, "keys": ["MA"]}, "ActuatorRanges.max_turns": {"count": 1, "keys": ["MA"]}, "ActuatorRanges.stall_factor": {"count": 1, "keys": ["MA"]}, "ActuatorSizes.weight_kg": {"count": 6, "keys": ["MA01", "MA02", "MA03", "MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_side_ratio": {"count": 3, "keys": ["MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_side_diameter_mm": {"count": 6, "keys": ["MA01", "MA02", "MA03", "MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_top_diameter_mm": {"count": 2, "keys": ["MA01", "MA02"]}, "ActuatorSpeeds.rated_torque_nm": {"count": 333, "keys": ["MA01|3|0.2|50|16", "MA01|3|0.2|50|20.5", "MA01|3|0.2|50|28", "MA01|3|0.2|50|35.5", "MA01|3|0.2|50|46", "MA01|3|0.4|50|16"]}, "GearboxRanges.exp": {"count": 3, "keys": ["SBWG", "SB-V", "SB-VH"]}, "Gearboxes.max_input_rpm": {"count": 52, "keys": ["SBWG-BFM", "SBWG-0M", "SBWG-00M", "SBWG-00-1SM", "SBWG-01M", "SBWG-01-1SM"]}, "Gearboxes.input_flanges": {"count": 11, "keys": ["SB-V2HM", "SB-V3HM", "SB-V35HM", "SB-V4HM", "SB-V5HM", "SB-V55HM"]}, "Gearboxes.input_shaft_max_mm": {"count": 11, "keys": ["SB-V2HM", "SB-V3HM", "SB-V35HM", "SB-V4HM", "SB-V5HM", "SB-V55HM"]}, "Gearboxes.weight_kg": {"count": 52, "keys": ["SBWG-BFM", "SBWG-0M", "SBWG-00M", "SBWG-00-1SM", "SBWG-01M", "SBWG-01-1SM"]}, "Flanges.pcd_mm": {"count": 11, "keys": ["ISO5211|F03", "ISO5211|F04", "ISO5211|F05", "ISO5211|F25", "ISO5211|F30", "ISO5211|F35"]}, "Meta.value": {"count": 1, "keys": ["basis"]}}}</script>
+<script type="application/json" id="guide-state">{"stamp": "2026-12-15", "books": [{"workbook": "sizing.xlsx", "mark": "✓", "about": "", "errors": [], "warnings": ["[경고] Gearboxes output_flanges: 'F20': Flanges.flange에 없음 — 9행: SBWG-03M, SBWG-03-1SM, SBWG-35M, SBWG-35-1SM, SBWG-04M, SBWG-04-1SM, SB-V2M, SB-V3M, SB-V2HM"], "rows": {"ActuatorRanges": 1, "ActuatorSizes": 6, "Actuators": 7, "ActuatorSpeeds": 378, "GearboxRanges": 3, "Gearboxes": 52, "Flanges": 28, "Options": 16}}, {"workbook": "prices.xlsx", "mark": "✓", "about": "Price list: NOAH 가격 BACK DATA · 2024-02-15 · KRW", "errors": [], "warnings": ["[경고] GearboxPrices: GearboxPrices 행이 없는 기어박스 14개: SBWG-04M, SBWG-05M, SBWG-55M, SBWG-06M, SBWG-07M, SBWG-75M, SBWG-08M, SBWG-09M, SB-V75M, SB-V8M, SB-V85M, SB-V6HM, SB-V75HM, SB-V85HM", "[경고] OptionPrices: OptionPrices 행이 없는 옵션 15개: EXP, HV600, SPD, SPL-STAND, SPL-WALL, MECH-IND, LITE, BASIC, MS-X, CPT, HART, MODBUS, PROFIBUS, SIL2, PAINT — 그 옵션이 추가된 줄은 단가 미확인"], "rows": {"Meta": 4, "ActuatorPrices": 22, "OptionPrices": 1, "GearboxPrices": 38, "Customers": 1}}], "blanks": {"ActuatorRanges.max_starts_per_hour": {"count": 1, "keys": ["MA"]}, "ActuatorRanges.max_turns": {"count": 1, "keys": ["MA"]}, "ActuatorRanges.stall_factor": {"count": 1, "keys": ["MA"]}, "ActuatorSizes.weight_kg": {"count": 6, "keys": ["MA01", "MA02", "MA03", "MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_side_ratio": {"count": 3, "keys": ["MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_side_diameter_mm": {"count": 6, "keys": ["MA01", "MA02", "MA03", "MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_top_diameter_mm": {"count": 2, "keys": ["MA01", "MA02"]}, "ActuatorSpeeds.rated_torque_nm": {"count": 333, "keys": ["MA01|3|0.2|50|16", "MA01|3|0.2|50|20.5", "MA01|3|0.2|50|28", "MA01|3|0.2|50|35.5", "MA01|3|0.2|50|46", "MA01|3|0.4|50|16"]}, "GearboxRanges.exp": {"count": 3, "keys": ["SBWG", "SB-V", "SB-VH"]}, "Gearboxes.max_input_rpm": {"count": 52, "keys": ["SBWG-BFM", "SBWG-0M", "SBWG-00M", "SBWG-00-1SM", "SBWG-01M", "SBWG-01-1SM"]}, "Gearboxes.input_flanges": {"count": 11, "keys": ["SB-V2HM", "SB-V3HM", "SB-V35HM", "SB-V4HM", "SB-V5HM", "SB-V55HM"]}, "Gearboxes.input_shaft_max_mm": {"count": 11, "keys": ["SB-V2HM", "SB-V3HM", "SB-V35HM", "SB-V4HM", "SB-V5HM", "SB-V55HM"]}, "Gearboxes.weight_kg": {"count": 52, "keys": ["SBWG-BFM", "SBWG-0M", "SBWG-00M", "SBWG-00-1SM", "SBWG-01M", "SBWG-01-1SM"]}, "Flanges.pcd_mm": {"count": 11, "keys": ["ISO5211|F03", "ISO5211|F04", "ISO5211|F05", "ISO5211|F25", "ISO5211|F30", "ISO5211|F35"]}, "Meta.value": {"count": 1, "keys": ["basis"]}}}</script>
 <script>
 (() => {
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];

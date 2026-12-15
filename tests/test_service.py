@@ -176,7 +176,7 @@ def test_option_lists_of_an_older_batch_file_are_used_as_they_are(ready: SizingS
     s.apply_options_to_all("2")                                                       # 옛 목록도 더한 것 · 뺀 것으로 옮긴다
     assert s.project.options == {"1": {"add": ["PCU"], "remove": []}, "2": {"add": ["PCU"], "remove": []}}
     assert Project.from_json(s.project.to_json()).options == s.project.options        # 새 꼴은 지금 판으로 저장 · 다시 열린다
-    with pytest.raises(ValueError, match="더 새 판"):                                  # 옛 도구는 더 새 판의 파일을 열지 않는다
+    with pytest.raises(ValueError, match="더 새 버전"):                                  # 옛 도구는 더 새 판의 파일을 열지 않는다
         assert s.project.to_json()["version"] == VERSION and Project.from_json({**s.project.to_json(), "version": VERSION + 1})
 
 
@@ -892,7 +892,7 @@ def test_grid_export_writes_the_view_on_screen_to_excel(ready: SizingSession) ->
     wb = load_workbook(BytesIO(ready.grid_export("Input")))
     ws, shown = wb["Input"], ready.grid_columns("Input")
     at = {c["field"]: j for j, c in enumerate(shown, start=1)}
-    assert wb.sheetnames == ["Input"]                                                # 경고 열이 없는 보기 — 사유 시트가 없다
+    assert wb.sheetnames == ["Input"]                                                # 경고 열이 없는 보기 — 사유 시트 없음
     assert [c.value for c in ws[2]] == [c["header"] for c in shown] and "Torque (N·m)" in [c.value for c in ws[2]]
     valve = ws.cell(row=1, column=at["valve_type"])                                  # 묶음 머리는 1행 — 같은 묶음은 합친 칸
     assert valve.value == "Valve" and f"{valve.coordinate}:{ws.cell(row=1, column=at['valve_class']).coordinate}" in [

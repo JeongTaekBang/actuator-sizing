@@ -57,8 +57,8 @@ def test_rows_are_read_as_the_schema_says(tmp_path: Path) -> None:
 def test_duplicate_and_blank_keys_are_errors(tmp_path: Path) -> None:
     path = book(tmp_path, ActuatorSpeeds=[SPEED, SPEED, {**SPEED, "size": None, "rpm": 30.0}])
     errors = [str(e) for e in read_workbook(path, SIZING).errors]
-    assert any("겹친다" in e for e in errors)
-    assert any("키가 비었거나" in e for e in errors)
+    assert any("중복" in e for e in errors)
+    assert any("키가 빈 칸이거나" in e for e in errors)
 
 
 def test_values_typed_in_the_label_row_are_an_error_not_a_lost_row(tmp_path: Path) -> None:
@@ -70,7 +70,7 @@ def test_values_typed_in_the_label_row_are_an_error_not_a_lost_row(tmp_path: Pat
     wb.save(path)
     loaded = read_workbook(path, SIZING)
     assert [(e.sheet, e.row) for e in loaded.errors] == [("ActuatorSpeeds", LABEL_ROW)]
-    assert "2행은 설명 · 단위 행이다 — 값은 3행부터 적는다 (2행에 값이 있는 열: phase, motor_kw, frequency_hz, rpm, max_torque_nm)"         in loaded.errors[0].message
+    assert "2행은 설명 · 단위 행 — 값은 3행부터 입력 (2행에 값이 있는 열: phase, motor_kw, frequency_hz, rpm, max_torque_nm)"         in loaded.errors[0].message
 
 
 def test_a_sheet_whose_header_is_not_the_schema_is_an_error(tmp_path: Path) -> None:
@@ -83,7 +83,7 @@ def test_a_sheet_whose_header_is_not_the_schema_is_an_error(tmp_path: Path) -> N
     wb.save(path)
     loaded = read_workbook(path, SIZING)
     assert sorted((e.sheet, e.message.split(".")[0].split(" —")[0]) for e in loaded.errors) == [
-        ("ActuatorSpeeds", "1행 열 키가 정의와 다르다"), ("Flanges", "시트가 없다")]
+        ("ActuatorSpeeds", "1행 열 키가 정의와 다름"), ("Flanges", "시트 없음")]
     assert loaded.table("ActuatorSpeeds").rows == []
 
 

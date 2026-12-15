@@ -27,7 +27,7 @@ from sizing.service.master import BLANK_USES
 
 TEMPLATE_NAME = "valve_input.xlsx"
 # check가 빈 칸을 나눠 적는 말 — 그 열을 어디에 쓰는가 (session.blank_cells의 use, 순서는 서비스가 정한다)
-BLANK_TITLES = dict(zip(BLANK_USES, ("판정에 쓰는 열", "결과에 보이기만 하는 열", "지금 읽지 않는 열")))
+BLANK_TITLES = dict(zip(BLANK_USES, ("판정에 쓰는 열", "결과에 표시만 하는 열", "현재 읽지 않는 열")))
 
 
 def _master_problems(session: SizingSession) -> list[str]:
@@ -43,59 +43,59 @@ def _locked(path: Path) -> str | None:
         with open(path, "ab"):
             return None
     except OSError as err:
-        return f"{path} — 쓸 수 없다 ({err.strerror or err}). 엑셀에서 열려 있으면 닫는다"
+        return f"{path} — 저장 불가 ({err.strerror or err}). 엑셀에서 열려 있으면 닫기"
 
 
 def _write(path: Path, content: bytes, force: bool) -> str | None:
     """파일을 쓴다. 이미 있는데 --force가 없으면 쓰지 않고 이유를 돌려준다."""
     if path.exists() and not force:
-        return f"{path} — 이미 있다. 덮어쓰려면 --force를 붙인다"
+        return f"{path} — 이미 있음. 덮어쓰려면 --force 추가"
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content)
     except OSError as err:
-        return f"{path} — 쓸 수 없다 ({err.strerror or err}). 엑셀에서 열려 있으면 닫는다"
+        return f"{path} — 저장 불가 ({err.strerror or err}). 엑셀에서 열려 있으면 닫기"
     return None
 
 
 def run(args: argparse.Namespace) -> int:
     source = Path(args.input)
     if not source.is_file():
-        print(f"입력 파일이 없다: {source}")
+        print(f"입력 파일 없음: {source}")
         return 1
     out = Path(args.output) if args.output else source.with_name(f"{source.stem}_datasheet.xlsx")
     quote = None if args.quotation is None else Path(args.quotation or source.with_name(f"{source.stem}_quotation.xlsx"))
     outputs = [p for p in (out, quote) if p]
     if any(p.resolve() == source.resolve() for p in outputs):
-        print("출력 파일이 입력 파일과 같다 — 입력 파일은 고치지 않는다. 다른 이름을 준다")
+        print("출력 파일이 입력 파일과 같음 — 입력 파일은 수정하지 않음. 다른 이름 지정 필요")
         return 1
     if quote and quote.resolve() == out.resolve():
-        print("견적서 파일이 데이터시트 파일과 같다 — 다른 이름을 준다")
+        print("견적서 파일이 데이터시트 파일과 같음 — 다른 이름 지정 필요")
         return 1
     for p in outputs:
         if p.exists() and not args.force:
-            print(f"{p} — 이미 있다. 덮어쓰려면 --force를 붙인다")
+            print(f"{p} — 이미 있음. 덮어쓰려면 --force 추가")
             return 1
 
     session = SizingSession(master_dir=args.master, persist=False)
     problems = _master_problems(session)
     if problems:
-        print("원본에 오류가 있다 — 고친 뒤 다시 돌린다 (python -m sizing check):")
+        print("마스터 데이터에 오류 있음 — 수정 후 다시 실행 (python -m sizing check):")
         print("\n".join(f"  {p}" for p in problems))
         return 1
     try:
         notes = session.import_batch_path(str(source))
     except Exception as err:  # noqa: BLE001 — 엑셀이 아니거나 입력 양식 · SST Batch 표가 아닌 파일
-        print(f"{source.name}을 읽을 수 없다: {err}")
+        print(f"{source.name} — 읽을 수 없음: {err}")
         return 1
     errors = session.project.batch_errors
     for note in notes:
         print(f"  {'오류' if note in errors else '알림'}  {note}")
     if errors:
-        print(f"{source.name}에 고칠 것이 {len(errors)}개 있다 — 엑셀을 고쳐 다시 돌린다. 아무것도 쓰지 않았다")
+        print(f"{source.name}에 수정할 항목 {len(errors)}개 — 엑셀을 수정한 뒤 다시 실행. 저장한 파일 없음")
         return 1
     if not session.project.lines:  # 빈 데이터시트를 쓰고 성공으로 끝나지 않는다
-        print(f"{source.name}에 밸브 줄이 없다 — 7행부터 밸브 값을 적는다. 아무것도 쓰지 않았다")
+        print(f"{source.name}에 밸브 줄 없음 — 7행부터 밸브 값 입력. 저장한 파일 없음")
         return 1
     blocked = session.match_blocked()
     if blocked:
@@ -116,7 +116,7 @@ def run(args: argparse.Namespace) -> int:
         try:
             quotation = session.quotation()
         except ValueError as err:
-            print(f"견적서를 만들 수 없다 — {err}. 아무것도 쓰지 않았다")
+            print(f"견적서를 만들 수 없음 — {err}. 저장한 파일 없음")
             return 1
     files = [("Datasheet", out, session.datasheet(), session.datasheet_notes())]
     if quote and quotation:
@@ -124,7 +124,7 @@ def run(args: argparse.Namespace) -> int:
     locked = [why for _, path, _, _ in files if (why := _locked(path))]
     if locked:  # 하나라도 쓸 수 없으면 아무것도 쓰지 않는다
         print("\n".join(locked))
-        print("아무것도 쓰지 않았다")
+        print("저장한 파일 없음")
         return 1
     for title, path, content, file_notes in files:
         failed = _write(path, content, args.force)

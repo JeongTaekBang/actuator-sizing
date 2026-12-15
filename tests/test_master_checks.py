@@ -82,7 +82,7 @@ def test_a_child_row_whose_parent_cell_is_blank_is_an_error(sheet, column, blank
     out = issues(sizing={sheet: [{**SIZING[sheet][0], column: blank}] + SIZING[sheet][1:]})
     errs = [i for i in out["sizing"] if i.level == ERROR]
     assert [(i.sheet, i.row, i.column) for i in errs] == [(sheet, FIRST_DATA_ROW, column)]
-    assert "어느 행인지 비었다 — 이 행은 후보가 되지 않는다" in errs[0].message
+    assert "어느 행인지 빈 칸 — 이 행은 후보에서 제외" in errs[0].message
 
 
 @pytest.mark.parametrize("sheet, column, value", [
@@ -126,22 +126,22 @@ def test_a_minimum_is_at_least_zero_and_not_above_its_maximum() -> None:
     assert _errors("Actuators", thrust_stem_min_mm=0.0, thrust_stem_max_mm=40.0, key_bore_min_mm=0.0, key_bore_max_mm=30.0) == []
     assert _errors("Actuators", key_bore_min_mm=-1.0) == [("key_bore_min_mm", "MA01|F10: -1 — 0 이상이어야 함")]
     assert _errors("Actuators", key_bore_min_mm=35.0, key_bore_max_mm=30.0) == [
-        ("key_bore_min_mm", "MA01|F10: key_bore_min_mm 35 > key_bore_max_mm 30 — 최소가 최대보다 크다")]
+        ("key_bore_min_mm", "MA01|F10: key_bore_min_mm 35 > key_bore_max_mm 30 — 최소가 최대보다 큼")]
     assert [c for c, _ in _errors("Actuators", thrust_stem_min_mm=41.0, thrust_stem_max_mm=40.0)] == ["thrust_stem_min_mm"]
     assert _errors("Actuators", thrust_stem_min_mm=40.0, thrust_stem_max_mm=40.0) == []            # 같으면 된다
     assert _errors("Actuators", key_bore_min_mm=35.0, key_bore_max_mm=NA) == _errors("Actuators", key_bore_min_mm=35.0) == []
     assert _errors("ActuatorRanges", ambient_min_c=-20.0, ambient_max_c=60.0) == []
     assert _errors("ActuatorRanges", ambient_min_c=60.0, ambient_max_c=-20.0) == [
-        ("ambient_min_c", "MA: ambient_min_c 60 > ambient_max_c -20 — 최소가 최대보다 크다")]
+        ("ambient_min_c", "MA: ambient_min_c 60 > ambient_max_c -20 — 최소가 최대보다 큼")]
 
 
-@pytest.mark.parametrize("kind, said", [("Part-turn", "회전 형식이 Part-turn다"), ("Linear", "회전 형식이 Linear다"),
-                                        (None, "회전 형식이 비었다"), (NA, "회전 형식이 N/A다")])
+@pytest.mark.parametrize("kind, said", [("Part-turn", "회전 형식이 Part-turn"), ("Linear", "회전 형식이 Linear"),
+                                        (None, "회전 형식 빈 칸"), (NA, "회전 형식이 N/A")])
 def test_a_range_that_is_not_multi_turn_is_a_warning(kind, said) -> None:
     """엔진은 Multi-turn 계열만 후보로 쓴다(Matcher._models) — 그 밖의 형식 · 빈 칸인 계열이 말없이 빠지지 않게 경고한다."""
     out = issues(sizing={"ActuatorRanges": [{**SIZING["ActuatorRanges"][0], "turn_type": kind}]})["sizing"]
     assert [(i.level, i.sheet, i.row, i.column) for i in out] == [(WARN, "ActuatorRanges", FIRST_DATA_ROW, "turn_type")]
-    assert out[0].message == f"MA: {said} — 이 계열의 액추에이터는 후보가 되지 않는다 (Multi-turn만 다룬다)"
+    assert out[0].message == f"MA: {said} — 이 계열의 액추에이터는 후보에서 제외 (Multi-turn만 지원)"
 
 
 def test_supply_lists_hold_numbers_and_allowed_values() -> None:
@@ -152,19 +152,19 @@ def test_supply_lists_hold_numbers_and_allowed_values() -> None:
     out = issues(sizing={"ActuatorRanges": [rng], "Options": options},
                  prices={"OptionPrices": PRICES["OptionPrices"] + [{"option": "HV600", "applies_to": "*", "price_krw": 1}]})["sizing"]
     assert [(i.level, i.column) for i in out] == [(ERROR, "phases"), (ERROR, "volts_std"), (ERROR, "volts_option")]
-    assert "MA: 허용값이 아니다: 3상 (허용: 3, 1 — '|'로 나눈다)" in out[0].message
-    assert "MA: 0보다 큰 숫자가 아닌 항목: 380,440 — '|'로 나눠 적는다 (예: 380|440)" in out[1].message
+    assert "MA: 허용값 아님: 3상 (허용: 3, 1 — '|'로 구분)" in out[0].message
+    assert "MA: 0보다 큰 숫자가 아닌 항목: 380,440 — '|'로 구분해 입력 (예: 380|440)" in out[1].message
     assert "고전압" in out[2].message and "600" not in out[2].message.split("—")[0]
     zero = issues(sizing={"ActuatorRanges": [{**SIZING["ActuatorRanges"][0], "volts_std": ("0", "380"), "phases": ("3", "DC")}]})["sizing"]
     assert [(i.column, i.message.split(" — ")[0]) for i in zero] == [                      # 0 V는 전압이 아니다 · DC는 요구할 수 없는 상이다
-        ("phases", "MA: 허용값이 아니다: DC (허용: 3, 1"), ("volts_std", "MA: 0보다 큰 숫자가 아닌 항목: 0")]
+        ("phases", "MA: 허용값 아님: DC (허용: 3, 1"), ("volts_std", "MA: 0보다 큰 숫자가 아닌 항목: 0")]
 
 
 def test_option_price_rows_and_customer_multipliers() -> None:
     """가격 행이 없는 옵션 · 기본 배수(*) 행이 없는 고객 표는 알린다(단가가 미확인이 된다). 0 이하의 배수는 오류다."""
     out = issues(prices={"OptionPrices": PRICES["OptionPrices"][:1], "Customers": [{"customer": "A사", "multiplier": 1.3}]})["prices"]
     assert [(i.level, i.sheet) for i in out] == [(WARN, "OptionPrices"), (WARN, "Customers")]
-    assert "OptionPrices 행이 없는 옵션 1개: EXP" in out[0].message and "기본 배수(*) 행이 없다" in out[1].message
+    assert "OptionPrices 행이 없는 옵션 1개: EXP" in out[0].message and "기본 배수(*) 행 없음" in out[1].message
     out = issues(prices={"Customers": [{"customer": "*", "multiplier": 0.0}]})["prices"]
     assert [(i.level, i.sheet, i.column) for i in out] == [(ERROR, "Customers", "multiplier")]
 
@@ -174,7 +174,7 @@ def test_lookups_are_warnings() -> None:
     out = issues(sizing={"Options": [{**SIZING["Options"][0], "available_for": ("MX",)}, SIZING["Options"][1]],
                          "Actuators": [{**SIZING["Actuators"][0], "flange": "F99"}]})["sizing"]
     assert sorted((i.level, i.sheet, i.column) for i in out) == [(WARN, "Actuators", "flange"), (WARN, "Options", "available_for")]
-    assert any("'MX'이 ActuatorRanges.range · ActuatorSizes.size에 없다" in i.message for i in out)
+    assert any("'MX': ActuatorRanges.range · ActuatorSizes.size에 없음" in i.message for i in out)
 
 
 def test_a_size_without_a_model_row_is_reported() -> None:
@@ -182,7 +182,7 @@ def test_a_size_without_a_model_row_is_reported() -> None:
     sizes = SIZING["ActuatorSizes"] + [{"size": "MA04", "range": "MA"}, {"size": "MA05", "range": "MA"}]
     out = issues(sizing={"ActuatorSizes": sizes})["sizing"]
     assert [(i.level, i.sheet, i.row) for i in out] == [(WARN, "Actuators", None)]
-    assert "없는 크기 2개: MA04, MA05 — 후보가 되지 않는다" in out[0].message
+    assert "없는 크기 2개: MA04, MA05 — 후보에서 제외" in out[0].message
 
 
 def test_price_references_are_warnings_not_errors() -> None:
@@ -191,14 +191,14 @@ def test_price_references_are_warnings_not_errors() -> None:
                          "GearboxPrices": [{"gearbox": "SBWG-0M ", "cost_krw": 1, "markup": 1.2}]})["prices"]
     assert {i.level for i in out} == {WARN}
     text = " / ".join(i.message for i in out)
-    assert "'MS01'이 ActuatorSizes.size에 없다 — 1행: MS01|0.4" in text and "'SBWG-0M '" in text
+    assert "'MS01': ActuatorSizes.size에 없음 — 1행: MS01|0.4" in text and "'SBWG-0M '" in text
     assert "ActuatorPrices 행이 없는 액추에이터 1개: MA01 0.4 kW" in text and "GearboxPrices 행이 없는 기어박스 1개: SBWG-0M" in text
 
 
 def test_price_row_must_match_a_speed_row() -> None:
     """크기는 있는데 그 kW의 속도 행이 없는 가격 행을 알린다."""
     out = issues(prices={"ActuatorPrices": PRICES["ActuatorPrices"] + [{"size": "MA01", "motor_kw": 0.75, "price_krw": 1999000}]})["prices"]
-    assert [(i.level, i.column, i.message) for i in out] == [(WARN, "motor_kw", "MA01 0.75 행이 ActuatorSpeeds에 없다")]
+    assert [(i.level, i.column, i.message) for i in out] == [(WARN, "motor_kw", "MA01 0.75 행이 ActuatorSpeeds에 없음")]
 
 
 def test_value_rules_are_warnings() -> None:
@@ -230,7 +230,7 @@ def test_a_value_the_gear_type_does_not_have_is_written_na() -> None:
     assert [(i.level, i.sheet, i.row, i.column) for i in out["sizing"]] == [
         (WARN, "GearboxRanges", FIRST_DATA_ROW + 2, "gear_type"),
         (WARN, "Gearboxes", FIRST_DATA_ROW, "max_thrust_kn")]
-    assert "N/A로 적는다" in out["sizing"][1].message
+    assert "N/A로 입력" in out["sizing"][1].message
 
 
 def test_optional_volts_need_an_option_that_is_added_for_them() -> None:
@@ -251,7 +251,7 @@ def test_broken_workbook_is_skipped_not_reported_as_broken_references() -> None:
 
 def test_blanks_are_counted_by_sheet_and_column() -> None:
     """빈 칸 = 미확인 — 시트 · 열별로 센다. 키 열 · 설명 열 · N/A · 찬 칸은 세지 않는다.
-    칸마다 그 열의 쓰임이 붙는다 — 판정에 쓰는 열 · 결과에 보이기만 하는 열 · 지금 읽지 않는 열(열 정의의 use)."""
+    칸마다 그 열의 쓰임이 붙는다 — 판정에 쓰는 열 · 결과에 표시만 하는 열 · 현재 읽지 않는 열(열 정의의 use)."""
     cells = {(c.sheet, c.column): c for c in blanks(master().values())}
     assert cells[("ActuatorRanges", "ip")].count == 1 and cells[("ActuatorRanges", "ip")].keys == ["MA"]
     assert [cells[at].use for at in (("Gearboxes", "max_input_rpm"), ("Gearboxes", "weight_kg"), ("ActuatorRanges", "ip"))] == [
@@ -332,7 +332,7 @@ def test_a_damaged_workbook_is_one_error_line_too(tmp_path: Path) -> None:
     damaged.replace(source)
     s = SizingSession(master_dir=target)
     prices = next(w for w in s.master_status() if w["workbook"] == "prices.xlsx")
-    assert prices["state"] == "✗" and len(prices["errors"]) == 1 and "prices.xlsx: 파일을 열 수 없다" in prices["errors"][0]
+    assert prices["state"] == "✗" and len(prices["errors"]) == 1 and "prices.xlsx: 파일을 열 수 없음" in prices["errors"][0]
     assert s.catalog is not None and not s.data_ready
 
 
@@ -342,5 +342,5 @@ def test_a_file_that_cannot_be_opened_is_one_error_line(tmp_path: Path) -> None:
     (target / "prices.xlsx").write_bytes(b"not a workbook")
     s = SizingSession(master_dir=target)
     prices = next(w for w in s.master_status() if w["workbook"] == "prices.xlsx")
-    assert prices["state"] == "✗" and len(prices["errors"]) == 1 and "열 수 없다" in prices["errors"][0]
+    assert prices["state"] == "✗" and len(prices["errors"]) == 1 and "열 수 없음" in prices["errors"][0]
     assert s.catalog is not None and s.prices is None and not s.data_ready

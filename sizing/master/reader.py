@@ -90,17 +90,17 @@ def convert(col: Column, raw: Any) -> tuple[Any, str | None]:
         return NA, None
     if col.dtype == "number":
         if isinstance(raw, bool):
-            return None, f"숫자가 아니다: {raw!r}"
+            return None, f"숫자 아님: {raw!r}"
         if isinstance(raw, (int, float)):
             return float(raw), None
         try:
             return float(str(raw).strip()), None
         except ValueError:
-            return None, f"숫자가 아니다: {raw!r}"
+            return None, f"숫자 아님: {raw!r}"
     text = _number_text(raw) if isinstance(raw, (int, float)) and not isinstance(raw, bool) else str(raw).strip()
     if col.dtype == "enum":
         if text not in col.allowed:
-            return None, f"허용값이 아니다: {text!r} (허용: {', '.join(col.allowed)}, {NOT_APPLICABLE})"
+            return None, f"허용값 아님: {text!r} (허용: {', '.join(col.allowed)}, {NOT_APPLICABLE})"
         return text, None
     if col.dtype == "list":
         return tuple(p.strip() for p in text.split(LIST_SEP) if p.strip()), None
@@ -122,12 +122,12 @@ def read_sheet(ws, sheet: Sheet) -> tuple[Table, list[Issue]]:
         header.pop()
     if header != list(sheet.keys):
         issues.append(Issue("오류", sheet.name, HEADER_ROW, None,
-                            f"1행 열 키가 정의와 다르다. 기대: {list(sheet.keys)} / 실제: {header}"))
+                            f"1행 열 키가 정의와 다름. 기대: {list(sheet.keys)} / 실제: {header}"))
         return Table(sheet), issues
     values = [col.key for j, col in enumerate(sheet.columns) if _is_value(col, ws.cell(row=LABEL_ROW, column=j + 1).value)]
     if values:
-        issues.append(Issue("오류", sheet.name, LABEL_ROW, values[0], f"{LABEL_ROW}행은 설명 · 단위 행이다 — 값은 {FIRST_DATA_ROW}행부터 "
-                            f"적는다 ({LABEL_ROW}행에 값이 있는 열: {', '.join(values)})"))
+        issues.append(Issue("오류", sheet.name, LABEL_ROW, values[0], f"{LABEL_ROW}행은 설명 · 단위 행 — 값은 {FIRST_DATA_ROW}행부터 "
+                            f"입력 ({LABEL_ROW}행에 값이 있는 열: {', '.join(values)})"))
     table = Table(sheet)
     seen: dict[tuple[Any, ...], int] = {}
     for r in range(FIRST_DATA_ROW, ws.max_row + 1):
@@ -142,10 +142,10 @@ def read_sheet(ws, sheet: Sheet) -> tuple[Table, list[Issue]]:
             row[col.key] = value
         for k in sheet.key:
             if row[k] is None or row[k] is NA:
-                issues.append(Issue("오류", sheet.name, r, k, "키가 비었거나 N/A다"))
+                issues.append(Issue("오류", sheet.name, r, k, "키가 빈 칸이거나 N/A"))
         key = tuple(_key_value(row[k]) for k in sheet.key)
         if key in seen:
-            issues.append(Issue("오류", sheet.name, r, None, f"키가 {seen[key]}행과 겹친다: {key}"))
+            issues.append(Issue("오류", sheet.name, r, None, f"키가 {seen[key]}행과 중복: {key}"))
         seen.setdefault(key, r)
         table.rows.append(row)
         table.row_numbers.append(r)
@@ -161,7 +161,7 @@ def read_workbook(path: Path, book: Workbook) -> LoadedWorkbook:
         issues: list[Issue] = []
         for sheet in book.sheets:
             if sheet.name not in wb.sheetnames:
-                issues.append(Issue("오류", sheet.name, None, None, "시트가 없다"))
+                issues.append(Issue("오류", sheet.name, None, None, "시트 없음"))
                 tables[sheet.name] = Table(sheet)
                 continue
             table, sheet_issues = read_sheet(wb[sheet.name], sheet)
@@ -169,7 +169,7 @@ def read_workbook(path: Path, book: Workbook) -> LoadedWorkbook:
             issues += sheet_issues
         wb.close()
     except Exception as err:  # noqa: BLE001 — 깨진 엑셀은 어떤 오류든 낼 수 있다(zip · XML · 시트 내용). 프로그램을 멈추지 않는다
-        why = f"파일을 열 수 없다 ({type(err).__name__}: {err}) — 엑셀이 저장하는 중이거나 동기화 중이면 잠시 뒤 다시 읽는다"
+        why = f"파일을 열 수 없음 ({type(err).__name__}: {err}) — 엑셀이 저장 중이거나 동기화 중이면 잠시 뒤 다시 읽기"
         return LoadedWorkbook(book, path, {s.name: Table(s) for s in book.sheets}, [Issue("오류", book.filename, None, None, why)],
                               stamp)
     return LoadedWorkbook(book, path, tables, issues, stamp)

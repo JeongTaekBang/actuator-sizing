@@ -727,7 +727,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **더 필요한 열은 이름을 적어 더한다.** 그 줄만 다른 조건(`Voltage [V]` · `Duty` · `Requires gearbox` · `Flange` · `Time −` · `Time +` …)과 드문 밸브 값(`Line ID` · `Coupling type` · `Modulating torque` · `Safety factor torque` …)이다. 줄 설정 칸을 비우면 `Settings` 시트를 따른다. 적을 수 있는 이름은 `Settings` 시트의 설정 이름과 그 시트 위의 안내 글에 있다.
 - **Line ID 열은 없다.** 줄 차례대로 1 · 2 · 3이 붙는다. 번호를 직접 정하려면 `Line ID` 열을 더한다.
 - **견적 머리말(Quote Number · Customer …)과 배치 공통 조건 · 안전율 표는 `Settings` 시트에 적는다.** 비워 두면 기본값이다.
-- **잘못 적으면 알린다** — 돌려 본 것(지어낸 줄, 2026-12-07 · 16칸 양식으로 12-08에 다시). 머리를 `Voltagee [V]`로 잘못 적으니 "Q2: 머리 'Voltagee [V]'는 아는 열 이름이 아니다 — 그 열의 값을 읽지 못한다"와 적을 수 있는 열 이름이 나왔고, 토크 칸에 글자를 적으니 "4행 G열 Valve required torque: 숫자 아님"가 나왔다. 둘 다 [Match]를 막는다 — 값이 말없이 버려지거나 기본값이 되지 않는다.
+- **잘못 적으면 알린다** — 돌려 본 것(지어낸 줄, 2026-12-07 · 16칸 양식으로 12-08에 다시). 머리를 `Voltagee [V]`로 잘못 적으니 "Q2: 알 수 없는 열 이름 'Voltagee [V]' — 그 열의 값을 읽지 못함"와 적을 수 있는 열 이름이 나왔고, 토크 칸에 글자를 적으니 "4행 G열 Valve required torque: 숫자 아님"가 나왔다. 둘 다 [Match]를 막는다 — 값이 말없이 버려지거나 기본값이 되지 않는다.
 - **데이터시트는 SST Batch 표 A–BC 전부다.** 입력에 적은 밸브 값은 A–V에 되적히고(적지 않은 칸은 빈 칸), W–BC에 결과가 찬다. 양식 예제 세 줄을 옛 양식과 새 양식(14칸 때)으로 돌려 비교하니 Matched 수(156 · 870 · 127)와 순위 · 조합 · 판정 줄이 모두 같았다. 데이터시트에서 다른 칸은 넷뿐이다 — 새 예제는 첫 줄의 Turns를 비우고 Lift 240 · Pitch 6 · Starts 1을 적어서 P7(Stroke length 240)과 AR7(Linear speed 3.4)이 찼고, Coupling type을 적지 않아서 M7 · M9가 비었다.
 - **돌려 본 줄** (지어낸 값, 원본 `master/`, 2026-12-07): 빈 양식에 게이트 한 줄(400 N·m · 90 kN · 스템 36 mm · Lift 300 · Pitch 6 · Starts 2 · 75 s)과 버터플라이 한 줄(Part · 600 N·m · 20 s)을 적어 돌렸다. 게이트는 Turns 25(= 300 ÷ 12)로 MA02 1.5kW 19rpm · 78.9 s · Linear speed 3.8 mm/sec, 버터플라이는 MA01 0.2kW 24.5rpm / SBWG-0M · 22.0 s가 나왔다.
 - **SST 표 꼴의 엑셀도 여전히 읽는다** — SST에서 내보낸 파일과 옛 양식으로 채워 둔 파일이다. 양식 · 화면 · 안내 글에는 더 나오지 않는다. 이 읽기를 걷어낼지는 정하지 않았다([열어 둔 결정](#열어-둔-결정)).
@@ -755,7 +755,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **MAST는 고르는 데 끼지 않는다.** 네 줄의 Matching result와 대안 수(99)가 같다. 넘는 조합도 Matched에 남고, Alternatives에서 다른 조합을 골라 비교할 수 있다.
 - **넘으면 무엇을 하나.** ISG의 답은 밸브메이커에 알리는 것이다(p.56) — 스템을 바꿔 MAST를 올리거나, 요구 토크에서 설계 안전율을 빼거나, class 압력이 아니라 운전 압력 기준으로 요구 토크를 다시 낸다([V2](#v2-class-150--dn600은-계산에-들어가나)). 안전율을 크게 걸수록 액추에이터가 커져 stall이 MAST에 가까워진다 — "요구 토크 × 안전율"과 MAST 사이가 사이징이 들어갈 자리다.
 - **어디에 보이나.** Result 탭의 Warnings(✅ 줄도 보인다) · Calculation의 `Stall (MAST 비교)` 줄 · 명령줄(⚠ 줄만) · 데이터시트 G · H열(적은 값이 되적힌다). 데이터시트의 `Rated stall torque`(AK열)는 빈 칸이다 — MA의 배수를 몰라 한 값으로 적을 수 없다. 화면에서는 격자의 MAST 묶음(Torque · Thrust)과 Input 탭의 Torque & thrust 묶음에 같은 칸이 전부터 있었다.
-- **단위.** MAST 칸에 값을 적으면 머리 단위를 요구 토크 · 추력과 같게 고른다. 다르면 "I2: 머리 'MAST torque [Nm]'의 단위가 G2(kgf.m)와 다르다 — Torque 단위는 한 가지로 적는다"로 [Match]를 막는다. 비워 둔 칸의 단위는 따지지 않는다(2026-12-08에 같이 고쳤다) — 요구 토크만 kgf.m로 바꾸고 MAST를 비워 둔 파일은 그대로 읽힌다.
+- **단위.** MAST 칸에 값을 적으면 머리 단위를 요구 토크 · 추력과 같게 고른다. 다르면 "I2: 열 제목 'MAST torque [Nm]'의 단위가 G2(kgf.m)와 다름 — Torque 단위는 한 가지로 통일"로 [Match]를 막는다. 비워 둔 칸의 단위는 따지지 않는다(2026-12-08에 같이 고쳤다) — 요구 토크만 kgf.m로 바꾸고 MAST를 비워 둔 파일은 그대로 읽힌다.
 - **확인하지 못한 것**: MA의 stall 배수(ISG의 1.5배 · 2배는 Rotork 제품의 이름으로 적혀 있다 — MA가 어느 쪽인지는 적혀 있지 않다) · SST가 MAST로 무엇을 하는지(입력 열과 `Rated stall torque` 결과 열이 있다는 것까지만 봤다).
 - 근거: ISG p.56–57 · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `Mast` · [sizing/batch.py](../sizing/batch.py)의 `TEMPLATE_COLUMNS` · `_head_unit` · [tests/test_service.py](../tests/test_service.py) · [tests/test_batch.py](../tests/test_batch.py) · 엔진 실행(2026-12-08, 원본 `master/`)
 
@@ -1118,7 +1118,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 | `Gearboxes` | `output_flanges` |
 | `Options` | `available_for` · `not_for` |
 
-- **그 밖의 열은 한 칸에 값 하나다.** 글 칸에 세로줄을 적어도 오류는 아니지만 나뉘지 않는다 — 적은 글 그대로 한 값이다. 고르는 칸(Y · N, top · side …)에 둘을 적으면 "허용값이 아니다" 오류다.
+- **그 밖의 열은 한 칸에 값 하나다.** 글 칸에 세로줄을 적어도 오류는 아니지만 나뉘지 않는다 — 적은 글 그대로 한 값이다. 고르는 칸(Y · N, top · side …)에 둘을 적으면 "허용값 아님" 오류다.
 - **지금 MA 행**: `duty_rating` = `S2-15분 (ON-OFF), S4-35% 최대토크 대비 50% (MODULATING)`, `ip` = `IP68`. 정격 둘이 이미 한 칸에 글로 적혀 있다.
 - **두 칸은 적어 두는 값이다.** 어느 판정 · 결과 · 데이터시트도 읽지 않는다. 비면 Data Admin의 Blank cells에만 센다.
 - **판정이 읽는 숫자는 다른 열에 있다.**

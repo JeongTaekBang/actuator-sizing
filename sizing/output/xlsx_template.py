@@ -106,7 +106,7 @@ def open_form(source: bytes | Path) -> Workbook:
     for w in caught:
         text = str(w.message)
         if text.startswith("Print area cannot be set"):
-            raise TemplateError("인쇄 영역을 읽을 수 없다 — 열 전체로 잡은 인쇄 영역은 행까지 적는다(예: $A$1:$F$40): "
+            raise TemplateError("인쇄 영역을 읽을 수 없음 — 열 전체로 지정한 인쇄 영역은 행까지 지정 필요(예: $A$1:$F$40): "
                                 + text.rpartition(": ")[2].rstrip("."))
         warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
     return wb
@@ -121,10 +121,10 @@ def fill(template: bytes | Path, fields: Mapping[str, Any], lists: Lists) -> byt
                for ws in wb.worksheets for cell in _named(ws) for name in NAME.findall(cell.value)
                if name not in known and (_list_of(name, lists) is None or lists[_list_of(name, lists)])]  # 빈 목록의 이름은 볼 수 없다
     if unknown:
-        raise TemplateError("양식에 모르는 이름이 있다 — " + " · ".join(unknown))
+        raise TemplateError("양식에 알 수 없는 이름 있음 — " + " · ".join(unknown))
     misplaced = _misplaced_names(wb)
     if misplaced:
-        raise TemplateError("{{이름}}은 값 칸에만 적는다 — 수식 · 메모 · 머리글/바닥글 안의 이름은 바꾸지 않는다: " + " · ".join(misplaced))
+        raise TemplateError("{{이름}}은 값 칸에만 입력 — 수식 · 메모 · 머리글/바닥글 안의 이름은 바꾸지 않음: " + " · ".join(misplaced))
     pictures = _picture_rows(form)
     for ws in wb.worksheets:
         rows = _list_rows(ws, lists)
@@ -132,8 +132,8 @@ def fill(template: bytes | Path, fields: Mapping[str, Any], lists: Lists) -> byt
             if len(rows[name]) == 1 and len(lists[name]) > 1:
                 below = sorted(r for r in pictures.get(ws.title, ()) if r > rows[name][0])
                 if below:
-                    raise TemplateError(f"{ws.title}: 줄 틀({rows[name][0]}행) 아래에 그림이 있다({below[0]}행) — 줄이 늘어도 "
-                                        "그림 자리는 옮기지 않는다. 그림을 줄 틀 위로 옮긴다")
+                    raise TemplateError(f"{ws.title}: 줄 틀({rows[name][0]}행) 아래에 그림 있음({below[0]}행) — 줄이 늘어도 "
+                                        "그림 위치는 옮겨지지 않음. 그림을 줄 틀 위로 이동 필요")
                 _repeat(wb, ws, rows[name][0], len(lists[name]) - 1)
     for ws in wb.worksheets:
         slots = _slots(ws, lists)
@@ -195,13 +195,13 @@ def _list_rows(ws: Worksheet, lists: Lists) -> dict[str, list[int]]:
     for name, rows in found.items():
         shared = sorted(row for row in rows if row in taken)
         if shared:
-            raise TemplateError(f"{ws.title}: {shared[0]}행에 두 목록({taken[shared[0]]} · {name})의 이름이 있다 — 목록마다 다른 행에 적는다")
+            raise TemplateError(f"{ws.title}: {shared[0]}행에 두 목록({taken[shared[0]]} · {name})의 이름이 함께 있음 — 목록마다 다른 행에 입력")
         taken.update(dict.fromkeys(rows, name))
         first = min(rows)
         odd = [f"{col}{row}" for row in sorted(rows) if rows[row] != rows[first] for col in rows[row]]
         if odd:
-            raise TemplateError(f"{ws.title}: {{{{{name}.…}}}}은 한 행에만 적거나(그 행이 되풀이된다) 여러 행에 똑같이 적는다"
-                                f"(그 행들이 자리다) — {first}행과 다른 행: {', '.join(odd)}")
+            raise TemplateError(f"{ws.title}: {{{{{name}.…}}}}은 한 행에만 입력하거나(그 행이 반복됨) 여러 행에 똑같이 입력"
+                                f"(그 행들이 자리가 됨) — {first}행과 다른 행: {', '.join(odd)}")
     return {name: sorted(rows) for name, rows in found.items()}
 
 
@@ -211,8 +211,8 @@ def _slots(ws: Worksheet, lists: Lists) -> dict[int, tuple[str, Mapping[str, Any
     for name, rows in _list_rows(ws, lists).items():
         items = lists[name]
         if len(items) > len(rows):
-            raise TemplateError(f"{ws.title}: {{{{{name}.…}}}} 항목이 {len(items)}개인데 자리는 {len(rows)}행이다"
-                                f"({rows[0]}–{rows[-1]}행) — 양식에 행을 더한다")
+            raise TemplateError(f"{ws.title}: {{{{{name}.…}}}} 항목은 {len(items)}개, 자리는 {len(rows)}행"
+                                f"({rows[0]}–{rows[-1]}행) — 양식에 행 추가 필요")
         for i, row in enumerate(rows):
             slots[row] = (name, items[i] if i < len(items) else None)
     return slots
@@ -243,11 +243,11 @@ def _repeat(wb: Workbook, ws: Worksheet, proto: int, extra: int) -> None:
     """줄 틀(proto행) 아래에 같은 행을 extra개 더 만든다."""
     spanning = sorted(r.coord for r in ws.merged_cells.ranges if r.min_row <= proto <= r.max_row and r.min_row != r.max_row)
     if spanning:
-        raise TemplateError(f"{ws.title}: 줄 틀({proto}행)에 걸친 세로 병합은 되풀이할 수 없다 — {', '.join(spanning)}")
+        raise TemplateError(f"{ws.title}: 줄 틀({proto}행)에 걸친 세로 병합은 반복 불가 — {', '.join(spanning)}")
 
     tables = sorted(f"{t.displayName}({t.ref})" for t in ws.tables.values() if CellRange(t.ref).max_row >= proto)
     if tables:
-        raise TemplateError(f"{ws.title}: 엑셀 표는 줄을 되풀이할 때 옮기지 못한다 — 범위로 바꾼다: {', '.join(tables)}")
+        raise TemplateError(f"{ws.title}: 엑셀 표는 줄을 반복할 때 옮길 수 없음 — 범위로 변환 필요: {', '.join(tables)}")
 
     def follow(expr: Any, own: str) -> Any:
         return _follow_expr(expr, own, ws.title, proto, extra)
@@ -260,8 +260,8 @@ def _repeat(wb: Workbook, ws: Worksheet, proto: int, extra: int) -> None:
             elif cell.data_type == "f":  # 배열 수식 · 데이터 표 — 범위(ref)까지 맞춰 옮기지 못한다
                 text = getattr(cell.value, "text", None)
                 if (sheet is ws and cell.row >= proto) or text is None or follow(text, sheet.title) != text:
-                    raise TemplateError(f"{sheet.title}!{cell.coordinate}: 배열 수식은 줄을 되풀이할 때 맞춰 옮기지 못한다 — "
-                                        "평범한 수식으로 바꾼다")
+                    raise TemplateError(f"{sheet.title}!{cell.coordinate}: 배열 수식은 줄을 반복할 때 맞춰 옮길 수 없음 — "
+                                        "일반 수식으로 변경 필요")
             if cell.hyperlink is not None and cell.hyperlink.location:
                 cell.hyperlink.location = follow(cell.hyperlink.location, sheet.title)
         for cf in sheet.conditional_formatting:

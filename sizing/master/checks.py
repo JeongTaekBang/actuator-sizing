@@ -111,8 +111,8 @@ def _references(m: _Master) -> None:
             missing: dict[str, list[tuple[int, str]]] = defaultdict(list)
             for n, r in m.rows(sheet_name):
                 if ref.must and not known(r.get(col.key)) and col.key not in sheet.key:   # 키 열이 빈 것은 reader가 알린다
-                    m.add(ERROR, sheet_name, n, col.key, f"{key_of(sheet, r)}: {' · '.join(ref.targets)}의 어느 행인지 비었다 — "
-                          "이 행은 후보가 되지 않는다")
+                    m.add(ERROR, sheet_name, n, col.key, f"{key_of(sheet, r)}: {' · '.join(ref.targets)}의 어느 행인지 빈 칸 — "
+                          "이 행은 후보에서 제외")
                 for v in _items(r.get(col.key)):
                     if v not in allowed:
                         missing[text_of(v)].append((n, key_of(sheet, r)))
@@ -120,11 +120,11 @@ def _references(m: _Master) -> None:
             for v, hits in missing.items():
                 if ref.must:
                     for n, _ in hits:
-                        m.add(ERROR, sheet_name, n, col.key, f"'{v}'이 {where}에 없다 — 이름이 틀렸거나 그 행이 빠졌다")
+                        m.add(ERROR, sheet_name, n, col.key, f"'{v}': {where}에 없음 — 이름이 틀렸거나 그 행이 없음")
                 else:
                     keys = [k for _, k in hits]
                     m.add(WARN, sheet_name, hits[0][0] if len(hits) == 1 else None, col.key,
-                          f"'{v}'이 {where}에 없다 — {len(keys)}행: {', '.join(keys[:SHOWN])}" + (" …" if len(keys) > SHOWN else ""))
+                          f"'{v}': {where}에 없음 — {len(keys)}행: {', '.join(keys[:SHOWN])}" + (" …" if len(keys) > SHOWN else ""))
 
 
 # ── 표 사이 ──────────────────────────────────────────────────────
@@ -136,7 +136,7 @@ def _models(m: _Master) -> None:
     need = [r["size"] for _, r in m.rows("ActuatorSizes") if r["size"] not in modelled]
     if need:
         m.add(WARN, "Actuators", None, None, f"Actuators 행(모델 = 크기 + 출력 플랜지)이 없는 크기 {len(need)}개: "
-              + ", ".join(need) + " — 후보가 되지 않는다")
+              + ", ".join(need) + " — 후보에서 제외")
 
 
 def _price_rows(m: _Master) -> None:
@@ -151,7 +151,7 @@ def _price_rows(m: _Master) -> None:
         sizes = m.values("ActuatorSizes.size")
         for n, r in m.rows("ActuatorPrices"):
             if r["size"] in sizes and (r["size"], r["motor_kw"]) not in speeds:   # 크기가 없는 행은 관계 점검이 알렸다
-                m.add(WARN, "ActuatorPrices", n, "motor_kw", f"{r['size']} {text_of(r['motor_kw'])} 행이 ActuatorSpeeds에 없다")
+                m.add(WARN, "ActuatorPrices", n, "motor_kw", f"{r['size']} {text_of(r['motor_kw'])} 행이 ActuatorSpeeds에 없음")
     if m.has("GearboxPrices", "Gearboxes"):
         priced = {r["gearbox"] for _, r in m.rows("GearboxPrices")}
         need = [g["gearbox"] for _, g in m.rows("Gearboxes") if g["gearbox"] not in priced]
@@ -162,9 +162,9 @@ def _price_rows(m: _Master) -> None:
         need = [o["option"] for _, o in m.rows("Options") if o["option"] not in priced]
         if need:
             m.add(WARN, "OptionPrices", None, None, f"OptionPrices 행이 없는 옵션 {len(need)}개: " + ", ".join(need)
-                  + " — 그 옵션이 붙은 줄은 단가가 미확인이 된다")
+                  + " — 그 옵션이 추가된 줄은 단가 미확인")
     if m.has("Customers") and not any(r["customer"] == "*" for _, r in m.rows("Customers")):
-        m.add(WARN, "Customers", None, "customer", "기본 배수(*) 행이 없다 — 이 표에 이름이 없는 고객의 단가는 미확인이 된다")
+        m.add(WARN, "Customers", None, "customer", "기본 배수(*) 행 없음 — 이 표에 이름이 없는 고객의 단가는 미확인")
 
 
 def _gear_types(m: _Master) -> None:
@@ -174,14 +174,14 @@ def _gear_types(m: _Master) -> None:
     for n, r in m.rows("GearboxRanges"):
         kinds[r["series"]] = r.get("gear_type")
         if not known(r.get("gear_type")):
-            m.add(WARN, "GearboxRanges", n, "gear_type", f"{r['series']}: 종류가 비었다 — 이 계열의 기어는 후보가 되지 않는다")
+            m.add(WARN, "GearboxRanges", n, "gear_type", f"{r['series']}: 종류 빈 칸 — 이 계열의 기어는 후보에서 제외")
     for n, g in m.rows("Gearboxes"):
         kind = kinds.get(g.get("series"))
         if kind not in own:
             continue  # 계열 행이 없거나(관계 점검이 알렸다) 종류가 비었다
         for col in (c for other, columns in own.items() if other != kind for c in columns):
             if g.get(col) is None:
-                m.add(WARN, "Gearboxes", n, col, f"{g['gearbox']}: {kind} 기어에는 없는 값이다 — N/A로 적는다")
+                m.add(WARN, "Gearboxes", n, col, f"{g['gearbox']}: {kind} 기어에는 없는 값 — N/A로 입력")
 
 
 # ── 값 규칙 ──────────────────────────────────────────────────────
@@ -203,7 +203,7 @@ def _limits(m: _Master) -> None:
             for low, high in sheet.ordered:
                 a, b = _num(r.get(low)), _num(r.get(high))
                 if a is not None and b is not None and a > b:
-                    m.add(ERROR, sheet_name, n, low, f"{key_of(sheet, r)}: {low} {a:g} > {high} {b:g} — 최소가 최대보다 크다")
+                    m.add(ERROR, sheet_name, n, low, f"{key_of(sheet, r)}: {low} {a:g} > {high} {b:g} — 최소가 최대보다 큼")
 
 
 def _item_number(value: Any, above: float | None) -> float | None:
@@ -226,12 +226,12 @@ def _list_items(m: _Master) -> None:
                     if bad:
                         what = "숫자가 아닌 항목" if col.above is None else f"{col.above:g}보다 큰 숫자가 아닌 항목"
                         m.add(ERROR, sheet_name, n, col.key, f"{key_of(sheet, r)}: {what}: {', '.join(bad)} — "
-                              f"'{schema.LIST_SEP}'로 나눠 적는다 (예: 380{schema.LIST_SEP}440)")
+                              f"'{schema.LIST_SEP}'로 구분해 입력 (예: 380{schema.LIST_SEP}440)")
                 else:
                     bad = [text_of(v) for v in values if v not in col.allowed]
                     if bad:
-                        m.add(ERROR, sheet_name, n, col.key, f"{key_of(sheet, r)}: 허용값이 아니다: {', '.join(bad)} "
-                              f"(허용: {', '.join(col.allowed)} — '{schema.LIST_SEP}'로 나눈다)")
+                        m.add(ERROR, sheet_name, n, col.key, f"{key_of(sheet, r)}: 허용값 아님: {', '.join(bad)} "
+                              f"(허용: {', '.join(col.allowed)} — '{schema.LIST_SEP}'로 구분)")
 
 
 def _turn_types(m: _Master) -> None:
@@ -240,9 +240,9 @@ def _turn_types(m: _Master) -> None:
     for n, r in m.rows("ActuatorRanges"):
         kind = r.get("turn_type")
         if kind != MULTI_TURN:
-            what = "회전 형식이 비었다" if kind is None else f"회전 형식이 {text_of(kind)}다"
-            m.add(WARN, "ActuatorRanges", n, "turn_type", f"{r['range']}: {what} — 이 계열의 액추에이터는 후보가 되지 않는다 "
-                  f"({MULTI_TURN}만 다룬다)")
+            what = "회전 형식 빈 칸" if kind is None else f"회전 형식이 {text_of(kind)}"
+            m.add(WARN, "ActuatorRanges", n, "turn_type", f"{r['range']}: {what} — 이 계열의 액추에이터는 후보에서 제외 "
+                  f"({MULTI_TURN}만 지원)")
 
 
 def _values(m: _Master) -> None:
@@ -298,7 +298,7 @@ def _option_voltage(m: _Master) -> None:
     optional = [r["range"] for _, r in m.rows("ActuatorRanges") if _items(r.get("volts_option"))]
     if optional and not any(r.get("added_when") == "supply=option" for _, r in m.rows("Options")):
         m.add(WARN, "Options", None, "added_when", f"옵션 전압이 있는 계열({', '.join(optional[:SHOWN])})에 "
-              "붙일 옵션(added_when = supply=option)이 없다 — Product options 기본값에서 빠진다")
+              "추가할 옵션(added_when = supply=option) 없음 — Product options 기본값에 포함되지 않음")
 
 
 def check(books: Mapping[str, LoadedWorkbook]) -> dict[str, list[Issue]]:

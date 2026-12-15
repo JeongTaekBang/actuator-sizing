@@ -125,9 +125,9 @@ class Project:
     @classmethod
     def from_json(cls, d: dict[str, Any]) -> Project:
         if not isinstance(d, dict) or d.get("format") != FORMAT:
-            raise ValueError("actuator-sizing 프로젝트 파일이 아니다")
+            raise ValueError("actuator-sizing 프로젝트 파일이 아님")
         if int(d.get("version", 1)) > VERSION:
-            raise ValueError(f"더 새 판(v{d.get('version')})의 프로젝트 파일이다 — 이 도구를 새로 받는다")
+            raise ValueError(f"더 새 버전(v{d.get('version')})의 프로젝트 파일 — 이 도구의 새 버전 필요")
         inputs = {k: dict(v) for k, v in d.get("inputs", {}).items()}
         for x in d.get("lines", []):  # v1: 줄의 requires_gearbox → 줄 입력
             if x.get("requires_gearbox"):
@@ -172,7 +172,7 @@ class Project:
         try:
             project = cls.from_json(json.loads(Path(path).read_text(encoding="utf-8")))
         except (KeyError, TypeError, AttributeError) as err:
-            raise ValueError(f"프로젝트 파일의 내용이 맞지 않다 ({type(err).__name__}: {err})") from err
+            raise ValueError(f"프로젝트 파일의 내용이 올바르지 않음 ({type(err).__name__}: {err})") from err
         project.path = Path(path)
         return project
 
@@ -225,7 +225,7 @@ def delete_project(path: Path) -> Path:
     거기에 같은 이름이 있으면 -2, -3 …을 붙인다. 프로젝트 폴더의 배치 파일이 아니면 손대지 않고 ValueError."""
     path, folder = Path(path), projects_dir()
     if path.parent.resolve() != folder.resolve() or path.suffix.lower() != ".json" or not path.is_file():
-        raise ValueError(f"배치 파일이 아니다: {path.name}")
+        raise ValueError(f"배치 파일이 아님: {path.name}")
     trash = folder / DELETED_DIR
     trash.mkdir(exist_ok=True)
     target = _free_path(trash, path.stem)

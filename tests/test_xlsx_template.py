@@ -139,17 +139,17 @@ def test_names_on_several_rows_are_slots_filled_in_order() -> None:
 
 
 def test_more_items_than_slot_rows_is_an_error() -> None:
-    with pytest.raises(TemplateError, match=r"Quotation: \{\{option.…\}\} 항목이 4개인데 자리는 3행이다\(7–9행\) — 양식에 행을 더한다"):
+    with pytest.raises(TemplateError, match=r"Quotation: \{\{option.…\}\} 항목은 4개, 자리는 3행\(7–9행\) — 양식에 행 추가 필요"):
         filled(options=[{**OPTIONS[0], "no": n} for n in (1, 2, 3, 4)])
 
 
 def test_list_rows_that_differ_are_refused() -> None:
     """엉뚱한 곳에 남은 이름 하나가 조용히 자리가 되지 않는다. 한 행은 한 목록의 것이다."""
-    with pytest.raises(TemplateError, match=r"Detail: \{\{line.…\}\}은 한 행에만 적거나.* — 3행과 다른 행: A6"):
+    with pytest.raises(TemplateError, match=r"Detail: \{\{line.…\}\}은 한 행에만 입력하거나.* — 3행과 다른 행: A6"):
         filled(A6="{{line.tag}}")
     with pytest.raises(TemplateError, match=r"Quotation: \{\{option.…\}\}.* — 7행과 다른 행: A9, B9, C9"):
         filled(**{"Quotation!C9": "{{option.qty}}"})
-    with pytest.raises(TemplateError, match=r"Quotation: 7행에 두 목록\(.+\)의 이름이 있다"):
+    with pytest.raises(TemplateError, match=r"Quotation: 7행에 두 목록\(.+\)의 이름이 함께 있음"):
         filled(**{"Quotation!G7": "{{line.tag}}"})
 
 
@@ -173,7 +173,7 @@ def test_a_vertical_merge_across_the_line_row_is_refused() -> None:
     wb["Detail"].merge_cells("H2:H3")
     buf = BytesIO()
     wb.save(buf)
-    with pytest.raises(TemplateError, match="세로 병합은 되풀이할 수 없다 — H2:H3"):
+    with pytest.raises(TemplateError, match="세로 병합은 반복 불가 — H2:H3"):
         fill(buf.getvalue(), FIELDS, {"line": LINES, "option": OPTIONS})
 
 
@@ -324,7 +324,7 @@ def test_hyperlinks_follow_their_cells() -> None:
 def test_an_array_formula_that_the_lines_would_move_is_refused() -> None:
     def below(wb: Workbook) -> None:
         wb["Detail"]["H6"] = ArrayFormula("H6", "=SUM(B1:B2*C1:C2)")                     # 줄 틀 아래 — 칸이 내려간다
-    with pytest.raises(TemplateError, match="Detail!H6: 배열 수식은 줄을 되풀이할 때 맞춰 옮기지 못한다"):
+    with pytest.raises(TemplateError, match="Detail!H6: 배열 수식은 줄을 반복할 때 맞춰 옮길 수 없음"):
         repeated(below)
     with pytest.raises(TemplateError, match="Quotation!F1: 배열 수식"):                     # 다른 시트에서 줄을 가리킨다
         repeated(lambda wb: wb["Quotation"].__setitem__("F1", ArrayFormula("F1", "=SUM(Detail!B3:B3*Detail!C3:C3)")))
@@ -341,7 +341,7 @@ def test_a_whole_column_print_area_is_refused() -> None:
     files = parts(form(), "")
     assert b"$A$1:$F$6" in files["xl/workbook.xml"]
     files["xl/workbook.xml"] = files["xl/workbook.xml"].replace(b"$A$1:$F$6", b"$A:$F")
-    with pytest.raises(TemplateError, match=r"인쇄 영역을 읽을 수 없다 .*'Detail'!\$A:\$F"):
+    with pytest.raises(TemplateError, match=r"인쇄 영역을 읽을 수 없음 .*'Detail'!\$A:\$F"):
         fill(zipped(files), FIELDS, {"line": LINES, "option": OPTIONS})
 
 
@@ -352,14 +352,14 @@ def test_a_whole_column_print_area_is_refused() -> None:
 ])
 def test_a_name_outside_a_value_cell_is_refused(put: Callable, where: str) -> None:
     """수식 · 메모 · 머리글/바닥글 안의 이름은 채우지 않는다 — 결과에 중괄호째 남지 않게 멈춘다."""
-    with pytest.raises(TemplateError, match=f"값 칸에만 적는다 .*: {where}"):
+    with pytest.raises(TemplateError, match=f"값 칸에만 입력 .*: {where}"):
         repeated(lambda wb: put(wb["Detail"]))
 
 
 def test_a_picture_below_the_line_row_is_refused_when_the_row_repeats() -> None:
     def more(wb: Workbook) -> None:
         wb["Detail"].add_image(Image(BytesIO(picture("PNG", "red"))), "H6")
-    with pytest.raises(TemplateError, match=r"Detail: 줄 틀\(3행\) 아래에 그림이 있다\(6행\)"):
+    with pytest.raises(TemplateError, match=r"Detail: 줄 틀\(3행\) 아래에 그림 있음\(6행\)"):
         repeated(more)
     assert repeated(more, LINES[:1])["Detail"]["A4"].value == "Total"                    # 줄이 하나면 그림 자리가 맞다
 
@@ -369,7 +369,7 @@ def test_a_table_at_or_below_the_line_row_is_refused() -> None:
         d = wb["Detail"]
         d["H5"], d["H6"] = "Code", "A"
         d.add_table(Table(displayName="Codes", ref="H5:H6"))
-    with pytest.raises(TemplateError, match=r"Detail: 엑셀 표는 줄을 되풀이할 때 옮기지 못한다 .*Codes\(H5:H6\)"):
+    with pytest.raises(TemplateError, match=r"Detail: 엑셀 표는 줄을 반복할 때 옮길 수 없음 .*Codes\(H5:H6\)"):
         repeated(more)
 
 

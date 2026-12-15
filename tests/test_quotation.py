@@ -70,7 +70,7 @@ def values(wb) -> list:
 def test_the_quotation_is_the_one_page_quote_and_the_detail_sheet(sized: SizingSession) -> None:
     wb = book(sized)
     q, d = wb["Quotation"], wb["Detail"]
-    assert wb.sheetnames == ["Quotation", "Detail"]                                       # 고객용 시트만 — 내부 시트가 없다
+    assert wb.sheetnames == ["Quotation", "Detail"]                                       # 고객용 시트만 — 내부 시트 없음
     assert not [v for v in values(wb) if isinstance(v, str) and "{{" in v]
     assert (q["F8"].value.date(), q["W8"].value, q["F9"].value, q["F13"].value, q["W10"].value) == \
         (TODAY, "Q-1", "고객A", "Pump station", "담당자")

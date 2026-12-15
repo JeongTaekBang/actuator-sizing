@@ -48,7 +48,7 @@ def test_unknown_fields_are_ignored_newer_version_is_refused() -> None:
     d["lines"] = [{"line_id": "1", "stroke_length_mm": 420.0, "stem_pitch_mm": 7.0, "stem_starts": 2.0}]
     again = Project.from_json(Project.from_json(d).to_json()).lines[0]     # 스템 칸은 저장되고, 계산한 Turns는 저장하지 않는다
     assert (again.stem_pitch_mm, again.stem_starts, again.number_of_turns, again.turns) == (7.0, 2.0, None, 30.0)
-    with pytest.raises(ValueError, match="더 새 판"):
+    with pytest.raises(ValueError, match="더 새 버전"):
         Project.from_json({**d, "version": 99})
 
 
@@ -184,8 +184,8 @@ def test_every_batch_file_is_listed_and_unreadable_ones_say_why() -> None:
     rows = {b["name"]: b for b in SizingSession().batches()}
     assert all(rows[name]["problem"] == "" and rows[name]["lines"] == 0 for name in names)
     assert rows["깨진"]["problem"].startswith("읽을 수 없음: ") and rows["깨진"]["lines"] is None
-    assert "프로젝트 파일이 아니다" in rows["다른것"]["problem"] and "내용이 맞지 않다" in rows["모자란"]["problem"]
-    with pytest.raises(ValueError, match="내용이 맞지 않다"):
+    assert "프로젝트 파일이 아님" in rows["다른것"]["problem"] and "내용이 올바르지 않음" in rows["모자란"]["problem"]
+    with pytest.raises(ValueError, match="내용이 올바르지 않음"):
         Project.load(folder / "모자란.json")
 
 
@@ -201,8 +201,8 @@ def test_a_deleted_batch_leaves_the_list_and_its_file_is_kept_aside(tmp_path: Pa
     assert delete_project(again).name == "지울_배치-2.json"
     outside = tmp_path / "other.json"
     outside.write_text("{}", encoding="utf-8")
-    with pytest.raises(ValueError, match="배치 파일이 아니다"):
+    with pytest.raises(ValueError, match="배치 파일이 아님"):
         delete_project(outside)
-    with pytest.raises(ValueError, match="배치 파일이 아니다"):
+    with pytest.raises(ValueError, match="배치 파일이 아님"):
         delete_project(gone)                                          # 이미 없는 파일
     assert outside.exists()

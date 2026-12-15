@@ -242,7 +242,7 @@ def valve_value(key: str, value: Any) -> Any:
     """격자 칸 하나 → ValveLine 값 (안쪽 단위 N·m · kN · mm). 글자 열은 글자, 나머지는 숫자다.
     숫자 칸에 숫자가 아닌 글자 · 범위 밖의 값(_checked)은 ValueError — 값이 말없이 '요구 없음'이 되지 않게."""
     if key not in VALVE_KEYS:
-        raise ValueError(f"{key}: 밸브 입력 열이 아니다")
+        raise ValueError(f"{key}: 밸브 입력 열이 아님")
     if key in TEXT_KEYS:
         return _text(value)
     try:
@@ -285,15 +285,15 @@ def _headed_columns(ws: Any, units: Units, issues: list[str], errors: list[str],
         if head is None:
             at = column_index_from_string(col.letter)
             if any(_text(v) is not None for (v,) in ws.iter_rows(min_row=FIRST_ROW, min_col=at, max_col=at, values_only=True)):
-                errors.append(f"{col.letter}열: 6행 머리가 없는데 값이 있다 — {what}이면 머리를 '{want}'로 적는다")
+                errors.append(f"{col.letter}열: 6행 열 제목 없이 값만 있음 — {what}이면 열 제목을 '{want}'로 입력")
         elif _same(head, want) or _same(head, col.label):
             found.append(col)
         elif col.unit in UNIT_CELLS and _same(head.partition("[")[0], col.label):
             found.append(col)
-            issues.append(f"{col.letter}{HEADER_ROW} 머리는 '{head}'인데 단위 칸 {UNIT_CELLS[col.unit]}는 {getattr(units, col.unit)}다 — "
-                          f"값은 단위 칸({getattr(units, col.unit)})으로 읽었다")
+            issues.append(f"{col.letter}{HEADER_ROW} 열 제목은 '{head}', 단위 칸 {UNIT_CELLS[col.unit]}는 {getattr(units, col.unit)} — "
+                          f"값은 단위 칸({getattr(units, col.unit)})으로 읽음")
         else:
-            errors.append(f"{col.letter}{HEADER_ROW}: 머리가 '{head}'다 — {what}은 '{want}'여야 한다 (양식을 다시 받는다)")
+            errors.append(f"{col.letter}{HEADER_ROW}: 열 제목이 '{head}' — {what}은 '{want}'여야 함 (양식을 다시 내려받기)")
     return found
 
 
@@ -333,7 +333,7 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
         if value is None:
             continue
         if col is None:
-            errors.append(f"{SETTINGS_SHEET} A{r}: '{a}'는 설정 이름이 아니다 — 양식의 이름을 그대로 쓴다")
+            errors.append(f"{SETTINGS_SHEET} A{r}: 알 수 없는 설정 이름 '{a}' — 양식의 이름을 그대로 입력")
         else:
             settings[col.key] = InputCell(value, f"{SETTINGS_SHEET} B{r} {col.label}")
     return settings, safety, header, errors
@@ -401,10 +401,10 @@ def _uncomputed(source: Path | bytes, layout: _Layout, settings_ws: Any | None) 
             elif cell.coordinate in layout.fixed_cells:
                 found.append(cell.coordinate)
     formulas.close()
-    out = [f"{where}: 수식의 계산값이 파일에 없다 — 빈 칸으로 읽힌다. 엑셀에서 열어 저장한 뒤 다시 가져온다"
+    out = [f"{where}: 수식의 계산값이 파일에 없어 빈 칸으로 읽힘 — 엑셀에서 열어 저장한 뒤 다시 가져오기"
            for where in found[:UNCOMPUTED_SHOWN]]
     if len(found) > UNCOMPUTED_SHOWN:
-        out.append(f"수식의 계산값이 없는 칸이 {len(found) - UNCOMPUTED_SHOWN}칸 더 있다")
+        out.append(f"수식의 계산값이 없는 칸이 {len(found) - UNCOMPUTED_SHOWN}칸 더 있음")
     return out
 
 
@@ -417,10 +417,10 @@ def _units(ws: Any, issues: list[str], errors: list[str]) -> Units:
         if text is None:
             text = getattr(defaults, kind)
             if kind in INPUT_UNITS:
-                errors.append(f"{ref}: {UNIT_LABELS[kind]} 단위 칸이 비어 있다 — 값을 어떤 단위로 읽을지 모른다 "
-                              f"({' · '.join(UNIT_CHOICES[kind])} 중 하나를 적는다)")
+                errors.append(f"{ref}: {UNIT_LABELS[kind]} 단위 칸 비어 있음 — 값을 읽을 단위를 알 수 없음 "
+                              f"({' · '.join(UNIT_CHOICES[kind])} 중 하나 입력)")
             else:
-                issues.append(f"{ref}: {UNIT_LABELS[kind]} 단위 칸이 비어 {text}로 보았다")
+                issues.append(f"{ref}: {UNIT_LABELS[kind]} 단위 칸이 비어 있어 {text}로 처리")
         found[kind] = text
     return Units(**found)  # 모르는 단위면 여기서 멈춘다 (ValueError — 단위 칸을 고친다)
 
@@ -434,11 +434,11 @@ def _input_heads(ws: Any, units: Units, issues: list[str]) -> None:
         head = _text(ws[f"{col.letter}{HEADER_ROW}"].value) or ""
         name, bracket, unit = head.partition("[")
         if not _same(name, col.label):
-            issues.append(f"{col.letter}{HEADER_ROW} 머리가 '{head}'다 — 양식은 '{col.label.strip()}'이다. "
-                          f"{col.letter}열 값은 {col.label.strip()}로 읽었다")
+            issues.append(f"{col.letter}{HEADER_ROW} 열 제목이 '{head}' — 양식은 '{col.label.strip()}'. "
+                          f"{col.letter}열 값은 {col.label.strip()}로 읽음")
         elif col.unit in UNIT_CELLS and bracket and not _same(unit.rstrip("] "), getattr(units, col.unit)):
-            issues.append(f"{col.letter}{HEADER_ROW} 머리는 '{head}'인데 단위 칸 {UNIT_CELLS[col.unit]}는 {getattr(units, col.unit)}다 — "
-                          f"값은 단위 칸({getattr(units, col.unit)})으로 읽었다")
+            issues.append(f"{col.letter}{HEADER_ROW} 열 제목은 '{head}', 단위 칸 {UNIT_CELLS[col.unit]}는 {getattr(units, col.unit)} — "
+                          f"값은 단위 칸({getattr(units, col.unit)})으로 읽음")
 
 
 def _is_table(ws: Any) -> bool:
@@ -482,7 +482,7 @@ def _head_unit(col: Col, head: str, where: str, has_values: bool, units: dict[st
     unit = head.partition("[")[2].rstrip("] ").strip()
     if col.unit not in INPUT_UNITS:
         if unit and col.unit and not _same(unit, col.unit):
-            errors.append(f"{where}: 머리 '{head}' — {col.label}은 {col.unit}로 적는다")
+            errors.append(f"{where}: 열 제목 '{head}' — {col.label}에 사용할 수 있는 단위: {col.unit}")
         return
     choices = " · ".join(UNIT_CHOICES[col.unit])
     try:
@@ -491,16 +491,16 @@ def _head_unit(col: Col, head: str, where: str, has_values: bool, units: dict[st
         known = False
     if not known:
         if has_values and not unit:
-            errors.append(f"{where}: 머리 '{head}'에 단위가 없다 — 값을 어떤 단위로 읽을지 모른다 "
-                          f"('{col.label} [{UNIT_CHOICES[col.unit][0]}]'처럼 {choices} 중 하나를 적는다)")
+            errors.append(f"{where}: 열 제목 '{head}'에 단위 없음 — 값을 읽을 단위를 알 수 없음 "
+                          f"('{col.label} [{UNIT_CHOICES[col.unit][0]}]'처럼 {choices} 중 하나 입력)")
         elif has_values:
-            errors.append(f"{where}: 머리 '{head}'의 단위 '{unit}'는 아는 단위가 아니다 ({choices} 중 하나를 적는다)")
+            errors.append(f"{where}: 열 제목 '{head}'의 단위 '{unit}' — 알 수 없는 단위 ({choices} 중 하나 입력)")
         return
     first = units.get(col.unit)
     if first is None or (has_values and not first[2]):       # 값이 든 열의 단위가 그 종류의 단위다
         units[col.unit] = (unit, where, has_values)
     elif has_values and factor(col.unit, first[0]) != factor(col.unit, unit):
-        errors.append(f"{where}: 머리 '{head}'의 단위가 {first[1]}({first[0]})와 다르다 — {UNIT_LABELS[col.unit]} 단위는 한 가지로 적는다")
+        errors.append(f"{where}: 열 제목 '{head}'의 단위가 {first[1]}({first[0]})와 다름 — {UNIT_LABELS[col.unit]} 단위는 한 가지로 통일")
 
 
 def _valves_layout(ws: Any, base: Units, issues: list[str], errors: list[str]) -> _Layout:
@@ -510,7 +510,7 @@ def _valves_layout(ws: Any, base: Units, issues: list[str], errors: list[str]) -
     지금의 Batch 단위 — 그대로다."""
     head_row = _header_row(ws)
     if head_row is None:
-        raise ValueError(f"입력 양식이 아니다: 시트 '{VALVES_SHEET}'의 머리 줄에 '{REQUIRED_HEAD}' 열이 있어야 한다 (양식을 다시 받는다)")
+        raise ValueError(f"입력 양식이 아님: 시트 '{VALVES_SHEET}'의 제목 행에 '{REQUIRED_HEAD}' 열 필요 (양식을 다시 내려받기)")
     first = head_row + 1
     known = {_name(c.label): c for c in NAMED_COLUMNS}
     valve_keys = {c.key for c in VALVE_NAMED}
@@ -525,19 +525,19 @@ def _valves_layout(ws: Any, base: Units, issues: list[str], errors: list[str]) -
         col = known.get(_name(head)) if head else None
         if col is None:
             if cell.column in filled and head:
-                errors.append(f"{cell.coordinate}: 머리 '{head}'는 아는 열 이름이 아니다 — 그 열의 값을 읽지 못한다")
+                errors.append(f"{cell.coordinate}: 알 수 없는 열 이름 '{head}' — 그 열의 값을 읽지 못함")
                 unknown = True
             elif cell.column in filled:
-                errors.append(f"{get_column_letter(cell.column)}열: {head_row}행 머리가 없는데 값이 있다 — 열 이름을 적거나 값을 지운다")
+                errors.append(f"{get_column_letter(cell.column)}열: {head_row}행 열 제목 없이 값만 있음 — 열 이름을 입력하거나 값을 삭제")
             continue
         if col.key in seen:
-            errors.append(f"{cell.coordinate}: 머리 '{head}'가 {seen[col.key]}에도 있다 — 한 열만 둔다")
+            errors.append(f"{cell.coordinate}: 열 제목 '{head}' 중복 ({seen[col.key]}에도 있음) — 한 열만 유지")
             continue
         seen[col.key] = cell.coordinate
         _head_unit(col, head, cell.coordinate, cell.column in filled, head_units, errors)
         (valve_at if col.key in valve_keys else line_at).append((replace(col, letter=get_column_letter(cell.column)), cell.column - 1))
     if unknown:
-        errors.append("적을 수 있는 열 이름: " + " · ".join(c.label for c in NAMED_COLUMNS))
+        errors.append("입력할 수 있는 열 이름: " + " · ".join(c.label for c in NAMED_COLUMNS))
     units = replace(base, **{kind: unit for kind, (unit, *_) in head_units.items()})
     read = {at + 1 for _, at in valve_at + line_at}
     return _Layout(ws, units, first, valve_at, line_at, read, number_lines="line_id" not in seen)
@@ -567,7 +567,7 @@ def read_batch(source: Path | bytes, base: Units | None = None) -> BatchFile:
     units, first = layout.units, layout.first_row
     settings_ws = _sheet(wb, SETTINGS_SHEET)
     errors += _uncomputed(source, layout, settings_ws)
-    errors += [f"{rng}: 병합된 칸이다 — 첫 칸 말고는 빈 칸으로 읽힌다. 병합을 풀고 줄마다 값을 채운다" for rng in _merged_inputs(layout)]
+    errors += [f"{rng}: 병합된 칸 — 첫 칸 외에는 빈 칸으로 읽힘. 병합을 해제하고 줄마다 값 입력" for rng in _merged_inputs(layout)]
     lines: list[ValveLine] = []
     inputs: dict[str, dict[str, InputCell]] = {}
     valve_at, line_at = layout.valve_at, layout.line_at
@@ -579,7 +579,7 @@ def read_batch(source: Path | bytes, base: Units | None = None) -> BatchFile:
                  if (v := _raw(row[at], c.key in PERCENT_KEYS)) is not None}
         if all(_text(row[at].value) is None for _, at in valve_at):
             if given:
-                errors.append(f"{r}행: 밸브 값이 없는데 줄 설정({', '.join(g.where.split(' ', 1)[1] for g in given.values())})이 있다")
+                errors.append(f"{r}행: 밸브 값 없이 줄 설정({', '.join(g.where.split(' ', 1)[1] for g in given.values())})만 있음")
             continue
         values: dict[str, Any] = dict.fromkeys(VALVE_KEYS)   # 파일에 없는 열은 빈 칸이다 — Quantity도 1로 보지 않는다
         refused: set[str] = set()  # 틀린 값이 적힌 칸 — 그 칸을 "없다 · 비어 있다"로 또 알리지 않는다
@@ -591,7 +591,7 @@ def read_batch(source: Path | bytes, base: Units | None = None) -> BatchFile:
             try:
                 n = _checked(c.key, _percent(cell) if c.key.startswith("sf_") else _number(cell.value))
             except ValueError as err:
-                errors.append(f"{r}행 {c.letter}열 {c.label.strip()}: {err} ({cell.value!r}) — 고쳐서 다시 올린다")
+                errors.append(f"{r}행 {c.letter}열 {c.label.strip()}: {err} ({cell.value!r}) — 수정 후 다시 가져오기")
                 refused.add(c.key)
                 n = None
             values[c.key] = units.read(c.unit, n) if c.unit in INPUT_UNITS else n
@@ -599,14 +599,14 @@ def read_batch(source: Path | bytes, base: Units | None = None) -> BatchFile:
             values["line_id"] = str(len(lines) + 1)
         elif values["line_id"] is None:
             values["line_id"] = str(r - first + 1)
-            issues.append(f"{r}행: Line ID가 없어 {values['line_id']}로 붙였다")
+            issues.append(f"{r}행: Line ID가 없어 {values['line_id']}로 지정")
         if values["seating_torque_nm"] is None and "seating_torque_nm" not in refused:
-            errors.append(f"{r}행 (Line {values['line_id']}): Valve required torque가 없다")
+            errors.append(f"{r}행 (Line {values['line_id']}): Valve required torque 없음")
         if values["coupling_type"] and coupling_kind(values["coupling_type"]) is None:
-            issues.append(f"{r}행 {letters['coupling_type']}열 Coupling type: '{values['coupling_type']}'은 아는 이름이 아니다 — 추력 요구로 thrust · "
-                          "non-thrust를 정하고 Check로 알린다 (아는 이름: thrust · non-thrust · Thrust Base - Threaded · Bore and … Key)")
+            issues.append(f"{r}행 {letters['coupling_type']}열 Coupling type: 알 수 없는 이름 '{values['coupling_type']}' — 추력 요구로 thrust · "
+                          "non-thrust를 정하고 Check로 표시 (사용할 수 있는 이름: thrust · non-thrust · Thrust Base - Threaded · Bore and … Key)")
         if values["quantity"] is None and "quantity" not in refused:  # 빈 칸 = 미확인 — 1로 바꾸지 않는다(사용자 결정 2026-12-05). 견적서는 수량을 채워야 낸다
-            issues.append(f"{r}행 (Line {values['line_id']}): Quantity가 비어 있다 — 견적서는 수량을 채워야 낸다")
+            issues.append(f"{r}행 (Line {values['line_id']}): Quantity 빈 칸 — 견적서를 만들려면 수량 입력 필요")
         lines.append(ValveLine(**values))
         if given:
             inputs[values["line_id"]] = given
@@ -618,7 +618,7 @@ def read_batch(source: Path | bytes, base: Units | None = None) -> BatchFile:
     wb.close()
     ids = [ln.line_id for ln in lines]
     for dup in sorted({i for i in ids if ids.count(i) > 1}):
-        errors.append(f"Line ID {dup}가 겹친다 — 결과는 줄 ID로 저장되어 한 줄이 다른 줄을 덮는다. 고유하게 고친다")
+        errors.append(f"Line ID {dup} 중복 — 결과가 Line ID로 저장되어 한 줄이 다른 줄을 덮어씀. 중복되지 않게 수정 필요")
     return BatchFile(header, units, lines, issues, errors, inputs, settings, safety)
 
 

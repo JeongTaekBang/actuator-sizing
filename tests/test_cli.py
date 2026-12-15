@@ -76,7 +76,7 @@ def test_run_with_quotation_writes_nothing_when_a_file_exists_or_no_line_is_size
     path = tmp_path / "big.xlsx"
     path.write_bytes(batch_bytes([{**GATE, "I": 50000}]))                                 # 맞는 것이 없는 줄뿐이다
     assert main(["run", str(path), "--quotation"]) == 1
-    assert "견적서를 만들 수 없다 — 맞는 조합이 있는 줄이 없다 (모든 줄이 No match)" in capsys.readouterr().out   # Match는 돌았다
+    assert "견적서를 만들 수 없음 — 맞는 조합이 있는 줄이 없다 (모든 줄이 No match)" in capsys.readouterr().out   # Match는 돌았다
     assert not path.with_name("big_datasheet.xlsx").exists() and not path.with_name("big_quotation.xlsx").exists()
 
 
@@ -96,7 +96,7 @@ def test_run_writes_neither_file_when_one_of_them_cannot_be_written(examples: Pa
     quote.mkdir()                                                                         # 열 수 없는 자리 — 엑셀이 잡고 있는 파일처럼
     assert main(["run", str(examples), "--quotation", str(quote), "--force"]) == 1
     out = capsys.readouterr().out
-    assert sheet.read_bytes() == b"old" and "쓸 수 없다" in out and "아무것도 쓰지 않았다" in out
+    assert sheet.read_bytes() == b"old" and "저장 불가" in out and "저장한 파일 없음" in out
 
 
 @pytest.mark.skipif(sys.platform != "win32" or not BAT_PYTHON.is_file(), reason="run_sizing.bat은 Windows와 이 PC의 conda env로 돈다")
@@ -128,13 +128,13 @@ def test_run_on_a_file_without_valve_lines_writes_nothing(tmp_path: Path, capsys
     path = tmp_path / "empty.xlsx"
     path.write_bytes(batch_bytes([]))
     assert main(["run", str(path), "--quotation"]) == 1
-    assert "empty.xlsx에 밸브 줄이 없다 — 7행부터 밸브 값을 적는다. 아무것도 쓰지 않았다" in capsys.readouterr().out
+    assert "empty.xlsx에 밸브 줄 없음 — 7행부터 밸브 값 입력. 저장한 파일 없음" in capsys.readouterr().out
     assert sorted(p.name for p in tmp_path.iterdir()) == ["empty.xlsx"]
 
 
 def test_run_stops_when_the_master_has_errors(examples: Path, tmp_path: Path, capsys) -> None:
     assert main(["run", str(examples), "--master", str(tmp_path / "no-master")]) == 1
-    assert "원본에 오류가 있다" in capsys.readouterr().out and not examples.with_name("examples_datasheet.xlsx").exists()
+    assert "마스터 데이터에 오류 있음" in capsys.readouterr().out and not examples.with_name("examples_datasheet.xlsx").exists()
 
 
 def test_a_line_without_a_match_is_a_result_not_an_error(tmp_path: Path, capsys) -> None:
@@ -158,8 +158,8 @@ def test_check_reports_the_master(tmp_path: Path, capsys) -> None:
     out = capsys.readouterr().out
     assert "✓ sizing.xlsx" in out and "ActuatorSpeeds 45" in out and "오류 없음" in out
     groups = [line.strip() for line in out.splitlines() if line.startswith("  ") and not line.startswith("    ")]
-    assert "빈 칸(미확인) 68개" in out                                                  # 빈 칸은 그 열의 쓰임대로 나눠 적는다 — 채울 것이 먼저
-    assert groups[-3:] == ["판정에 쓰는 열 36개", "결과에 보이기만 하는 열 12개", "지금 읽지 않는 열 20개"]
+    assert "빈 칸(미확인) 68개" in out                                                  # 빈 칸은 그 열의 쓰임대로 구분해 입력 — 채울 것이 먼저
+    assert groups[-3:] == ["판정에 쓰는 열 36개", "결과에 표시만 하는 열 12개", "현재 읽지 않는 열 20개"]
     assert main(["check", "--master", str(tmp_path / "no-master")]) == 1
     assert "파일이 없다" in capsys.readouterr().out
 
