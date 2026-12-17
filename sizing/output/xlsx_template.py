@@ -15,10 +15,15 @@
   하이퍼링크도 같이 내려간다. 줄 틀을 품은 범위(자동 필터 · 인쇄 영역 · 조건부 서식 …)는 늘어난 줄까지 아래로 늘린다.
   줄 틀에만 건 조건부 서식 · 데이터 유효성의 식은 줄 틀의 수식과 같다 — 줄마다 제 행을 가리킨다(제 행의 범위를 아래로 늘리지 않는다).
 - 옮기지 못하는 것은 조용히 틀린 파일을 내지 않고 TemplateError로 멈춘다(칸 주소와 함께): 줄 틀 아래의 그림(그림 자리는 그대로다),
-  줄 되풀이에 걸리는 배열 수식, 줄 틀에 닿거나 그 아래에 있는 엑셀 표(표 개체), 열 전체로 잡은 인쇄 영역(`$A:$F` — 행까지 적는다).
-- `{{이름}}`은 값 칸에만 적는다. 수식 · 메모 · 머리글/바닥글 · 데이터 유효성(설명 메시지 · 오류 메시지 · 목록에 직접 적은 항목) ·
-  도형(글 상자) · 차트(직접 적은 제목 · 축 제목 · 계열 이름) 안의 이름은 바꾸지 않으므로 TemplateError다
-  (그 자리에서는 잘못 적은 이름도 같다 — 중괄호 두 개 `{{` · `}}`가 있으면 멈춘다).
+  줄 되풀이에 걸리는 배열 수식, 줄 틀에 닿거나 그 아래에 있는 엑셀 표(표 개체), 열 전체로 잡은 인쇄 영역(`$A:$F` — 행까지 적는다),
+  줄 틀이나 그 아래 칸을 가리키는 차트 · 칸에 연결한 글 상자 · 그림에 건 링크(그림 부분과 차트는 파일째 옮기므로 그 안의 칸 참조가 줄을
+  따라가지 않는다 — 줄 틀 위의 칸, 열 전체 `$B:$B`, 이름 정의를 가리키는 것은 된다).
+- `{{이름}}`은 값 칸에만 적는다. 값 칸이 아닌 자리의 이름은 바꾸지 않으므로 TemplateError다(그 자리를 알린다): 시트 이름 · 이름 정의 ·
+  수식 · 메모 · 하이퍼링크(주소 · 설명) · 표시 형식 · 머리글/바닥글 · 데이터 유효성(설명 메시지 · 오류 메시지 · 목록에 직접 적은 항목) ·
+  조건부 서식 · 엑셀 표의 머리글과 요약 행(칸은 채워도 표에 같은 글이 따로 남는다), 그림 쪽은 도형(글 상자) · 대체 텍스트 · 개체 이름 ·
+  그림의 하이퍼링크 · 차트(직접 적은 제목 · 축 제목 · 계열 이름 · 항목 이름, 차트 안의 글 상자) · SmartArt.
+  그 자리에서는 잘못 적은 이름도 같다 — 중괄호 두 개 `{{` · `}}`가 있으면 멈춘다. 칸의 글을 함께 저장해 둔 것(칸을 가리키는 차트 글 ·
+  링크의 표시 글)은 그 칸의 것이라 보지 않는다 — 칸은 채운다.
 - 이름은 글자 · 숫자 · 밑줄 · 점으로 적고 중괄호는 앞뒤 두 개씩이다. 그 꼴이 아닌 채 글 칸에 남은 중괄호
   (`{{quote-number}}` · `{{ line tag }}` · `{{customer}`)는 채우지 못하므로 TemplateError다 — 양식의 글만 본다(채운 값의 중괄호는 그 값이다).
 - 모르는 이름, 칸이 서로 다른 자리 행, 줄 틀에 걸친 세로 병합도 TemplateError다.
@@ -33,14 +38,16 @@ from __future__ import annotations
 import posixpath
 import re
 import warnings
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from copy import copy
 from datetime import date, datetime
 from difflib import get_close_matches
 from io import BytesIO
+from itertools import chain
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 from xml.sax.saxutils import quoteattr
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -135,11 +142,10 @@ def fill(template: bytes | Path, fields: Mapping[str, Any], lists: Lists) -> byt
                if name not in known and (_list_of(name, lists) is None or lists[_list_of(name, lists)])]  # 빈 목록의 이름은 볼 수 없다
     if unknown:
         raise TemplateError("양식에 알 수 없는 이름 있음 — " + " · ".join(unknown))
-    misplaced = _misplaced_names(wb) + _names_in_drawings(form)
+    misplaced = _misplaced_names(wb, form)
     if misplaced:
-        raise TemplateError("{{이름}}은 값 칸에만 입력 — 수식 · 메모 · 머리글/바닥글 · 데이터 유효성 · 도형(글 상자) · 차트 안의 이름은 "
-                            "값으로 바뀌지 않음: " + " · ".join(misplaced))
-    pictures = _picture_rows(form)
+        raise TemplateError("{{이름}}은 값 칸에만 입력 — 다음 자리의 이름은 값으로 바뀌지 않음: " + " · ".join(misplaced))
+    pictures, pointed = _picture_rows(form), _drawn_references(form)
     for ws in wb.worksheets:
         rows = _list_rows(ws, lists)
         for name in sorted(rows, key=lambda n: -rows[n][0]):  # 아래 목록부터 — 위쪽 행 번호가 그대로 남는다
@@ -148,6 +154,10 @@ def fill(template: bytes | Path, fields: Mapping[str, Any], lists: Lists) -> byt
                 if below:
                     raise TemplateError(f"{ws.title}: 줄 틀({rows[name][0]}행) 아래에 그림 있음({below[0]}행) — 줄이 늘어도 "
                                         "그림 위치는 옮겨지지 않음. 그림을 줄 틀 위로 이동 필요")
+                stale = [where for last, where in pointed.get(ws.title, ()) if last >= rows[name][0]]
+                if stale:
+                    raise TemplateError(f"{ws.title}: 줄 틀({rows[name][0]}행)이나 그 아래 칸을 가리키는 참조 있음 — 그림 · 차트 안의 참조는 "
+                                        "줄이 늘어도 옮겨지지 않음. 줄 틀 위의 칸이나 열 전체($B:$B) 참조로 변경 필요: " + " · ".join(stale))
                 _repeat(wb, ws, rows[name][0], len(lists[name]) - 1)
     for ws in wb.worksheets:
         slots = _slots(ws, lists)
@@ -155,6 +165,8 @@ def fill(template: bytes | Path, fields: Mapping[str, Any], lists: Lists) -> byt
                   for row, (name, item) in slots.items() if item is not None}
         for cell in _named(ws):
             name, item = slots.get(cell.row, (None, None))
+            if cell.hyperlink is not None:
+                cell.hyperlink.display = None  # 엑셀이 링크에 함께 적어 둔 칸의 글 — 칸을 채우면 옛 글이다(화면에는 칸의 글이 보인다)
             if name and item is None and name in {_list_of(n, lists) for n in NAME.findall(cell.value)}:
                 cell.value = None  # 남는 자리
             else:
@@ -175,23 +187,47 @@ def _malformed_names(wb: Workbook) -> list[str]:
             if isinstance(cell.value, str) and cell.data_type != "f" and _BRACES.search(NAME.sub(" ", cell.value))]
 
 
-def _misplaced_names(wb: Workbook) -> list[str]:
-    """값 칸이 아닌 곳에 적힌 `{{이름}}` — 수식 · 메모 · 머리글/바닥글 · 데이터 유효성(설명 메시지 · 오류 메시지 · 식 — 목록에 직접 적은
-    항목이 식이다). 도형 · 차트의 글은 _names_in_drawings가 본다. 채우지 않는 자리라 결과에 중괄호째 남는다.
-    바르게 적었든 잘못 적었든(`{{quote-number}}` · `{{customer}`) 남는 것은 같으므로 중괄호 두 개(_BRACES)를 본다."""
-    found = []
+Places = Iterator[tuple[str, Iterable[str | None]]]  # (자리 — `Detail!A1 메모`, 거기에 사람이 적은 글들)
+
+
+def _misplaced_names(wb: Workbook, form: bytes) -> list[str]:
+    """값 칸이 아닌 자리에 적힌 `{{이름}}` — 그 자리들. 채우지 않는 자리라 결과에 중괄호째 남는다.
+    바르게 적었든 잘못 적었든(`{{quote-number}}` · `{{customer}`) 남는 것은 같으므로 중괄호 두 개(_BRACES)를 본다. 같은 자리는 한 번만 알린다."""
+    places = chain(_book_places(wb), _drawn_places(form))
+    return list(dict.fromkeys(place for place, texts in places if any(_BRACES.search(text or "") for text in texts)))
+
+
+def _book_places(wb: Workbook) -> Places:
+    """openpyxl이 읽어 그대로 다시 쓰는 자리와 거기에 사람이 적은 글 — 값 칸의 글은 아니다(그것은 채운다).
+    - 엑셀은 링크 주소의 중괄호를 `%7b` · `%7d`로 저장하므로 주소는 풀어서 본다. 링크의 표시 글(display)은 엑셀이 함께 적어 둔 칸의 글이라 보지 않는다.
+    - 엑셀 표의 머리글 · 요약 행은 칸은 채워도 표 부분에 같은 글이 따로 있다(채우면 둘이 달라진다) — 그 글을 본다.
+    - 데이터 유효성의 식에는 목록에 직접 적은 항목이 있다(`"{{a}},{{b}}"`)."""
+    for title in wb.sheetnames:
+        yield f"{title} 시트 이름", [title]
+    for name, defined in wb.defined_names.items():
+        yield f"{name} 이름 정의", [defined.attr_text, defined.comment]
     for ws in wb.worksheets:
+        for name, defined in ws.defined_names.items():
+            yield f"{ws.title}!{name} 이름 정의", [defined.attr_text, defined.comment]
         for cell in ws._cells.values():
-            if cell.data_type == "f" and _BRACES.search(str(getattr(cell.value, "text", cell.value) or "")):
-                found.append(f"{ws.title}!{cell.coordinate} 수식")
-            if cell.comment is not None and _BRACES.search(cell.comment.text or ""):
-                found.append(f"{ws.title}!{cell.coordinate} 메모")
-        if any(_BRACES.search(getattr(getattr(ws, part), side).text or "") for part in HEADER_FOOTERS for side in ("left", "center", "right")):
-            found.append(f"{ws.title} 머리글/바닥글")
+            at = f"{ws.title}!{cell.coordinate}"
+            if cell.data_type == "f":
+                yield at + " 수식", [str(getattr(cell.value, "text", cell.value) or "")]
+            if cell.comment is not None:
+                yield at + " 메모", [cell.comment.text]
+            if cell.hyperlink is not None:
+                yield at + " 하이퍼링크", [unquote(cell.hyperlink.target or ""), cell.hyperlink.location, cell.hyperlink.tooltip]
+            yield at + " 표시 형식", [cell.number_format]
+        yield f"{ws.title} 머리글/바닥글", [getattr(getattr(ws, part), side).text for part in HEADER_FOOTERS for side in ("left", "center", "right")]
         for dv in ws.data_validations.dataValidation:
-            if any(_BRACES.search(text or "") for text in (dv.promptTitle, dv.prompt, dv.errorTitle, dv.error, dv.formula1, dv.formula2)):
-                found.append(f"{ws.title}!{dv.sqref} 데이터 유효성")
-    return found
+            yield f"{ws.title}!{dv.sqref} 데이터 유효성", [dv.promptTitle, dv.prompt, dv.errorTitle, dv.error, dv.formula1, dv.formula2]
+        for cf in ws.conditional_formatting:
+            yield f"{ws.title}!{cf.sqref} 조건부 서식", [text for rule in cf.rules for text in (*rule.formula, rule.text)]
+        for table in ws.tables.values():
+            area = CellRange(table.ref)
+            for col, column in enumerate(table.tableColumns, area.min_col):
+                yield f"{ws.title}!{get_column_letter(col)}{area.min_row} 표 머리글", [column.name]
+                yield f"{ws.title}!{get_column_letter(col)}{area.max_row} 표 요약 행", [column.totalsRowLabel]
 
 
 def _named(ws: Worksheet) -> list[Any]:
@@ -412,14 +448,10 @@ def _follow(formula: str, own: str, target: str, proto: int, extra: int, grow: b
     tokens = Tokenizer(formula)
     changed = False
     for token in tokens.items:
-        operand = token.type == Token.OPERAND and token.subtype == Token.RANGE
-        ref = (_REF.match(token.value) or _ROWS.match(token.value)) if operand else None
-        if not ref:
+        ref = _reference(token)
+        if not ref or _sheet_of(ref, own) != target:
             continue
-        sheet = ref["sheet"]
-        if (own if sheet is None else sheet.strip("'").replace("''", "'")) != target:
-            continue
-        first, last = int(ref["r1"]), int(ref["r2"]) if ref["r2"] else None
+        sheet, first, last = ref["sheet"], int(ref["r1"]), int(ref["r2"]) if ref["r2"] else None
         if first > proto:
             first, last = first + extra, last + extra if last is not None else None
         elif last is not None and (last > proto or (last == proto and grow)):
@@ -429,6 +461,16 @@ def _follow(formula: str, own: str, target: str, proto: int, extra: int, grow: b
         token.value = ((sheet + "!") if sheet else "") + f"{ref['c1']}{first}" + (f":{ref['c2']}{last}" if last is not None else "")
         changed = True
     return tokens.render() if changed else formula
+
+
+def _reference(token: Token) -> re.Match[str] | None:
+    """수식 조각이 행 번호가 있는 칸 참조(칸 · 범위 · 행 전체)면 그 조각들(sheet · r1 · r2 …). 이름 · 열 전체(A:A)는 아니다."""
+    return (_REF.match(token.value) or _ROWS.match(token.value)) if token.type == Token.OPERAND and token.subtype == Token.RANGE else None
+
+
+def _sheet_of(ref: re.Match[str], own: str) -> str:
+    """참조가 가리키는 시트 — 시트 이름이 없으면 own(그 식이 있는 시트)."""
+    return own if ref["sheet"] is None else ref["sheet"].strip("'").replace("''", "'")
 
 
 # ── 양식의 그림 ──
@@ -461,34 +503,78 @@ def _picture_rows(form: bytes) -> dict[str, list[int]]:
     return found
 
 
+_ATTRIBUTES = {"descr": "대체 텍스트", "title": "대체 텍스트", "name": "개체 이름", "tooltip": "하이퍼링크"}  # 그림 자리의 속성 → 자리에 붙이는 말
+_RELATED = {"chart": "차트", "chartEx": "차트", "chartUserShapes": "차트", "diagramData": "SmartArt"}  # 관계 종류의 끝말 → 자리에 붙이는 말
+
+
+def _related(src: ZipFile, part: str, ids: set[str] | None = None) -> Iterator[tuple[str, Any]]:
+    """part가 가리키는 부분 가운데 사람이 적은 글 · 칸 참조가 있는 것(_RELATED: 차트 · 새 차트(chartEx) · SmartArt의 글)과 그것이 또 가리키는 것
+    (차트 → 차트 안에 그린 글 상자) — (자리에 붙이는 말, 그 부분). ids = 그 관계만 따라간다(그림 자리 하나가 쓰는 관계)."""
+    for rid, kind, path in _relationships(src, part):
+        word = _RELATED.get(kind.rpartition("/")[2])
+        if word and (ids is None or rid in ids):
+            yield word, fromstring(src.read(path))
+            yield from _related(src, path)
+
+
+def _drawn(src: ZipFile) -> Iterator[tuple[str, str, Any, list[str], list[tuple[str, Any]]]]:
+    """양식의 그림 자리마다 (시트 이름, 자리 — `Detail!H1`, 그림 자리, 그 자리에 건 링크의 주소들, 그 자리가 가리키는 부분들(_related)).
+    그림 부분과 그것이 가리키는 부분은 파일째 옮긴다 — 그 안의 글은 채우지 않고, 칸 참조는 줄을 따라가지 않는다.
+    엑셀은 링크 주소의 중괄호를 `%7b` · `%7d`로 저장하므로 주소는 풀어서 준다. 파일 안의 자리로 가는 링크의 주소는 `#Detail!A4` 꼴이다."""
+    for title, drawing in _sheet_drawings(src).items():
+        links = {rid: unquote(address) for rid, _, address in _relationships(src, drawing, external=True)}
+        for anchor in _anchors(src.read(drawing)):
+            row, col = _anchor_cell(anchor)
+            ids = {value for element in anchor.iter() for key, value in element.attrib.items() if "/relationships}" in key}
+            yield (title, title + (f"!{get_column_letter(col)}{row}" if row and col else ""), anchor,
+                   [links[rid] for rid in ids & links.keys()], list(_related(src, drawing, ids)))
+
+
 def _typed_texts(part: Any) -> Iterator[str]:
-    """그림 부분 · 차트 부분에 직접 적은 글 — 문단(도형 · 글 상자의 글, 차트의 제목 · 축 제목)과 차트의 계열 이름(`c:tx` 바로 아래의 `c:v`).
-    엑셀은 서식이 바뀌는 곳에서 글을 조각으로 나눠 저장하므로(`{{` + `customer}}`) 문단마다 조각을 잇는다.
-    칸을 가리키는 차트 글에 함께 저장된 칸의 글(`c:strCache`)은 꺼내지 않는다 — 그 글은 칸의 것이고, 칸은 채운다."""
-    for element in part.iter():
-        if element.tag.endswith("}p"):
+    """그림 부분 · 차트 부분 · SmartArt 부분에 사람이 적은 글 — 문단(도형 · 글 상자의 글, 차트의 제목 · 축 제목, SmartArt의 글)과 차트에 직접 적은
+    값(`v`: 계열 이름 · 항목 이름, 새 차트의 제목 · 축 제목). 엑셀은 서식이 바뀌는 곳에서 글을 조각으로 나눠 저장하므로(`{{` + `customer}}`)
+    문단마다 조각을 잇는다. 칸을 가리키는 글에 함께 저장된 칸의 글은 꺼내지 않는다 — 그 글은 칸의 것이고, 칸은 채운다(엑셀이 열 때 칸에서
+    다시 읽는다): 차트의 `strCache` …, 새 차트에서 식 `f`가 있는 `txData`, 칸에 연결한 글 상자(textlink가 있는 도형)의 글."""
+    for element in part:
+        kind = element.tag.rpartition("}")[2]
+        if kind == "p":
             yield "".join(piece.text or "" for piece in element.iter() if piece.tag.endswith("}t"))
-        elif element.tag.endswith("}tx"):
-            yield "".join(child.text or "" for child in element if child.tag.endswith("}v"))
+        elif kind == "v":
+            yield element.text or ""
+        elif not (kind.endswith("Cache") or (kind == "txData" and any(child.tag.endswith("}f") for child in element)) or element.get("textlink")):
+            yield from _typed_texts(element)
 
 
-def _names_in_drawings(form: bytes) -> list[str]:
-    """그림 부분의 글(도형 · 글 상자)과 그림 부분이 가리키는 차트의 글(제목 · 축 제목 · 계열 이름)에 적힌 `{{이름}}` — 그림 부분과 차트는
-    파일째 옮기므로 채우지 않아 결과에 중괄호째 남는다(잘못 적은 이름도 같다 — 중괄호 두 개를 본다). 같은 자리는 한 번만 알린다."""
-    found: dict[str, None] = {}
+def _drawn_places(form: bytes) -> Places:
+    """그림 부분과 그것이 가리키는 부분(차트 · SmartArt …)의 자리와 거기에 사람이 적은 글."""
     with ZipFile(BytesIO(form)) as src:
-        for title, drawing in _sheet_drawings(src).items():
-            charts = {rid: path for rid, kind, path in _relationships(src, drawing) if kind.endswith("/chart")}
-            for anchor in _anchors(src.read(drawing)):
-                row, col = _anchor_cell(anchor)
-                at = title + (f"!{get_column_letter(col)}{row}" if row and col else "")
-                if any(_BRACES.search(text) for text in _typed_texts(anchor)):
-                    found[at + " 도형"] = None
-                shown = {value for element in anchor.iter() if element.tag.endswith("}chart")
-                         for key, value in element.attrib.items() if key.endswith("}id")}
-                if any(_BRACES.search(text) for rid in shown & charts.keys() for text in _typed_texts(fromstring(src.read(charts[rid])))):
-                    found[at + " 차트"] = None
-    return list(found)
+        for _, at, anchor, links, related in _drawn(src):
+            yield at + " 도형", _typed_texts(anchor)
+            for key, word in _ATTRIBUTES.items():
+                yield f"{at} {word}", [element.get(key) for element in anchor.iter()]
+            yield at + " 하이퍼링크", links
+            for word, part in related:
+                yield f"{at} {word}", _typed_texts(part)
+
+
+def _drawn_references(form: bytes) -> dict[str, list[tuple[int, str]]]:
+    """가리키는 시트 이름 → 그림 부분 · 차트에 적힌 칸 참조마다 (끝 행, 자리와 참조 — `Detail!H1 차트 Detail!$B$3:$B$4`).
+    차트의 식(`f`: 계열의 값 · 항목 · 이름, 칸을 가리키는 제목), 글 상자의 칸 연결(textlink — 차트 안에 그린 글 상자도 같다),
+    그림에 건 링크의 자리(`#Detail!A4`)다. 줄이 늘어도 이 참조는 따라가지 않는다.
+    행 번호가 없는 참조는 꺼내지 않는다 — 열 전체(`$B:$B`)는 줄이 늘어도 같은 칸들이고, 이름 정의는 이름이 줄을 따라간다."""
+    found: dict[str, dict[tuple[int, str], None]] = {}
+    with ZipFile(BytesIO(form)) as src:
+        for title, at, anchor, links, related in _drawn(src):
+            written = [(at + " 하이퍼링크", link[1:]) for link in links if link.startswith("#")]
+            for place, part in ((at + " 도형", anchor), *((f"{at} {word}", part) for word, part in related)):
+                written += [(place, text) for element in part.iter()
+                            for text in (element.get("textlink"), element.text if element.tag.endswith("}f") else None)]
+            for place, formula in written:
+                for token in Tokenizer("=" + formula.lstrip("=")).items if formula else ():
+                    ref = _reference(token)
+                    if ref:
+                        found.setdefault(_sheet_of(ref, title), {})[int(ref["r2"] or ref["r1"]), f"{place} {token.value}"] = None
+    return {sheet: list(refs) for sheet, refs in found.items()}
 
 
 def _saved_with_form_drawings(wb: Workbook, form: bytes) -> bytes:
@@ -552,16 +638,19 @@ def _rels_path(part: str) -> str:
     return posixpath.join(posixpath.dirname(part), "_rels", posixpath.basename(part) + ".rels")
 
 
-def _relationships(archive: ZipFile, part: str) -> list[tuple[str, str, str]]:
-    """부분이 가리키는 파일 안의 부분들 — (Id, 관계 종류, 경로). 파일 밖을 가리키는 것(External)은 뺀다."""
+def _relationships(archive: ZipFile, part: str, external: bool = False) -> list[tuple[str, str, str]]:
+    """부분이 가리키는 파일 안의 부분들 — (Id, 관계 종류, 경로). 부분이 아닌 것(하이퍼링크 — 파일 밖의 주소(External)와 파일 안의 자리
+    `#Detail!A4`)은 뺀다. external이면 거꾸로 그것들만 — (Id, 관계 종류, 주소)."""
     if _rels_path(part) not in archive.namelist():
         return []
     found = []
     for rel in fromstring(archive.read(_rels_path(part))):
         target = rel.get("Target")
-        if rel.get("TargetMode") != "External" and target:
-            path = target[1:] if target.startswith("/") else posixpath.normpath(posixpath.join(posixpath.dirname(part), target))
-            found.append((rel.get("Id"), rel.get("Type"), path))
+        outside = rel.get("TargetMode") == "External" or (target or "").startswith("#")
+        if target and outside == external:
+            if not outside:
+                target = target[1:] if target.startswith("/") else posixpath.normpath(posixpath.join(posixpath.dirname(part), target))
+            found.append((rel.get("Id"), rel.get("Type"), target))
     return found
 
 

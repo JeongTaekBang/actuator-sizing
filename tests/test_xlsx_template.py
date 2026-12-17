@@ -1,17 +1,20 @@
 """엑셀 양식 채우기(sizing/output/xlsx_template.py) — 시험 안에서 만든 작은 양식으로 규칙을 하나씩 본다."""
 
+import re
 from collections.abc import Callable
 from datetime import date
 from io import BytesIO
+from urllib.parse import quote
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
 from openpyxl import Workbook, load_workbook
-from openpyxl.chart import BarChart, Reference
+from openpyxl.chart import BarChart, Reference, Series
+from openpyxl.chart.data_source import StrRef
 from openpyxl.chart.series import SeriesLabel
 from openpyxl.comments import Comment
 from openpyxl.drawing.image import Image
-from openpyxl.formatting.rule import CellIsRule, FormulaRule
+from openpyxl.formatting.rule import CellIsRule, FormulaRule, Rule
 from openpyxl.packaging.custom import StringProperty
 from openpyxl.styles import Border, Font, Side
 from openpyxl.workbook.defined_name import DefinedName
@@ -19,7 +22,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.hyperlink import Hyperlink
 from openpyxl.worksheet.pagebreak import Break
-from openpyxl.worksheet.table import Table
+from openpyxl.worksheet.table import Table, TableColumn
 from PIL import Image as PILImage
 
 from sizing.output.xlsx_template import TemplateError, fill, open_form
@@ -248,6 +251,17 @@ def zipped(files: dict[str, bytes]) -> bytes:
     return out.getvalue()
 
 
+DRAWING, DRAWING_RELS, CHART = "xl/drawings/drawing1.xml", "xl/drawings/_rels/drawing1.xml.rels", "xl/charts/chart1.xml"
+
+
+def replaced(xlsx: bytes, part: str, old: str, new: str, **more: str) -> bytes:
+    """xlsx의 한 부분에서 글 old를 new로 바꾼 것 — old가 없으면 시험이 틀린 것이다. more = 더 넣는 부분(경로 = 내용)."""
+    files = parts(xlsx, "")
+    assert old.encode() in files[part], old
+    files[part] = files[part].replace(old.encode(), new.encode())
+    return zipped(files | {name: content.encode() for name, content in more.items()})
+
+
 def form_with_grouped_pictures() -> bytes:
     """Detail 시트에 그림 둘(PNG · JPEG)을 묶어 넣은 양식 — 엑셀에서 그림을 묶어 저장한 파일과 같은 꼴이다."""
     wb = load_workbook(BytesIO(form()))
@@ -319,22 +333,21 @@ def test_a_shape_saved_inside_alternate_content_is_seen() -> None:
     assert parts(fill(plain, FIELDS, lists), "xl/drawings/") == parts(plain, "xl/drawings/")
 
 
-def form_with_chart(title: str | None = None, axis: str | None = None, series: str | None = None) -> bytes:
-    """Detail 시트 H1에 막대 차트가 있는 양식. title · axis = 차트 제목 · 축 제목에 적은 글, series = 직접 적은 계열 이름
-    (없으면 계열 이름은 B3 칸을 가리킨다 — 엑셀이 저장한 꼴로 그 칸의 글 `{{line.qty}}`를 차트 부분에 함께 적는다)."""
+def form_with_chart(title: str | None = None, axis: str | None = None, series: str | None = None, values: str | None = None,
+                    on: str = "Detail") -> bytes:
+    """on 시트 H1에 막대 차트가 있는 양식. title · axis = 차트 제목 · 축 제목에 적은 글, series = 직접 적은 계열 이름(없으면 계열 이름은
+    A1 칸을 가리킨다 — 엑셀이 저장한 꼴로 그 칸의 글을 차트 부분에 함께 적는다), values = 계열 값의 참조(없으면 줄 틀 위의 'Detail'!$B$1:$B$2)."""
     def more(wb: Workbook) -> None:
-        d, chart = wb["Detail"], BarChart()
+        chart, bars = BarChart(), Series(Reference(wb["Detail"], min_col=2, min_row=1, max_row=2), title=series)
         chart.title, chart.x_axis.title = title, axis
-        chart.add_data(Reference(d, min_col=2, min_row=3, max_row=4), titles_from_data=series is None)
-        if series is not None:
-            chart.series[0].tx = SeriesLabel(v=series)
-        d.add_chart(chart, "H1")
-    files = parts(form(more), "")
-    linked = b"</f></strRef></tx>"
-    assert series is not None or linked in files["xl/charts/chart1.xml"]
-    files["xl/charts/chart1.xml"] = files["xl/charts/chart1.xml"].replace(
-        linked, b'</f><strCache><ptCount val="1" /><pt idx="0"><v>{{line.qty}}</v></pt></strCache></strRef></tx>')
-    return zipped(files)
+        if series is None:
+            bars.tx = SeriesLabel(strRef=StrRef("'Detail'!$A$1"))
+        chart.series.append(bars)
+        wb[on].add_chart(chart, "H1")
+    made, name = form(more), "<f>'Detail'!$A$1</f>"
+    if series is None:
+        made = replaced(made, CHART, name, name + '<strCache><ptCount val="1" /><pt idx="0"><v>Customer : {{customer}}</v></pt></strCache>')
+    return replaced(made, CHART, "<f>'Detail'!$B$1:$B$2</f>", f"<f>{values}</f>") if values else made
 
 
 def test_a_name_in_a_chart_is_refused() -> None:
@@ -344,8 +357,110 @@ def test_a_name_in_a_chart_is_refused() -> None:
         with pytest.raises(TemplateError, match="값 칸에만 입력 .*: Detail!H1 차트$"):
             fill(form_with_chart(**texts), FIELDS, lists)
     plain = form_with_chart(title="Quantity")                                            # 칸을 가리키는 계열 이름은 그 칸의 것이다 — 그대로 나간다
-    assert b"<v>{{line.qty}}</v>" in parts(plain, "xl/charts/")["xl/charts/chart1.xml"]
+    assert b"<v>Customer : {{customer}}</v>" in parts(plain, "xl/charts/")[CHART]
     assert parts(fill(plain, FIELDS, lists), "xl/charts/") == parts(plain, "xl/charts/")
+
+
+# 그림 부분이 가리키는 부분들 — 엑셀이 저장한 꼴을 줄인 것이다
+FRAME = ('<xdr:twoCellAnchor>'
+         '<xdr:from><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'
+         '<xdr:to><xdr:col>11</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>2</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>'
+         '{graphic}<xdr:clientData/></xdr:twoCellAnchor>')
+GRAPHIC = ('<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="11" name="Frame 1"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>'
+           '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="{uri}">{shown}</a:graphicData></a:graphic>'
+           '</xdr:graphicFrame>')
+NEWER = ('<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">'      # 새 차트는 그림 자리 안에서 감싼다
+         '<mc:Choice xmlns:cx1="http://schemas.microsoft.com/office/drawing/2015/9/8/chartex" Requires="cx1">{graphic}</mc:Choice>'
+         '<mc:Fallback><xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="0" name=""/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr/>'
+         "<xdr:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>This chart isn't available in your version of Excel.</a:t></a:r></a:p></xdr:txBody>"
+         '</xdr:sp></mc:Fallback></mc:AlternateContent>')
+RELATION = '<Relationship Id="rId8" Type="{kind}" Target="{target}"{mode}/></Relationships>'
+CHART_EX_NS, DIAGRAM_NS = "http://schemas.microsoft.com/office/drawing/2014/chartex", "http://schemas.openxmlformats.org/drawingml/2006/diagram"
+CHART_EX = (f'<cx:chartSpace xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:cx="{CHART_EX_NS}">'
+            '<cx:chartData><cx:data id="0"><cx:numDim type="val"><cx:f>_xlchart.v1.1</cx:f></cx:numDim></cx:data></cx:chartData>'
+            '<cx:chart><cx:title pos="t" align="ctr" overlay="0"><cx:tx><cx:txData><cx:v>{text}</cx:v></cx:txData></cx:tx></cx:title>'
+            '<cx:plotArea><cx:plotAreaRegion><cx:series layoutId="waterfall">'      # 계열 이름은 칸을 가리킨다 — 그 칸의 글이 함께 적혀 있다
+            '<cx:tx><cx:txData><cx:f>_xlchart.v1.0</cx:f><cx:v>Customer : {{{{customer}}}}</cx:v></cx:txData></cx:tx><cx:dataId val="0"/>'
+            '</cx:series></cx:plotAreaRegion></cx:plotArea></cx:chart></cx:chartSpace>')
+SMART_ART = (f'<dgm:dataModel xmlns:dgm="{DIAGRAM_NS}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><dgm:ptLst>'
+             '<dgm:pt modelId="1"><dgm:prSet phldrT="[Text]"/><dgm:spPr/><dgm:t><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>{text}</a:t></a:r></a:p></dgm:t>'
+             '</dgm:pt></dgm:ptLst></dgm:dataModel>')
+USER_SHAPES = ('<c:userShapes xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"'
+               ' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+               '<cdr:relSizeAnchor xmlns:cdr="http://schemas.openxmlformats.org/drawingml/2006/chartDrawing">'
+               '<cdr:from><cdr:x>0.05</cdr:x><cdr:y>0.07</cdr:y></cdr:from><cdr:to><cdr:x>0.38</cdr:x><cdr:y>0.17</cdr:y></cdr:to>'
+               '<cdr:sp macro="" textlink=""><cdr:nvSpPr><cdr:cNvPr id="2" name="TextBox 1"/><cdr:cNvSpPr txBox="1"/></cdr:nvSpPr><cdr:spPr/>'
+               '<cdr:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>{text}</a:t></a:r></a:p></cdr:txBody></cdr:sp></cdr:relSizeAnchor></c:userShapes>')
+USER_SHAPES_RELS = ('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1"'
+                    ' Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartUserShapes" Target="../drawings/drawing2.xml"/>'
+                    '</Relationships>')
+USER_SHAPES_USED = '<userShapes xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1" /></chartSpace>'
+
+
+def related(xlsx: bytes, kind: str, target: str, mode: str = "", **more: str) -> bytes:
+    """그림 부분의 관계에 rId8을 더한 것 — kind = 관계 종류의 끝말, target = 가리키는 부분(파일 밖이면 주소), more = 그 부분(경로 = 내용)."""
+    family = "http://schemas.microsoft.com/office/2014" if kind == "chartEx" else "http://schemas.openxmlformats.org/officeDocument/2006"
+    return replaced(xlsx, DRAWING_RELS, "</Relationships>", RELATION.format(kind=f"{family}/relationships/{kind}", target=target, mode=mode), **more)
+
+
+def form_with_frame(uri: str, shown: str, kind: str, target: str, content: str) -> bytes:
+    """묶은 그림 옆(J1)에 그림 틀(새 차트 · SmartArt의 자리)이 있는 양식 — 틀이 관계 rId8로 부분 target을 가리킨다."""
+    graphic = GRAPHIC.format(uri=uri, shown=shown)
+    graphic = NEWER.format(graphic=graphic) if kind == "chartEx" else graphic
+    made = replaced(form_with_grouped_pictures(), DRAWING, "</xdr:wsDr>", FRAME.format(graphic=graphic) + "</xdr:wsDr>")
+    return related(made, kind, "../" + target, **{"xl/" + target: content})
+
+
+def form_with_chart_box(text: str, cell: str = "") -> bytes:
+    """차트(H1) 안에 그린 글 상자가 있는 양식 — text = 그 글, cell = 글 상자를 연결한 칸(엑셀은 그 칸의 글을 글 자리에 함께 적는다)."""
+    shapes = USER_SHAPES.format(text=text).replace('textlink=""', f'textlink="{cell}"')
+    return replaced(form_with_chart(), CHART, "</chartSpace>", USER_SHAPES_USED,
+                    **{"xl/charts/_rels/chart1.xml.rels": USER_SHAPES_RELS, "xl/drawings/drawing2.xml": shapes})
+
+
+def form_with_linked_box(address: str = "https://example.com", tooltip: str = "Open") -> bytes:
+    """하이퍼링크가 걸린 글 상자(J1)가 있는 양식 — 설명(tooltip)은 그림 부분에, 주소는 그림 부분의 관계에 있다.
+    파일 안의 자리로 가는 링크는 주소가 `#Detail!A4` 꼴이고 파일 밖(External) 표시가 없다."""
+    link = f'<xdr:cNvPr id="10" name="TextBox 1"><a:hlinkClick r:id="rId8" tooltip="{tooltip}"/></xdr:cNvPr>'
+    return related(replaced(form_with_text_box("Thank you"), DRAWING, '<xdr:cNvPr id="10" name="TextBox 1"/>', link),
+                   "hyperlink", address, "" if address.startswith("#") else ' TargetMode="External"')
+
+
+def box_with(old: str, new: str) -> bytes:
+    """글 상자(J1)의 속성 글 old를 new로 바꾼 양식."""
+    return replaced(form_with_text_box("Thank you"), DRAWING, old, new)
+
+
+def form_with_box_linked_to(cell: str, text: str) -> bytes:
+    """칸에 연결한 글 상자(J1)가 있는 양식 — 엑셀이 저장한 꼴: 도형에 칸 참조(textlink)가 있고, 글 자리에는 그 칸의 글 text가 함께 적혀 있다."""
+    made = replaced(form_with_text_box(text), DRAWING, 'textlink=""', f'textlink="{cell}"')
+    made = replaced(made, DRAWING, '<a:r><a:rPr lang="en-US"/><a:t>', '<a:fld id="{28C071FC-2AB7-40B7-BAE3-37E94BA2AE52}" type="TxLink"><a:t>')
+    return replaced(made, DRAWING, "</a:t></a:r>", "</a:t></a:fld>")
+
+
+@pytest.mark.parametrize(("made", "where"), [
+    (lambda text: box_with('name="TextBox 1"', f'name="TextBox 1" descr="{text}"'), "Detail!J1 대체 텍스트"),        # 대체 텍스트의 설명 · 제목
+    (lambda text: box_with('name="TextBox 1"', f'name="TextBox 1" title="{text}"'), "Detail!J1 대체 텍스트"),
+    (lambda text: box_with('name="TextBox 1"', f'name="{text}"'), "Detail!J1 개체 이름"),
+    (lambda text: form_with_linked_box(tooltip=text), "Detail!J1 하이퍼링크"),
+    (lambda text: form_with_linked_box("https://example.com/" + quote(text)), "Detail!J1 하이퍼링크"),               # 엑셀은 주소의 중괄호를 %7B로 적는다
+    (lambda text: replaced(form_with_chart(), CHART, "<val>",                                                         # 직접 적은 항목 이름
+                           f'<cat><strLit><ptCount val="1" /><pt idx="0"><v>{text}</v></pt></strLit></cat><val>'), "Detail!H1 차트"),
+    (form_with_chart_box, "Detail!H1 차트"),                                                                          # 차트 안에 그린 글 상자
+    (lambda text: form_with_frame(CHART_EX_NS, f'<cx:chart xmlns:cx="{CHART_EX_NS}" r:id="rId8"/>', "chartEx",        # 새 차트(폭포 …)의 제목
+                                  "charts/chartEx1.xml", CHART_EX.format(text=text)), "Detail!J1 차트"),
+    (lambda text: form_with_frame(DIAGRAM_NS, f'<dgm:relIds xmlns:dgm="{DIAGRAM_NS}" r:dm="rId8"/>', "diagramData",
+                                  "diagrams/data1.xml", SMART_ART.format(text=text)), "Detail!J1 SmartArt"),
+])
+def test_a_name_in_what_a_drawing_carries_is_refused(made: Callable[[str], bytes], where: str) -> None:
+    """그림 부분과 그것이 가리키는 부분(차트 · 차트 안의 글 상자 · SmartArt)은 파일째 옮긴다 — 사람이 적은 글의 이름은 채우지 않으므로 멈춘다.
+    잘못 적은 이름도 같다. 이름이 없으면 그대로 나간다 — 칸을 가리키는 글에 함께 적힌 칸의 글은 그 칸의 것이다."""
+    lists, carried = {"line": LINES, "option": OPTIONS}, ("xl/drawings/", "xl/charts/", "xl/diagrams/")
+    for text in ("To {{customer}}", "No. {{quote-number}"):
+        with pytest.raises(TemplateError, match=f"값 칸에만 입력 .*: {re.escape(where)}$"):
+            fill(made(text), FIELDS, lists)
+    plain = made("Thank you")
+    assert parts(fill(plain, FIELDS, lists), *carried) == parts(plain, *carried)
 
 
 # ── 줄 틀 둘레의 것들 — 줄이 늘면 같이 움직인다 ──
@@ -500,6 +615,17 @@ def validation(**texts: str) -> Callable:
     return put
 
 
+def table(sheet, header: str, value: str = "A", total: str | None = None) -> None:
+    """sheet의 H1부터 한 열짜리 엑셀 표(Codes) — Detail에서는 줄 틀 위다. header = 머리글 칸, value = 그 아래 값 칸, total = 요약 행의 글(H3)."""
+    sheet["H1"], sheet["H2"] = header, value
+    if total is None:
+        sheet.add_table(Table(displayName="Codes", ref="H1:H2"))
+    else:
+        sheet["H3"] = total
+        sheet.add_table(Table(displayName="Codes", ref="H1:H3", totalsRowCount=1,
+                              tableColumns=[TableColumn(id=1, name=header, totalsRowLabel=total)]))
+
+
 @pytest.mark.parametrize(("put", "where"), [
     (lambda d: d.__setitem__("H1", '="Rev. "&"{{revision}}"'), "Detail!H1 수식"),
     (lambda d: setattr(d["A1"], "comment", Comment("{{customer}}", "form")), "Detail!A1 메모"),
@@ -509,15 +635,65 @@ def validation(**texts: str) -> Callable:
     (validation(errorTitle="{{customer}}"), "Detail!B1 E3 데이터 유효성"),                # 오류 메시지의 제목 · 글
     (validation(error="Not for {{customer}}"), "Detail!B1 E3 데이터 유효성"),
     (validation(formula1='"{{customer}},Other"'), "Detail!B1 E3 데이터 유효성"),          # 목록에 직접 적은 항목
+    (lambda d: setattr(d, "title", "For {{customer}}"), "For {{customer}} 시트 이름"),
+    (lambda d: d.parent.defined_names.__setitem__("Who", DefinedName("Who", attr_text='"{{customer}}"')), "Who 이름 정의"),
+    (lambda d: d.defined_names.__setitem__("Who", DefinedName("Who", attr_text="Detail!$A$1", comment="For {{customer}}")),
+     "Detail!Who 이름 정의"),                                                             # 시트에 딸린 이름 · 이름에 단 설명
+    (lambda d: setattr(d["A6"], "hyperlink", "https://example.com/{{customer}}"), "Detail!A6 하이퍼링크"),
+    (lambda d: setattr(d["A6"], "hyperlink", "mailto:sales@example.com?subject=Quotation%20%7b%7bcustomer%7d%7d"),
+     "Detail!A6 하이퍼링크"),                                                             # 엑셀은 주소의 중괄호를 %7b · %7d로 저장한다
+    (lambda d: setattr(d["A6"], "hyperlink", Hyperlink(ref="A6", target="https://example.com", tooltip="For {{customer}}")),
+     "Detail!A6 하이퍼링크"),
+    (lambda d: setattr(d["A6"], "number_format", '0 "{{customer}}"'), "Detail!A6 표시 형식"),
+    (lambda d: d.conditional_formatting.add("A6:B6", Rule(type="containsText", operator="containsText", text="{{customer}}",
+                                                          formula=['NOT(ISERROR(SEARCH("ACME",A6)))'])), "Detail!A6:B6 조건부 서식"),
+    (lambda d: d.conditional_formatting.add("A6:B6", FormulaRule(formula=['$A6="{{customer}}"'], font=Font(bold=True))),
+     "Detail!A6:B6 조건부 서식"),
+    (lambda d: table(d, "{{customer}}"), "Detail!H1 표 머리글"),                          # 칸은 채우지만 표 부분의 열 이름은 그대로라 둘이 달라진다
+    (lambda d: table(d.parent["Quotation"], "Code", total="{{count}} in all"), "Quotation!H3 표 요약 행"),
     (lambda d: d.__setitem__("H1", '="No. "&"{{quote-number}}"'), "Detail!H1 수식"),      # 잘못 적은 이름 — 바르게 적어도 채우지 않는 자리다
     (lambda d: setattr(d["A1"], "comment", Comment("{{ line tag }}", "form")), "Detail!A1 메모"),
     (lambda d: setattr(d.oddFooter.center, "text", "{{customer}"), "Detail 머리글/바닥글"),
     (validation(prompt="{{customer}"), "Detail!B1 E3 데이터 유효성"),
+    (lambda d: setattr(d, "title", "Detail}}"), "Detail}} 시트 이름"),
+    (lambda d: setattr(d["A6"], "hyperlink", "https://example.com/{{quote-number}}"), "Detail!A6 하이퍼링크"),
 ])
 def test_a_name_outside_a_value_cell_is_refused(put: Callable, where: str) -> None:
-    """수식 · 메모 · 머리글/바닥글 · 데이터 유효성 안의 이름은 채우지 않는다 — 결과에 중괄호째 남지 않게 멈춘다."""
-    with pytest.raises(TemplateError, match=f"값 칸에만 입력 .*: {where}$"):
+    """값 칸이 아닌 자리(시트 이름 · 이름 정의 · 수식 · 메모 · 하이퍼링크 · 표시 형식 · 머리글/바닥글 · 데이터 유효성 · 조건부 서식 · 표의 머리글과
+    요약 행)의 이름은 채우지 않는다 — 결과에 중괄호째 남지 않게 멈추고 그 자리를 알린다."""
+    with pytest.raises(TemplateError, match=f"값 칸에만 입력 .*: {re.escape(where)}$"):
         repeated(lambda wb: put(wb["Detail"]))
+
+
+def test_misplaced_names_are_listed_place_by_place() -> None:
+    """문장은 하나고, 자리마다 그 자리가 무엇인지 붙여 알린다."""
+    def more(wb: Workbook) -> None:
+        d = wb["Detail"]
+        d["A1"].comment, d.oddFooter.center.text = Comment("{{customer}}", "form"), "{{customer}}"
+        validation(prompt="{{customer}}")(d)
+    with pytest.raises(TemplateError) as err:
+        repeated(more)
+    assert str(err.value) == ("{{이름}}은 값 칸에만 입력 — 다음 자리의 이름은 값으로 바뀌지 않음: "
+                              "Detail!A1 메모 · Detail 머리글/바닥글 · Detail!B1 E3 데이터 유효성")
+
+
+def test_a_link_on_a_filled_cell_and_a_value_cell_in_a_table_are_filled() -> None:
+    """링크가 걸린 칸 · 표 안의 값 칸은 값 칸이다 — 채우고, 링크와 표는 그대로다. 엑셀이 링크에 함께 적어 둔 칸의 옛 글(display)은 결과에 싣지 않는다."""
+    def more(wb: Workbook) -> None:
+        d = wb["Detail"]
+        d["A1"].hyperlink = Hyperlink(ref="A1", target="https://example.com/quotation", tooltip="Open")
+        d["C1"].hyperlink = Hyperlink(ref="C1", location="Quotation!A3", display="{{date}}")
+        d["A6"].hyperlink = Hyperlink(ref="A6", location="Quotation!A1", display="VAT")
+        table(d, "Code", "{{customer}}")
+    made = form(more)
+    assert b'display="{{date}}"' in parts(made, "xl/worksheets/")["xl/worksheets/sheet1.xml"]
+    out = fill(made, FIELDS, {"line": LINES, "option": OPTIONS})
+    d = open_form(out)["Detail"]
+    assert (d["A1"].value, d["A1"].hyperlink.target, d["A1"].hyperlink.tooltip) == ("Customer : ACME / Rev.  / 3 lines", "https://example.com/quotation", "Open")
+    assert (d["C1"].value.date(), d["C1"].hyperlink.location, d["C1"].hyperlink.display) == (date(2026, 12, 5), "Quotation!A3", None)
+    assert (d["A8"].hyperlink.location, d["A8"].hyperlink.display) == ("Quotation!A1", "VAT")       # 채우지 않은 칸의 링크는 그대로
+    assert (d["H2"].value, [(t.ref, [column.name for column in t.tableColumns]) for t in d.tables.values()]) == ("ACME", [("H1:H2", ["Code"])])
+    assert b"{{" not in parts(out, "xl/worksheets/")["xl/worksheets/sheet1.xml"]
 
 
 def test_a_data_validation_without_names_keeps_its_texts() -> None:
@@ -533,6 +709,35 @@ def test_a_picture_below_the_line_row_is_refused_when_the_row_repeats() -> None:
     with pytest.raises(TemplateError, match=r"Detail: 줄 틀\(3행\) 아래에 그림 있음\(6행\)"):
         repeated(more)
     assert repeated(more, LINES[:1])["Detail"]["A4"].value == "Total"                    # 줄이 하나면 그림 자리가 맞다
+
+
+@pytest.mark.parametrize(("made", "refused"), [
+    (lambda: form_with_chart(values="Detail!$B$3:$B$3"), "Detail!H1 차트 Detail!$B$3:$B$3"),                       # 줄 틀
+    (lambda: form_with_chart(values="'Detail'!$D$4"), "Detail!H1 차트 'Detail'!$D$4"),                             # 줄 틀 아래
+    (lambda: form_with_chart(values="Detail!$B$1:$B$4"), "Detail!H1 차트 Detail!$B$1:$B$4"),                       # 줄 틀 위에서 아래까지
+    (lambda: form_with_chart(values="(Detail!$B$1:$B$2,Detail!$D$6)"), "Detail!H1 차트 Detail!$D$6"),              # 여러 범위 가운데 하나
+    (lambda: form_with_chart(values="Detail!$3:$4"), "Detail!H1 차트 Detail!$3:$4"),                               # 행 전체
+    (lambda: form_with_chart(values="Detail!$B$3:$B$3", on="Quotation"), "Quotation!H1 차트 Detail!$B$3:$B$3"),    # 다른 시트에 있는 차트
+    (lambda: form_with_box_linked_to("Detail!$D$4", "1,200"), "Detail!J1 도형 Detail!$D$4"),                       # 칸에 연결한 글 상자
+    (lambda: form_with_chart_box("Total", "Detail!$A$4"), "Detail!H1 차트 Detail!$A$4"),                           # 차트 안의 글 상자를 칸에 연결
+    (lambda: form_with_linked_box("#Detail!A4"), "Detail!J1 하이퍼링크 Detail!A4"),                                 # 파일 안의 자리로 가는 그림 링크
+    (lambda: form_with_chart(), None),                                                                             # 줄 틀 위('Detail'!$B$1:$B$2)
+    (lambda: form_with_chart(values="Detail!$1:$2"), None),
+    (lambda: form_with_chart(values="Detail!$B:$B"), None),                                                        # 열 전체 — 줄이 늘어도 같은 칸들이다
+    (lambda: form_with_chart(values="Quotation!$A$7:$A$10"), None),                                                # 줄 틀이 없는 시트(옵션은 자리 행이다)
+    (lambda: form_with_box_linked_to("Detail!$A$1", "Customer : {{customer}}"), None),                             # 함께 적힌 칸의 글은 그 칸의 것이다
+    (lambda: form_with_chart_box("Customer : {{customer}}", "Detail!$A$1"), None),
+    (lambda: form_with_linked_box("#Detail!A1"), None),
+])
+def test_a_drawn_reference_to_the_line_row_or_below_is_refused_when_the_row_repeats(made: Callable[[], bytes], refused: str | None) -> None:
+    """그림 부분과 차트는 파일째 옮긴다 — 그 안의 칸 참조(차트의 식 · 글 상자의 칸 연결 · 그림 링크의 자리)는 줄이 늘어도 따라가지 않는다.
+    줄 틀이나 그 아래를 가리키면 틀린 칸을 보이지 않게 멈춘다. 줄 틀 위 · 열 전체 · 줄 틀이 없는 시트를 가리키면 그대로 나간다."""
+    lists, carried = {"line": LINES, "option": OPTIONS}, ("xl/drawings/", "xl/charts/")
+    if refused:
+        with pytest.raises(TemplateError, match=rf"^Detail: 줄 틀\(3행\)이나 그 아래 칸을 가리키는 참조 있음 .*: {re.escape(refused)}$"):
+            fill(made(), FIELDS, lists)
+        lists = {**lists, "line": LINES[:1]}                                             # 줄이 하나면 옮길 것이 없다
+    assert parts(fill(made(), FIELDS, lists), *carried) == parts(made(), *carried)
 
 
 def test_a_table_at_or_below_the_line_row_is_refused() -> None:
