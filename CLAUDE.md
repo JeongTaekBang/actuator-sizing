@@ -91,4 +91,4 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 - 커밋은 단계마다 한다. 메시지는 `feat:`, `fix:`, `docs:`, `data:`, `chore:` 형식이고 끝에 세션이 지정한 Co-Authored-By 줄을 붙인다.
 - 이 저장소에는 git 사용자 설정이 없다. 커밋할 때 직전 커밋의 작성자를 `-c user.name=… -c user.email=…`로 넘긴다.
 - 저장소는 private이다(2026-11-24 확인). 가격·고객 배수·실견적 자료를 커밋하기 전에 `https://api.github.com/repos/JeongTaekBang/actuator-sizing`가 로그인 없이 404인지 다시 확인한다.
-- push는 사용자가 한다.
+- 커밋할 때 같이 push한다(사용자 결정 2026-12-17).
