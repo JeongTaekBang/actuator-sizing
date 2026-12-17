@@ -2,6 +2,8 @@
 줄 설정 열과 Settings 시트는 격자 칸과 같은 검증을 지나고, 틀린 칸은 그 칸 자리와 함께 알린다.
 입력 양식은 시트 Valves(열 이름으로 읽는다 — 끝의 시험들)이고, SST Batch 표 꼴의 파일(열 자리 — `workbook`)도 그대로 읽는다."""
 
+import re
+import zipfile
 from io import BytesIO
 from pathlib import Path
 
@@ -321,6 +323,59 @@ def test_a_formula_without_a_computed_value_is_an_error_not_a_blank(session) -> 
     many = [{**GATE, "A": i + 1, "K": "=10*5", "L": "=1+1"} for i in range(8)]
     out = [e for e in session.import_batch(workbook(many), "many.xlsx") if "수식" in e]
     assert len(out) == 11 and out[-1] == "수식의 계산값이 없는 칸이 6칸 더 있음"
+
+
+def computed_empty(content: bytes, cell: str) -> bytes:
+    """그 수식 칸을 엑셀이 빈 글자("")로 계산해 저장한 꼴로 바꾼다 — 형이 글(`t="str"`)이고 계산값이 빈 `<v>`다.
+    openpyxl이 쓴 수식 칸은 형이 없다(계산되지 않은 수식)."""
+    out = BytesIO()
+    with zipfile.ZipFile(BytesIO(content)) as src, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            data = src.read(item.filename)
+            if item.filename.startswith("xl/worksheets/"):
+                data = re.sub(rf'<c r="{cell}"([^>]*)>(<f>.*?</f>)(?:<v ?/>|<v></v>)'.encode(),
+                              rf'<c r="{cell}"\1 t="str">\2<v></v>'.encode(), data)
+            dst.writestr(item, data)
+    return out.getvalue()
+
+
+def test_a_formula_computed_to_an_empty_text_is_a_blank_not_an_error(session) -> None:
+    """`=IF(…,"",…)`처럼 엑셀이 빈 글자로 계산한 수식 칸은 빈 칸이다 — 계산값이 없는 수식이 아니다. 오류로 막으면
+    안내대로 엑셀에서 다시 저장해도 풀리지 않는다. 같은 파일의 계산되지 않은 수식은 그대로 알린다."""
+    blank = '=IF(1=1,"","x")'
+    content = computed_empty(workbook([{**GATE, "K": blank, "F": blank, "L": "=1+1"}]), f"K{FIRST_ROW}")
+    out = session.import_batch(computed_empty(content, f"F{FIRST_ROW}"), "blank-formula.xlsx")
+    assert [e for e in out if "수식" in e] == [f"{FIRST_ROW}행 L열: 수식의 계산값이 파일에 없어 빈 칸으로 읽힘 — "
+                                              "엑셀에서 열어 저장한 뒤 다시 가져오기"]
+    line = session.project.lines[0]
+    assert (line.seating_thrust_kn, line.valve_class) == (None, None)
+
+
+def test_a_settings_value_that_would_be_dropped_is_an_error(session) -> None:
+    """Settings 시트의 값이 말없이 빠지지 않는다 — 이름을 지운 행의 값, 세로로 병합한 이름 아래의 행, 두 번 적은 이름은
+    칸 자리와 함께 알리고 [Match]를 막는다(그대로 두면 그 값 없이 기본값으로 사이징한다)."""
+    wb = load_workbook(BytesIO(batch_bytes([GATE], settings={"Voltage [V]": 440, "Frequency [Hz]": 60},
+                                           safety={("Multi", "Isolating"): (30,), ("Multi", "Modulating"): (35, 15)})))
+    st = wb[SETTINGS_SHEET]
+    at = {(st[f"A{r}"].value, st[f"B{r}"].value if st[f"A{r}"].value in ("Multi", "Part") else None): r
+          for r in range(1, st.max_row + 1)}
+    volt, freq, multi = at["Voltage [V]", None], at["Frequency [Hz]", None], at["Multi", "Isolating"]
+    st[f"A{volt}"] = None                                                 # 이름을 지웠다 — 값 440만 남는다
+    st.merge_cells(f"A{multi}:A{multi + 1}")                              # Multi를 Isolating · Modulating 두 행에 병합
+    last = st.max_row + 2
+    st[f"A{last}"], st[f"B{last}"] = "Frequency [Hz]", 50                 # 같은 이름을 한 번 더
+    st[f"A{last + 1}"], st[f"B{last + 1}"], st[f"C{last + 1}"] = "Part", "Isolating", 40
+    st[f"A{last + 2}"], st[f"B{last + 2}"], st[f"C{last + 2}"] = "Part", "Isolating", 45
+    buf = BytesIO()
+    wb.save(buf)
+    out = session.import_batch(buf.getvalue(), "dropped-settings.xlsx")
+    assert out == session.project.batch_errors == [
+        f"Settings A{multi}:A{multi + 1}: 병합된 칸 — 첫 칸 외에는 빈 칸으로 읽힘. 병합을 해제하고 행마다 입력",
+        f"Settings B{volt}: 이름 없는 행에 값 있음 — A열에 설정 이름 입력",
+        f"Settings A{last}: 설정 이름 'Frequency [Hz]' 중복 (B{freq}) — 한 행만 남기기",
+        f"Settings A{last + 2}: 안전율 줄 Part · Isolating 중복 ({last + 1}행) — 한 행만 남기기"]
+    assert session.settings.frequency_hz == "60" and session.settings.safety_for("Part", "Isolating").seating_pct == 40.0  # 먼저 적은 값
+    assert not valves_done(session)
 
 
 def test_a_blank_unit_cell_is_not_read_as_the_default_unit(session) -> None:

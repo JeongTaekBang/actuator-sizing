@@ -300,6 +300,8 @@ def _headed_columns(ws: Any, units: Units, issues: list[str], errors: list[str],
 def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tuple[str, str], dict[str, float]], dict[str, Any], list[str]]:
     """Settings 시트 — A열 이름으로 줄을 찾는다(순서는 상관없다): 견적 머리말(Quote Number · Customer …), `Setting | Value` 줄,
     안전율 표의 줄(Turn type · Duty | Seating · Modulating · Included). 빈 칸은 넣지 않는다. 모르는 이름의 줄에 값이 있으면 오류.
+    값이 말없이 빠지는 꼴도 오류다(그대로 두면 그 값 없이 기본값으로 사이징한다): 세로로 병합한 칸(첫 행 말고는 빈 칸으로 읽힌다),
+    이름(A열) 없이 값만 있는 행, 두 번 적은 설정 이름 · 안전율 줄.
     돌려주는 것 = 설정 칸, 안전율, 머리말, 오류."""
     by_label = {"".join(unit_label(c, units).split()).lower(): c for c, _ in SETTINGS_ROWS}
     by_label |= {"".join(c.label.split()).lower(): c for c, _ in SETTINGS_ROWS}
@@ -307,16 +309,25 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
     settings: dict[str, InputCell] = {}
     safety: dict[tuple[str, str], dict[str, float]] = {}
     header: dict[str, Any] = {}
-    errors: list[str] = []
+    merged = sorted((rng for rng in ws.merged_cells.ranges if rng.min_row != rng.max_row and rng.min_col <= len(SAFETY_HEAD)),
+                    key=lambda rng: rng.bounds)
+    errors = [f"{SETTINGS_SHEET} {rng}: 병합된 칸 — 첫 칸 외에는 빈 칸으로 읽힘. 병합을 해제하고 행마다 입력" for rng in merged]
+    covered = {r for rng in merged for r in range(rng.min_row + 1, rng.max_row + 1)}  # 병합에 가려진 행 — 위에서 알렸다
+    found: dict[Any, int] = {}  # 설정 · 안전율 줄 → 값을 읽은 행 (두 번 적은 것을 찾는다)
     for r in range(1, ws.max_row + 1):
         a, b = _text(ws[f"A{r}"].value), ws[f"B{r}"]
-        if a is None or _same(a, SAFETY_TITLE) or _same(a, SETTINGS_HEAD[0]) or (_same(a, SAFETY_HEAD[0]) and _same(b.value, SAFETY_HEAD[1])):
+        if a is None:
+            if _text(b.value) is not None and r not in covered:
+                errors.append(f"{SETTINGS_SHEET} B{r}: 이름 없는 행에 값 있음 — A열에 설정 이름 입력")
+            continue
+        if _same(a, SAFETY_TITLE) or _same(a, SETTINGS_HEAD[0]) or (_same(a, SAFETY_HEAD[0]) and _same(b.value, SAFETY_HEAD[1])):
             continue
         if _name(a) in head_keys:
             header[head_keys[_name(a)]] = _text(b.value)
             continue
         pair = next(((t, d) for t in TURN_TYPES for d in DUTIES if _same(a, t) and _same(b.value, d)), None)
         if pair:
+            given: dict[str, float] = {}
             for i, name in enumerate(SAFETY_FIELDS):
                 cell = ws.cell(row=r, column=3 + i)
                 try:
@@ -326,7 +337,11 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
                                   f"{err} ({cell.value!r})")
                     continue
                 if n is not None:
-                    safety.setdefault(pair, {})[name] = n
+                    given[name] = n
+            if given and pair in found:
+                errors.append(f"{SETTINGS_SHEET} A{r}: 안전율 줄 {pair[0]} · {pair[1]} 중복 ({found[pair]}행) — 한 행만 남기기")
+            elif given:
+                safety[pair], found[pair] = given, r
             continue
         col = by_label.get("".join(a.split()).lower())
         value = _raw(b, percent=bool(col) and col.key in PERCENT_KEYS)
@@ -334,8 +349,10 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
             continue
         if col is None:
             errors.append(f"{SETTINGS_SHEET} A{r}: 알 수 없는 설정 이름 '{a}' — 양식의 이름을 그대로 입력")
+        elif col.key in found:
+            errors.append(f"{SETTINGS_SHEET} A{r}: 설정 이름 '{a}' 중복 (B{found[col.key]}) — 한 행만 남기기")
         else:
-            settings[col.key] = InputCell(value, f"{SETTINGS_SHEET} B{r} {col.label}")
+            settings[col.key], found[col.key] = InputCell(value, f"{SETTINGS_SHEET} B{r} {col.label}"), r
     return settings, safety, header, errors
 
 
@@ -379,7 +396,9 @@ class _Layout:
 def _uncomputed(source: Path | bytes, layout: _Layout, settings_ws: Any | None) -> list[str]:
     """계산값이 파일에 없는 수식 칸 — 읽는 칸(머리말 · 단위 · 밸브 입력 · 줄 설정 · Settings 시트)만 본다.
     그런 칸은 빈 칸으로 읽혀 값이 말없이 '요구 없음' · 기본값이 된다(엑셀이 아닌 도구가 수식을 써 넣은 파일). 엑셀에서 열어
-    저장하면 계산값이 들어간다. 수식이 하나도 없는 파일(대부분)은 다시 읽지 않는다."""
+    저장하면 계산값이 들어간다. 수식이 하나도 없는 파일(대부분)은 다시 읽지 않는다.
+    엑셀이 빈 글자로 계산한 수식(`=IF(…,"",…)`)은 계산값이 있는 칸이다 — 값은 없어도 형이 글(str)로 저장된다. 빈 칸으로 읽고 알리지 않는다
+    (알리면 엑셀에서 다시 저장해도 풀리지 않는다)."""
     def opened() -> Any:
         return BytesIO(source) if isinstance(source, (bytes, bytearray)) else source
 
@@ -392,7 +411,8 @@ def _uncomputed(source: Path | bytes, layout: _Layout, settings_ws: Any | None) 
         if sheet is None:
             continue
         for (row, col), cell in sorted(formulas[sheet.title]._cells.items()):
-            if cell.data_type != "f" or getattr(sheet._cells.get((row, col)), "value", None) is not None:
+            computed = sheet._cells.get((row, col))  # 같은 칸을 계산값으로 읽은 것
+            if cell.data_type != "f" or getattr(computed, "value", None) is not None or getattr(computed, "data_type", None) == "str":
                 continue
             if not table:
                 found.append(f"{SETTINGS_SHEET} {cell.coordinate}")
