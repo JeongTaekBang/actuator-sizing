@@ -139,3 +139,17 @@ def test_a_distribution_page_ends_with_the_check_report_of_that_build() -> None:
     assert page.startswith("<!DOCTYPE html>") and '<meta charset="utf-8">' in page
     assert "<title>마스터 데이터 안내 — actuator-sizing 20261209-abc1234</title>" in page and "이 배포판의 마스터 데이터 점검 결과</h2>" in page
     assert "Prices (internal)  (master\\prices.xlsx)" in page and "C:\\Temp" not in page and "빈 칸 &lt;2&gt;개" in page
+
+
+def test_a_fill_card_is_marked_done_only_when_it_names_columns_only_and_all_of_them_are_filled() -> None:
+    """5절의 카드는 가리킨 열이 모두 채워지면 "모두 채워졌습니다"를 보인다. 시트의 행(가격 행처럼 아직 없는 행)을 가리키는 카드는
+    같이 가리킨 열이 다 차 있어도 끝난 것이 아니다 — 표시하지 않는다."""
+    guide = make_guide.read_guide(GUIDE)
+    full = make_guide.Counts({**make_guide.state_of(PAGE), "blanks": {}})                # 빈 칸이 하나도 없는 마스터 데이터
+
+    def card(refs: list[tuple[str, str | None]]) -> str:
+        return make_guide.fill_html({**guide, "fill": [{**guide["fill"][0], "refs": refs}]}, full)
+
+    done = "이 항목의 열은 모두 채워졌습니다"
+    assert done in card([("Gearboxes", "weight_kg")])
+    assert done not in card([("Gearboxes", "weight_kg"), ("GearboxPrices", None)]) and done not in card([("GearboxPrices", None)])

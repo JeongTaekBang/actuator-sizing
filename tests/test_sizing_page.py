@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 import pytest
+from openpyxl import load_workbook
 
 from sizing import batch
 from sizing.domain.evaluation import WARNING_NAMES
@@ -117,11 +118,28 @@ def test_the_page_is_two_tabs_direct_and_gearbox_each_with_the_three_boxes() -> 
         line = dict(typed[:len(cells)])
         assert line["Valve tag"] == tag and line["Valve required torque"] == torque[key] and line["Turn type"] == "빈 칸"
         assert typed[len(cells):len(cells) + len(extra[key])] == extra[key]
-        marks = ("<b>master</b>", "<h3>Calculation", '<ol class="calc">', "<h3>Check", '<ol class="calc check">', 'class="pick"')
+        settings = dict(typed[len(cells) + len(extra[key]):])                             # 끈 설정은 빈 칸이 아니라 No다
+        assert (settings["Requires gearbox"], settings["Match torque only"], settings["Adaption allowed"]) == ("Any", "No", "No")
+        assert settings["Actuator ranges"] == "MA" and settings["Gearbox ranges"] == "빈 칸"       # 비운 액추에이터 계열 = 원본의 기본 계열
+        marks =("<b>master</b>", "<h3>Calculation", '<ol class="calc">', "<h3>Check", '<ol class="calc check">', 'class="pick"')
         assert [sizing.index(mark) for mark in marks] == sorted(sizing.index(mark) for mark in marks)
         assert sizing.count("<li ") == len(tool.FORMULAS) + len(tool.CHECKS) == 19 + 17
         assert (" / " in d["matching_result"]) == (key == "geared")
     assert dict(pairs(box(panel(page, "direct"), "input")))["Turns"] == "빈 칸"  # 직결 예시의 Turns는 스템 값으로 계산한 것이다
+
+
+def test_the_time_window_of_a_line_without_a_stroke_time_is_written_with_the_time_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stroke time을 비운 줄의 허용 작동시간 식에는 사이징에 쓴 시간(밸브 크기로 낸 기본 시간)이 들어간다 — 빈 칸 × … 가 아니다."""
+    wb = load_workbook(tool.EXAMPLE)
+    ws = wb["Valves"]
+    assert (ws["A3"].value, ws["D2"].value, ws["P2"].value, ws["P3"].value) == ("EXAMPLE-1", "Size", "Stroke time [sec]", 60)
+    ws["D3"], ws["P3"] = "DN300", None                                                    # 12인치 × 5초 = 60초 — 적었던 시간과 같다
+    path = tmp_path / tool.EXAMPLE.name
+    wb.save(path)
+    monkeypatch.setattr(tool, "EXAMPLE", path)
+    direct = tool.collect(BACKDATA_MASTER, "2026-12-05")["tabs"][0]
+    assert dict(direct["inputs"])["Stroke time"] == "" and direct["values"]["기본 Stroke time"]
+    assert (direct["exprs"][tool.WINDOW], direct["values"][tool.WINDOW]) == ("60 × (1 − 50%) … 60 × (1 + 50%)", "30.0–90.0 s")
 
 
 def joined(trace: list[dict[str, str]], key: str) -> dict[str, str]:

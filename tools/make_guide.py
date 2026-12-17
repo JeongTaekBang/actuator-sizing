@@ -451,7 +451,8 @@ def fill_html(guide: dict[str, Any], counts: Counts) -> str:
                  f'<li><code>{sheet}</code> <span class="now"><span class="fig">{counts.rows.get(sheet, 0)}행</span></span></li>'
                  for sheet, key in row["refs"]]
         counted = [count for count in (counts.column(sheet, key) for sheet, key in columns) if count]
-        full = bool(counted) and all(filled == total for filled, total in counted)
+        full = (len(columns) == len(row["refs"]) and bool(counted)  # 시트의 행(아직 없는 가격 행)을 가리키는 항목은 열이 차 있어도 끝난 것이 아니다
+                and all(filled == total for filled, total in counted))
         out.append(f'<article class="card" data-who="{esc("|".join(row["who"]))}"><div class="card-n">{esc(row["n"])}</div>'
                    f'<h3>{inline(row["what"])}</h3><p><b>{esc(head[2])}</b> {inline(row["now"], marks=True)}</p>'
                    f'<p><b>{esc(head[3])}</b> {inline(row["then"], marks=True)}</p><ul class="card-cols">{"".join(lines)}</ul>'

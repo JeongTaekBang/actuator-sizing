@@ -14,7 +14,7 @@ master\prices.xlsx에 가격(내부 자료)이 들어 있습니다. 이 폴더�
    - run_app.bat을 두 번 누릅니다. 검은 창이 뜨고 조금 뒤 브라우저에 http://localhost:8510 이 열립니다.
      브라우저가 열리지 않으면 주소창에 그 주소를 직접 넣습니다.
    - Home → New batch → [Import Excel] 또는 [+ Line]으로 밸브 줄을 넣고 [Match]를 누릅니다.
-     줄을 누르면 Input · Result · Alternatives · Options & price 탭이 보입니다. [Datasheet] · [Quotation]으로 엑셀을 받습니다.
+     줄을 누르면 Input · Result · Alternatives · Configuration · Price 탭이 보입니다. [Datasheet] · [Quotation]으로 엑셀을 받습니다.
    - 끝낼 때는 검은 창을 닫습니다. 이 PC 안에서만 열립니다 (다른 PC에서는 들어올 수 없습니다).
 
 3. 엑셀 한 파일로 쓰기 (화면 없이)

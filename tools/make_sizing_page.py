@@ -292,14 +292,17 @@ def tab(session: SizingSession, key: str, line_id: str, tag: str) -> dict[str, A
     inputs = [[c.label, show(cell(c.key), units.get(c.unit, c.unit))] for c in batch.TEMPLATE_COLUMNS]
     inputs += [[c.label, show(typed[c.key], units.get(c.unit, c.unit))] for c in batch.NAMED_COLUMNS  # 16칸 밖에 그 줄이 더 적은 열
                if c.key in line_keys and c.key not in batch.TEMPLATE_KEYS and show(typed.get(c.key))]
-    settings = [[c.label, show(getattr(s, c.key) or (session.catalog.default_ranges() if c.key == "actuator_ranges" else None), c.unit)]
-                for c, _ in batch.SETTINGS_ROWS]
+    def setting(key: str) -> Any:
+        """Batch settings의 값 — 비운 액추에이터 계열 목록만 원본의 기본 계열로 보인다. 끈 설정(No) · 0은 그대로 보인다."""
+        return session.catalog.default_ranges() if key == "actuator_ranges" and not getattr(s, key) else getattr(s, key)
+
+    settings = [[c.label, show(setting(c.key), c.unit)] for c, _ in batch.SETTINGS_ROWS]
     safety = (req.seating_safety_factor_pct, req.modulating_safety_factor_pct, req.included_safety_factor_pct)
     settings += [[name, show(value, "%")] for name, value in zip(SAFETY_NAMES, safety, strict=True)]
     values, exprs = by_name(detail["trace"], "result"), by_name(detail["trace"], "expr")  # exprs = 엔진이 숫자를 넣어 적은 식
     if req.stroke_time_window:
         values[WINDOW] = "{:.1f}–{:.1f} s".format(*req.stroke_time_window)
-        t, lo, hi = show(req.line.stroke_time_s), show(req.settings.stroke_time_tolerance_min_pct), show(req.settings.stroke_time_tolerance_max_pct)
+        t, lo, hi = show(req.line.required_stroke_time_s), show(req.settings.stroke_time_tolerance_min_pct), show(req.settings.stroke_time_tolerance_max_pct)
         exprs[WINDOW] = f"{t} × (1 − {lo}%) … {t} × (1 + {hi}%)"
     checks: dict[str, list[list[str]]] = {}  # 경고 이름 → 이 조합에 엔진이 낸 줄 [결과, 사유 글] — 낸 차례대로, 하나도 빼지 않는다
     for k in detail["checks"]:
