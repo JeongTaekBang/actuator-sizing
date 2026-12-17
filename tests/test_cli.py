@@ -99,6 +99,21 @@ def test_run_writes_neither_file_when_one_of_them_cannot_be_written(examples: Pa
     assert sheet.read_bytes() == b"old" and "저장 불가" in out and "저장한 파일 없음" in out
 
 
+def test_run_leaves_no_file_when_a_new_file_cannot_be_written(examples: Path, capsys) -> None:
+    """새로 쓸 견적서의 자리를 만들 수 없으면(폴더 자리에 파일이 있다) 데이터시트도 남기지 않는다 — 임시 파일도 남지 않는다."""
+    before = sorted(p.name for p in examples.parent.iterdir())
+    blocker = examples.with_name("examples.xlsx")                                         # 파일이다 — 그 아래에 폴더를 만들 수 없다
+    assert main(["run", str(examples), "--quotation", str(blocker / "quote.xlsx")]) == 1
+    out = capsys.readouterr().out
+    assert "저장 불가" in out and "저장한 파일 없음" in out and "Datasheet →" not in out
+    assert sorted(p.name for p in examples.parent.iterdir()) == before
+    sheet = examples.parent / "new" / "deep" / "sheet.xlsx"                               # 새 폴더에 쓰려던 데이터시트 — 폴더도 남지 않는다
+    assert main(["run", str(examples), "-o", str(sheet), "--quotation", str(blocker / "quote.xlsx")]) == 1
+    assert sorted(p.name for p in examples.parent.iterdir()) == before
+    assert main(["run", str(examples), "-o", str(sheet), "--quotation"]) == 0 and sheet.is_file()   # 쓸 수 있으면 새 폴더에 쓴다
+    assert not list(examples.parent.rglob("*.tmp"))
+
+
 @pytest.mark.skipif(sys.platform != "win32" or not BAT_PYTHON.is_file(), reason="run_sizing.bat은 Windows와 이 PC의 conda env로 돈다")
 def test_the_drop_file_sizes_every_file_it_is_given(tmp_path: Path) -> None:
     """run_sizing.bat — 다른 폴더에서 상대 경로로 불러도(파일의 전체 경로를 쓴다), 여러 파일을 주어도 파일마다 데이터시트를 쓴다."""

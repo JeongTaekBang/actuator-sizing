@@ -29,6 +29,14 @@ def test_blank_na_zero_stay_apart() -> None:
     assert not known(None) and not known(NA) and known(0.0)
 
 
+def test_a_number_cell_takes_finite_numbers_only() -> None:
+    """글자로 적은 숫자는 받는다. 글자 `inf` · `nan`은 숫자가 아니다 — 한도가 무한대가 되어 모든 비교를 통과하지 않게."""
+    col = ACTUATOR_SPEEDS.column("max_torque_nm")
+    assert convert(col, " 75.5 ") == (75.5, None)
+    for text in ("inf", "-Infinity", "nan", "1e999", "abc"):
+        assert convert(col, text) == (None, f"숫자 아님: {text!r}")
+
+
 def test_enum_accepts_numbers_typed_in_excel() -> None:
     assert convert(ACTUATOR_SPEEDS.column("phase"), 3) == ("3", None)
     assert convert(ACTUATOR_SPEEDS.column("frequency_hz"), 60.0) == ("60", None)

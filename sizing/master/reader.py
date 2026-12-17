@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -91,12 +92,11 @@ def convert(col: Column, raw: Any) -> tuple[Any, str | None]:
     if col.dtype == "number":
         if isinstance(raw, bool):
             return None, f"숫자 아님: {raw!r}"
-        if isinstance(raw, (int, float)):
-            return float(raw), None
         try:
-            return float(str(raw).strip()), None
+            number = float(raw) if isinstance(raw, (int, float)) else float(str(raw).strip())
         except ValueError:
             return None, f"숫자 아님: {raw!r}"
+        return (number, None) if math.isfinite(number) else (None, f"숫자 아님: {raw!r}")   # 글자 inf · nan은 숫자가 아니다
     text = _number_text(raw) if isinstance(raw, (int, float)) and not isinstance(raw, bool) else str(raw).strip()
     if col.dtype == "enum":
         if text not in col.allowed:

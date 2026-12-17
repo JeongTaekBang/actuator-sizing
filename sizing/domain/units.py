@@ -98,7 +98,8 @@ class Quantity:
         return f"{self.of(value):.{self.places(digits)}f}"
 
     def plain(self, value: float, places: int | None = None) -> str:
-        """있는 그대로 적는다 — places가 있으면 그 자리로 반올림. 다른 단위로 바꾼 값은 길어도 셋째 자리까지만 적는다."""
+        """있는 그대로 적는다 — places가 있으면 그 자리로 반올림. 없으면 길어도 셋째 자리까지만 적는다
+        (다른 단위로 넣은 값은 안쪽 단위에서 976.7660000000001처럼 float 꼬리가 붙는다 — catalog.shown과 같다)."""
         if factor(self.kind, self.unit) == 1.0:
-            return _plain(value if places is None else round(value, places))
+            return _plain(round(value, 3 if places is None else places))
         return _plain(round(self.of(value), min(3, self.places(3)) if places is None else self.places(places)))

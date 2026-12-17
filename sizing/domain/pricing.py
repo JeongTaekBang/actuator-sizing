@@ -56,9 +56,14 @@ class Bom:
     range: str | None = None  # 옵션 가격을 계열 행에서 찾는다
 
 
-def won(value: float) -> int:
+def won(value: float | Decimal) -> int:
     """원 단위 반올림(.5는 올림). Python round는 은행가 반올림이라 쓰지 않는다."""
     return int(Decimal(str(value)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def times(value: float, by: float) -> Decimal:
+    """값 × 배수를 적힌 숫자 그대로 곱한다 — float로 곱하면 1,310,730 × 1.15가 1507339.4999999998이 되어 반올림이 1원 내려간다."""
+    return Decimal(str(value)) * Decimal(str(by))
 
 
 class PriceBook:
@@ -86,7 +91,7 @@ class PriceBook:
         row = self._gear.get(gearbox)
         if not row or not known(row.get("cost_krw")) or not known(row.get("markup")):
             return PriceLine(gearbox, None, "원가 · 배율 미확인")
-        return PriceLine(gearbox, float(row["cost_krw"]) * float(row["markup"]),
+        return PriceLine(gearbox, float(times(float(row["cost_krw"]), float(row["markup"]))),
                          f"원가 {fmt(float(row['cost_krw']))} × {fmt(float(row['markup']))}")
 
     def cost(self, bom: Bom) -> CostBreakdown:
@@ -119,7 +124,7 @@ class Quote:
     quantity: float | None = 1.0
 
     def _sell(self, cost: float | None) -> int | None:
-        return won(cost * self.multiplier) if cost is not None and self.multiplier is not None else None
+        return won(times(cost, self.multiplier)) if cost is not None and self.multiplier is not None else None
 
     @property
     def base_price(self) -> int | None:
@@ -139,4 +144,4 @@ class Quote:
 
     @property
     def amount(self) -> int | None:
-        return None if self.unit_price is None or self.quantity is None else won(self.unit_price * self.quantity)
+        return None if self.unit_price is None or self.quantity is None else won(times(self.unit_price, self.quantity))

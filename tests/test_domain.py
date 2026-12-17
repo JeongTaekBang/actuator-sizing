@@ -10,7 +10,7 @@ from sizing.domain.catalog import (
 from sizing.domain.combination import GearedDrive
 from sizing.domain.configuration import Configurator, Option, OptionCatalog
 from sizing.domain.matching import Matcher
-from sizing.domain.pricing import PriceBook, won
+from sizing.domain.pricing import CostBreakdown, PriceBook, PriceLine, Quote, won
 from sizing.domain.requirement import Requirement, SafetyFactor, Settings, Units, ValveLine, valve_size_inches
 from sizing.domain.status import Status
 from sizing.domain.units import Quantity, from_unit, to_unit, unit_name
@@ -82,6 +82,14 @@ def test_a_quantity_writes_numbers_in_the_batch_unit() -> None:
     assert (inch.plain(40.0), inch.fixed(40.0, 0)) == ("1.575", "1.57")
     assert [Quantity(k, u).places(1) for k, u in (("torque", "Nm"), ("torque", "kgf.m"), ("torque", "lbf.ft"), ("force", "kgf"),
                                                   ("force", "N"), ("length", "in"), ("mass", "lb"))] == [1, 2, 2, 0, 0, 3, 1]
+
+
+def test_a_value_typed_in_another_unit_reads_without_a_float_tail() -> None:
+    """99.67 kgf·m로 넣은 값은 안쪽에서 976.7660000000001 N·m다 — N·m로 볼 때도 셋째 자리까지만 적는다(catalog.shown과 같다)."""
+    typed = from_unit("torque", 99.67, "kgf.m")
+    assert str(typed) == "976.7660000000001"
+    assert (Quantity("torque", "Nm").plain(typed), Quantity("torque", "kgf.m").plain(typed)) == ("976.766", "99.67")
+    assert Quantity("length", "mm").plain(from_unit("length", 0.7, "in")) == "17.78"   # 0.7 in = 17.779999999999998 mm
 
 
 def test_required_torque_and_time_window() -> None:
@@ -333,6 +341,15 @@ def test_configuration_defaults_and_price(catalog) -> None:
 
 def test_won_rounds_half_up() -> None:
     assert won(2.5) == 3 and won(3.5) == 4 and won(1.49) == 1
+
+
+def test_a_price_is_rounded_from_the_exact_product() -> None:
+    """1,310,730 × 1.15 = 1,507,339.5 → 1,507,340. float로 곱하면 1507339.4999999998이라 1원 내려간다 — 곱은 십진수로 한다."""
+    assert 1310730 * 1.15 < 1507339.5 and 101160 * 1.15 < 116334                        # float 곱은 꼬리가 있다
+    quote = Quote(CostBreakdown([PriceLine("MA01 0.4kW", 1310730.0), PriceLine("PCU", 1310730.0, option=True)]), 1.15, "default (*)", 1.0)
+    assert (quote.base_price, quote.option_prices, quote.unit_price, quote.amount) == (1507340, {"PCU": 1507340}, 3014680, 3014680)
+    book = PriceBook({"GearboxPrices": [{"gearbox": "SB-V1M", "cost_krw": 101160.0, "markup": 1.15}]})
+    assert book.gearbox("SB-V1M").price_krw == 116334.0                                 # 기어 원가 × 배율
 
 
 # ── Part-turn: MA + 삼보 웜기어 (ISG p.80–81) ──

@@ -9,7 +9,8 @@
 오류가 아니라 결과다).
 `--quotation`을 붙이면 견적서(1쪽 견적서 + 상세, 양식 templates/quotation.xlsx)도 쓴다 — 기본값 `<입력>_quotation.xlsx`.
 견적서를 만들 수 없으면(맞는 조합이 있는 줄이 없다 · 양식이 틀렸다) 데이터시트도 쓰지 않는다. 두 파일의 내용을 다 만들고,
-이미 있는 파일을 쓸 수 있는지(엑셀에서 열려 있지 않은지) 본 뒤에 쓴다 — 하나만 바뀐 채로 끝나지 않게.
+이미 있는 파일을 쓸 수 있는지(엑셀에서 열려 있지 않은지) 본 뒤에, 임시 이름으로 모두 쓰고 제 이름으로 바꾼다 — 하나만 바뀌거나
+하나만 생긴 채로 끝나지 않게.
 `run --quotation INPUT.xlsx`처럼 입력 파일을 뒤에 적어도 된다(그 파일이 입력이고 견적서는 기본 이름이다).
 끌어다 놓기는 `run_sizing.bat`이 `run`을 부른다.
 """
@@ -17,6 +18,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections import Counter
 from itertools import groupby
@@ -54,6 +56,32 @@ def _write(path: Path, content: bytes, force: bool) -> str | None:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content)
     except OSError as err:
+        return f"{path} — 저장 불가 ({err.strerror or err}). 엑셀에서 열려 있으면 닫기"
+    return None
+
+
+def _write_all(files: list[tuple[Path, bytes]]) -> str | None:
+    """여러 파일을 임시 이름으로 모두 쓴 뒤에 제 이름으로 바꾼다 — 쓰다가 하나라도 막히면 쓴 것(임시 파일 · 새로 만든 폴더)을
+    치우고 이유를 돌려준다. 데이터시트만 생기고 견적서는 없는 채로 끝나지 않게."""
+    staged: list[tuple[Path, Path]] = []
+    made: set[Path] = set()
+    path = files[0][0]
+    try:
+        for path, content in files:
+            made.update(p for p in (path.parent, *path.parent.parents) if not p.exists())
+            path.parent.mkdir(parents=True, exist_ok=True)
+            staged.append((path.with_name(f"{path.name}.tmp"), path))
+            staged[-1][0].write_bytes(content)
+        for tmp, path in staged:
+            os.replace(tmp, path)
+    except OSError as err:
+        for tmp, _ in staged:
+            tmp.unlink(missing_ok=True)
+        for folder in sorted(made, key=lambda p: len(p.parts), reverse=True):  # 깊은 폴더부터 — 빈 폴더만 지워진다
+            try:
+                folder.rmdir()
+            except OSError:
+                pass
         return f"{path} — 저장 불가 ({err.strerror or err}). 엑셀에서 열려 있으면 닫기"
     return None
 
@@ -122,15 +150,12 @@ def run(args: argparse.Namespace) -> int:
     if quote and quotation:
         files.append(("Quotation", quote, quotation, session.quotation_notes()))
     locked = [why for _, path, _, _ in files if (why := _locked(path))]
-    if locked:  # 하나라도 쓸 수 없으면 아무것도 쓰지 않는다
-        print("\n".join(locked))
+    failed = "\n".join(locked) if locked else _write_all([(path, content) for _, path, content, _ in files])
+    if failed:  # 하나라도 쓸 수 없으면 아무것도 쓰지 않는다
+        print(failed)
         print("저장한 파일 없음")
         return 1
-    for title, path, content, file_notes in files:
-        failed = _write(path, content, args.force)
-        if failed:
-            print(failed)
-            return 1
+    for title, path, _, file_notes in files:
         for note in file_notes:
             print(f"  알림  {note}")
         print(f"{title} → {path}")
