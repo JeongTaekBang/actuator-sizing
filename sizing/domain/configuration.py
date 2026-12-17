@@ -23,7 +23,7 @@ from sizing.domain.catalog import ActuatorModel, Tables, fmt, from_columns, item
 from sizing.domain.evaluation import Evaluation
 from sizing.domain.pricing import Bom, CostBreakdown, PriceBook
 from sizing.domain.requirement import Requirement
-from sizing.domain.values import at_least, known
+from sizing.domain.values import NA, at_least, known
 
 
 @dataclass(frozen=True)
@@ -153,7 +153,9 @@ class Configurator:
             if mod_need is None:
                 mod_need = req.required_seating_torque_nm
             pct = model.modulating_torque_pct
-            if mod_rated is None:
+            if pct is NA:
+                problems.append(f"{', '.join(modulating)}: {model.range_name} 모듈레이팅 정격 없음")
+            elif mod_rated is None:
                 problems.append(f"{', '.join(modulating)}: {model.range_name} 모듈레이팅 정격 비율 미확인")
             elif mod_need is not None and not at_least(mod_rated, mod_need):
                 t = req.settings.units.quantity("torque")

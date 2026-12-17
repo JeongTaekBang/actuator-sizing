@@ -22,6 +22,7 @@ master\prices.xlsx에 가격(내부 자료)이 들어 있습니다. 이 폴더�
    - Stroke time을 비우면 Size 1인치(25 mm)당 5초를 요구 시간으로 씁니다. Size는 단위와 함께 적습니다 (DN100 · 100A · 4").
      숫자만 적은 Size와 Globe · Choke 밸브는 작동시간을 비교하지 않습니다.
    - 그 파일을 run_sizing.bat 위에 끌어다 놓습니다. 같은 폴더에 <이름>_datasheet.xlsx가 생깁니다.
+     파일 · 폴더 이름에 & 나 쉼표(,)가 있으면 끌어다 놓기로는 읽지 못합니다. 이름을 바꾸거나 화면의 [Import Excel]을 씁니다.
 
 4. 원본 값을 고쳐 볼 때
    - master\sizing.xlsx(액추에이터 · 기어박스 · 플랜지 · 옵션)와 master\prices.xlsx(가격)를 엑셀에서 고치고 저장합니다.

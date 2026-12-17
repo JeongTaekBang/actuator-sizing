@@ -61,7 +61,6 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 - Inside Sales Guide(PUB000-120-00, 볼트 `3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md`) 쪽수,
   NOAH·삼보 원문서 쪽수, `docs/sst.md`를 클래스·함수 docstring에 적는다. 화면 · 사유 글 · 데이터시트에는 싣지 않는다.
 - SST에 없는 규칙은 업계 best practice(지금은 Inside Sales Guide)에서 근거를 찾고 인수 시험으로 검증한다. 시험과 맞추려고 규칙을 고르지 않는다.
-- 근거가 확인되지 않은 규칙은 `confidence="확인필요"`로 두고, 그 규칙으로 낸 판정은 "충족"이 아니라 "확인필요"가 된다.
 - NOAH 관행이 Inside Sales Guide · SST 규칙과 다른 곳(속도 · 한 단계 큰 모터 · 기어 고르기 · 직결과 기어 · 요구 시간의 아래쪽)은 규칙에 넣지 않는다.
   엔진은 규칙대로 Matched를 내고, 사용자가 Alternatives에서 직접 고른다(사용자 결정 2026-12-06). 그 관행을 NOAH · 삼보에 묻지 않는다.
 - 주로 보는 노트: `3_Resources/제품/Noah MA.md`, `Noah MS.md`, `기어박스.md`, `전동 액추에이터.md`, `2_Areas/업무프로세스/견적.md`, `사양 검토.md`
@@ -78,7 +77,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
 - 화면: NiceGUI. `run_app.bat`(= `python -X utf8 main.py`) → http://localhost:8510 (127.0.0.1에만 연다).
 - 명령줄: `python -X utf8 -m sizing run 입력.xlsx [-o 출력.xlsx] [--quotation [견적서.xlsx]] [--master 폴더] [--force]` · `template` · `check`.
   `run_sizing.bat`에 입력 엑셀을 끌어다 놓으면 `run`이 돈다. 원본을 고친 뒤에는 `check`(또는 Data Admin [Reload])로 오류 · 경고 · 빈 칸을 본다.
-- 테스트: `python -m pytest`. 화면 시험은 NiceGUI `user_simulation`(anyio)으로 브라우저 없이 돈다. Excel이 필요한 시험은 `@pytest.mark.excel`이고 기본 실행에서 건너뛴다(`-m excel`로 돌린다).
+- 테스트: `python -m pytest`. 화면 시험은 NiceGUI `user_simulation`(anyio)으로 브라우저 없이 돈다.
   실견적 전부를 세는 시험은 `@pytest.mark.quotes`이고 1분쯤 걸려 기본 실행에서 건너뛴다(`-m quotes`) — 판단 규칙 · 시험 고정본을 고친 뒤에 돌려 숫자의 움직임을 본다.
 - 배포판(다른 PC용): `python -X utf8 tools/make_dist.py` → `dist/actuator-sizing-<커밋 날짜>-<커밋>.zip`. HEAD를 담는다(커밋하지 않은 변경은 빠진다) ·
   Python과 실행 패키지(`requirements.txt`의 `# dev` 윗줄과 그 의존)를 `runtime/`에 함께 담는다 ·

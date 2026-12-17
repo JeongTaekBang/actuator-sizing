@@ -108,7 +108,8 @@ async def test_home_deletes_a_batch_after_confirming() -> None:
 
 async def test_open_runs_once_and_asks_the_session_which_batch_is_open(monkeypatch: pytest.MonkeyPatch) -> None:
     """Home의 [Open] — 여는 중에 또 눌러도 한 번만 연다. 무엇이 열려 있는지는 누를 때 세션이 본다: 목록을 그린 뒤 다른 창에서
-    배치를 바꿨으면, "(open)"으로 그려진 줄의 [Open]도 그 배치를 연다(그리지 않으면 다른 배치의 화면으로 간다)."""
+    배치를 바꿨으면, "(open)"으로 그려진 줄의 [Open]도 그 배치를 연다(그리지 않으면 다른 배치의 화면으로 간다).
+    여는 동안 누른 버튼이 도는 표시를 보인다 — 큰 배치는 다시 계산에 10초 넘게 걸려, 표시가 없으면 눌리지 않은 것처럼 보인다."""
     s = SizingSession.shared()
     s.new_project("배치 B")
     other = str(s.project.path)
@@ -127,6 +128,8 @@ async def test_open_runs_once_and_asks_the_session_which_batch_is_open(monkeypat
         real(other)                                                                       # 다른 창에서 배치 B를 열었다
         user.find(marker="open 배치 A").click()
         user.find(marker="open 배치 A").click()                                           # 여는 중에 또 눌렀다
+        await asyncio.sleep(0.05)
+        assert "loading" in user.find(marker="open 배치 A").elements.pop().props
         await user.should_see("Batch 배치 A", retries=50)
         assert len(calls) == 1 and s.project.name == "배치 A"
         assert not any("처리하지 못함" in m for m in user.notify.messages), user.notify.messages

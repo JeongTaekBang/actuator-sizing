@@ -24,7 +24,7 @@ from sizing.domain.evaluation import Check, CheckName, Evaluation, FlangeOption,
 from sizing.domain.requirement import SECONDS_PER_INCH, VALVE_KINDS, Requirement, ValveLine, slow_by_default, valve_kind, valve_size_inches
 from sizing.domain.status import Status
 from sizing.domain.units import Quantity
-from sizing.domain.values import at_least, at_most, same
+from sizing.domain.values import NA, at_least, at_most, same
 
 ISG_STALL_BAND = (1.5, 2.0)  # ISG p.56–57: MAST와 비교하는 stall 배수 — IQ·CKc 1.5, 비지능형 2. 계열 값(stall_factor)이 비면 이 띠로 본다
 
@@ -49,6 +49,13 @@ def _more_digits(write: Callable[[float, int], str], *pairs: tuple[float, int, f
         if all(order(float(write(a, da + extra)), float(write(b, db + extra))) == order(a, b) for a, da, b, db in pairs):
             return extra
     return 0
+
+
+def _beside(text: str, value: float, other: float, shown: str) -> str:
+    """비교하는 상대(other, 글 shown) 옆에 적는 값 value의 글 text. 딱 맞는 두 값은 자리를 늘려도 같은 수로 읽히지 않을 수 있다 —
+    두 글의 반올림 자리가 달라, 다른 단위에서 '15.3 ≥ 15.31' · '6836.7 ≥ 6837'처럼 틀린 부등식이 된다(_more_digits는 0을 낸다).
+    그때는 상대의 글로 적는다. 같은 수로 읽히거나('150 ≥ 150.0') 딱 맞지 않는 값이면 text 그대로다."""
+    return shown if same(value, other) and float(text) != float(shown) else text
 
 
 def _seconds(value: float, digits: int) -> str:
@@ -217,7 +224,8 @@ class SeatingTorque(Rule):
                     f"{t.fixed(need, 1)} {t.name}")
         ctx.perf["seating_pct"] = _pct(rated, req.line.seating_torque_nm)
         x = _more_digits(t.fixed, (rated, 0, need, 1))
-        have, want = t.fixed(rated, x), t.fixed(need, 1 + x)
+        want = t.fixed(need, 1 + x)
+        have = _beside(t.fixed(rated, x), rated, need, want)
         if at_least(rated, need):
             ctx.check(self.name, Status.OK, f"{have} ≥ {want} {t.name}")
         else:
@@ -294,7 +302,8 @@ class GearboxRpm(Rule):
 
 class ModulatingTorque(Rule):
     """모듈레이팅 정격 ≥ 모듈레이팅 요구. 모듈레이팅 정격 = 최대 토크 × 계열의 모듈레이팅 비율(계열 값, 예: MA 50 % —
-    MA 카탈로그 2025 p.4 각주). 비율이 비면 기본값을 지어내지 않고 ⚠다. 최대 토크는 토크 테이블의 값이다.
+    MA 카탈로그 2025 p.4 각주). 비율이 비면 기본값을 지어내지 않고 ⚠다. 비율이 N/A면 모듈레이팅 정격이 없는 계열이다 — ❌
+    (빈 칸과 다르다 — 사용자 결정 2026-12-18). 최대 토크는 토크 테이블의 값이다.
     모듈레이팅 요구는 줄 값(0도 실제 0) × (1 + Modulating %) ÷ (1 + Included %)이고(SST 식), 비면 시팅 요구다.
     % of Modulating의 분모는 SF를 넣기 전 밸브 값이다."""
 
@@ -310,6 +319,9 @@ class ModulatingTorque(Rule):
         mod_need = req.required_seating_torque_nm if mod is None else mod
         if mod_need is None:
             return
+        if model.modulating_torque_pct is NA:
+            ctx.check(self.name, Status.FAIL, f"{model.range_name} 모듈레이팅 정격 없음")
+            return
         if mod_rated is None:
             ctx.check(self.name, Status.CHECK, f"{model.range_name} 모듈레이팅 정격 비율 미확인")
             return
@@ -319,7 +331,8 @@ class ModulatingTorque(Rule):
         ctx.perf["modulating_pct"] = _pct(mod_rated, line.seating_torque_nm if line.modulating_torque_nm is None
                                           else line.modulating_torque_nm)
         x = _more_digits(t.fixed, (mod_rated, digits, mod_need, 1))
-        have, want = t.fixed(mod_rated, digits + x), t.fixed(mod_need, 1 + x)
+        want = t.fixed(mod_need, 1 + x)
+        have = _beside(t.fixed(mod_rated, digits + x), mod_rated, mod_need, want)
         if at_least(mod_rated, mod_need):
             ctx.check(self.name, Status.OK, f"모듈레이팅 {have} ≥ {want} {t.name}")
         else:
@@ -372,8 +385,9 @@ class Thrust(Rule):
             ctx.perf["thrust_pct"] = _pct(capacity, req.line.seating_thrust_kn)
             ok = at_least(capacity, need)
             x = _more_digits(k.fixed, (need, 1, capacity, EXACT))
+            limit = k.plain(capacity)
             ctx.check(self.name, Status.OK if ok else Status.FAIL,
-                      f"{where} {k.plain(capacity)} {'≥' if ok else '<'} {k.fixed(need, 1 + x)} {k.name}")
+                      f"{where} {limit} {'≥' if ok else '<'} {_beside(k.fixed(need, 1 + x), need, capacity, limit)} {k.name}")
         if req.line.seating_torque_nm:
             resultant = req.line.seating_thrust_kn * rated / req.line.seating_torque_nm
             ctx.perf["resultant_thrust"] = resultant
@@ -413,7 +427,7 @@ class ModulatingThrust(Rule):
         if capacity is None:
             ctx.check(self.name, Status.CHECK, f"모듈레이팅 추력 {k.fixed(need, 1)} {k.name} — {blank}")
             return
-        want = k.fixed(need, 1 + _more_digits(k.fixed, (need, 1, capacity, EXACT)))
+        want = _beside(k.fixed(need, 1 + _more_digits(k.fixed, (need, 1, capacity, EXACT))), need, capacity, k.plain(capacity))
         if not at_least(capacity, need):
             ctx.check(self.name, Status.FAIL, f"모듈레이팅 추력 {want} > {where} {k.plain(capacity)} {k.name}")
         else:
@@ -557,7 +571,8 @@ class RimPull(Rule):
 class Pairing(Rule):
     """기어 입력이 액추에이터 key 베이스에 맞는가 — 액추에이터와 기어박스 사이다(밸브 쪽은 OutputFlange · StemDimension).
     맞는지는 ActuatorModel.mates가 정하고, 사유에는 비교한 값을 적는다: 기어 입력 플랜지(여럿) ↔ 모델 플랜지, 기어 입력축 최대
-    지름 ↔ key 베이스 보어 최소 – 최대. 값이 비면 ⚠ 미확인이고 원본에 없는 값을 알린다. 입력축 최대가 보어 최대를 넘으면
+    지름 ↔ key 베이스 보어 최소 – 최대. 값이 비면 ⚠ 미확인이고 원본에 없는 값을 알린다. key 베이스가 없는 크기(보어 최대 N/A)는
+    맞지 않는 것이다 — "베이스 없음"을 적는다. 입력축 최대가 보어 최대를 넘으면
     더 가는 축이 되는지를 ⚠ 확인필요로 묻는다(삼보 카탈로그 p.20은 최대만 적는다). 맞으면 값을 적은 OK 줄을 낸다.
     맞지 않는 조합은 평가 전에 제외된다(GearedDrive.screen) — 여기의 ❌는 그 제외를 거치지 않은 평가에서만 난다."""
 
@@ -595,6 +610,8 @@ class Pairing(Rule):
     def _shaft(ctx: Evaluating) -> str:
         """기어 입력축 최대 지름 ↔ key 베이스 보어 최소 – 최대. 치수는 그 줄의 Batch 단위다."""
         base, shaft, d = ctx.combo.base, ctx.combo.gearbox.shaft_max, ctx.length
+        if base.absent:
+            return f"{base.name} 베이스 없음"
         mx, mn = base.dim_max, base.dim_min
 
         def size(v: float) -> str:
@@ -627,7 +644,10 @@ class BaseDimension(Rule):
     (ActuatorModel.mates)와 같다. 아래 한도가 없는 베이스는 원본에 0을 적는다.
 
     thrust 베이스인데 스템 지름(Coupling dimension)이 빈 칸이면 비교하지 못한다 — 떨어뜨리지 않고 ⚠ 확인필요로 알리고
-    베이스가 받는 최대를 적는다(사용자 결정 2026-12-13 — 그 값을 견적 조건으로 쓴다). non-thrust 베이스의 빈 칸은 말하지 않는다."""
+    베이스가 받는 최대를 적는다(사용자 결정 2026-12-13 — 그 값을 견적 조건으로 쓴다). non-thrust 베이스의 빈 칸은 말하지 않는다.
+
+    그 줄이 쓰는 베이스가 이 크기에 없으면(최대 칸이 N/A — `Base.absent`) 치수를 적지 않아도 ❌다. 빈 칸(미확인)과 다르다
+    (원본의 값 규칙: 빈 칸 = 미확인 · N/A = 해당 없음 — 사용자 결정 2026-12-18). Match torque only면 치수를 넘은 것처럼 ⚠다."""
 
     name = CheckName.COUPLING_DIMENSION
     kinds = ("direct",)
@@ -635,6 +655,9 @@ class BaseDimension(Rule):
     def apply(self, ctx: Evaluating) -> None:
         dim = ctx.req.line.coupling_dimension_mm
         base = ctx.combo.base
+        if base.absent:
+            ctx.check(self.name, Status.CHECK if ctx.req.settings.match_torque_only else Status.FAIL, f"{base.name} 베이스 없음")
+            return
         mx, mn = base.dim_max, base.dim_min
         d = ctx.length
         if dim is None:
@@ -698,7 +721,10 @@ class StemDimension(Rule):
     (삼보 카탈로그 2020 p.184–191 · 194–202).
 
     나사 스템을 받는 조합(베벨기어 · Coupling type thrust)인데 스템 지름이 빈 칸이면 비교하지 못한다 — 떨어뜨리지 않고
-    ⚠ 확인필요로 알리고 기어가 받는 최대를 적는다(BaseDimension과 같다 — 사용자 결정 2026-12-13)."""
+    ⚠ 확인필요로 알리고 기어가 받는 최대를 적는다(BaseDimension과 같다 — 사용자 결정 2026-12-13).
+
+    그 줄이 쓰는 출력이 기어에 없으면(한도 칸이 N/A — 나사 스템 출력이 없는 베벨기어 · 키 보어가 없는 기어) 치수를 적지 않아도 ❌다.
+    빈 칸(미확인)과 다르다(사용자 결정 2026-12-18). Match torque only면 치수를 넘은 것처럼 ⚠다."""
 
     name = CheckName.COUPLING_DIMENSION
     kinds = ("geared",)
@@ -707,6 +733,10 @@ class StemDimension(Rule):
         dim = ctx.req.line.coupling_dimension_mm
         g = ctx.combo.gearbox
         limit, what, coupling = g.stem_limit(ctx.req.coupling_type)
+        if limit is NA:
+            ctx.check(self.name, Status.CHECK if ctx.req.settings.match_torque_only else Status.FAIL,
+                      f"{g.name} {'나사 스템 출력' if coupling == 'thrust' else '키 보어'} 없음")
+            return
         limit = num(limit)
         d = ctx.length
         if dim is None:
@@ -817,8 +847,8 @@ class FlangeRating(Rule):
                 continue
             pairs = [(rated, digits, limit, EXACT)] + ([(need, 1, limit, EXACT)] if need is not None else [])
             x = _more_digits(q.fixed, *pairs)
-            have, top = q.fixed(rated, digits + x), f"한도 {q.plain(limit)}"
-            want = q.fixed(need, 1 + x) if need is not None else ""
+            have, top = _beside(q.fixed(rated, digits + x), rated, limit, q.plain(limit)), f"한도 {q.plain(limit)}"
+            want = _beside(q.fixed(need, 1 + x), need, limit, q.plain(limit)) if need is not None else ""
             if need is not None and not at_most(need, limit):
                 parts.append(f"{need_word} {want} > {top} {q.name}")
                 fit = 2

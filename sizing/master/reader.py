@@ -91,7 +91,7 @@ def convert(col: Column, raw: Any) -> tuple[Any, str | None]:
     if raw is None or (isinstance(raw, str) and raw.strip() == ""):
         return None, None
     if isinstance(raw, str) and raw.strip().upper() == NOT_APPLICABLE:
-        return NA, None
+        return (NA, None) if col.na else (None, f"{NOT_APPLICABLE} 불가 (허용: {', '.join(col.allowed)})")
     if col.dtype == "number":
         if isinstance(raw, bool):
             return None, f"숫자 아님: {raw!r}"
@@ -103,7 +103,7 @@ def convert(col: Column, raw: Any) -> tuple[Any, str | None]:
     text = _number_text(raw) if isinstance(raw, (int, float)) and not isinstance(raw, bool) else str(raw).strip()
     if col.dtype == "enum":
         if text not in col.allowed:
-            return None, f"허용값 아님: {text!r} (허용: {', '.join(col.allowed)}, {NOT_APPLICABLE})"
+            return None, f"허용값 아님: {text!r} (허용: {', '.join(col.choices)})"
         return text, None
     if col.dtype == "list":
         return tuple(p.strip() for p in text.split(LIST_SEP) if p.strip()), None

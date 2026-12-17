@@ -54,7 +54,13 @@ class Column:
     above: float | None = None      # 값(숫자 목록이면 항목)이 이 값보다 커야 한다 — 아니면 오류
     at_least: float | None = None   # 값이 이 값 이상이어야 한다 — 아니면 오류
     number_items: bool = False      # 목록 칸의 항목이 숫자다 (예: 전압)
+    na: bool = True                 # N/A(해당 없음)를 적을 수 있다 — 허용값으로 다 적히는 칸(방폭 Y · N)은 False: N/A는 오류다
     use: Use = RULE                 # 이 값을 어디에 쓰는가 — 빈 칸(미확인)을 이 구분으로 나눠 센다
+
+    @property
+    def choices(self) -> tuple[str, ...]:
+        """고르는 칸에 적을 수 있는 글 — 허용값, N/A를 받는 칸이면 N/A까지 (오류 안내 · 양식의 드롭다운이 쓴다)."""
+        return (*self.allowed, NOT_APPLICABLE) if self.na else self.allowed
 
     @property
     def header_label(self) -> str:
@@ -114,8 +120,8 @@ def info(name: str, label: str) -> Column:
     return Column(name, label, info=True)
 
 
-def enum(name: str, label: str, allowed: tuple[str, ...], unit: str = "", *, use: Use = RULE) -> Column:
-    return Column(name, label, "enum", unit, allowed, use=use)
+def enum(name: str, label: str, allowed: tuple[str, ...], unit: str = "", *, use: Use = RULE, na: bool = True) -> Column:
+    return Column(name, label, "enum", unit, allowed, use=use, na=na)
 
 
 def listed(name: str, label: str, ref: Ref | None = None, *, allowed: tuple[str, ...] = (), numbers: bool = False) -> Column:
@@ -166,7 +172,7 @@ ACTUATOR_RANGES = Sheet(
         text("ip", "외함 등급 (예: IP68)", use=UNREAD),
         num("ambient_min_c", "주위온도 최저", "°C", use=UNREAD),
         num("ambient_max_c", "주위온도 최고", "°C", use=UNREAD),
-        enum("exp", "방폭(Ex d) Y · N", YN),
+        enum("exp", "방폭(Ex d) Y · N", YN, na=False),
         pos("max_starts_per_hour", "최대 starts/h", "/h"),
         pos("max_turns", "최대 출력 회전수 (Limited turns)", "turns"),
         pos("modulating_torque_pct", "모듈레이팅 정격 — 최대 토크 대비", "%"),
@@ -231,7 +237,7 @@ GEARBOX_RANGES = Sheet(
         enum("gear_type", "종류 (worm = part-turn, bevel = multi-turn)", GEAR_TYPES),
         info("input_type", "입력 형식 (예: M = M·O·V 입력 플랜지)"),
         text("ip", "외함 등급", use=UNREAD),
-        enum("exp", "방폭 Y · N", YN),
+        enum("exp", "방폭 Y · N", YN, na=False),
         info("description", "설명"),
     ),
 )

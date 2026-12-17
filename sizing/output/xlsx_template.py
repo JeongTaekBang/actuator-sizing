@@ -16,7 +16,8 @@
   줄 틀에만 건 조건부 서식 · 데이터 유효성의 식은 줄 틀의 수식과 같다 — 줄마다 제 행을 가리킨다(제 행의 범위를 아래로 늘리지 않는다).
 - 옮기지 못하는 것은 조용히 틀린 파일을 내지 않고 TemplateError로 멈춘다(칸 주소와 함께): 줄 틀 아래의 그림(그림 자리는 그대로다),
   줄 되풀이에 걸리는 배열 수식, 줄 틀에 닿거나 그 아래에 있는 엑셀 표(표 개체), 열 전체로 잡은 인쇄 영역(`$A:$F` — 행까지 적는다).
-- `{{이름}}`은 값 칸에만 적는다. 수식 · 메모 · 머리글/바닥글 · 도형(글 상자) 안의 이름은 바꾸지 않으므로 TemplateError다
+- `{{이름}}`은 값 칸에만 적는다. 수식 · 메모 · 머리글/바닥글 · 데이터 유효성(설명 메시지 · 오류 메시지 · 목록에 직접 적은 항목) ·
+  도형(글 상자) · 차트(직접 적은 제목 · 축 제목 · 계열 이름) 안의 이름은 바꾸지 않으므로 TemplateError다
   (그 자리에서는 잘못 적은 이름도 같다 — 중괄호 두 개 `{{` · `}}`가 있으면 멈춘다).
 - 이름은 글자 · 숫자 · 밑줄 · 점으로 적고 중괄호는 앞뒤 두 개씩이다. 그 꼴이 아닌 채 글 칸에 남은 중괄호
   (`{{quote-number}}` · `{{ line tag }}` · `{{customer}`)는 채우지 못하므로 TemplateError다 — 양식의 글만 본다(채운 값의 중괄호는 그 값이다).
@@ -136,8 +137,8 @@ def fill(template: bytes | Path, fields: Mapping[str, Any], lists: Lists) -> byt
         raise TemplateError("양식에 알 수 없는 이름 있음 — " + " · ".join(unknown))
     misplaced = _misplaced_names(wb) + _names_in_drawings(form)
     if misplaced:
-        raise TemplateError("{{이름}}은 값 칸에만 입력 — 수식 · 메모 · 머리글/바닥글 · 도형(글 상자) 안의 이름은 값으로 바뀌지 않음: "
-                            + " · ".join(misplaced))
+        raise TemplateError("{{이름}}은 값 칸에만 입력 — 수식 · 메모 · 머리글/바닥글 · 데이터 유효성 · 도형(글 상자) · 차트 안의 이름은 "
+                            "값으로 바뀌지 않음: " + " · ".join(misplaced))
     pictures = _picture_rows(form)
     for ws in wb.worksheets:
         rows = _list_rows(ws, lists)
@@ -175,7 +176,8 @@ def _malformed_names(wb: Workbook) -> list[str]:
 
 
 def _misplaced_names(wb: Workbook) -> list[str]:
-    """값 칸이 아닌 곳에 적힌 `{{이름}}` — 수식 · 메모 · 머리글/바닥글(도형의 글은 _names_in_drawings). 채우지 않는 자리라 결과에 중괄호째 남는다.
+    """값 칸이 아닌 곳에 적힌 `{{이름}}` — 수식 · 메모 · 머리글/바닥글 · 데이터 유효성(설명 메시지 · 오류 메시지 · 식 — 목록에 직접 적은
+    항목이 식이다). 도형 · 차트의 글은 _names_in_drawings가 본다. 채우지 않는 자리라 결과에 중괄호째 남는다.
     바르게 적었든 잘못 적었든(`{{quote-number}}` · `{{customer}`) 남는 것은 같으므로 중괄호 두 개(_BRACES)를 본다."""
     found = []
     for ws in wb.worksheets:
@@ -186,6 +188,9 @@ def _misplaced_names(wb: Workbook) -> list[str]:
                 found.append(f"{ws.title}!{cell.coordinate} 메모")
         if any(_BRACES.search(getattr(getattr(ws, part), side).text or "") for part in HEADER_FOOTERS for side in ("left", "center", "right")):
             found.append(f"{ws.title} 머리글/바닥글")
+        for dv in ws.data_validations.dataValidation:
+            if any(_BRACES.search(text or "") for text in (dv.promptTitle, dv.prompt, dv.errorTitle, dv.error, dv.formula1, dv.formula2)):
+                found.append(f"{ws.title}!{dv.sqref} 데이터 유효성")
     return found
 
 
@@ -456,19 +461,33 @@ def _picture_rows(form: bytes) -> dict[str, list[int]]:
     return found
 
 
+def _typed_texts(part: Any) -> Iterator[str]:
+    """그림 부분 · 차트 부분에 직접 적은 글 — 문단(도형 · 글 상자의 글, 차트의 제목 · 축 제목)과 차트의 계열 이름(`c:tx` 바로 아래의 `c:v`).
+    엑셀은 서식이 바뀌는 곳에서 글을 조각으로 나눠 저장하므로(`{{` + `customer}}`) 문단마다 조각을 잇는다.
+    칸을 가리키는 차트 글에 함께 저장된 칸의 글(`c:strCache`)은 꺼내지 않는다 — 그 글은 칸의 것이고, 칸은 채운다."""
+    for element in part.iter():
+        if element.tag.endswith("}p"):
+            yield "".join(piece.text or "" for piece in element.iter() if piece.tag.endswith("}t"))
+        elif element.tag.endswith("}tx"):
+            yield "".join(child.text or "" for child in element if child.tag.endswith("}v"))
+
+
 def _names_in_drawings(form: bytes) -> list[str]:
-    """그림 부분의 글(도형 · 글 상자)에 적힌 `{{이름}}` — 그림 부분은 파일째 옮기므로 채우지 않아 결과에 중괄호째 남는다
-    (잘못 적은 이름도 같다 — 중괄호 두 개를 본다). 엑셀은 서식이 바뀌는 곳에서 글을 조각으로 나눠 저장하므로(`{{` + `customer}}`)
-    문단마다 조각을 이어서 본다. 같은 자리는 한 번만 알린다."""
+    """그림 부분의 글(도형 · 글 상자)과 그림 부분이 가리키는 차트의 글(제목 · 축 제목 · 계열 이름)에 적힌 `{{이름}}` — 그림 부분과 차트는
+    파일째 옮기므로 채우지 않아 결과에 중괄호째 남는다(잘못 적은 이름도 같다 — 중괄호 두 개를 본다). 같은 자리는 한 번만 알린다."""
     found: dict[str, None] = {}
     with ZipFile(BytesIO(form)) as src:
         for title, drawing in _sheet_drawings(src).items():
+            charts = {rid: path for rid, kind, path in _relationships(src, drawing) if kind.endswith("/chart")}
             for anchor in _anchors(src.read(drawing)):
-                paragraphs = ("".join(piece.text or "" for piece in paragraph.iter() if piece.tag.endswith("}t"))
-                              for paragraph in anchor.iter() if paragraph.tag.endswith("}p"))
-                if any(_BRACES.search(text) for text in paragraphs):
-                    row, col = _anchor_cell(anchor)
-                    found[title + (f"!{get_column_letter(col)}{row}" if row and col else "") + " 도형"] = None
+                row, col = _anchor_cell(anchor)
+                at = title + (f"!{get_column_letter(col)}{row}" if row and col else "")
+                if any(_BRACES.search(text) for text in _typed_texts(anchor)):
+                    found[at + " 도형"] = None
+                shown = {value for element in anchor.iter() if element.tag.endswith("}chart")
+                         for key, value in element.attrib.items() if key.endswith("}id")}
+                if any(_BRACES.search(text) for rid in shown & charts.keys() for text in _typed_texts(fromstring(src.read(charts[rid])))):
+                    found[at + " 차트"] = None
     return list(found)
 
 

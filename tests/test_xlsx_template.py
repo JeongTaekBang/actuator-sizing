@@ -7,6 +7,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from openpyxl.chart import BarChart, Reference
+from openpyxl.chart.series import SeriesLabel
 from openpyxl.comments import Comment
 from openpyxl.drawing.image import Image
 from openpyxl.formatting.rule import CellIsRule, FormulaRule
@@ -317,6 +319,35 @@ def test_a_shape_saved_inside_alternate_content_is_seen() -> None:
     assert parts(fill(plain, FIELDS, lists), "xl/drawings/") == parts(plain, "xl/drawings/")
 
 
+def form_with_chart(title: str | None = None, axis: str | None = None, series: str | None = None) -> bytes:
+    """Detail 시트 H1에 막대 차트가 있는 양식. title · axis = 차트 제목 · 축 제목에 적은 글, series = 직접 적은 계열 이름
+    (없으면 계열 이름은 B3 칸을 가리킨다 — 엑셀이 저장한 꼴로 그 칸의 글 `{{line.qty}}`를 차트 부분에 함께 적는다)."""
+    def more(wb: Workbook) -> None:
+        d, chart = wb["Detail"], BarChart()
+        chart.title, chart.x_axis.title = title, axis
+        chart.add_data(Reference(d, min_col=2, min_row=3, max_row=4), titles_from_data=series is None)
+        if series is not None:
+            chart.series[0].tx = SeriesLabel(v=series)
+        d.add_chart(chart, "H1")
+    files = parts(form(more), "")
+    linked = b"</f></strRef></tx>"
+    assert series is not None or linked in files["xl/charts/chart1.xml"]
+    files["xl/charts/chart1.xml"] = files["xl/charts/chart1.xml"].replace(
+        linked, b'</f><strCache><ptCount val="1" /><pt idx="0"><v>{{line.qty}}</v></pt></strCache></strRef></tx>')
+    return zipped(files)
+
+
+def test_a_name_in_a_chart_is_refused() -> None:
+    """차트 부분도 파일째 옮긴다 — 차트에 직접 적은 글(제목 · 축 제목 · 계열 이름)의 이름은 채우지 않으므로 멈춘다. 잘못 적은 이름도 같다."""
+    lists = {"line": LINES, "option": OPTIONS}
+    for texts in ({"title": "Quotation for {{customer}}"}, {"axis": "No. {{quote-number}}"}, {"series": "{{customer}"}):
+        with pytest.raises(TemplateError, match="값 칸에만 입력 .*: Detail!H1 차트$"):
+            fill(form_with_chart(**texts), FIELDS, lists)
+    plain = form_with_chart(title="Quantity")                                            # 칸을 가리키는 계열 이름은 그 칸의 것이다 — 그대로 나간다
+    assert b"<v>{{line.qty}}</v>" in parts(plain, "xl/charts/")["xl/charts/chart1.xml"]
+    assert parts(fill(plain, FIELDS, lists), "xl/charts/") == parts(plain, "xl/charts/")
+
+
 # ── 줄 틀 둘레의 것들 — 줄이 늘면 같이 움직인다 ──
 
 def repeated(more: Callable[[Workbook], None], lines: list[dict] = LINES):
@@ -459,18 +490,41 @@ def test_a_whole_column_print_area_is_refused() -> None:
         fill(zipped(files), FIELDS, {"line": LINES, "option": OPTIONS})
 
 
+def validation(**texts: str) -> Callable:
+    """B1 · E3에 목록 데이터 유효성을 거는 것. texts = 설명 메시지(promptTitle · prompt) · 오류 메시지(errorTitle · error) · 목록(formula1)."""
+    def put(d) -> None:
+        pick = DataValidation(type="list", **{"formula1": '"Yes,No"', **texts})
+        pick.add("B1")
+        pick.add("E3")
+        d.add_data_validation(pick)
+    return put
+
+
 @pytest.mark.parametrize(("put", "where"), [
     (lambda d: d.__setitem__("H1", '="Rev. "&"{{revision}}"'), "Detail!H1 수식"),
     (lambda d: setattr(d["A1"], "comment", Comment("{{customer}}", "form")), "Detail!A1 메모"),
     (lambda d: setattr(d.oddFooter.center, "text", "{{customer}}"), "Detail 머리글/바닥글"),
+    (validation(promptTitle="{{customer}}"), "Detail!B1 E3 데이터 유효성"),               # 설명 메시지의 제목 · 글
+    (validation(prompt="Quotation for {{customer}}"), "Detail!B1 E3 데이터 유효성"),
+    (validation(errorTitle="{{customer}}"), "Detail!B1 E3 데이터 유효성"),                # 오류 메시지의 제목 · 글
+    (validation(error="Not for {{customer}}"), "Detail!B1 E3 데이터 유효성"),
+    (validation(formula1='"{{customer}},Other"'), "Detail!B1 E3 데이터 유효성"),          # 목록에 직접 적은 항목
     (lambda d: d.__setitem__("H1", '="No. "&"{{quote-number}}"'), "Detail!H1 수식"),      # 잘못 적은 이름 — 바르게 적어도 채우지 않는 자리다
     (lambda d: setattr(d["A1"], "comment", Comment("{{ line tag }}", "form")), "Detail!A1 메모"),
     (lambda d: setattr(d.oddFooter.center, "text", "{{customer}"), "Detail 머리글/바닥글"),
+    (validation(prompt="{{customer}"), "Detail!B1 E3 데이터 유효성"),
 ])
 def test_a_name_outside_a_value_cell_is_refused(put: Callable, where: str) -> None:
-    """수식 · 메모 · 머리글/바닥글 안의 이름은 채우지 않는다 — 결과에 중괄호째 남지 않게 멈춘다."""
-    with pytest.raises(TemplateError, match=f"값 칸에만 입력 .*: {where}"):
+    """수식 · 메모 · 머리글/바닥글 · 데이터 유효성 안의 이름은 채우지 않는다 — 결과에 중괄호째 남지 않게 멈춘다."""
+    with pytest.raises(TemplateError, match=f"값 칸에만 입력 .*: {where}$"):
         repeated(lambda wb: put(wb["Detail"]))
+
+
+def test_a_data_validation_without_names_keeps_its_texts() -> None:
+    """이름이 없는 설명 메시지 · 오류 메시지 · 목록은 그대로 나간다."""
+    d = repeated(lambda wb: validation(prompt="Pick one", error="Yes or No")(wb["Detail"]))["Detail"]
+    assert [(str(dv.sqref), dv.prompt, dv.error, dv.formula1) for dv in d.data_validations.dataValidation] == [
+        ("B1 E3:E5", "Pick one", "Yes or No", '"Yes,No"')]
 
 
 def test_a_picture_below_the_line_row_is_refused_when_the_row_repeats() -> None:

@@ -242,10 +242,10 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 | `ip` | 외함 등급 (예: IP68). 문자를 적는 칸입니다. 등급이 2개면 한 칸에 함께 적습니다 | 현재 판정에 쓰지 않습니다. Enclosure는 `exp`만 확인합니다 | 결과는 달라지지 않습니다. Blank cells의 `Not read`로 집계됩니다 |
 | `ambient_min_c` | 주위온도 최저 (°C) | 현재 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다. Blank cells의 `Not read`로 집계됩니다 |
 | `ambient_max_c` | 주위온도 최고 (°C) | 현재 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다. Blank cells의 `Not read`로 집계됩니다 |
-| `exp` | 방폭(Ex d) 사양 제작 가능 여부 (Y · N) | Enclosure | Explosionproof 줄이 Check |
+| `exp` | 방폭(Ex d) 사양 제작 가능 여부 (Y · N). `N/A`는 적지 않습니다 | Enclosure | Explosionproof 줄이 Check |
 | `max_starts_per_hour` | 시간당 최대 기동 횟수 (starts/h) | Starts · 결과의 Max starts per hour | Starts / hour를 적은 줄이 Check |
 | `max_turns` | 최대 출력 회전수 (turns) | Limited turns | 비교하지 않습니다 |
-| `modulating_torque_pct` | 모듈레이팅 정격 = 최대 토크 × 이 값 (%) | Low torque(Modulating 줄) · Rated Mod. torque · 옵션의 모듈레이팅 정격 재확인 | Modulating 줄이 Check |
+| `modulating_torque_pct` | 모듈레이팅 정격 = 최대 토크 × 이 값 (%). 모듈레이팅 정격이 없는 계열은 `N/A` | Low torque(Modulating 줄) · Rated Mod. torque · 옵션의 모듈레이팅 정격 재확인 | Modulating 줄이 Check |
 | `stall_factor` | stall 배수. stall 토크 = 모터 최대 토크 × 이 값 | MAST | 1.5–2배 범위로 판정합니다 |
 | `hw_standard` | 표준 핸드휠 (top · side). 하나만 적습니다 | Actuator handwheel의 기본값 · 결과의 Handwheel Type | 표준 핸드휠을 정하지 못합니다. 핸드휠을 선택하기 전에는 Handwheel Type · Ratio가 빈 칸으로 표시됩니다 |
 | `default_control` | Item name의 제어 표기 기본값 (예: ON-OFF). 문구 하나를 적습니다 | Item name의 제어 자리. 표기(`Options.item_name_token`)가 있는 옵션이 하나도 추가되지 않은 줄에 씁니다 | 집계하지 않습니다. 제어 표기가 생략됩니다 |
@@ -278,6 +278,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
     - `N`이면 Fail이고, 그 계열의 조합이 모두 제외됩니다.
     - 방폭 옵션의 추가는 이 값과 별개입니다. `Options.added_when`이 `enclosure=Explosionproof`인 옵션이 추가됩니다.
 - **비어 있으면** — Explosionproof 줄의 모든 조합이 Check "방폭(Ex d) 미확인"입니다.
+- **`N/A`는 적지 않습니다** — 제작할 수 없으면 `N`을 적습니다. `N/A`를 적으면 오류 "N/A 불가 (허용: Y, N)"로 [Match]가 막힙니다.
 - **문의할 것** — NOAH 기술: 계열 전체가 방폭 사양으로 제작되는지, 방폭이 되지 않는 크기가 있는지(있으면 계열 값 하나로는 적을 수 없습니다).
 
 #### `max_starts_per_hour` — 시간당 최대 기동 횟수 (회/h)
@@ -310,6 +311,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
     - 결과의 Rated Mod. torque와 % Modulating torque도 이 값으로 계산합니다.
     - 모듈레이팅 정격을 재확인하는 옵션(`Options.modulating_rating` = `Y`)도 이 값을 씁니다.
 - **비어 있으면** — Modulating 줄의 모든 조합이 Check "모듈레이팅 정격 비율 미확인"이고, Rated Mod. torque가 빈 칸으로 표시됩니다. 기본값을 임의로 넣지 않습니다.
+- **`N/A`이면** — 그 계열에 모듈레이팅 정격이 없다는 뜻입니다. Modulating 줄에서 그 계열의 조합이 모두 Fail "… 모듈레이팅 정격 없음"입니다. 모듈레이팅 정격을 재확인하는 옵션을 추가한 줄은 Problems에 같은 문구가 표시됩니다.
 - **문의할 것** — NOAH 기술: 모듈레이팅 정격이 최대 토크의 몇 %인지, 크기나 속도에 따라 달라지는지(달라지면 계열 값 하나로는 적을 수 없습니다).
 
 #### `stall_factor` — stall 배수
@@ -401,9 +403,9 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 | **`size`** | 크기. `ActuatorSizes`에 있는 이름 | 그 크기의 모델 | 키. 없는 크기를 참조하면 오류 |
 | **`flange`** | 출력 플랜지 (ISO 5210, 예: F10) | 직결의 Flange name · Adaption(줄의 Flange와 비교) · Flange rating · 기어 입력 플랜지 목록과의 비교 · Matching result와 Item name(크기 뒤) | 키. `Flanges`에 없는 이름이면 경고 |
 | `thrust_max_kn` | Thrust 베이스 최대 추력 (kN) | Low thrust · Resultant thrust · Rated Thrust (직결) | 추력이 있는 직결 줄이 Not evaluable |
-| `thrust_stem_max_mm` | Thrust 베이스 스템 최대 (mm) | Coupling dimension (직결 thrust) · Couplings Max dim | Check "최대 치수 미확인" |
+| `thrust_stem_max_mm` | Thrust 베이스 스템 최대 (mm). Thrust 베이스가 없는 크기는 `N/A` | Coupling dimension (직결 thrust) · Couplings Max dim | Check "최대 치수 미확인" |
 | `thrust_stem_min_mm` | Thrust 베이스 스템 최소 (mm). 하한이 없으면 `0` | Coupling dimension (직결 thrust) | Check "최소 치수 미확인" |
-| `key_bore_max_mm` | Key 베이스 보어 최대 (mm) | Coupling dimension (직결 non-thrust) · Adaption(기어 입력축과 비교) | Check |
+| `key_bore_max_mm` | Key 베이스 보어 최대 (mm). Key 베이스가 없는 크기는 `N/A` | Coupling dimension (직결 non-thrust) · Adaption(기어 입력축과 비교) | Check |
 | `key_bore_min_mm` | Key 베이스 보어 최소 (mm). 하한이 없으면 `0` | Coupling dimension (직결 non-thrust) · Adaption(기어 입력축과 비교) | Check. 모든 기어 조합의 Adaption이 Check로 남습니다 |
 
 #### `flange` — 출력 플랜지 (ISO 5210)
@@ -439,6 +441,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
     - 결과의 Couplings Max dim에 최대가 표시됩니다.
     - 스템 지름을 적지 않은 thrust 줄은 비교하지 않습니다. 대신 Check "Coupling dimension 없음 — 스템 지름 비교하지 않음 (… 최대 … mm)"에 최대를 표시합니다.
 - **비어 있으면** — 최대가 비어 있으면 Check "최대 치수 미확인"입니다. 최대 이내인데 최소가 비어 있으면 Check "최소 치수 미확인"입니다. 스템이 들어가는지 도면으로 별도 확인해야 합니다.
+- **최대가 `N/A`이면** — 그 크기에 Thrust 베이스가 없다는 뜻입니다. Coupling이 thrust인 직결 줄에서 그 모델이 Fail "… THRUST 베이스 없음"입니다(Match torque only를 켠 줄은 Check). 스템 지름을 적지 않은 줄도 같습니다.
 - **문의할 것** — NOAH 기술: 크기 · 플랜지별로 Thrust 베이스에 가공할 수 있는 스템 지름의 최대. 최소는 문의하지 않습니다. 스템 너트는 가공하지 않은 상태로 공급되어 스템에 맞춰 가공하므로 하한이 없습니다. 최소에는 `0`을 적습니다.
 
 #### `key_bore_max_mm` · `key_bore_min_mm` — Key 베이스 보어 (mm)
@@ -448,6 +451,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
     - **Coupling dimension (직결 non-thrust)** — 추력이 없는 직결 줄에 Coupling dimension(축 지름)을 적으면 `최소 ≤ 축 ≤ 최대`인지 확인합니다. 범위를 벗어나면 Fail입니다(Match torque only를 켠 줄은 Check).
     - **Adaption (기어 조합)** — 기어 조합은 항상 Key 베이스로 기어 입력축을 돌립니다. 그래서 기어 입력축 최대 지름(`Gearboxes.input_shaft_max_mm`)을 이 범위와 비교합니다. 범위 이내이면 장착 가능한 조합입니다. 최소보다 작으면 후보에서 제외됩니다. 최대를 넘으면 더 가는 축으로 제작할 수 있는지 확인하라는 Check가 됩니다.
 - **비어 있으면** — 직결 non-thrust 줄은 Check "최대 치수 미확인" 또는 "최소 치수 미확인"입니다. 기어 조합은 하나만 비어 있어도 그 모델의 모든 기어 조합이 Check "마스터 데이터에 없는 값: 베이스 보어 …"로 남습니다. 기어 쪽 값이 모두 채워져 있어도 OK가 되지 못합니다.
+- **최대가 `N/A`이면** — 그 크기에 Key 베이스가 없다는 뜻입니다. 추력이 없는 직결 줄에서 그 모델이 Fail "… NON-THRUST 베이스 없음"입니다(Match torque only를 켠 줄은 Check). 축 지름을 적지 않은 줄도 같습니다. 기어를 장착할 수 없으므로 그 모델의 기어 조합은 모두 후보에서 제외됩니다.
 - **문의할 것** — NOAH 기술: 크기 · 플랜지별 Key 베이스 보어의 최대. 최소는 문의하지 않습니다. 보어는 축이나 기어 입력축에 맞춰 가공하므로 하한이 없습니다. 최소에는 `0`을 적습니다.
 
 ### ActuatorSpeeds
@@ -505,7 +509,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 | `gear_type` | 종류 (worm = part-turn 밸브, bevel = multi-turn 밸브) | 어느 밸브의 후보가 되는지와 계산 방식(입력 회전수 · 추력 · 스템)을 정합니다 | 그 계열의 기어는 후보가 되지 않습니다 (경고) |
 | `input_type` | 입력 형식 | 참고용 | 집계하지 않습니다 |
 | `ip` | 외함 등급 | 현재 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다. Blank cells의 `Not read`로 집계됩니다 |
-| `exp` | 방폭 사양 제작 가능 여부 (Y · N) | Enclosure (기어 조합) | Explosionproof 줄의 기어 조합이 Check |
+| `exp` | 방폭 사양 제작 가능 여부 (Y · N). `N/A`는 적지 않습니다 | Enclosure (기어 조합) | Explosionproof 줄의 기어 조합이 Check |
 | `description` | 설명 | 참고용 | 집계하지 않습니다 |
 
 #### `gear_type` — 기어의 종류 (worm · bevel)
@@ -525,6 +529,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
     - `Y`이면 OK입니다.
     - `N`이면 Fail이고, 그 계열의 기어가 포함된 조합이 모두 제외됩니다.
 - **비어 있으면** — Explosionproof 줄의 기어 조합이 모두 Check "방폭 미확인"입니다. 액추에이터가 `Y`여도 OK가 되지 않습니다.
+- **`N/A`는 적지 않습니다** — 쓸 수 없으면 `N`을 적습니다. `N/A`를 적으면 오류 "N/A 불가 (허용: Y, N)"로 [Match]가 막힙니다.
 - **문의할 것** — 삼보: 계열별로 방폭 사양에 쓸 수 있게 제작되는지.
 
 ### Gearboxes
@@ -544,8 +549,8 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 | `input_flanges` | 입력 플랜지 (ISO 5210). 장착 가능한 것 모두. 여러 개면 세로줄로 구분 | Adaption. 액추에이터 모델의 출력 플랜지가 이 목록에 있어야 장착됩니다 | 그 기어의 조합이 Check |
 | `input_shaft_max_mm` | 입력축 최대 지름 (mm). 카탈로그의 Max. ΦD | Adaption. Key 베이스 보어의 최소–최대와 비교합니다 | 그 기어의 조합이 Check |
 | `output_flanges` | 출력 플랜지. 여러 개면 세로줄로 구분 | Adaption(줄의 Flange와 비교) · Flange name · 조합의 플랜지 결정(Flange rating · Product options의 Flange) · Matching result와 Item name(기어 뒤) | Flange를 적은 줄이 Check "출력 플랜지 미확인" |
-| `bore_max_mm` | 키 보어 최대 (mm). 웜기어의 보어, 베벨기어의 KEY 형 | Coupling dimension (웜 · 베벨 non-thrust) · Couplings Max dim | 치수를 적은 줄이 Check |
-| `stem_max_mm` | TW 나사 스템 최대 (mm). 베벨기어의 값이며 웜기어는 `N/A` | Coupling dimension (베벨 thrust) · Couplings Max dim | 치수를 적은 줄이 Check |
+| `bore_max_mm` | 키 보어 최대 (mm). 웜기어의 보어, 베벨기어의 KEY 형. 키 보어가 없는 기어는 `N/A` | Coupling dimension (웜 · 베벨 non-thrust) · Couplings Max dim | 치수를 적은 줄이 Check |
+| `stem_max_mm` | TW 나사 스템 최대 (mm). 베벨기어의 값이며 웜기어와 나사 스템 출력이 없는 베벨기어는 `N/A` | Coupling dimension (베벨 thrust) · Couplings Max dim | 치수를 적은 줄이 Check |
 | `weight_kg` | 무게 (kg) | Weight (Gearbox · Total) | Weight가 빈 칸으로 표시됩니다 |
 
 #### `gearbox` · `series` — 기어 품명과 계열
@@ -652,6 +657,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
     - 결과의 Couplings Max dim에 표시됩니다.
     - Coupling이 thrust인 베벨기어 줄에 스템 지름이 없으면 비교하지 않고, Check 사유에 `stem_max_mm` 값을 표시합니다.
 - **비어 있으면** — 치수를 적은 줄에서 그 기어의 조합이 Check "… 미확인"입니다. 밸브 축 · 스템이 들어가는지 도면으로 별도 확인해야 합니다.
+- **`N/A`이면** — 그 기어에 그 출력이 없다는 뜻입니다. `stem_max_mm`이 `N/A`인 베벨기어는 Coupling이 thrust인 줄에서 Fail "… 나사 스템 출력 없음"입니다. `bore_max_mm`이 `N/A`인 기어는 추력이 없는 줄에서 Fail "… 키 보어 없음"입니다. 치수를 적지 않은 줄도 같습니다(Match torque only를 켠 줄은 Check). 웜기어의 `stem_max_mm`은 판정에 쓰지 않으므로 `N/A`로 두면 됩니다.
 - **문의할 것** — 삼보: 품명별 최대 보어(키)와, 베벨기어는 나사 스템(TW)의 최대 지름.
 
 #### `weight_kg` — 기어 무게 (kg)
@@ -960,6 +966,7 @@ Blank cells(와 `python -m sizing check`)는 빈 칸을 이 표의 순서에 맞
 | 숫자 아님 | 숫자 칸에 문자가 있습니다 (단위 · 쉼표 …) |
 | 수식의 계산값이 파일에 없어 빈 칸으로 읽힘 | 엑셀이 아닌 프로그램이 넣은 수식입니다. 엑셀에서 그 파일을 열어 저장한 뒤 [Reload]를 클릭합니다 |
 | 허용값 아님 | 선택 칸에 2행에 없는 값이 있습니다. 상 · 주파수 목록의 항목도 허용값(3 · 1, 50 · 60)만 가능합니다 |
+| N/A 불가 | 방폭(`exp`) 칸에 `N/A`가 있습니다. `Y` 또는 `N`을 적습니다. 모르면 빈 칸으로 둡니다 |
 | '…': …에 없음 — 이름이 틀렸거나 그 행이 없음 | 참조하는 이름이 위 시트에 없습니다 (오타 · 누락된 행) |
 | 0보다 커야 함 | 숫자 칸(rpm · kW · 토크 · 추력 · 치수 · 무게 · 기어비 · MA · 배수 …)에 0 이하의 값이 있습니다. 없는 값은 `N/A`로 적고, 모르는 값은 빈 칸으로 둡니다. 주위온도와 가격 칸에는 이 검사를 적용하지 않습니다 |
 | 0 이상이어야 함 | 스템 · 보어 최소(`thrust_stem_min_mm` · `key_bore_min_mm`)에 음수가 있습니다. 하한이 없으면 `0`을 적습니다 |

@@ -35,15 +35,19 @@ def page(session: SizingSession) -> None:
 
     opening = {"busy": False}
 
-    async def open_batch(path: str) -> None:
+    async def open_batch(path: str, button: ui.button) -> None:
         """[Open] — 여는 중에 또 눌러도 한 번만 연다(다시 계산이 몇 초 걸릴 수 있다). 이미 열린 배치인지는 세션이 본다:
-        이 목록은 그린 때의 것이라, 그 뒤 다른 창에서 배치를 바꿨을 수 있다."""
+        이 목록은 그린 때의 것이라, 그 뒤 다른 창에서 배치를 바꿨을 수 있다.
+        여는 동안 누른 버튼이 도는 표시를 보인다([Match]와 같은 표시) — 큰 배치는 10초 넘게 걸려, 없으면 눌리지 않은 것처럼 보인다.
+        열리면 화면이 바뀌므로 표시는 열지 못했을 때만 지운다."""
         if opening["busy"]:
             return
         opening["busy"] = True
+        button.props(add="loading")
         try:
             await run.io_bound(session.open_project, path)
         except Exception as err:  # noqa: BLE001 — 깨진 · 다른 형식 파일: 지금 배치는 그대로 두고 알린다
+            button.props(remove="loading")
             ui.notify(f"열지 못함: {err}", type="negative", multi_line=True)
             return
         finally:
@@ -102,7 +106,7 @@ def page(session: SizingSession) -> None:
                         if b["problem"]:
                             ui.label(b["problem"]).classes("text-negative text-caption")
                         else:
-                            ui.button("Open", on_click=lambda _, p=b["path"]: open_batch(p))\
+                            ui.button("Open", on_click=lambda e, p=b["path"]: open_batch(p, e.sender))\
                                 .props("flat dense no-caps color=teal-9").mark(f"open {b['name']}")
                         ui.button("Delete", icon="delete", on_click=lambda _, b=b: confirm_delete(b))\
                             .props("flat dense no-caps color=grey-7").mark(f"delete {b['name']}")

@@ -137,3 +137,15 @@ def test_a_formula_without_a_computed_value_is_an_error_not_a_blank(tmp_path: Pa
     _with_cached(path, cells[2], "|<v>80</v>")
     loaded = read_workbook(path, SIZING)
     assert loaded.errors == [] and [row["max_torque_nm"] for row in loaded.table("ActuatorSpeeds").rows] == [75.0, None, 80.0]
+
+
+def test_a_yes_no_column_that_cannot_be_na_refuses_it() -> None:
+    """방폭(`exp`)은 Y · N으로 다 적힌다 — N/A는 뜻이 없어 오류로 막는다(규칙이 미확인으로 읽지 않게). 허용값 안내에도 N/A를 적지 않는다.
+    다른 고르는 칸은 N/A를 그대로 받는다."""
+    exp, hw = SIZING.sheet("ActuatorRanges").column("exp"), SIZING.sheet("ActuatorRanges").column("hw_standard")
+    assert convert(exp, "N/A") == (None, "N/A 불가 (허용: Y, N)")
+    assert convert(exp, "maybe") == (None, "허용값 아님: 'maybe' (허용: Y, N)")
+    assert convert(exp, "Y") == ("Y", None) and convert(exp, None) == (None, None)
+    assert convert(hw, "N/A") == (NA, None)
+    assert convert(hw, "front") == (None, "허용값 아님: 'front' (허용: top, side, N/A)")
+    assert convert(SIZING.sheet("GearboxRanges").column("exp"), "n/a")[1] == "N/A 불가 (허용: Y, N)"

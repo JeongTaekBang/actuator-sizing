@@ -43,8 +43,9 @@ from tools import make_guide  # noqa: E402
 
 NAME = "actuator-sizing"  # zip 안의 폴더 이름 · zip 이름의 머리
 PAYLOAD = ("app", "sizing", "main.py", "master", "templates", "run_app.bat", "run_sizing.bat")  # HEAD에서 뽑는 것
-README = ROOT / "tools" / "dist_readme.txt"  # 받는 사람이 읽는 안내 — 배포판의 README.txt가 된다
+README = "tools/dist_readme.txt"  # 받는 사람이 읽는 안내 — HEAD의 것이 배포판의 README.txt가 된다
 GUIDE = "docs/MASTER_GUIDE.md"  # 마스터 데이터 안내 — 담는 원본 · 정의와 짝이라 HEAD의 것으로 MASTER_GUIDE.html을 만들어 담는다
+TRACKED = (*PAYLOAD, GUIDE, README)  # HEAD에서 읽는 것 전부 — 커밋하지 않은 변경이 있으면 담기지 않는다고 알린다
 DIST = ROOT / "dist"
 EMBED_URL = "https://www.python.org/ftp/python/{v}/python-{v}-embed-amd64.zip"
 # python.org가 적은 값 (www.python.org/api/v2/downloads/release_file — 2026-12-08에 받은 파일과 대조했다)
@@ -117,6 +118,11 @@ def export_head(folder: Path) -> None:
         archive.extractall(folder, filter="data")
 
 
+def write_readme(folder: Path) -> None:
+    """README.txt — HEAD의 안내문이다(도구 파일처럼 커밋하지 않은 글은 담기지 않는다). 메모장이 한글을 읽게 BOM · CRLF로 쓴다."""
+    (folder / "README.txt").write_text(git("show", f"HEAD:{README}") + "\n", encoding="utf-8-sig", newline="\r\n")
+
+
 def embedded_python(version: str) -> Path:
     """python.org의 내장용 Python zip — dist/cache에 없으면 받는다. 적어 둔 SHA-256과 다르면 멈춘다."""
     if version not in EMBED_SHA256:
@@ -174,12 +180,12 @@ def self_check(folder: Path, work: Path) -> str:
     shutil.copy(folder / "templates" / "example_batch.xlsx", sample)
     made = sample.with_name("example_datasheet.xlsx")
     steps = (("check", [python, "-X", "utf8", "-m", "sizing", "check"], None),
-             ("run_sizing.bat", [str(folder / "run_sizing.bat"), str(sample)], made),  # bat은 pause로 끝나 종료 코드가 뜻이 없다 — 파일로 본다
+             ("run_sizing.bat", [str(folder / "run_sizing.bat"), str(sample)], made),  # 종료 코드와 만든 파일을 둘 다 본다
              ("import", [python, "-X", "utf8", "-c", PROBE, str(folder)], None))
     printed = {}
     for name, command, expected in steps:
         done = subprocess.run(command, cwd=work, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=600, check=False)
-        failed = not expected.is_file() if expected else done.returncode != 0
+        failed = done.returncode != 0 or (expected is not None and not expected.is_file())
         if failed:
             raise SystemExit(f"스스로 점검 실패 — {name}\n" + (done.stdout + done.stderr).decode("utf-8", "replace"))
         printed[name] = done.stdout.decode("utf-8", "replace")
@@ -208,7 +214,7 @@ def main(argv: list[str] | None = None) -> int:
         if not req.specifier.contains(dists[canonicalize_name(req.name)].version):
             raise SystemExit(f"이 env의 {req.name} {dists[canonicalize_name(req.name)].version}이 requirements.txt({req})와 다르다")
     stamp = version_stamp()
-    uncommitted = git("status", "--porcelain", "--", *PAYLOAD, GUIDE)
+    uncommitted = git("status", "--porcelain", "--", *TRACKED)
     if uncommitted:
         print(f"주의: 커밋하지 않은 변경은 담기지 않는다 (배포판 = 커밋 {stamp})\n{uncommitted}")
     guide = git("show", f"HEAD:{GUIDE}")
@@ -216,7 +222,7 @@ def main(argv: list[str] | None = None) -> int:
         folder = Path(tmp) / NAME
         export_head(folder)
         add_runtime(folder / "runtime", dists)
-        (folder / "README.txt").write_text(README.read_text(encoding="utf-8"), encoding="utf-8-sig", newline="\r\n")
+        write_readme(folder)
         (folder / "VERSION.txt").write_text(version_text(stamp, dists), encoding="utf-8", newline="\r\n")
         print(f"조립: {NAME} {stamp} — Python {platform.python_version()} · 패키지 {len(dists)}개")
         report = self_check(folder, Path(tmp) / "check")

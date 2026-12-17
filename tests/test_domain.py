@@ -1382,3 +1382,68 @@ def test_the_default_stroke_time_is_the_time_the_equal_ranks_are_ordered_by() ->
     # 18 in × 5 s = 90 s → 허용 45–135 s. 43 rpm = 55.8 s(34.2 s 차이), 19 rpm = 126.3 s(36.3 s 차이)
     assert order(valve_size='18"') == [("=1", "MA01 0.4kW 43rpm"), ("=1", "MA01 0.4kW 19rpm")]
     assert order() == [("=1", "MA01 0.4kW 19rpm"), ("=1", "MA01 0.4kW 43rpm")]
+
+
+def test_na_in_a_limit_column_means_the_thing_does_not_exist() -> None:
+    """원본의 N/A(그런 것이 없다)는 빈 칸(미확인)과 다르다 — 그 베이스 · 기어 출력 · 모듈레이팅 정격이 필요한 줄에서 ❌다.
+    빈 칸은 ⚠ 미확인 그대로다(사용자 결정 2026-12-18). 치수 판정이라 Match torque only면 ⚠로 내린다(치수를 넘은 것과 같다)."""
+    def judged(cat, r, label, name="Coupling dimension"):
+        m = by_label(Matcher(cat).match(r), label)
+        return [(c.status, c.message) for c in m.checks if c.name == name]
+
+    speeds, direct = [speed("MA02", 0.75, 19, 390)], "MA02 0.75kW 19rpm"
+    # 직결 — thrust 베이스가 없는 크기: thrust 줄만 떨어진다. 스템 지름을 적지 않아도 같다
+    no_thrust_base = Catalog(sizing([model("MA02", "F14", thrust_stem_max_mm=NA, key_bore_max_mm=46)], speeds))
+    absent = [(Status.FAIL, "MA02 F14 THRUST 베이스 없음")]
+    assert judged(no_thrust_base, req(coupling_type="thrust"), direct) == absent
+    assert judged(no_thrust_base, req(coupling_type="thrust", coupling_dimension_mm=40.0), direct) == absent
+    assert judged(no_thrust_base, req(), direct) == []
+    torque_only = Requirement(req(coupling_type="thrust").line, req().settings.with_(match_torque_only=True))
+    assert judged(no_thrust_base, torque_only, direct) == [(Status.CHECK, "MA02 F14 THRUST 베이스 없음")]
+    # 직결 — key 베이스가 없는 크기: non-thrust 줄이 떨어진다
+    no_key_base = Catalog(sizing([model("MA02", "F14", thrust_stem_max_mm=58, key_bore_max_mm=NA)], speeds))
+    assert judged(no_key_base, req(), direct) == [(Status.FAIL, "MA02 F14 NON-THRUST 베이스 없음")]
+    assert judged(no_key_base, req(coupling_type="thrust", coupling_dimension_mm=40.0), direct)[0][0] is Status.CHECK   # thrust 베이스는 있다
+
+    # 기어 조합 — 기어 입력은 key 베이스에 붙는다: 그 베이스가 없으면 붙지 않는다(평가 전에 제외)
+    keyless = Catalog({**WORM, "Actuators": [{**WORM["Actuators"][0], "key_bore_max_mm": NA}]})
+    assert keyless.models_of("MA01")[0].mates(keyless.gearboxes["SBWG-01-1SM"]) == MATE_NO
+
+    # 기어의 출력 — 나사 스템 출력이 없는 베벨기어는 thrust 줄에서, 키 보어가 없는 기어는 non-thrust 줄에서 떨어진다
+    geared = "MA01 0.4kW 43rpm / SB-V1M"
+    no_output = Catalog({**BEVEL, "Gearboxes": [{**BEVEL["Gearboxes"][0], "stem_max_mm": NA, "bore_max_mm": NA}]})
+    assert judged(no_output, multi("Yes"), geared) == [(Status.FAIL, "SB-V1M 나사 스템 출력 없음")]
+    assert judged(no_output, multi("Yes", coupling_dimension_mm=None), geared) == [(Status.FAIL, "SB-V1M 나사 스템 출력 없음")]
+    assert judged(no_output, multi("Yes", coupling_type="non-thrust", seating_thrust_kn=None), geared) == [(Status.FAIL, "SB-V1M 키 보어 없음")]
+    blank = Catalog({**BEVEL, "Gearboxes": [{**BEVEL["Gearboxes"][0], "stem_max_mm": None}]})                 # 빈 칸은 미확인 그대로
+    assert judged(blank, multi("Yes"), geared) == [(Status.CHECK, "SB-V1M 나사 스템 최대(TW) 미확인")]
+
+    # 모듈레이팅 정격이 없는 계열 — Duty Modulating 줄에서 떨어진다. 빈 칸은 ⚠
+    def ranged(pct):
+        return Catalog(sizing(SIZING["Actuators"], SIZING["ActuatorSpeeds"], ranges=[actuator_range(modulating_torque_pct=pct)]))
+    assert (Status.FAIL, "Noah MA 모듈레이팅 정격 없음") in judged(ranged(NA), modulating(), direct, "Low torque")
+    assert (Status.CHECK, "Noah MA 모듈레이팅 정격 비율 미확인") in judged(ranged(None), modulating(), direct, "Low torque")
+    assert judged(ranged(NA), req(), direct, "Low torque") == judged(ranged(50.0), req(), direct, "Low torque")   # Isolating 줄은 그대로
+    picked = by_label(Matcher(ranged(NA)).match(req()), direct)                                             # Isolating 줄에 PCU를 골랐다
+    assert "PCU: Noah MA 모듈레이팅 정격 없음" in configurator().final(picked, req(), {"PCU"}).problems
+
+
+def test_an_exact_fit_reads_as_equal_in_any_unit(catalog) -> None:
+    """딱 맞는 값은 양쪽을 같은 수로 읽히게 적는다 — 반올림 자리가 달라 다른 단위에서 '15.3 ≥ 15.31' · '6836.7 ≥ 6837'처럼 틀린
+    부등식으로 읽히지 않게(판정은 같다). 안쪽 단위의 글과 딱 맞지 않는 값의 글은 그대로다."""
+    def said(name, units=Units(), duty="Isolating", **line):
+        r = req(**line)
+        r = Requirement(r.line, r.settings.with_(units=units, duty=duty, safety={("Multi", duty): SafetyFactor(seating_pct=20)}))
+        m = by_label(Matcher(catalog).match(r), "MA01 0.4kW 19rpm")
+        return [(c.status, c.message) for c in m.checks if c.name == name]
+
+    kgf = Units(torque="kgf.m", force="kgf")
+    fit = dict(seating_torque_nm=125.0)                                                   # 125 × 1.2 = 150 = MA01 0.4 kW 19 rpm
+    assert said("Low torque", **fit) == [(Status.OK, "150 ≥ 150.0 N·m")]
+    assert said("Low torque", kgf, **fit) == [(Status.OK, "15.31 ≥ 15.31 kgf·m")]
+    assert said("Low torque", kgf, seating_torque_nm=100.0) == [(Status.OK, "15.3 ≥ 12.24 kgf·m")]
+    half = dict(seating_torque_nm=62.5)                                                   # 모듈레이팅 정격 75 = 62.5 × 1.2
+    assert said("Low torque", kgf, "Modulating", **half)[-1] == (Status.OK, "모듈레이팅 7.65 ≥ 7.65 kgf·m")
+    thrust = dict(seating_thrust_kn=67 / 1.2)                                             # × 1.2 = 67 = MA01 thrust 베이스
+    assert said("Low thrust", **thrust) == [(Status.OK, "베이스 67 ≥ 67.0 kN")]
+    assert said("Low thrust", kgf, **thrust) == [(Status.OK, "베이스 6836.7 ≥ 6836.7 kgf")]

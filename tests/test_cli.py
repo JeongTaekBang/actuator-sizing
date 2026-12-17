@@ -116,7 +116,8 @@ def test_run_leaves_no_file_when_a_new_file_cannot_be_written(examples: Path, ca
 
 @pytest.mark.skipif(sys.platform != "win32" or not BAT_PYTHON.is_file(), reason="run_sizing.bat은 Windows와 이 PC의 conda env로 돈다")
 def test_the_drop_file_sizes_every_file_it_is_given(tmp_path: Path) -> None:
-    """run_sizing.bat — 다른 폴더에서 상대 경로로 불러도(파일의 전체 경로를 쓴다), 여러 파일을 주어도 파일마다 데이터시트를 쓴다."""
+    """run_sizing.bat — 다른 폴더에서 상대 경로로 불러도(파일의 전체 경로를 쓴다), 여러 파일을 주어도 파일마다 데이터시트를 쓴다.
+    종료 코드는 실패한 파일이 하나라도 있으면 1이다(다른 프로그램 · 작업 예약이 결과를 안다) — 나머지 파일은 그대로 사이징한다."""
     (tmp_path / "in dir").mkdir()
     for name in ("in dir/one.xlsx", "two (b).xlsx"):
         (tmp_path / name).write_bytes(batch_bytes([GATE]))
@@ -124,6 +125,13 @@ def test_the_drop_file_sizes_every_file_it_is_given(tmp_path: Path) -> None:
                           stdin=subprocess.DEVNULL, capture_output=True, timeout=120, check=False)
     said = done.stdout.decode("utf-8", "replace") + done.stderr.decode("utf-8", "replace")
     assert (tmp_path / "in dir" / "one_datasheet.xlsx").is_file() and (tmp_path / "two (b)_datasheet.xlsx").is_file(), said
+    assert done.returncode == 0, said
+    (tmp_path / "bad.xlsx").write_bytes(batch_bytes([{**GATE, "I": "abc"}]))                 # 틀린 칸 — 데이터시트를 쓰지 않는다
+    (tmp_path / "three.xlsx").write_bytes(batch_bytes([GATE]))
+    done = subprocess.run([str(ROOT / "run_sizing.bat"), "bad.xlsx", "three.xlsx"], cwd=tmp_path,
+                          stdin=subprocess.DEVNULL, capture_output=True, timeout=120, check=False)
+    said = done.stdout.decode("utf-8", "replace") + done.stderr.decode("utf-8", "replace")
+    assert done.returncode == 1 and (tmp_path / "three_datasheet.xlsx").is_file() and not (tmp_path / "bad_datasheet.xlsx").exists(), said
 
 
 def test_run_stops_on_input_errors_and_writes_nothing(tmp_path: Path, capsys) -> None:

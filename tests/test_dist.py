@@ -8,6 +8,7 @@ import sys
 from importlib import metadata
 from pathlib import Path
 
+import pytest
 from packaging.utils import canonicalize_name
 
 from tests.test_structure import _imports, _py_files
@@ -38,3 +39,19 @@ def test_every_package_the_tool_imports_is_packaged() -> None:
             - set(sys.stdlib_module_names) - {"sizing", "app"})
     missing = sorted(m for m in used if not {canonicalize_name(d) for d in provided_by.get(m, [])} & packaged)
     assert {"nicegui", "openpyxl"} <= used and missing == []
+
+
+def test_the_readme_of_a_distribution_is_the_committed_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """배포판은 커밋 하나다 — README.txt도 작업 폴더가 아니라 HEAD의 안내문으로 쓴다(커밋하지 않은 글이 담기지 않게).
+    커밋하지 않은 변경을 알리는 목록에도 그 파일이 든다."""
+    asked = []
+
+    def git(*args: str) -> str:
+        asked.append(args)
+        return "HEAD의 안내문\n둘째 줄"
+
+    monkeypatch.setattr(make_dist, "git", git)
+    make_dist.write_readme(tmp_path)
+    assert asked == [("show", f"HEAD:{make_dist.README}")] and make_dist.README == "tools/dist_readme.txt"
+    assert (tmp_path / "README.txt").read_bytes() == "\ufeffHEAD의 안내문\r\n둘째 줄\r\n".encode("utf-8")
+    assert make_dist.README in make_dist.TRACKED

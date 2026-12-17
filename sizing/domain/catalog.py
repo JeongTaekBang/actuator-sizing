@@ -124,6 +124,12 @@ class Base:
         """계산 근거 · 판정에 보이는 이름 (예: MA01 F10 NON-THRUST)."""
         return f"{self.size} {self.flange} {'THRUST' if self.kind == 'thrust' else 'NON-THRUST'}"
 
+    @property
+    def absent(self) -> bool:
+        """이 크기에 그 베이스가 없다 — 최대 치수 칸이 N/A다. 빈 칸은 미확인이지 없는 것이 아니다
+        (빈 칸 · N/A · 0을 섞지 않는다 — 사용자 결정 2026-12-18)."""
+        return self.max_dim_mm is NA
+
     @cached_property
     def dim_max(self) -> float | None:
         return num(self.max_dim_mm)
@@ -286,6 +292,7 @@ class ActuatorModel:
         """기어 입력(M·O·V)이 이 모델의 key 베이스에 맞는가. 기어 쪽 값은 삼보 카탈로그 p.20(M·O·V Type Selection Chart)의
         꼴이다 — 붙일 수 있는 입력 플랜지 여럿과 입력축 최대 지름(Max ΦD). 액추에이터의 보어는 축에 맞춰 가공한다(최소 – 최대,
         ISG p.90–91: 기어 입력축 지름에 맞춰 가공해 낸다).
+        - key 베이스가 없는 크기(보어 최대가 N/A)에는 붙지 않는다(MATE_NO).
         - 모델 플랜지가 기어의 입력 플랜지에 없으면 붙지 않는다(MATE_NO).
         - 기어의 가장 굵은 축(최대 지름)도 보어 최소에 못 미치면 붙지 않는다(MATE_NO).
         - 최대 지름이 보어 최소 – 최대 안이면 맞다(MATE_OK).
@@ -294,7 +301,7 @@ class ActuatorModel:
         어댑터 · 플레이트로 붙는 예외 표는 아직 없다 — 예외가 생기면 그때 더한다."""
         flanges, shaft = gearbox.input_flanges, gearbox.shaft_max
         bore_max, bore_min = self.key_base.dim_max, self.key_base.dim_min
-        if flanges is not None and self.flange not in flanges:
+        if self.key_base.absent or (flanges is not None and self.flange not in flanges):
             return MATE_NO
         if shaft is not None and bore_min is not None and shaft < bore_min:
             return MATE_NO

@@ -56,8 +56,8 @@ def add_validations(ws, sheet: Sheet) -> None:
     for j, col in enumerate(sheet.columns, start=1):
         if col.dtype == "enum":
             letter = get_column_letter(j)
-            dv = DataValidation(type="list", formula1='"' + ",".join((*col.allowed, NOT_APPLICABLE)) + '"', allow_blank=True)
-            dv.error = f"{col.key}: " + " · ".join(col.allowed) + f" · {NOT_APPLICABLE} 또는 빈 칸"
+            dv = DataValidation(type="list", formula1='"' + ",".join(col.choices) + '"', allow_blank=True)
+            dv.error = f"{col.key}: " + " · ".join(col.choices) + " 또는 빈 칸"
             ws.add_data_validation(dv)
             dv.add(f"{letter}{FIRST_DATA_ROW}:{letter}{MAX_ROWS}")
 
