@@ -206,3 +206,13 @@ def test_a_deleted_batch_leaves_the_list_and_its_file_is_kept_aside(tmp_path: Pa
     with pytest.raises(ValueError, match="배치 파일이 아님"):
         delete_project(gone)                                          # 이미 없는 파일
     assert outside.exists()
+
+
+def test_a_long_batch_name_is_saved_under_a_short_file_name(tmp_path: Path) -> None:
+    """배치 이름이 길어도 저장된다 — 파일 이름만 줄이고 이름은 파일 안에 그대로다(300자 이름은 경로 한도를 넘어 FileNotFoundError였다).
+    앞부분이 같은 다른 배치는 제 파일을 얻는다."""
+    name = "가나다 " * 75
+    first, second = Project(name=name), Project(name=name + "끝")
+    path = first.save(tmp_path)
+    assert len(path.stem) <= 80 and Project.load(path).name == name
+    assert second.save(tmp_path) != path and len(list(tmp_path.glob("*.json"))) == 2

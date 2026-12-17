@@ -1,5 +1,7 @@
 """원본 엑셀 읽기 (sizing/master/reader) — 형 바꾸기 · 키 · 열 머리 · 파일 도장."""
 
+import re
+import zipfile
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -101,3 +103,37 @@ def test_a_workbook_knows_when_its_file_changed_after_reading(tmp_path: Path) ->
     assert not loaded.stale
     book(tmp_path, ActuatorSpeeds=[{**SPEED, "max_torque_nm": 80.0}, {**SPEED, "rpm": 24.5}])
     assert loaded.stale and not read_workbook(path, SIZING).stale
+
+
+def _with_cached(path: Path, cell: str, tail: str) -> None:
+    """그 수식 칸을 엑셀이 계산해 저장한 꼴로 바꾼다 — tail = 형과 계산값(` t="str"`, `<v>75</v>` …). openpyxl이 쓴 수식 칸에는 계산값이 없다."""
+    kind, _, value = tail.partition("|")
+    parts = {}
+    with zipfile.ZipFile(path) as src:
+        for item in src.infolist():
+            data = src.read(item.filename)
+            if item.filename.startswith("xl/worksheets/"):
+                data = re.sub(rf'<c r="{cell}"([^>]*)>(<f>.*?</f>)(?:<v ?/>|<v></v>)'.encode(), rf'<c r="{cell}"\1{kind}>\2{value}'.encode(), data)
+            parts[item] = data
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as dst:
+        for item, data in parts.items():
+            dst.writestr(item, data)
+
+
+def test_a_formula_without_a_computed_value_is_an_error_not_a_blank(tmp_path: Path) -> None:
+    """엑셀이 아닌 도구가 써 넣은 수식은 계산값이 파일에 없어 빈 칸(미확인)으로 읽힌다 — 말없이 빈 칸이 되지 않게 오류로 알린다(열마다 한 줄).
+    엑셀이 계산해 저장한 수식은 그 값이고, 빈 글자로 계산된 수식(`=IF(…,"",…)`)은 빈 칸이다."""
+    path = book(tmp_path, ActuatorSpeeds=[SPEED, {**SPEED, "rpm": 24.5}, {**SPEED, "rpm": 30.0}])
+    wb = load_workbook(path)
+    ws = wb["ActuatorSpeeds"]
+    column = ACTUATOR_SPEEDS.keys.index("max_torque_nm") + 1
+    cells = [ws.cell(row=FIRST_DATA_ROW + i, column=column, value="=70+5").coordinate for i in range(3)]
+    wb.save(path)
+    loaded = read_workbook(path, SIZING)
+    assert [(e.sheet, e.row, e.column, e.message) for e in loaded.errors] == [
+        ("ActuatorSpeeds", FIRST_DATA_ROW, "max_torque_nm", "수식의 계산값이 파일에 없어 빈 칸으로 읽힘 (3칸) — 엑셀에서 열어 저장한 뒤 다시 읽기")]
+    _with_cached(path, cells[0], "|<v>75</v>")
+    _with_cached(path, cells[1], ' t="str"|<v></v>')
+    _with_cached(path, cells[2], "|<v>80</v>")
+    loaded = read_workbook(path, SIZING)
+    assert loaded.errors == [] and [row["max_torque_nm"] for row in loaded.table("ActuatorSpeeds").rows] == [75.0, None, 80.0]

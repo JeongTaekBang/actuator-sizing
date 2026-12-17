@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>마스터 데이터 안내 — 2026-12-15</title>
+<title>마스터 데이터 안내 — 2026-12-17</title>
 <style>
 /* 마스터 데이터 안내 페이지의 틀 — tools/make_guide.py가 {{ }} 자리에 내용을 끼워 넣는다. 파일 하나로 열린다(바깥 글꼴 · 스크립트 없음). */
 :root {
@@ -240,7 +240,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 </head>
 <body>
 <nav>
-<p class="stamp">2026-12-15</p>
+<p class="stamp">2026-12-17</p>
 <p class="nav-head">그림으로 보기</p>
 <ul><li><a href="#v-state">마스터 데이터의 현재 상태</a></li><li><a href="#v-relations">시트 간 관계</a></li><li><a href="#v-flow">결과가 나오는 과정</a></li><li><a href="#v-map">결과 ↔ 열 대응표</a></li><li><a href="#v-fill">지금 채울 항목</a></li></ul>
 <div class="nav-text">
@@ -3282,6 +3282,10 @@ applies_to → ActuatorSizes.size
   <td>숫자 칸에 문자가 있습니다 (단위 · 쉼표 …)</td>
 </tr>
 <tr>
+  <td>수식의 계산값이 파일에 없어 빈 칸으로 읽힘</td>
+  <td>엑셀이 아닌 프로그램이 넣은 수식입니다. 엑셀에서 그 파일을 열어 저장한 뒤 [Reload]를 클릭합니다</td>
+</tr>
+<tr>
   <td>허용값 아님</td>
   <td>선택 칸에 2행에 없는 값이 있습니다. 상 · 주파수 목록의 항목도 허용값(3 · 1, 50 · 60)만 가능합니다</td>
 </tr>
@@ -3368,7 +3372,7 @@ applies_to → ActuatorSizes.size
 </article>
 </main>
 <div id="tip" role="tooltip" hidden></div>
-<script type="application/json" id="guide-state">{"stamp": "2026-12-15", "books": [{"workbook": "sizing.xlsx", "mark": "✓", "about": "", "errors": [], "warnings": ["[경고] Gearboxes output_flanges: 'F20': Flanges.flange에 없음 — 9행: SBWG-03M, SBWG-03-1SM, SBWG-35M, SBWG-35-1SM, SBWG-04M, SBWG-04-1SM, SB-V2M, SB-V3M, SB-V2HM"], "rows": {"ActuatorRanges": 1, "ActuatorSizes": 6, "Actuators": 7, "ActuatorSpeeds": 378, "GearboxRanges": 3, "Gearboxes": 52, "Flanges": 28, "Options": 16}}, {"workbook": "prices.xlsx", "mark": "✓", "about": "Price list: NOAH 가격 BACK DATA · 2024-02-15 · KRW", "errors": [], "warnings": ["[경고] GearboxPrices: GearboxPrices 행이 없는 기어박스 14개: SBWG-04M, SBWG-05M, SBWG-55M, SBWG-06M, SBWG-07M, SBWG-75M, SBWG-08M, SBWG-09M, SB-V75M, SB-V8M, SB-V85M, SB-V6HM, SB-V75HM, SB-V85HM", "[경고] OptionPrices: OptionPrices 행이 없는 옵션 15개: EXP, HV600, SPD, SPL-STAND, SPL-WALL, MECH-IND, LITE, BASIC, MS-X, CPT, HART, MODBUS, PROFIBUS, SIL2, PAINT — 그 옵션이 추가된 줄은 단가 미확인"], "rows": {"Meta": 4, "ActuatorPrices": 22, "OptionPrices": 1, "GearboxPrices": 38, "Customers": 1}}], "blanks": {"ActuatorRanges.max_starts_per_hour": {"count": 1, "keys": ["MA"]}, "ActuatorRanges.max_turns": {"count": 1, "keys": ["MA"]}, "ActuatorRanges.stall_factor": {"count": 1, "keys": ["MA"]}, "ActuatorSizes.weight_kg": {"count": 6, "keys": ["MA01", "MA02", "MA03", "MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_side_ratio": {"count": 3, "keys": ["MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_side_diameter_mm": {"count": 6, "keys": ["MA01", "MA02", "MA03", "MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_top_diameter_mm": {"count": 2, "keys": ["MA01", "MA02"]}, "ActuatorSpeeds.rated_torque_nm": {"count": 333, "keys": ["MA01|3|0.2|50|16", "MA01|3|0.2|50|20.5", "MA01|3|0.2|50|28", "MA01|3|0.2|50|35.5", "MA01|3|0.2|50|46", "MA01|3|0.4|50|16"]}, "GearboxRanges.exp": {"count": 3, "keys": ["SBWG", "SB-V", "SB-VH"]}, "Gearboxes.max_input_rpm": {"count": 52, "keys": ["SBWG-BFM", "SBWG-0M", "SBWG-00M", "SBWG-00-1SM", "SBWG-01M", "SBWG-01-1SM"]}, "Gearboxes.input_flanges": {"count": 11, "keys": ["SB-V2HM", "SB-V3HM", "SB-V35HM", "SB-V4HM", "SB-V5HM", "SB-V55HM"]}, "Gearboxes.input_shaft_max_mm": {"count": 11, "keys": ["SB-V2HM", "SB-V3HM", "SB-V35HM", "SB-V4HM", "SB-V5HM", "SB-V55HM"]}, "Gearboxes.weight_kg": {"count": 52, "keys": ["SBWG-BFM", "SBWG-0M", "SBWG-00M", "SBWG-00-1SM", "SBWG-01M", "SBWG-01-1SM"]}, "Flanges.pcd_mm": {"count": 11, "keys": ["ISO5211|F03", "ISO5211|F04", "ISO5211|F05", "ISO5211|F25", "ISO5211|F30", "ISO5211|F35"]}, "Meta.value": {"count": 1, "keys": ["basis"]}}}</script>
+<script type="application/json" id="guide-state">{"stamp": "2026-12-17", "books": [{"workbook": "sizing.xlsx", "mark": "✓", "about": "", "errors": [], "warnings": ["[경고] Gearboxes output_flanges: 'F20': Flanges.flange에 없음 — 9행: SBWG-03M, SBWG-03-1SM, SBWG-35M, SBWG-35-1SM, SBWG-04M, SBWG-04-1SM, SB-V2M, SB-V3M, SB-V2HM"], "rows": {"ActuatorRanges": 1, "ActuatorSizes": 6, "Actuators": 7, "ActuatorSpeeds": 378, "GearboxRanges": 3, "Gearboxes": 52, "Flanges": 28, "Options": 16}}, {"workbook": "prices.xlsx", "mark": "✓", "about": "Price list: NOAH 가격 BACK DATA · 2024-02-15 · KRW", "errors": [], "warnings": ["[경고] GearboxPrices: GearboxPrices 행이 없는 기어박스 14개: SBWG-04M, SBWG-05M, SBWG-55M, SBWG-06M, SBWG-07M, SBWG-75M, SBWG-08M, SBWG-09M, SB-V75M, SB-V8M, SB-V85M, SB-V6HM, SB-V75HM, SB-V85HM", "[경고] OptionPrices: OptionPrices 행이 없는 옵션 15개: EXP, HV600, SPD, SPL-STAND, SPL-WALL, MECH-IND, LITE, BASIC, MS-X, CPT, HART, MODBUS, PROFIBUS, SIL2, PAINT — 그 옵션이 추가된 줄은 단가 미확인"], "rows": {"Meta": 4, "ActuatorPrices": 22, "OptionPrices": 1, "GearboxPrices": 38, "Customers": 1}}], "blanks": {"ActuatorRanges.max_starts_per_hour": {"count": 1, "keys": ["MA"]}, "ActuatorRanges.max_turns": {"count": 1, "keys": ["MA"]}, "ActuatorRanges.stall_factor": {"count": 1, "keys": ["MA"]}, "ActuatorSizes.weight_kg": {"count": 6, "keys": ["MA01", "MA02", "MA03", "MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_side_ratio": {"count": 3, "keys": ["MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_side_diameter_mm": {"count": 6, "keys": ["MA01", "MA02", "MA03", "MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_top_diameter_mm": {"count": 2, "keys": ["MA01", "MA02"]}, "ActuatorSpeeds.rated_torque_nm": {"count": 333, "keys": ["MA01|3|0.2|50|16", "MA01|3|0.2|50|20.5", "MA01|3|0.2|50|28", "MA01|3|0.2|50|35.5", "MA01|3|0.2|50|46", "MA01|3|0.4|50|16"]}, "GearboxRanges.exp": {"count": 3, "keys": ["SBWG", "SB-V", "SB-VH"]}, "Gearboxes.max_input_rpm": {"count": 52, "keys": ["SBWG-BFM", "SBWG-0M", "SBWG-00M", "SBWG-00-1SM", "SBWG-01M", "SBWG-01-1SM"]}, "Gearboxes.input_flanges": {"count": 11, "keys": ["SB-V2HM", "SB-V3HM", "SB-V35HM", "SB-V4HM", "SB-V5HM", "SB-V55HM"]}, "Gearboxes.input_shaft_max_mm": {"count": 11, "keys": ["SB-V2HM", "SB-V3HM", "SB-V35HM", "SB-V4HM", "SB-V5HM", "SB-V55HM"]}, "Gearboxes.weight_kg": {"count": 52, "keys": ["SBWG-BFM", "SBWG-0M", "SBWG-00M", "SBWG-00-1SM", "SBWG-01M", "SBWG-01-1SM"]}, "Flanges.pcd_mm": {"count": 11, "keys": ["ISO5211|F03", "ISO5211|F04", "ISO5211|F05", "ISO5211|F25", "ISO5211|F30", "ISO5211|F35"]}, "Meta.value": {"count": 1, "keys": ["basis"]}}}</script>
 <script>
 (() => {
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];

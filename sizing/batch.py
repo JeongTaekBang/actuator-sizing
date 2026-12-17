@@ -32,6 +32,7 @@ from __future__ import annotations
 import re
 import zipfile
 from dataclasses import dataclass, field, replace
+from datetime import date, datetime, time
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -221,16 +222,21 @@ def _percent(cell: Any) -> float | None:
     return n
 
 
+POSITIVE_KEYS = ("stem_pitch_mm", "stroke_time_s", "number_of_turns", "stroke_length_mm")  # 0이 값이 될 수 없는 밸브 숫자 칸
+
+
 def _checked(key: str, n: float | None) -> float | None:
     """밸브 숫자 칸의 범위 — SST 숫자 칸은 0 이상이다(docs/sst.md: Required torque 0 – 1 000 000 Nm). Quantity · Stem starts는
     1 이상의 정수, Stem pitch는 0보다 크다(Turns = Stroke length ÷ (pitch × starts)의 나누는 수다).
+    Stroke time · Turns · Stroke length도 0보다 크다 — 0초 · 0회전은 밸브의 값이 아니다(그대로 두면 모든 조합이 말없이 No match가 되거나
+    "값 없음"으로 읽힌다). 추력 · 토크의 0은 실제 0이라 받는다.
     범위 밖이면 ValueError(이유) — 음수 토크 · 음수 수량이 견적 금액까지 그대로 가지 않게."""
     if n is None:
         return None
     if key in ("quantity", "stem_starts"):
         if n < 1 or not n.is_integer():
             raise ValueError("1 이상의 정수여야 함")
-    elif key == "stem_pitch_mm":
+    elif key in POSITIVE_KEYS:
         if not n > 0:
             raise ValueError("0보다 커야 함")
     elif n < 0:
@@ -323,7 +329,11 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
         if _same(a, SAFETY_TITLE) or _same(a, SETTINGS_HEAD[0]) or (_same(a, SAFETY_HEAD[0]) and _same(b.value, SAFETY_HEAD[1])):
             continue
         if _name(a) in head_keys:
-            header[head_keys[_name(a)]] = _text(b.value)
+            key = head_keys[_name(a)]
+            try:
+                header[key] = _typed_text(b, dated=key == DATED_HEADER)
+            except ValueError as err:
+                errors.append(f"{SETTINGS_SHEET} B{r} {HEADER_LABELS[key]}: {err}")
             continue
         pair = next(((t, d) for t in TURN_TYPES for d in DUTIES if _same(a, t) and _same(b.value, d)), None)
         if pair:
@@ -365,6 +375,21 @@ def _text(v: Any) -> str | None:
     return s or None
 
 
+def _typed_text(cell: Any, dated: bool = False) -> str | None:
+    """글 칸의 값. 글자 그대로 들이면 안 되는 값은 ValueError(이유 — 할 일)다: 수식 오류 값(#N/A · #REF! — 태그 · 견적서까지 그대로 간다)과
+    엑셀이 날짜로 바꾼 값(`3/4` · `1-2`를 치면 날짜가 된다 — Size · 태그가 "2026-03-04 00:00:00"이 된다).
+    dated = 날짜를 적는 칸(Created) — 날짜를 받고 시각 없이 적는다."""
+    v = cell.value
+    if cell.data_type == "e":
+        raise ValueError(f"수식 오류 값 ({v}) — 수정한 뒤 다시 가져오기")
+    if isinstance(v, (datetime, date, time)):
+        day = v.date() if isinstance(v, datetime) and v.time() == time() else v
+        if not dated:
+            raise ValueError(f"날짜로 저장된 값 ({day}) — 셀 서식을 텍스트로 변경한 뒤 다시 입력")
+        return str(day)
+    return _text(v)
+
+
 def _sheet(wb: Any, name: str) -> Any | None:
     """그 이름의 시트 — 대소문자 · 빈칸은 가리지 않는다(`settings` · `Settings `도 Settings 시트다. 이름 하나 때문에
     배치 공통 조건이 말없이 빠지지 않게)."""
@@ -375,6 +400,7 @@ _FORMULA = re.compile(rb"<f[\s>/]")  # 시트 XML의 수식 칸
 HEADER_CELLS = {"quote_number": "D2", "revision": "D3", "customer": "I2", "description": "I3", "assignee": "N2", "created": "N3"}
 HEADER_LABELS = {"quote_number": "Quote Number", "revision": "Revision #", "customer": "Customer", "description": "Description",
                  "assignee": "Assignee", "created": "Created"}   # 머리말의 이름표 — 양식에는 끝에 ':'를 붙여 적는다
+DATED_HEADER = "created"  # 날짜를 적는 머리말 칸 — 다른 글 칸의 날짜는 엑셀이 바꾼 값이라 오류다(_typed_text)
 UNCOMPUTED_SHOWN = 10
 
 
@@ -477,7 +503,12 @@ def _table_layout(ws: Any, issues: list[str], errors: list[str]) -> _Layout:
     valve_at = [(c, column_index_from_string(c.letter) - 1) for c in (*INPUT_COLUMNS, *stem_cols) if c.key]
     line_at = [(c, column_index_from_string(c.letter) - 1) for c in line_cols]
     read = set(range(1, LAST_INPUT_COL + 1)) | {at + 1 for _, at in valve_at + line_at}
-    header = {key: _text(ws[ref].value) for key, ref in HEADER_CELLS.items()}
+    header: dict[str, Any] = {}
+    for key, ref in HEADER_CELLS.items():
+        try:
+            header[key] = _typed_text(ws[ref], dated=key == DATED_HEADER)
+        except ValueError as err:
+            errors.append(f"{ref} {HEADER_LABELS[key]}: {err}")
     return _Layout(ws, units, FIRST_ROW, valve_at, line_at, read, header, frozenset(UNIT_CELLS.values()) | frozenset(HEADER_CELLS.values()))
 
 
@@ -606,7 +637,11 @@ def read_batch(source: Path | bytes, base: Units | None = None) -> BatchFile:
         for c, at in valve_at:
             cell = row[at]
             if c.key in TEXT_KEYS:
-                values[c.key] = _text(cell.value)
+                try:
+                    values[c.key] = _typed_text(cell)
+                except ValueError as err:
+                    errors.append(f"{r}행 {c.letter}열 {c.label.strip()}: {err}")
+                    refused.add(c.key)
                 continue
             try:
                 n = _checked(c.key, _percent(cell) if c.key.startswith("sf_") else _number(cell.value))

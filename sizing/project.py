@@ -29,6 +29,7 @@ FORMAT = "actuator-sizing project"
 VERSION = 5
 ENV_HOME = "ACTUATOR_SIZING_HOME"
 DELETED_DIR = "_deleted"  # 지운 배치 파일이 가는 곳 (프로젝트 폴더 안)
+SLUG_MAX = 80  # 파일 이름에 쓰는 배치 이름의 글자 수 — 더 길면 경로 한도(260자)를 넘어 저장하지 못한다
 DEFAULT_NAME = "New batch"  # 이름을 주지 않은 배치 — 이름이 아니라 자리 표시다(견적서 머리말에 싣지 않는다)
 PER_LINE = ("inputs", "choices", "options", "handwheels", "flanges")  # Line ID로 묶인 저장 — 줄에 딸린 것을 더하면 여기에 더한다
 
@@ -110,7 +111,8 @@ class Project:
 
     @property
     def slug(self) -> str:
-        return re.sub(r"[^\w가-힣.-]+", "_", self.name).strip("_") or "project"
+        """파일 이름으로 쓰는 이름 — 길면 앞의 SLUG_MAX자만 쓴다(배치 이름은 파일 안에 그대로다)."""
+        return re.sub(r"[^\w가-힣.-]+", "_", self.name).strip("_")[:SLUG_MAX].rstrip("_") or "project"
 
     def to_json(self) -> dict[str, Any]:
         return {

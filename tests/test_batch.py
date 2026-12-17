@@ -4,6 +4,7 @@
 
 import re
 import zipfile
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 
@@ -638,3 +639,38 @@ def test_the_quote_header_is_on_the_settings_sheet(session) -> None:
         "Q-1", "Example customer", "2", None)
     session.import_batch(valves_bytes([VALVE], {"Customer": "Example customer"}), "customer.xlsx")
     assert session.project.customer == "Example customer"
+
+
+def test_an_error_value_or_a_date_in_a_text_cell_is_an_error_not_a_text(session) -> None:
+    """글 칸(태그 · Size · Class …)의 수식 오류 값(#N/A)과 엑셀이 날짜로 바꾼 값('3/4' → 3월 4일)은 글자 그대로 들이지 않는다 —
+    칸 자리와 함께 알리고 [Match]를 막는다. 머리말도 같다. Created만 날짜를 받고, 시각 없이 적는다."""
+    line = {"Valve tag": datetime(2026, 1, 2), "Type": "Gate", "Size": datetime(2026, 3, 4), "Class": "#N/A",
+            "Valve required torque [Nm]": 500, "Turns": 30, "Stroke time [sec]": 60}
+    content = valves_bytes([line], settings={"Quote Number": datetime(2026, 12, 24), "Customer": "#REF!", "Created": datetime(2026, 12, 17)})
+    b = read_batch(content)
+    assert b.errors == [
+        "3행 A열 Valve tag: 날짜로 저장된 값 (2026-01-02) — 셀 서식을 텍스트로 변경한 뒤 다시 입력",
+        "3행 D열 Size: 날짜로 저장된 값 (2026-03-04) — 셀 서식을 텍스트로 변경한 뒤 다시 입력",
+        "3행 E열 Class: 수식 오류 값 (#N/A) — 수정한 뒤 다시 가져오기",
+        "Settings B5 Quote Number: 날짜로 저장된 값 (2026-12-24) — 셀 서식을 텍스트로 변경한 뒤 다시 입력",
+        "Settings B7 Customer: 수식 오류 값 (#REF!) — 수정한 뒤 다시 가져오기"]
+    assert (b.lines[0].valve_tag, b.lines[0].valve_size, b.lines[0].valve_class) == (None, None, None)
+    assert (b.header["quote_number"], b.header["customer"], b.header["created"]) == (None, None, "2026-12-17")
+    session.import_batch(content, "dates.xlsx")
+    assert not valves_done(session)
+    table = read_batch(workbook([{**GATE, "B": datetime(2026, 1, 2), "F": "#DIV/0!"}]))       # SST 표 꼴도 같다
+    assert [e.split(" — ")[0] for e in table.errors] == ["7행 B열 Valve tag: 날짜로 저장된 값 (2026-01-02)", "7행 F열 Class: 수식 오류 값 (#DIV/0!)"]
+
+
+def test_a_zero_stroke_time_turns_or_stroke_length_is_reported_with_its_cell(session) -> None:
+    """Stroke time · Turns · Stroke length의 0은 밸브의 값이 될 수 없다(0초 · 0회전) — 그대로 두면 모든 조합이 말없이 No match가 되거나
+    "값 없음"으로 읽힌다. 칸 자리와 함께 알리고 막는다. 격자 칸도 같은 검사를 지난다. 추력 0은 실제 0이다(그대로 받는다)."""
+    out = session.import_batch(workbook([{**GATE, "O": 0, "P": 0, "Q": 0}]), "zero.xlsx")
+    assert [e.split(" — ")[0] for e in out] == ["7행 O열 Turns: 0보다 커야 함 (0)", "7행 P열 Stroke length: 0보다 커야 함 (0)",
+                                                "7행 Q열 Stroke time: 0보다 커야 함 (0)"]
+    assert not valves_done(session)
+    assert session.import_batch(workbook([{**GATE, "K": 0}]), "gate.xlsx") == [] and session.project.lines[0].seating_thrust_kn == 0.0
+    for field in ("stroke_time_s", "number_of_turns", "stroke_length_mm"):
+        with pytest.raises(ValueError, match="0보다 커야 함"):
+            session.edit_cell("1", field, 0)
+    assert (session.project.lines[0].stroke_time_s, session.project.lines[0].number_of_turns) == (60.0, 30.0)

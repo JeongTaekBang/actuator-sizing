@@ -2,6 +2,7 @@
 
 - 빈 칸 → None(미확인), `N/A` → NA(해당 없음), 0 → 0. 셋을 섞지 않는다.
 - 1행 열 키가 정의와 다르면 그 시트는 오류다. 키가 비거나 겹쳐도 오류다.
+- 계산값이 파일에 없는 수식(엑셀이 아닌 도구가 써 넣은 수식)은 빈 칸으로 읽힌다 — 말없이 빈 칸이 되지 않게 오류로 알린다.
 - 2행은 설명 · 단위 행이고 값은 3행부터다. 2행에 값(숫자 칸의 숫자 · 고르는 칸의 허용값)이 있으면 오류다 — 그 행이 말없이
   빠지지 않게.
 - 파일을 열 수 없으면(엑셀이 저장하는 중 · 동기화 중 · 깨진 파일) 그 원본의 오류 한 줄이 된다 — 프로그램은 멈추지 않는다.
@@ -11,6 +12,8 @@
 from __future__ import annotations
 
 import math
+import re
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -152,6 +155,35 @@ def read_sheet(ws, sheet: Sheet) -> tuple[Table, list[Issue]]:
     return table, issues
 
 
+_FORMULA = re.compile(rb"<f[\s>/]")  # 시트 XML의 수식 칸
+
+
+def _uncomputed(path: Path, book: Workbook, computed: Any) -> list[Issue]:
+    """계산값이 파일에 없는 수식 칸 — 값 행(3행부터)의 정의된 열만 본다. 그런 칸은 빈 칸(미확인)으로 읽혀 값이 말없이 사라진다
+    (엑셀이 아닌 도구가 수식을 써 넣은 파일 — 엑셀에서 열어 저장하면 계산값이 들어간다). 열마다 한 줄로 알린다(첫 행 · 칸 수).
+    엑셀이 빈 글자로 계산한 수식(`=IF(…,"",…)`)은 계산된 빈 칸이다 — 형이 글(str)로 저장된다. 알리지 않는다.
+    수식이 하나도 없는 파일(대부분)은 다시 읽지 않는다. computed = 계산값으로 읽은 같은 파일."""
+    with zipfile.ZipFile(path) as z:
+        if not any(_FORMULA.search(z.read(n)) for n in z.namelist() if n.startswith("xl/worksheets/")):
+            return []
+    formulas = load_workbook(path)  # 수식 그대로
+    issues = []
+    for sheet in book.sheets:
+        if sheet.name not in formulas.sheetnames:
+            continue
+        blank: dict[int, list[int]] = {}  # 열(1부터) → 계산값이 없는 행
+        for (row, column), cell in sorted(formulas[sheet.name]._cells.items()):
+            seen = computed[sheet.name]._cells.get((row, column))
+            if (cell.data_type == "f" and row >= FIRST_DATA_ROW and column <= len(sheet.columns)
+                    and getattr(seen, "value", None) is None and getattr(seen, "data_type", None) != "str"):
+                blank.setdefault(column, []).append(row)
+        issues += [Issue("오류", sheet.name, rows[0], sheet.columns[column - 1].key,
+                         f"수식의 계산값이 파일에 없어 빈 칸으로 읽힘 ({len(rows)}칸) — 엑셀에서 열어 저장한 뒤 다시 읽기")
+                   for column, rows in sorted(blank.items())]
+    formulas.close()
+    return issues
+
+
 def read_workbook(path: Path, book: Workbook) -> LoadedWorkbook:
     path = Path(path)
     stamp = file_stamp(path)
@@ -167,6 +199,7 @@ def read_workbook(path: Path, book: Workbook) -> LoadedWorkbook:
             table, sheet_issues = read_sheet(wb[sheet.name], sheet)
             tables[sheet.name] = table
             issues += sheet_issues
+        issues += _uncomputed(path, book, wb)
         wb.close()
     except Exception as err:  # noqa: BLE001 — 깨진 엑셀은 어떤 오류든 낼 수 있다(zip · XML · 시트 내용). 프로그램을 멈추지 않는다
         why = f"파일을 열 수 없음 ({type(err).__name__}: {err}) — 엑셀이 저장 중이거나 동기화 중이면 잠시 뒤 다시 읽기"
