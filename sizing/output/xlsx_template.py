@@ -10,11 +10,16 @@
     행을 끼워 넣지 않으므로 쪽 모양이 그대로다. 항목이 자리보다 많으면 TemplateError다(조용히 빼지 않는다).
 - 수식은 평범한 엑셀 수식으로 적는다. 줄을 되풀이하면 다른 칸의 수식을 두 가지로 맞춘다:
   줄 틀보다 아래 행을 가리키면 늘어난 만큼 내리고, 줄 틀에서 끝나는 범위(`SUM(K5:K5)`)는 마지막 줄까지 늘린다.
+  행 전체로 적은 범위(`SUM(6:6)` · `SUM($5:$5)`)도 같다.
 - 줄 틀 아래의 병합 · 행 높이 · 인쇄 영역 · 인쇄 제목 · 쪽 나눔 · 자동 필터 · 틀 고정 · 조건부 서식 · 데이터 유효성 · 이름 정의 ·
   하이퍼링크도 같이 내려간다. 줄 틀을 품은 범위(자동 필터 · 인쇄 영역 · 조건부 서식 …)는 늘어난 줄까지 아래로 늘린다.
+  줄 틀에만 건 조건부 서식 · 데이터 유효성의 식은 줄 틀의 수식과 같다 — 줄마다 제 행을 가리킨다(제 행의 범위를 아래로 늘리지 않는다).
 - 옮기지 못하는 것은 조용히 틀린 파일을 내지 않고 TemplateError로 멈춘다(칸 주소와 함께): 줄 틀 아래의 그림(그림 자리는 그대로다),
   줄 되풀이에 걸리는 배열 수식, 줄 틀에 닿거나 그 아래에 있는 엑셀 표(표 개체), 열 전체로 잡은 인쇄 영역(`$A:$F` — 행까지 적는다).
-- `{{이름}}`은 값 칸에만 적는다. 수식 · 메모 · 머리글/바닥글 안의 이름은 바꾸지 않으므로 TemplateError다.
+- `{{이름}}`은 값 칸에만 적는다. 수식 · 메모 · 머리글/바닥글 · 도형(글 상자) 안의 이름은 바꾸지 않으므로 TemplateError다
+  (그 자리에서는 잘못 적은 이름도 같다 — 중괄호 두 개 `{{` · `}}`가 있으면 멈춘다).
+- 이름은 글자 · 숫자 · 밑줄 · 점으로 적고 중괄호는 앞뒤 두 개씩이다. 그 꼴이 아닌 채 글 칸에 남은 중괄호
+  (`{{quote-number}}` · `{{ line tag }}` · `{{customer}`)는 채우지 못하므로 TemplateError다 — 양식의 글만 본다(채운 값의 중괄호는 그 값이다).
 - 모르는 이름, 칸이 서로 다른 자리 행, 줄 틀에 걸친 세로 병합도 TemplateError다.
 - 양식의 문서 속성(작성자 · 마지막 수정자 · 사용자 정의 속성)은 결과 파일에 싣지 않는다 — 양식을 엑셀에서 저장한 사람의 이름이
   따라가지 않게. 결과 파일은 엑셀이 열 때 수식을 다시 계산한다(양식에 저장된 옛 계산값이 보이지 않게).
@@ -46,6 +51,7 @@ from openpyxl.formula.tokenizer import Token, Tokenizer
 from openpyxl.formula.translate import Translator
 from openpyxl.packaging.core import DocumentProperties
 from openpyxl.packaging.custom import CustomPropertyList
+from openpyxl.utils import get_column_letter
 from openpyxl.worksheet._reader import WorksheetReader
 from openpyxl.worksheet.cell_range import CellRange, MultiCellRange
 from openpyxl.worksheet.dimensions import RowDimension
@@ -56,9 +62,12 @@ from sizing.batch import write_cell
 from PIL import Image as PILImage
 
 NAME = re.compile(r"\{\{\s*([\w.]+)\s*\}\}")
+_BRACES = re.compile(r"\{\{|\}\}")  # 이름(NAME)을 뺀 글에 이것이 남으면 잘못 적은 이름이다
 Lists = Mapping[str, Sequence[Mapping[str, Any]]]  # 목록 이름(line · option …) → 항목들. 항목마다 같은 이름을 갖는다
 LAST_ROW = 1048576  # 엑셀 시트의 마지막 행
 _REF = re.compile(r"^(?:(?P<sheet>.+)!)?(?P<c1>\$?[A-Za-z]{1,3}\$?)(?P<r1>\d+)(?::(?P<c2>\$?[A-Za-z]{1,3}\$?)(?P<r2>\d+))?$")
+_ROWS = re.compile(r"^(?:(?P<sheet>.+)!)?(?P<c1>\$?)(?P<r1>\d+):(?P<c2>\$?)(?P<r2>\d+)$")  # 행 전체 (4:4 · $4:$6) — 열 자리가 빈 _REF
+_AREAS = re.compile(r",(?=(?:[^']*'[^']*')*[^']*$)")  # 작은따옴표 밖의 쉼표 — 시트 이름('A,B'!$A$1:$F$6) 안의 쉼표에서는 나누지 않는다
 
 
 class TemplateError(ValueError):
@@ -116,15 +125,19 @@ def fill(template: bytes | Path, fields: Mapping[str, Any], lists: Lists) -> byt
     """양식의 `{{이름}}`에 fields를, `{{목록.이름}}`이 적힌 행에 lists의 항목을 하나씩 넣은 파일."""
     form = template if isinstance(template, bytes) else Path(template).read_bytes()
     wb = open_form(form)
+    malformed = _malformed_names(wb)
+    if malformed:
+        raise TemplateError("{{이름}} 형식 오류 — 이름은 글자 · 숫자 · 밑줄 · 점만 사용, 중괄호는 앞뒤 두 개씩 필요: " + " · ".join(malformed))
     known = set(fields) | {f"{name}.{key}" for name, items in lists.items() for key in (items[0] if items else ())}
     unknown = [f"{ws.title}!{cell.coordinate}: {{{{{name}}}}}{_close(name, known)}"
                for ws in wb.worksheets for cell in _named(ws) for name in NAME.findall(cell.value)
                if name not in known and (_list_of(name, lists) is None or lists[_list_of(name, lists)])]  # 빈 목록의 이름은 볼 수 없다
     if unknown:
         raise TemplateError("양식에 알 수 없는 이름 있음 — " + " · ".join(unknown))
-    misplaced = _misplaced_names(wb)
+    misplaced = _misplaced_names(wb) + _names_in_drawings(form)
     if misplaced:
-        raise TemplateError("{{이름}}은 값 칸에만 입력 — 수식 · 메모 · 머리글/바닥글 안의 이름은 값으로 바뀌지 않음: " + " · ".join(misplaced))
+        raise TemplateError("{{이름}}은 값 칸에만 입력 — 수식 · 메모 · 머리글/바닥글 · 도형(글 상자) 안의 이름은 값으로 바뀌지 않음: "
+                            + " · ".join(misplaced))
     pictures = _picture_rows(form)
     for ws in wb.worksheets:
         rows = _list_rows(ws, lists)
@@ -154,16 +167,24 @@ def fill(template: bytes | Path, fields: Mapping[str, Any], lists: Lists) -> byt
 HEADER_FOOTERS = ("oddHeader", "oddFooter", "evenHeader", "evenFooter", "firstHeader", "firstFooter")
 
 
+def _malformed_names(wb: Workbook) -> list[str]:
+    """`{{이름}}` 꼴이 아닌 채 중괄호가 남은 글 칸(`{{quote-number}}` · `{{ line tag }}` · `{{customer}`) — 이름으로 읽히지 않아
+    채우지도 모르는 이름으로 알리지도 못하고 결과에 그대로 남는다. 채우기 전에 양식의 글을 본다(채운 값의 중괄호는 그 값이다)."""
+    return [f"{ws.title}!{cell.coordinate}" for ws in wb.worksheets for cell in ws._cells.values()
+            if isinstance(cell.value, str) and cell.data_type != "f" and _BRACES.search(NAME.sub(" ", cell.value))]
+
+
 def _misplaced_names(wb: Workbook) -> list[str]:
-    """값 칸이 아닌 곳에 적힌 `{{이름}}` — 수식 · 메모 · 머리글/바닥글. 채우지 않는 자리라 결과에 중괄호째 남는다."""
+    """값 칸이 아닌 곳에 적힌 `{{이름}}` — 수식 · 메모 · 머리글/바닥글(도형의 글은 _names_in_drawings). 채우지 않는 자리라 결과에 중괄호째 남는다.
+    바르게 적었든 잘못 적었든(`{{quote-number}}` · `{{customer}`) 남는 것은 같으므로 중괄호 두 개(_BRACES)를 본다."""
     found = []
     for ws in wb.worksheets:
         for cell in ws._cells.values():
-            if cell.data_type == "f" and NAME.search(str(getattr(cell.value, "text", cell.value) or "")):
+            if cell.data_type == "f" and _BRACES.search(str(getattr(cell.value, "text", cell.value) or "")):
                 found.append(f"{ws.title}!{cell.coordinate} 수식")
-            if cell.comment is not None and NAME.search(cell.comment.text or ""):
+            if cell.comment is not None and _BRACES.search(cell.comment.text or ""):
                 found.append(f"{ws.title}!{cell.coordinate} 메모")
-        if any(NAME.search(getattr(getattr(ws, part), side).text or "") for part in HEADER_FOOTERS for side in ("left", "center", "right")):
+        if any(_BRACES.search(getattr(getattr(ws, part), side).text or "") for part in HEADER_FOOTERS for side in ("left", "center", "right")):
             found.append(f"{ws.title} 머리글/바닥글")
     return found
 
@@ -249,8 +270,13 @@ def _repeat(wb: Workbook, ws: Worksheet, proto: int, extra: int) -> None:
     if tables:
         raise TemplateError(f"{ws.title}: 엑셀 표는 줄을 반복할 때 옮길 수 없음 — 범위로 변환 필요: {', '.join(tables)}")
 
-    def follow(expr: Any, own: str) -> Any:
-        return _follow_expr(expr, own, ws.title, proto, extra)
+    def follow(expr: Any, own: str, grow: bool = True) -> Any:
+        return _follow_expr(expr, own, ws.title, proto, extra, grow)
+
+    def grows(sheet: Worksheet, sqref: MultiCellRange) -> bool:
+        """규칙(조건부 서식 · 데이터 유효성)의 식에서 줄 틀에서 끝나는 범위를 늘리는가 — 줄 틀에만 건 규칙은 줄 틀의 수식처럼
+        줄마다 제 행을 가리키므로 늘리지 않는다(`COUNTA($A3:$D3)`이 `$A3:$D5`가 되면 줄마다 세 줄을 센다)."""
+        return not (sheet is ws and sqref.ranges and all(r.min_row == r.max_row == proto for r in sqref.ranges))
 
     for sheet in wb.worksheets:  # 칸을 옮기기 전에 — 수식이 가리키는 주소가 아직 양식 그대로일 때
         for cell in list(sheet._cells.values()):
@@ -265,10 +291,12 @@ def _repeat(wb: Workbook, ws: Worksheet, proto: int, extra: int) -> None:
             if cell.hyperlink is not None and cell.hyperlink.location:
                 cell.hyperlink.location = follow(cell.hyperlink.location, sheet.title)
         for cf in sheet.conditional_formatting:
+            grow = grows(sheet, cf.sqref)
             for rule in cf.rules:
-                rule.formula = [follow(f, sheet.title) for f in rule.formula]
+                rule.formula = [follow(f, sheet.title, grow) for f in rule.formula]
         for dv in sheet.data_validations.dataValidation:
-            dv.formula1, dv.formula2 = follow(dv.formula1, sheet.title), follow(dv.formula2, sheet.title)
+            grow = grows(sheet, dv.sqref)
+            dv.formula1, dv.formula2 = follow(dv.formula1, sheet.title, grow), follow(dv.formula2, sheet.title, grow)
         for defined in sheet.defined_names.values():
             defined.attr_text = follow(defined.attr_text, sheet.title)
     for defined in wb.defined_names.values():
@@ -301,6 +329,7 @@ def _repeat(wb: Workbook, ws: Worksheet, proto: int, extra: int) -> None:
                 dst = ws.cell(row=row, column=col)
                 formula = src.data_type == "f" and isinstance(src.value, str)
                 dst.value = Translator(src.value, origin=src.coordinate).translate_formula(dst.coordinate) if formula else src.value
+                dst.data_type = src.data_type  # 칸의 형 그대로 — "="로 시작하는 글 칸이 수식이 되지 않는다(값만 넣으면 openpyxl이 수식으로 본다)
                 if src.hyperlink is not None:
                     dst.hyperlink = copy(src.hyperlink)
             dst._style = copy(src._style)
@@ -317,10 +346,11 @@ def _repeat(wb: Workbook, ws: Worksheet, proto: int, extra: int) -> None:
         return _moved(coord, proto, extra)
 
     if ws.print_area:
-        ws.print_area = [moved(part.rsplit("!", 1)[-1]) for part in str(ws.print_area).split(",")]
+        ws.print_area = [moved(part.rsplit("!", 1)[-1]) for part in _AREAS.split(str(ws.print_area))]
     if ws.print_title_rows:
         first, last = (int(n) for n in ws.print_title_rows.replace("$", "").split(":"))
-        ws.print_title_rows = moved(f"A{first}:A{last}").replace("A", "")
+        titles = CellRange(moved(f"A{first}:A{last}"))  # 한 행짜리 범위의 글은 "A1"이다 — 글이 아니라 행 번호로 다시 적는다
+        ws.print_title_rows = f"{titles.min_row}:{titles.max_row}"
     for brk in ws.row_breaks.brk:
         if brk.id >= proto:
             brk.id += extra
@@ -359,24 +389,26 @@ def _moved(coord: str, proto: int, extra: int) -> str:
     return area.coord
 
 
-def _follow_expr(expr: Any, own: str, target: str, proto: int, extra: int) -> Any:
+def _follow_expr(expr: Any, own: str, target: str, proto: int, extra: int, grow: bool) -> Any:
     """수식 칸이 아닌 자리의 식(이름 정의 · 조건부 서식 · 데이터 유효성 · 링크 자리) — "="가 없어도 수식과 같은 규칙으로 맞춘다."""
     if not isinstance(expr, str) or not expr:
         return expr
     if expr.startswith("="):
-        return _follow(expr, own, target, proto, extra, grow=True)
-    return _follow("=" + expr, own, target, proto, extra, grow=True)[1:]
+        return _follow(expr, own, target, proto, extra, grow)
+    return _follow("=" + expr, own, target, proto, extra, grow)[1:]
 
 
 def _follow(formula: str, own: str, target: str, proto: int, extra: int, grow: bool) -> str:
     """수식 속 target 시트의 참조를 줄 되풀이에 맞춘다 — 아래 행은 extra만큼 내리고, grow면 줄 틀에서 끝나는 범위를 늘린다.
+    행 전체(4:4 · $4:$6)도 범위와 같다.
 
     own = 수식이 있는 시트(시트 이름이 없는 참조가 가리키는 곳). 이름 · 열 전체(A:A) · 다른 파일 참조는 건드리지 않는다.
     """
     tokens = Tokenizer(formula)
     changed = False
     for token in tokens.items:
-        ref = _REF.match(token.value) if token.type == Token.OPERAND and token.subtype == Token.RANGE else None
+        operand = token.type == Token.OPERAND and token.subtype == Token.RANGE
+        ref = (_REF.match(token.value) or _ROWS.match(token.value)) if operand else None
         if not ref:
             continue
         sheet = ref["sheet"]
@@ -396,17 +428,48 @@ def _follow(formula: str, own: str, target: str, proto: int, extra: int, grow: b
 
 # ── 양식의 그림 ──
 
+_ANCHORS = ("twoCellAnchor", "oneCellAnchor", "absoluteAnchor")  # 그림 부분에서 그림 하나의 자리
+
+
+def _anchors(drawing: bytes) -> list[Any]:
+    """그림 부분의 그림 자리들. 엑셀은 새 기능을 쓴 도형을 `mc:AlternateContent`로 감싸 저장하므로(새 엑셀용 · 옛 엑셀용 —
+    같은 자리가 둘이다) 뿌리 바로 아래만 보지 않고 어디에 있든 꺼낸다."""
+    return [element for element in fromstring(drawing).iter() if element.tag.rpartition("}")[2] in _ANCHORS]
+
+
+def _anchor_cell(anchor: Any) -> tuple[int | None, int | None]:
+    """그림이 시작하는 칸의 (행, 열) — 1부터. 칸에 매이지 않은 그림에는 없다(None)."""
+    start = next((child for child in anchor if child.tag.endswith("}from")), None)
+    at = {child.tag.rpartition("}")[2]: child.text for child in start} if start is not None else {}
+    return (int(at["row"]) + 1 if at.get("row") else None, int(at["col"]) + 1 if at.get("col") else None)
+
+
 def _picture_rows(form: bytes) -> dict[str, list[int]]:
     """시트 이름 → 그림마다 그 그림이 시작하는 행(1부터). 그림 자리는 줄이 늘어도 옮기지 않는다."""
     found: dict[str, list[int]] = {}
     with ZipFile(BytesIO(form)) as src:
         for title, drawing in _sheet_drawings(src).items():
-            for anchor in fromstring(src.read(drawing)):
-                start = next((child for child in anchor if child.tag.endswith("}from")), None)
-                row = next((child for child in start if child.tag.endswith("}row")), None) if start is not None else None
-                if row is not None and row.text:
-                    found.setdefault(title, []).append(int(row.text) + 1)
+            for anchor in _anchors(src.read(drawing)):
+                row, _ = _anchor_cell(anchor)
+                if row is not None:
+                    found.setdefault(title, []).append(row)
     return found
+
+
+def _names_in_drawings(form: bytes) -> list[str]:
+    """그림 부분의 글(도형 · 글 상자)에 적힌 `{{이름}}` — 그림 부분은 파일째 옮기므로 채우지 않아 결과에 중괄호째 남는다
+    (잘못 적은 이름도 같다 — 중괄호 두 개를 본다). 엑셀은 서식이 바뀌는 곳에서 글을 조각으로 나눠 저장하므로(`{{` + `customer}}`)
+    문단마다 조각을 이어서 본다. 같은 자리는 한 번만 알린다."""
+    found: dict[str, None] = {}
+    with ZipFile(BytesIO(form)) as src:
+        for title, drawing in _sheet_drawings(src).items():
+            for anchor in _anchors(src.read(drawing)):
+                paragraphs = ("".join(piece.text or "" for piece in paragraph.iter() if piece.tag.endswith("}t"))
+                              for paragraph in anchor.iter() if paragraph.tag.endswith("}p"))
+                if any(_BRACES.search(text) for text in paragraphs):
+                    row, col = _anchor_cell(anchor)
+                    found[title + (f"!{get_column_letter(col)}{row}" if row and col else "") + " 도형"] = None
+    return list(found)
 
 
 def _saved_with_form_drawings(wb: Workbook, form: bytes) -> bytes:

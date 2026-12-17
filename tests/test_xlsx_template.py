@@ -127,6 +127,25 @@ def test_an_unknown_name_is_reported_with_its_cell() -> None:
     assert "Detail!B1: {{custmer}} (비슷한 이름: customer)" in text and "Detail!G3: {{line.prise}} (비슷한 이름: line.price)" in text
 
 
+@pytest.mark.parametrize(("cell", "text"), [
+    ("B1", "{{quote-number}}"),                                                          # 이름에 쓸 수 없는 글자
+    ("B1", "No. {{ line tag }}"),                                                        # 이름 안의 빈 칸
+    ("Quotation!G1", "{{customer}"),                                                     # 닫는 중괄호가 하나
+    ("Quotation!G1", "{{customer}} / {revision}}"),                                      # 여는 중괄호가 하나 — 옆의 바른 이름은 그대로 본다
+])
+def test_a_malformed_name_is_refused_with_its_cell(cell: str, text: str) -> None:
+    """`{{이름}}` 꼴이 아닌 중괄호는 채우지도 막지도 않으면 고객 파일에 그대로 남는다 — 양식에서 멈춘다."""
+    where = cell if "!" in cell else f"Detail!{cell}"
+    with pytest.raises(TemplateError, match=f"형식 오류 .*: {where}$"):
+        filled(**{cell: text})
+
+
+def test_braces_in_a_value_are_not_a_form_error() -> None:
+    """양식의 글을 본다 — 채운 값(밸브 태그 …)에 중괄호가 있어도 그 값 그대로 나간다. 중괄호 하나는 이름이 아니다."""
+    d = filled([{**LINES[0], "tag": "{{V-1}}", "remark": "see {{note"}], B1="{{{customer}}} {optional}")["Detail"]
+    assert (d["A3"].value, d["E3"].value, d["B1"].value) == ("{{V-1}}", "see {{note", "{ACME} {optional}")
+
+
 def test_names_on_several_rows_are_slots_filled_in_order() -> None:
     """목록 이름이 여러 행에 똑같이 적혀 있으면 그 행들이 자리다 — 행을 끼워 넣지 않는다(쪽 모양이 그대로다)."""
     q = filled()["Quotation"]
@@ -253,6 +272,51 @@ def test_the_pictures_of_the_form_come_out_as_they_are() -> None:
     assert not parts(fill(form(), FIELDS, {"line": LINES, "option": OPTIONS}), "xl/drawings/", "xl/media/")   # 그림이 없는 양식
 
 
+TEXT_BOX = ('<xdr:twoCellAnchor>'
+            '<xdr:from><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{top}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'
+            '<xdr:to><xdr:col>11</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{bottom}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>'
+            '<xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="10" name="TextBox 1"/><xdr:cNvSpPr txBox="1"/></xdr:nvSpPr>'
+            '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1000000" cy="400000"/></a:xfrm>'
+            '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>'
+            '<xdr:txBody><a:bodyPr/><a:lstStyle/><a:p>{runs}</a:p></xdr:txBody></xdr:sp>'
+            '<xdr:clientData/></xdr:twoCellAnchor>')
+
+
+ALTERNATE = ('<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">'
+             '<mc:Choice xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main" Requires="a14">{box}</mc:Choice>'
+             '<mc:Fallback>{box}</mc:Fallback></mc:AlternateContent>')
+
+
+def form_with_text_box(*runs: str, row: int = 1, wrapped: bool = False) -> bytes:
+    """묶은 그림 옆(J열 row행)에 글 상자가 있는 양식. runs = 글 상자의 글 조각 — 엑셀은 서식이 바뀌는 곳에서 글을 나눠 저장한다.
+    wrapped = 엑셀이 새 기능을 쓴 도형을 저장하는 꼴 — mc:AlternateContent 안에 같은 자리가 둘이다(새 엑셀용 · 옛 엑셀용)."""
+    files = parts(form_with_grouped_pictures(), "")
+    box = TEXT_BOX.format(runs="".join(f'<a:r><a:rPr lang="en-US"/><a:t>{run}</a:t></a:r>' for run in runs), top=row - 1, bottom=row + 1)
+    box = ALTERNATE.format(box=box) if wrapped else box
+    files["xl/drawings/drawing1.xml"] = GROUP.replace(b"</xdr:wsDr>", box.encode() + b"</xdr:wsDr>")
+    return zipped(files)
+
+
+def test_a_name_in_a_text_box_is_refused() -> None:
+    """그림 부분은 파일째 옮긴다 — 글 상자 안의 이름은 채우지 않으므로 결과에 중괄호째 남지 않게 멈춘다. 잘못 적은 이름도 같다."""
+    for runs in (("To : {{customer}}",), ("To : {{", "customer}}"), ("No. {{quote-number}}",)):   # 한 조각 · 서식 때문에 둘로 나뉜 조각
+        with pytest.raises(TemplateError, match="값 칸에만 입력 .*: Detail!J1 도형"):
+            fill(form_with_text_box(*runs), FIELDS, {"line": LINES, "option": OPTIONS})
+    plain = form_with_text_box("Thank you")                                              # 이름이 없는 글 상자는 그대로 나간다
+    assert parts(fill(plain, FIELDS, {"line": LINES, "option": OPTIONS}), "xl/drawings/") == parts(plain, "xl/drawings/")
+
+
+def test_a_shape_saved_inside_alternate_content_is_seen() -> None:
+    """엑셀이 mc:AlternateContent로 감싸 저장한 도형도 본다 — 줄 틀 아래의 자리 · 그 안의 이름."""
+    lists = {"line": LINES, "option": OPTIONS}
+    with pytest.raises(TemplateError, match=r"Detail: 줄 틀\(3행\) 아래에 그림 있음\(7행\)"):
+        fill(form_with_text_box("Thank you", row=7, wrapped=True), FIELDS, lists)
+    with pytest.raises(TemplateError, match="값 칸에만 입력 .*: Detail!J1 도형$"):           # 같은 자리 둘을 한 번만 알린다
+        fill(form_with_text_box("{{customer}}", wrapped=True), FIELDS, lists)
+    plain = form_with_text_box("Thank you", wrapped=True)                                # 줄 틀 위의 것은 그대로 나간다
+    assert parts(fill(plain, FIELDS, lists), "xl/drawings/") == parts(plain, "xl/drawings/")
+
+
 # ── 줄 틀 둘레의 것들 — 줄이 늘면 같이 움직인다 ──
 
 def repeated(more: Callable[[Workbook], None], lines: list[dict] = LINES):
@@ -275,6 +339,56 @@ def test_the_filter_print_titles_panes_and_page_breaks_follow_the_lines() -> Non
     assert many.auto_filter.ref == "A2:F62" and many.print_area.replace("$", "").endswith("A1:F65")
     assert (many["A62"].value, many["A63"].value, many["B63"].value) == ("V-59", "Total", "=SUM(B3:B62)")
     assert repeated(lambda wb: setattr(wb["Detail"], "freeze_panes", "B6"))["Detail"].freeze_panes == "B8"   # 줄 틀 아래를 고정했으면 내려간다
+
+
+def test_a_one_row_print_title_follows_the_lines() -> None:
+    def titled(rows: str) -> str:
+        return repeated(lambda wb: setattr(wb["Detail"], "print_title_rows", rows))["Detail"].print_title_rows
+    assert (titled("1:1"), titled("4:4")) == ("$1:$1", "$6:$6")                           # 줄 틀 위는 그대로, 아래는 내려간다
+
+
+def test_a_comma_in_the_sheet_title_does_not_split_the_print_area() -> None:
+    def more(wb: Workbook) -> None:
+        d = wb["Detail"]
+        d.title = "Detail's, rev A"                                                      # 인쇄 영역에는 'Detail''s, rev A'!… 로 적힌다
+        d.print_area = ["A1:F6", "H1:I2"]
+    d = repeated(more)["Detail's, rev A"]
+    assert d.print_area.replace("$", "") == "'Detail''s, rev A'!A1:F8,'Detail''s, rev A'!H1:I2"
+
+
+def test_whole_row_references_follow_the_lines() -> None:
+    wb = filled(H1="=SUM(4:4)", H2="=SUM($4:$4)+SUM(3:3)", I1="=SUM($1:$3)", I2="=SUM(1:2)+SUM(A:A)",
+                **{"Quotation!F1": "=SUM(Detail!6:6)", "Quotation!F2": "=SUM(6:6)"})
+    d, q = wb["Detail"], wb["Quotation"]
+    assert (d["H1"].value, d["H2"].value) == ("=SUM(6:6)", "=SUM($6:$6)+SUM(3:5)")       # 아래 행은 내려가고, 줄 틀 행은 마지막 줄까지
+    assert (d["I1"].value, d["I2"].value) == ("=SUM($1:$5)", "=SUM(1:2)+SUM(A:A)")       # 줄 틀 위 · 열 전체는 그대로
+    assert (q["F1"].value, q["F2"].value) == ("=SUM(Detail!8:8)", "=SUM(6:6)")           # 다른 시트의 제 행은 그대로
+
+
+def test_a_text_cell_in_the_line_row_stays_text_in_every_line() -> None:
+    """ "="로 시작하는 글 칸(엑셀에서 '=… 로 넣은 글)이 되풀이한 줄에서 수식이 되지 않는다 — 이름도 줄마다 채워진다."""
+    def more(wb: Workbook) -> None:
+        d = wb["Detail"]
+        d["G3"], d["H3"], d["I3"] = "=> {{line.tag}}", "=N/A", "#N/A"
+        d["G3"].data_type = d["H3"].data_type = "s"
+    d = repeated(more)["Detail"]
+    assert [(d[f"G{r}"].value, d[f"G{r}"].data_type) for r in (3, 4, 5)] == [("=> V-1", "s"), ("=> V-2", "s"), ("=> V-3", "s")]
+    assert [(d[f"H{r}"].value, d[f"H{r}"].data_type) for r in (3, 4, 5)] == [("=N/A", "s")] * 3
+    assert [(d[f"I{r}"].value, d[f"I{r}"].data_type) for r in (3, 4, 5)] == [("#N/A", "e")] * 3   # 오류 값 칸은 오류 값 그대로
+
+
+def test_rules_on_the_line_row_keep_their_own_row() -> None:
+    """줄 틀에 건 조건부 서식 · 데이터 유효성의 식은 줄 틀의 수식과 같다 — 제 행을 가리키는 범위를 아래로 늘리지 않는다."""
+    def more(wb: Workbook) -> None:
+        d = wb["Detail"]
+        d.conditional_formatting.add("A3:F3", FormulaRule(formula=["COUNTA($A3:$D3)=0"], font=Font(bold=True)))
+        whole = DataValidation(type="custom", formula1="COUNTA($A3:$D3)>0")
+        whole.add("B3")
+        d.add_data_validation(whole)
+    d = repeated(more)["Detail"]
+    assert {str(cf.sqref): [rule.formula for rule in cf.rules] for cf in d.conditional_formatting} == {
+        "A3:F5": [["COUNTA($A3:$D3)=0"]]}                                                # 범위는 늘고, 식은 줄마다 제 행이다
+    assert {str(dv.sqref): dv.formula1 for dv in d.data_validations.dataValidation} == {"B3:B5": "COUNTA($A3:$D3)>0"}
 
 
 def test_conditional_formats_and_validations_follow_the_lines() -> None:
@@ -349,6 +463,9 @@ def test_a_whole_column_print_area_is_refused() -> None:
     (lambda d: d.__setitem__("H1", '="Rev. "&"{{revision}}"'), "Detail!H1 수식"),
     (lambda d: setattr(d["A1"], "comment", Comment("{{customer}}", "form")), "Detail!A1 메모"),
     (lambda d: setattr(d.oddFooter.center, "text", "{{customer}}"), "Detail 머리글/바닥글"),
+    (lambda d: d.__setitem__("H1", '="No. "&"{{quote-number}}"'), "Detail!H1 수식"),      # 잘못 적은 이름 — 바르게 적어도 채우지 않는 자리다
+    (lambda d: setattr(d["A1"], "comment", Comment("{{ line tag }}", "form")), "Detail!A1 메모"),
+    (lambda d: setattr(d.oddFooter.center, "text", "{{customer}"), "Detail 머리글/바닥글"),
 ])
 def test_a_name_outside_a_value_cell_is_refused(put: Callable, where: str) -> None:
     """수식 · 메모 · 머리글/바닥글 안의 이름은 채우지 않는다 — 결과에 중괄호째 남지 않게 멈춘다."""
