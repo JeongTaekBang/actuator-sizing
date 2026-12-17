@@ -34,6 +34,7 @@ WARNED_ORDER = ("(a, b, x, y) => { const rank = (v, n) => n && n.data && n.data.
 ESCAPE = "(e) => { if (!e.target.closest('.ag-cell-inline-editing, .ag-popup')) emit(); }"
 EXPAND = {False: ("Expand", "open_in_full"), True: ("Collapse", "close_fullscreen")}   # 펼쳤는가 → 단추의 글 · 아이콘
 GRID_MIN, GRID_MAX = 120, 2000   # 끌어서 정하는 격자 높이의 범위 (px)
+FOLLOW_SECONDS = 1.0             # 다른 창에서 배치를 바꿨는지 보는 간격 (follow_session)
 # 격자와 아래 카드 사이의 손잡이 줄을 끈다 — 끄는 동안은 브라우저에서 격자 상자(손잡이 바로 앞 요소)의 높이만 바꾸고,
 # 놓으면 그 높이를 서버에 알린다(emit). 서버가 기억해 다시 그릴 때도 그 높이로 그린다.
 DRAG = f"""(e) => {{
@@ -99,7 +100,8 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
     ids = [ln.line_id for ln in session.project.lines]
     state: dict[str, Any] = {"view": VIEWS[0], "line": ids[0] if ids else None, "tab": line_panel.TABS[0], "selected": set(),
                              "hidden": set(), "rows": [], "height": 0, "dragged": None, "grid": None, "box": None, "panel": None,
-                             "matching": False, "expanded": False, "area": None, "expand": None}
+                             "matching": False, "expanded": False, "area": None, "expand": None,
+                             "project": session.project, "watcher": None}  # project = 이 화면이 그린 배치 (follow_session)
     crumbs("Home", "Batch")
     popup = ui.dialog()  # 이 페이지의 대화창 하나 — 열 때마다 내용을 새로 채운다(가져오기 · 설정 · 열 · 확인)
 
@@ -298,14 +300,31 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         refresh_lines()
         ui.notify(f"Matched {len(ids) or len(session.project.lines)} line(s)", type="positive")
 
+    def wait_for_match() -> None:
+        """이 화면이 돌리지 않은 Match가 돈다(돌려 놓고 떠났다 돌아왔다 · 다른 창에서 배치를 열어 다시 계산한다) — 끝나면 결과를
+        그린다. 그동안 [Match]는 눌리지 않는다."""
+        match_running(True)
+        state["watcher"] = ui.timer(0.3, watch_match)
+
     def watch_match() -> None:
-        """이 화면을 열었는데 Match가 아직 돈다(돌려 놓고 떠났다 돌아왔다) — 끝나면 결과를 그린다. 그동안 [Match]는 눌리지 않는다."""
         if session.matching:
             return
-        watcher.cancel()
+        state["watcher"].cancel()
         match_running(False)
         tell_notices(session)
         refresh_lines()
+
+    def follow_session() -> None:
+        """세션은 앱에 하나다 — 다른 창에서 배치를 바꾸면(Home의 Open · New batch · Delete) 이 화면의 배치는 옛것이 된다. 그대로 두면
+        여기서 고친 칸이 지금 배치의 같은 Line ID 줄에 들어가 저장된다(화면은 Line ID만 넘긴다). 지금 배치를 다시 그리고 알린다."""
+        if session.project is state["project"]:
+            return
+        state["project"] = session.project
+        popup.close()
+        refresh_all()
+        ui.notify("다른 창에서 배치 변경됨 — 현재 배치 표시", type="warning")
+        if session.matching and not state["matching"]:
+            wait_for_match()
 
     def datasheet() -> None:
         """데이터시트를 내려받는다 — [Match]를 돌리지 않은 줄이 있으면 그 줄을 알린다(Output 칸이 빈 채로 나간다)."""
@@ -542,5 +561,5 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
     work()
     tell_notices(session)  # 배치를 열면서 생긴 알림(고른 대안 · 핸들을 돌렸다, 다시 계산하지 못했다)을 열자마자 보인다
     if session.matching:
-        match_running(True)
-        watcher = ui.timer(0.3, watch_match)
+        wait_for_match()
+    ui.timer(FOLLOW_SECONDS, follow_session)

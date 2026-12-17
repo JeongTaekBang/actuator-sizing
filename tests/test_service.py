@@ -1,6 +1,8 @@
 """SizingSession 끝까지 — 시험 원본(검증한 예제, tests/fixtures/master)으로 돈다. 줄은 중립 게이트 밸브(GATE)다.
 실주문 줄(양식-2 · SJV · SABIYA)은 tests/test_examples.py에만 있다."""
 
+import threading
+import time
 from dataclasses import replace
 from io import BytesIO
 from types import SimpleNamespace
@@ -406,7 +408,7 @@ def test_a_batch_that_cannot_be_recomputed_still_opens(ready: SizingSession, mon
     """저장된 배치를 다시 계산하다 깨져도 앱은 뜬다 — 줄은 Not sized로 남고 까닭을 알린다(화면은 처음 뜰 때 이 길을 지난다)."""
     ready.import_batch(batch_bytes([GATE]), "gate.xlsx")
 
-    def broken(self, line_ids=None):
+    def broken(self, line_ids=None, wait=False):
         raise RuntimeError("boom")
 
     monkeypatch.setattr(SizingSession, "match", broken)
@@ -634,6 +636,55 @@ def test_only_one_match_runs_at_a_time(ready: SizingSession, monkeypatch) -> Non
     with pytest.raises(ZeroDivisionError):
         ready.match()
     assert ready.matching is False
+
+
+def test_opening_a_batch_waits_for_a_running_match(ready: SizingSession, monkeypatch) -> None:
+    """Match가 도는 중에 배치를 열면(Home의 [Open]을 두 번 눌러도 같다) 다시 계산은 그 Match가 끝나기를 기다린다 —
+    "Match 실행 중"을 실패로 받아 모든 줄을 Not sized로 두고 "다시 계산하지 못함"을 알리지 않는다.
+    도는 Match는 배치가 바뀐 것을 줄마다 보고 일찍 멈춘다(그 결과는 들여놓지 않는다)."""
+    ready.import_batch(batch_bytes([GATE, {**GATE, "A": 2, "B": "GV-102"}]), "gate.xlsx")
+    path = str(ready.project.path)
+    ready.new_project("다른 배치")                                                      # 연 배치와 다른 배치여야 다시 읽는다
+    ready.import_batch(batch_bytes([GATE, {**GATE, "A": 2, "B": "GV-102"}]), "other.xlsx")
+    original, started, go, priced = ready._price_of, threading.Event(), threading.Event(), []
+
+    def slow(m):
+        priced.append(threading.current_thread().name)
+        started.set()
+        go.wait(5)
+        return original(m)
+
+    monkeypatch.setattr(ready, "_price_of", slow)
+    outcome = {}
+    running = threading.Thread(target=lambda: outcome.update(match=ready.match()), name="match")   # 화면의 [Match]
+    running.start()
+    assert started.wait(5) and ready.matching
+    opening = threading.Thread(target=ready.open_project, args=(path,), name="open")
+    opening.start()
+    time.sleep(0.3)                                                                    # 여는 쪽이 도는 Match를 만난다
+    go.set()
+    running.join(10)
+    opening.join(10)
+    assert not running.is_alive() and not opening.is_alive() and not ready.matching
+    assert outcome == {"match": False}                                                 # 옛 배치의 결과는 버린다
+    assert ready.notices == [] and [ready.line_status(i) for i in ("1", "2")] == ["⚠ Check", "⚠ Check"]
+    assert "match" in priced and priced.count("match") < priced.count("open")          # 버려질 계산은 첫 줄에서 멈췄다
+
+
+def test_import_errors_leave_with_the_last_line(ready: SizingSession) -> None:
+    """가져온 파일의 오류는 줄이 남아 있는 동안 [Match]를 막는다(엑셀을 고쳐 다시 가져온다). 줄을 모두 지우면 그 파일의
+    오류 · 알림 · 파일 이름도 지운다 — 이제 없는 줄의 오류가 손으로 넣는 새 줄을 막지 않는다."""
+    ready.import_batch(batch_bytes([{**GATE, "C": None}, {**GATE, "A": 2, "I": None}]), "bad.xlsx")
+    p = ready.project
+    assert ready.match_blocked() and p.batch_errors and p.batch_issues and p.batch_file == "bad.xlsx"
+    ready.delete_lines(["2"])
+    assert ready.match_blocked() and p.batch_errors                                    # 줄이 남아 있다 — 그대로 막는다
+    ready.delete_lines(["1"])
+    assert (p.batch_errors, p.batch_issues, p.batch_file) == ([], [], None) and ready.match_blocked() is None
+    line_id = ready.add_line()
+    ready.edit_cell(line_id, "seating_torque_nm", 500)
+    assert ready.match() is True
+    assert Project.load(p.path).batch_errors == []                                     # 저장된 배치에도 남지 않는다
 
 
 def test_the_settings_form_refuses_a_blank_tolerance_and_negative_numbers() -> None:

@@ -106,6 +106,57 @@ async def test_home_deletes_a_batch_after_confirming() -> None:
         await user.should_see("남길 배치  (open)")
 
 
+async def test_open_runs_once_and_asks_the_session_which_batch_is_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Home의 [Open] — 여는 중에 또 눌러도 한 번만 연다. 무엇이 열려 있는지는 누를 때 세션이 본다: 목록을 그린 뒤 다른 창에서
+    배치를 바꿨으면, "(open)"으로 그려진 줄의 [Open]도 그 배치를 연다(그리지 않으면 다른 배치의 화면으로 간다)."""
+    s = SizingSession.shared()
+    s.new_project("배치 B")
+    other = str(s.project.path)
+    s.new_project("배치 A")
+    real, calls = s.open_project, []
+
+    def slow(path: str) -> None:
+        calls.append(path)
+        time.sleep(0.2)
+        real(path)
+
+    monkeypatch.setattr(s, "open_project", slow)
+    async with user_simulation(root) as user:
+        await user.open("/")
+        await user.should_see("배치 A  (open)")
+        real(other)                                                                       # 다른 창에서 배치 B를 열었다
+        user.find(marker="open 배치 A").click()
+        user.find(marker="open 배치 A").click()                                           # 여는 중에 또 눌렀다
+        await user.should_see("Batch 배치 A", retries=50)
+        assert len(calls) == 1 and s.project.name == "배치 A"
+        assert not any("처리하지 못함" in m for m in user.notify.messages), user.notify.messages
+
+
+async def test_the_batch_page_follows_the_batch_another_window_opened(monkeypatch: pytest.MonkeyPatch) -> None:
+    """세션은 앱에 하나다 — 다른 창에서 다른 배치를 열면 이 창의 Batch 화면도 그 배치를 다시 그리고 알린다. 옛 배치를 보인 채
+    칸을 고치면 그 값이 지금 배치의 같은 Line ID 줄에 들어가 저장된다(화면은 Line ID만 넘긴다)."""
+    from app import batch
+    monkeypatch.setattr(batch, "FOLLOW_SECONDS", 0.05)
+    s = SizingSession.shared()
+    s.new_project("배치 B")
+    s.import_batch(batch_bytes([{**GATE, "B": "B-VALVE"}]), "b.xlsx")
+    other = str(s.project.path)
+    s.new_project("배치 A")
+    s.import_batch(batch_bytes([GATE]), "a.xlsx")
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        await user.should_see("Batch 배치 A")
+        assert user.find(marker="batch-grid").elements.pop().options["rowData"][0]["valve_tag"] == "GV-101"
+        s.open_project(other)                                                             # 다른 창에서 배치 B를 열었다
+        await user.should_see("Batch 배치 B", retries=50)
+        await user.should_not_see("Batch 배치 A")
+        row = user.find(marker="batch-grid").elements.pop().options["rowData"][0]
+        assert (row["valve_tag"], row["status"]) == ("B-VALVE", "⚠ Check")                # 열면서 다시 계산한 결과까지
+        assert user.notify.messages == ["다른 창에서 배치 변경됨 — 현재 배치 표시"]
+        await asyncio.sleep(0.2)
+        assert len(user.notify.messages) == 1                                             # 한 번만 알린다
+
+
 async def test_batch_screen_is_one_toolbar_a_line_grid_and_the_line_tabs() -> None:
     prepared()
     async with user_simulation(root) as user:

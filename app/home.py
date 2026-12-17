@@ -33,13 +33,21 @@ def page(session: SizingSession) -> None:
                 ui.button("Create", on_click=create).props("no-caps").mark("create")
         dialog.open()
 
-    async def open_batch(path: str, current: bool) -> None:
-        if not current:
-            try:
-                await run.io_bound(session.open_project, path)
-            except Exception as err:  # noqa: BLE001 — 깨진 · 다른 형식 파일: 지금 배치는 그대로 두고 알린다
-                ui.notify(f"열지 못함: {err}", type="negative", multi_line=True)
-                return
+    opening = {"busy": False}
+
+    async def open_batch(path: str) -> None:
+        """[Open] — 여는 중에 또 눌러도 한 번만 연다(다시 계산이 몇 초 걸릴 수 있다). 이미 열린 배치인지는 세션이 본다:
+        이 목록은 그린 때의 것이라, 그 뒤 다른 창에서 배치를 바꿨을 수 있다."""
+        if opening["busy"]:
+            return
+        opening["busy"] = True
+        try:
+            await run.io_bound(session.open_project, path)
+        except Exception as err:  # noqa: BLE001 — 깨진 · 다른 형식 파일: 지금 배치는 그대로 두고 알린다
+            ui.notify(f"열지 못함: {err}", type="negative", multi_line=True)
+            return
+        finally:
+            opening["busy"] = False
         ui.navigate.to("/batch")
 
     async def delete_batch(b: dict[str, Any]) -> None:
@@ -94,7 +102,7 @@ def page(session: SizingSession) -> None:
                         if b["problem"]:
                             ui.label(b["problem"]).classes("text-negative text-caption")
                         else:
-                            ui.button("Open", on_click=lambda _, p=b["path"], c=b["current"]: open_batch(p, c))\
+                            ui.button("Open", on_click=lambda _, p=b["path"]: open_batch(p))\
                                 .props("flat dense no-caps color=teal-9").mark(f"open {b['name']}")
                         ui.button("Delete", icon="delete", on_click=lambda _, b=b: confirm_delete(b))\
                             .props("flat dense no-caps color=grey-7").mark(f"delete {b['name']}")

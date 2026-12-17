@@ -71,11 +71,12 @@ class SizingSession(SessionScreen):
 
     def _recompute(self) -> None:
         """열 때 결과를 다시 계산한다 — [Match]를 막는 것(match_blocked)이 없을 때만. 다시 계산이 깨져도 배치는 열린다:
-        줄은 Not sized로 남고 까닭을 알린다(배치 파일 하나가 앱을 막지 않는다 — 화면은 처음 뜰 때 이 길을 지난다)."""
+        줄은 Not sized로 남고 까닭을 알린다(배치 파일 하나가 앱을 막지 않는다 — 화면은 처음 뜰 때 이 길을 지난다).
+        [Match]가 도는 중이면 끝나기를 기다렸다 계산한다 — 도는 중인 것은 깨진 것이 아니다([Match] 중에 배치 열기 · [Open] 두 번)."""
         if not self.project.lines or self.match_blocked() is not None:
             return
         try:
-            self.match()
+            self.match(wait=True)
         except Exception as err:  # noqa: BLE001 — 무엇이 깨졌든 배치는 열고 까닭을 알린다
             self._invalidate()
             self.notices.append(f"저장된 결과를 다시 계산하지 못함 ({type(err).__name__}: {err}) — 줄은 Not sized로 표시")
@@ -89,7 +90,15 @@ class SizingSession(SessionScreen):
         self.project = project
         self._invalidate()
 
+    def _is_open(self, path: Path) -> bool:
+        """그 파일이 지금 열린 배치다."""
+        return self.project.path is not None and path.resolve() == self.project.path.resolve()
+
     def open_project(self, path: str) -> None:
+        """Home [Open] — 이미 열린 배치면 다시 읽지 않는다. 무엇이 열려 있는지는 여기서 본다: 화면의 목록은 그린 때의 것이라
+        그 뒤 다른 창에서 배치를 바꿨을 수 있다."""
+        if self._is_open(Path(path)):
+            return
         project = Project.load(Path(path))  # 못 열면 여기서 멈춘다 — 지금 프로젝트는 그대로다
         self.project = project
         self._invalidate()
@@ -99,7 +108,7 @@ class SizingSession(SessionScreen):
         """Home [Delete] — 배치 파일을 프로젝트 폴더의 `_deleted`로 옮긴다(없애지 않는다 — 탐색기에서 되돌릴 수 있다).
         열려 있는 배치를 지우면 빈 새 배치가 된다 — 그 배치의 파일은 무엇을 넣을 때 생긴다. 못 옮기면 아무것도 바뀌지 않는다."""
         target = Path(path)
-        current = self.project.path is not None and target.resolve() == self.project.path.resolve()
+        current = self._is_open(target)
         delete_project(target)
         if current:
             self.project = Project()

@@ -98,14 +98,19 @@ class SessionInputs(SessionState):
         return new_id
 
     def delete_lines(self, line_ids: Iterable[str]) -> None:
-        """[Delete] — 고른 줄을 지운다(고른 줄이 없으면 아무것도 지우지 않는다). 그 줄의 입력 · 결과 · 고른 대안도 지운다."""
+        """[Delete] — 고른 줄을 지운다(고른 줄이 없으면 아무것도 지우지 않는다). 그 줄의 입력 · 결과 · 고른 대안도 지운다.
+        줄이 하나도 남지 않으면 가져온 파일의 오류 · 알림 · 파일 이름도 지운다 — 이제 없는 줄의 오류가 [Match]를 막지 않게.
+        줄이 남아 있는 동안은 그대로 막는다(엑셀을 고쳐 다시 가져온다)."""
         ids = set(line_ids)
         for i in ids:
             self._line(i)
         if not ids:
             return
-        self.project.lines = [ln for ln in self.project.lines if ln.line_id not in ids]
-        self.project.forget(ids)
+        p = self.project
+        p.lines = [ln for ln in p.lines if ln.line_id not in ids]
+        p.forget(ids)
+        if not p.lines:
+            p.batch_errors, p.batch_issues, p.batch_file = [], [], None
         self._invalidate(ids)
         self._changed()
 
