@@ -501,18 +501,25 @@
   경고 열이 실린 보기(Warnings · All)에는 시트 `Warning reasons`(Line ID · Valve tag · Matching result · Warning · Status · Reason — 줄 × 경고 이름마다 한 행,
   ✅ 줄도 실린다)가 붙는다. 줄은 Line ID 차례이고 Match하지 않은 줄 · No match 줄도 실린다. 격자에 없는 것(원가 · 고객 배수)은 실리지 않는다.
   렌더러는 열 · 줄(dict)을 받아 쓰기만 한다 — 무엇을 실을지는 서비스(`grid_export`)가 정한다.
-- **견적서** = 양식 `templates/quotation.xlsx`에 값을 채운 파일(`<배치>_quotation.xlsx`). 시트 `Quotation`(1쪽 견적서, A4 세로) · `Detail`(상세, 가로).
+- **견적서** = 양식 `templates/quotation.xlsx`에 값을 채운 파일(`<배치>_quotation.xlsx`). 시트 `Quotation`(1쪽 견적서, A4 세로) · `Detail`(상세, A3 가로).
   고객에게 보내는 파일이다 — 원가 · 고객 배수 · 내부 시트가 없다.
   - 가격표 등 원본이 바뀌면 [Quotation]을 막고 바뀐 파일을 알린다. Data Admin에서 [Reload]한 다음 [Match]를 다시 실행한다.
-  - 1쪽은 요약 한 줄이다: Model : 실린 액추에이터 크기, 수량 · 금액은 `Detail`의 합계 칸을 가리키는 수식. 줄이 많아도 1쪽이다.
-  - 1쪽 아래 OPTION PRICE 칸(양식 37–49행)은 옵션마다 한 줄이다: 설명("코드 — 원본의 옵션 이름") · 수량(그 옵션이 붙은 줄들의 수량 합) · 옵션 값 ·
+  - 1쪽은 견적 정보와 개정번호, 공급 범위, 옵션, 합계, 거래 조건, 승인란을 담는다. 수량과 금액은 `Detail`의 합계를 가리킨다.
+    항목 수와 기술 확인 항목 수는 생성 시점에 집계한다. 기술 확인은 한 줄에 여러 사유가 있어도 한 건으로 센다.
+  - 1쪽 아래 OPTIONS 칸(양식 37–49행)은 옵션마다 한 줄이다. 설명("코드 — 원본의 옵션 이름") · 수량(그 옵션이 붙은 줄들의 수량 합) · 옵션 값 ·
     금액 수식. 차례는 원본 Options 시트 차례다. 같은 옵션의 값이 크기에 따라 다르면 값마다 줄을 나누고 설명에 크기를 적는다.
     가격을 모르는 옵션도 싣는다 — 단가 빈 칸, 설명 끝에 "Price not available". 옵션이 없으면 그 행들은 빈 칸이다.
-  - 상세는 밸브 줄마다 한 줄: 밸브 값 · 고른 액추에이터(크기 · kW · rpm · 토크) · 기어박스(종류 · 이름 · 비 · MA · Turns to close · 한도) · 수량 · 물건 값
-    (Base Unit Price = 액추에이터 + 기어박스. 옵션은 들지 않는다).
-    작동시간 · 최종 토크는 기어박스가 있으면 기어박스 쪽 칸에, 없으면 액추에이터 쪽 칸에 들어간다. 금액 = 단가 × 수량 수식, 합계 = `SUM` 수식.
+  - 상세는 밸브마다 한 줄이다. 식별 정보 · 밸브 요구 · 액추에이터 · 기어박스 · 밸브 쪽 출력 · 기본 금액 · 접속과 검토 사항을 나란히 둔다.
+    액추에이터 크기에 여러 베이스가 있으면 모델에 플랜지를 붙인다. 출력 플랜지는 별도 열이다.
+    직결 · 기어 모두 작동시간(AE) · 추력 한도(AF) · 출력 토크(AJ)를 쓴다. 상세의 보조 값(기어 MA, 입출력 한도 등)은 숨긴 열을 펼쳐 본다.
+    인쇄는 AR열까지 한 쪽 너비로 하고 1–14행을 반복한다. C15에서 틀을 고정하고 14행부터 데이터 끝까지 필터를 둔다.
+  - Technical review는 선정 결과의 경고 이름 하나와 나머지 건수, 입력 누락, 구성 문제, No match를 요약한다.
+    Flange rating 판정이 없으면 Flange data를 우선 표시한다. 판정과 순위는 바뀌지 않는다. 가격 비고는 따로 둔다.
+  - 금액은 단가 × 수량을 원 단위로 반올림한다. 물건 값이 없거나 미선정이면 상세 줄 금액을 비우고 기본 금액 합계를 PENDING으로 표시한다.
+    옵션은 설명 · 수량 · 단가가 있어야 계산한다. 입력하다 만 줄이나 가격이 없는 줄이 있으면 옵션 합계가 PENDING이다.
+    두 합계가 모두 숫자일 때만 견적 합계를 낸다. 비어 있는 옵션 행은 합계에 영향이 없다.
   - 값은 `Quote` 그대로다: 물건 값 `base_price` = (액추에이터 + 기어박스) 원가 × 고객 배수, 옵션 값 = 옵션 원가 × 고객 배수, 제안가(`unit_price`,
-    화면 · 데이터시트) = 그 합 — 견적서 두 표(BASE PRICE · OPTION PRICE)의 합과 같다. 물건 값을 모르는 줄은 단가 빈 칸 + Remark "Price not available",
+    화면 · 데이터시트) = 그 합 — 견적서 두 표(BASE SUPPLY · OPTIONS)의 합과 같다. 물건 값을 모르는 줄은 단가 빈 칸 + Remark "Price not available",
     맞는 것이 없는 줄은 Remark "No match" — 줄 · 옵션을 빼지 않고, 화면 · 명령줄이 알린다. 사이징된 줄이 하나도 없거나,
     [Match]를 돌리지 않은 줄(Not sized) · Quantity가 빈 줄이 하나라도 있으면 만들지 않고 그 줄 번호를 알린다(사용자 결정 2026-12-05 —
     안 돌린 줄이 "No match"로, 빈 수량이 0원으로 나가지 않게). 수량이 빈 줄은 화면의 금액도 빈 칸이다(1로 계산하지 않는다).
@@ -522,10 +529,10 @@
 - **양식 고치는 법** (`xlsx_template.py`의 규칙 — 견적을 모르는 일반 도구다):
   - 글자 · 테두리 · 색 · 로고 · 조건 문구 · 열 너비 · 숨긴 열 · 인쇄 설정은 엑셀에서 고쳐 저장하면 다음 견적서부터 그대로 나온다.
   - 값이 들어갈 칸에 `{{이름}}`을 적는다. 칸 전체가 `{{이름}}` 하나면 값 그대로(숫자는 숫자), 글 안에 섞여 있으면 글자로 들어간다.
-    배치 값: `date` · `quote_number` · `revision` · `customer` · `description` · `assignee` · `models` · `unit.torque` · `unit.force` · `unit.length` · `unit.mass`.
+    배치 값은 `date` · `quote_number` · `revision` · `customer` · `description` · `assignee` · `models` · `line_count` · `review_count` · `unit.torque` · `unit.force` · `unit.length` · `unit.mass`다.
     줄 값 `line.…`: 입력 열 키(단위 꼬리 `_nm` · `_kn` · `_mm`는 뗀다 — `line.seating_torque`), 출력 열 키(`line.CbRatedTorque` …),
     스템 칸(`line.stem_pitch` · `line.stem_starts`) — `line.number_of_turns`는 사이징에 쓴 Turns다(적은 값, 없으면 스템 값으로 계산한 값),
-    견적서 전용(`duty` · `required_seating_torque` · `required_seating_thrust` · `item_name` · `motor_kw` · `actuator_torque` · `actuator_stroke_time` ·
+    견적서 전용(`duty` · `supply` · `selected_actuator` · `output_flange` · `review` · `required_seating_torque` · `required_seating_thrust` · `item_name` · `motor_kw` · `actuator_torque` · `actuator_stroke_time` ·
     `GearboxName` · `GearboxMechanicalAdvantage` · `gearbox_type` · `gearbox_turns` · `gearbox_max_input` · `gearbox_max_output` · `gearbox_stroke_time` ·
     `gearbox_output_torque` · `setting_torque` · `setting_torque_pct` · `setting_torque_max` · `setting_torque_max_pct`(토크 스위치 설정 — 필요와 상한,
     토크와 %) · `options`(그 줄의 옵션 코드) · `base_price`(물건 값) · `unit_price` · `amount`(옵션까지 합친 제안가 · 금액 —
@@ -667,9 +674,8 @@
     회신이 오면 `ActuatorSpeeds` 378행과 대조한다: 정격 토크의 빈 333칸, 최대 토크가 카탈로그와 다른 칸(12 · 23번), 회신에 없는 행(생산하지 않는 모델 — 원본에서 어떻게 둘지 그때 정한다).
     정격 토크는 지금 판정에 쓰지 않는다(사이징은 최대 토크로 한다) — 값이 차도 결과는 그대로다.
 15. (NOAH 영업) 견적서의 가산 항목(도장비 · PLUG · ADAPTOR · warranty · 방폭 · 베이스 종류)과 올림 — 규칙과 값이 정해지면 가격 층에 넣는다.
-    지금은 견적서에서 손으로 더한다(금액 · 합계가 수식이라 따라 맞는다 — 1쪽 OPTION PRICE의 빈 줄에 적으면 OPTION PRICE TOTAL에 든다).
-16. (사용자) 견적서 양식에 손으로 적힌 것 — "PAGE : 1 OF 2" · "PAGE : 2 of 2"(상세가 두 쪽을 넘어도 그대로다), 줄 틀의 채움 색(액추에이터 토크 · 기어박스 칸 · SPD).
-    바꾸려면 `templates/quotation.xlsx`에서 고친다.
+    지금은 1쪽 OPTIONS의 빈 줄에 설명 · 수량 · 단가를 적는다. 옵션 합계에 들어간다.
+16. (해결 2026-12-19) 견적서의 고정 쪽수 문구를 없앴다. 상세의 출력 값과 검토 상태를 구분하고 매 쪽 머리를 반복한다.
 17. (NOAH 기술) 모듈레이팅 추력 정격(SST의 Mod. thrust)이 따로 있는가 — 지금은 추력 한도 하나와 비교하고 Check다.
 18. (NOAH 기술) 핸드휠 림풀(또는 핸드휠 효율) · 계열의 최대 출력 회전수(`max_turns`) · 삼보 기어의 최대 입력 RPM — 값이 없어 Rim pull은 늘 Check이고, Limited turns · Gearbox RPM은 비교하지 않는다.
     MA 카탈로그와 삼보 카탈로그 2020에도 없다(2026-12-13) — 삼보의 최대 입력 RPM은 삼보에 묻는다.

@@ -62,7 +62,8 @@ def test_run_with_quotation_writes_the_quote_next_to_the_datasheet(examples: Pat
     d = wb["Detail"]
     assert [d[f"T{r}"].value for r in (15, 16, 17)] == ["MA02", "MA01", "MA03"]
     assert [d[f"AC{r}"].value for r in (15, 16, 17)] == [None, "SBWG-0M", "SB-V2HM"]
-    assert d["AM19"].value == "=SUM(AM15:AM17)" and wb["Quotation"]["Y18"].value == "=Detail!AM19"
+    assert d["AM19"].value == '=IF(COUNT(AM15:AM17)=ROWS(AM15:AM17),SUM(AM15:AM17),"PENDING")'
+    assert wb["Quotation"]["Y18"].value == "=Detail!AM19"
     other = examples.with_name("quote.xlsx")
     assert main(["run", str(examples), "--quotation", str(other), "--force"]) == 0 and other.exists()   # 파일 이름을 줄 수 있다
 

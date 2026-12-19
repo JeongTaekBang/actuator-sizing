@@ -7,6 +7,7 @@ tests/test_xlsx_template.py가 작은 양식으로 본다.
 
 import shutil
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date
 from io import BytesIO
 from pathlib import Path
@@ -16,6 +17,7 @@ import pytest
 from openpyxl import load_workbook
 
 from sizing.batch import FIRST_ROW
+from sizing.domain.evaluation import CheckName
 from sizing.domain.requirement import Units
 from sizing.output.xlsx_template import TemplateError
 from sizing.service import ENV_TEMPLATES, TEMPLATES_DIR, SizingSession
@@ -81,34 +83,92 @@ def test_the_quotation_is_the_one_page_quote_and_the_detail_sheet(sized: SizingS
     assert form and pictures(sized.quotation(TODAY)) == form                              # 양식의 그림(로고 · 묶은 마크)이 그대로다
 
 
+def test_print_layout_and_references_follow_the_actual_number_of_lines() -> None:
+    s = session([{**GATE, "A": i, "B": f"V-{i:03d}"} for i in range(1, 37)])
+    s.project.header["revision"] = "03"
+    wb = book(s)
+    q, d = wb["Quotation"], wb["Detail"]
+    assert q["W9"].value == "03" and d["AE5"].value.endswith("03")
+    assert q["A23"].value == 36 and q["U23"].value == 36
+    assert q.print_area.replace("$", "").endswith("A1:AD61")
+    assert d.print_area.replace("$", "").endswith("A1:AR52")
+    assert q.sheet_properties.pageSetUpPr.fitToPage and d.sheet_properties.pageSetUpPr.fitToPage
+    for sheet, size, orientation, height in ((q, "9", "portrait", 1), (d, "8", "landscape", 0)):
+        setup = sheet.page_setup
+        assert (str(setup.paperSize), setup.orientation, setup.fitToWidth, setup.fitToHeight) == (size, orientation, 1, height)
+    assert d.print_title_rows == "$1:$14" and d.freeze_panes == "C15"
+    assert d.auto_filter.ref == "A14:AW50" and d["B50"].value == "V-036"
+    assert "AL50*AK50" in d["AM50"].value and "COUNT(AM15:AM50)" in d["AM52"].value
+    assert q["Y18"].value == "=Detail!AM52" and q["R18"].value == "=Detail!AK52"
+    assert not any("2 of 2" in str(v) for v in values(wb))
+
+
+def test_missing_flange_check_is_not_a_technical_clearance(sized: SizingSession) -> None:
+    matches = sized.results["1"].matches
+    first = matches[0]
+    matches[0] = replace(first, checks=tuple(c for c in first.checks
+                                            if c.status.english == "OK" and c.name != CheckName.FLANGE_RATING))
+    assert sized.chosen("1").status.english == "OK"
+    wb = book(sized)
+    assert wb["Detail"]["AQ15"].value == "Review\nFlange data"
+    assert wb["Detail"]["AQ17"].value == "No match"
+    assert wb["Quotation"]["U23"].value == 3
+    assert sized.chosen("1").status.english == "OK"
+
+
+def test_review_flags_configuration_and_distinguishes_the_actuator_mount(sized: SizingSession) -> None:
+    matches = sized.results["1"].matches
+    first = matches[0]
+    matches[0] = replace(first, combo=replace(first.combo, flange_note="F16"),
+                         checks=tuple(c for c in first.checks if c.status.english == "OK"))
+    sized.set_options("1", {"UNKNOWN"})
+    d = book(sized)["Detail"]
+    assert d["T15"].value == "MA03 F16" and d["AN15"].value == "F16"
+    assert d["AQ15"].value == "Review\nConfiguration"
+
+
 def test_each_line_carries_the_chosen_combination_and_the_proposal_price(sized: SizingSession) -> None:
     d = book(sized)["Detail"]
     direct, worm = sized.quote("1"), sized.quote("2")
-    # 직결: 액추에이터 칸만. 작동시간 30 turns ÷ 43 rpm × 60 = 41.86 s
+    # 직결도 밸브 쪽 출력 열(AE · AJ)에 작동시간과 토크를 표시한다.
     assert [d[f"{c}15"].value for c in ("A", "B", "C", "O", "S", "T", "U", "V", "W", "X", "Y")] == \
         [1, "GV-101", "Gate", 500, "Isolating", "MA03", 2.2, 43, 30, 41.86, 616]
-    assert [d[f"{c}15"].value for c in ("AB", "AC", "AD", "AE", "AJ")] == [None] * 5       # 기어박스 칸은 빈 칸
-    assert (d["AK15"].value, d["AL15"].value, d["AM15"].value) == (2, direct.base_price, "=AL15*AK15")
+    assert [d[f"{c}15"].value for c in ("AB", "AC", "AD", "AS")] == [None] * 4
+    assert [d[f"{c}15"].value for c in ("AE", "AF", "AJ", "AN")] == [41.86, 160, 616, "F16"]
+    assert [d[f"{c}15"].value for c in ("P", "Q", "R", "AO")] == [600, 120, 60, "380 V\n3 ph / 60 Hz"]
+    assert (d["AK15"].value, d["AL15"].value) == (2, direct.base_price)
     assert direct.base_price == direct.unit_price == round(3147000 * 1.25)                # 물건 값 = 원가 × 고객 배수 (옵션이 없으면 제안가와 같다)
     # 웜 기어: 작동시간 · 최종 토크는 기어박스 쪽 칸. Turns to close(비 36 ÷ 4 = 9) ÷ 19 rpm × 60 = 28.421 s
     assert [d[f"{c}16"].value for c in ("T", "X", "AB", "AC", "AD", "AE", "AG")] == ["MA01", None, "Worm", "SBWG-0M", 36, 28.421, 9]
     assert d["AJ16"].value == pytest.approx(sized.chosen("2").values["CbRatedTorque"], abs=0.001)
-    assert (d["AL16"].value, d["AM16"].value) == (worm.base_price, "=AL16*AK16")          # 물건 값 = 액추에이터 + 기어박스
+    assert (d["AL16"].value, d["AS16"].value) == (worm.base_price, sized.chosen("2").gearbox.ma)
     assert d["AR15"].value is None and d["AR16"].value is None
 
 
 def test_totals_stay_formulas_so_a_hand_edit_carries_through(sized: SizingSession) -> None:
     wb = book(sized)
     q, d = wb["Quotation"], wb["Detail"]
-    assert (d["AF19"].value, d["AK19"].value, d["AM19"].value) == ("Base", "=SUM(AK15:AK17)", "=SUM(AM15:AM17)")
-    assert (q["R18"].value, q["Y18"].value, q["T35"].value) == ("=Detail!AK19", "=Detail!AM19", "=SUM(Y15:AD33)")
+    for r in (15, 16, 17):
+        assert d[f"AM{r}"].value == f'=IF(AND(T{r}<>"",COUNT(AK{r},AL{r})=2),ROUND(AL{r}*AK{r},0),"")'
+    assert (d["AF19"].value, d["AK19"].value) == ("Base", "=SUM(AK15:AK17)")
+    assert d["AM19"].value == '=IF(COUNT(AM15:AM17)=ROWS(AM15:AM17),SUM(AM15:AM17),"PENDING")'
+    assert (q["R18"].value, q["Y18"].value, q["T35"].value) == ("=Detail!AK19", "=Detail!AM19", "=Y18")
     assert d.print_area.replace("$", "").endswith("A1:AR19")
-    assert [q[f"Y{r}"].value for r in (37, 49)] == ["=R37*T37", "=R49*T49"] and q["T50"].value == "=SUM(Y37:AD49)"
+    for r in range(37, 50):
+        assert q[f"Y{r}"].value == (
+            f'=IF(COUNTA(A{r},C{r},R{r},T{r})=0,"",'
+            f'IF(AND(C{r}<>"",COUNT(R{r},T{r})=2),ROUND(R{r}*T{r},0),"PENDING"))'
+        )
+    assert q["T50"].value == (
+        '=IF(OR(COUNTIF(Y37:Y49,"PENDING")>0,COUNT(Y37:Y49)<>COUNTA(C37:C49)),'
+        '"PENDING",SUM(Y37:Y49))'
+    )
+    assert q["T52"].value == '=IF(COUNT(T35,T50)=2,SUM(T35,T50),"PENDING")'
     assert [q[f"{c}{r}"].value for r in range(37, 50) for c in OPTION_CELLS] == [None] * 52   # 옵션이 없으면 옵션 줄은 빈 칸
 
 
 def test_options_are_listed_on_the_one_page_quote_apart_from_the_base_price() -> None:
-    """상세의 Base Unit Price는 물건 값(액추에이터 + 기어)이고, 옵션은 1쪽의 OPTION PRICE 줄에 옵션마다 한 줄이다."""
+    """상세의 Base unit price는 물건 값(액추에이터 + 기어)이고, 옵션은 1쪽의 OPTIONS에 한 줄씩 표시한다."""
     s = session([GATE, MODULATING, {**MODULATING, "A": 3, "B": "CV-103", "C": 1, "I": 100}])
     wb = book(s)
     q, d = wb["Quotation"], wb["Detail"]
@@ -116,9 +176,11 @@ def test_options_are_listed_on_the_one_page_quote_apart_from_the_base_price() ->
     assert [s.final(i).name for i in "23"] == ["MA02/F14/2.2kW/43RPM/MODULATING", "MA02/F14/1.5kW/43RPM/MODULATING"]
     assert [d[f"AL{r}"].value for r in (15, 16, 17)] == [3933750, round(2397000 * 1.25), round(2282000 * 1.25)]
     assert quotes[1].unit_price == round(2397000 * 1.25) + 250000                         # 제안가 = 물건 값 + 옵션 값
-    assert [q[f"{c}37"].value for c in (*OPTION_CELLS, "Y")] == [1, "PCU — 비례제어 (PCU)", 4, 250000, "=R37*T37"]   # 수량 3 + 1
+    option_price = quotes[1].unit_price - quotes[1].base_price
+    assert [q[f"{c}37"].value for c in OPTION_CELLS] == [1, "PCU — 비례제어 (PCU)", 4, option_price]   # 수량 3 + 1
+    assert d["AP16"].value == d["AP17"].value == "PCU"
     assert [q[f"{c}{r}"].value for r in range(38, 50) for c in OPTION_CELLS] == [None] * 48  # 남는 옵션 줄은 빈 칸
-    assert (q.max_row, q["T50"].value) == (61, "=SUM(Y37:AD49)")                           # 행을 끼워 넣지 않는다 — 1쪽은 1쪽
+    assert q.max_row == 61 and "SUM(Y37:Y49)" in q["T50"].value
     assert sum(x.base_price * x.quantity for x in quotes) + 250000 * 4 == sum(x.amount for x in quotes)   # 두 표의 합 = 금액의 합
     assert s.quotation_notes() == []
 

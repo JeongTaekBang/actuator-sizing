@@ -14,9 +14,11 @@ from typing import Any
 
 from sizing.domain.catalog import fmt
 from sizing.domain.configuration import FinalModel, option_title
+from sizing.domain.evaluation import CheckName
 from sizing.domain.matching import Evaluation
 from sizing.domain.pricing import Quote
 from sizing.domain.requirement import Requirement, Units, ValveLine
+from sizing.domain.status import Status
 
 COUPLING_NAMES = {"thrust": "Thrust Base - Threaded", "non-thrust": "Non-Thrust (Bore and Key)"}
 GEAR_COUPLING_NAMES = {"thrust": "Thrust Base - Threaded (gearbox output)", "non-thrust": "Bore and Key (gearbox output)"}
@@ -121,10 +123,38 @@ def match_row(m: Match, units: Units) -> dict[str, Any]:
 
 # ── 견적서 (양식 templates/quotation.xlsx의 `{{이름}}`) ──
 
+def _review(item: SheetLine) -> str:
+    """고객용 기술 확인 사항. 가격 누락은 별도로 표시하고 내부 원가 · 선정 사유는 싣지 않는다."""
+    m = item.match
+    if not item.sized:
+        return NOT_SIZED
+    if not m:
+        return NO_MATCH
+    issues = list(dict.fromkeys(c.name for c in m.warnings))
+    # 한도가 없으면 엔진은 Flange rating을 생략한다. 고객용 표에서 이를 확인 완료로 표시하지 않는다.
+    if not any(c.name == CheckName.FLANGE_RATING for c in m.checks):
+        issues.insert(0, "Flange data")
+    if item.final and item.final.problems:
+        issues.append("Configuration")
+    if not issues:
+        return m.status.english
+    more = f" +{len(issues) - 1}" if len(issues) > 1 else ""
+    return f"{'Input missing' if m.status is Status.CLARIFY else 'Review'}\n{issues[0]}{more}"
+
+
+def _supply(req: Requirement) -> str:
+    s = req.settings
+    voltage = f"{s.voltage_v:g} V" if s.voltage_v is not None else ""
+    phase = f"{s.phase} ph" if s.phase else ""
+    frequency = f"{s.frequency_hz} Hz" if s.frequency_hz else ""
+    return "\n".join(filter(None, (voltage, " / ".join(filter(None, (phase, frequency))))))
+
+
 def quotation_fields(items: list[SheetLine], units: Units, header: Mapping[str, Any], today: date) -> dict[str, Any]:
     """견적서의 배치 값. models = 실린 액추에이터 크기, unit.* = Batch 단위 이름(표 제목에 적는다)."""
     sizes = sorted({item.match.speed.size for item in items if item.match})
     return {"date": today, **{key: header.get(key) for key in HEADER_FIELDS}, "models": ", ".join(sizes),
+            "line_count": len(items), "review_count": sum(_review(item) != Status.OK.english for item in items),
             **{f"unit.{kind}": units.label(kind) for kind in ("torque", "force", "length", "mass")}}
 
 
@@ -132,8 +162,8 @@ def quotation_lines(items: list[SheetLine], units: Units, kinds: Mapping[str, st
     """견적서 상세의 줄 값(`{{line.이름}}`) — 줄마다 같은 이름을 갖고, 없는 값은 None이다. 토크 · 힘 · 길이 · 무게는 Batch 단위.
 
     kinds = 입력 · 출력 열 키 → 값의 종류(torque · force · length · mass …). 이름은 그 키 그대로이고, 밸브 값은 단위 꼬리를 뗀다
-    (seating_torque_nm → seating_torque). 그 밖은 견적서에만 있는 이름이다 — 작동시간 · 최종 토크는 기어박스가 있으면
-    기어박스 쪽 이름(gearbox_stroke_time · gearbox_output_torque)에, 없으면 액추에이터 쪽(actuator_stroke_time)에 싣는다.
+    (seating_torque_nm → seating_torque). 밸브 쪽 작동시간과 토크는 직결 · 기어 모두 StrokeTimeResult · CbRatedTorque다.
+    따로 나눈 양식의 actuator_stroke_time(직결), gearbox_stroke_time · gearbox_output_torque(기어)도 유지한다.
     값은 Quote 그대로다: base_price = 물건 값(액추에이터 + 기어, 양식의 Base Unit Price), unit_price · amount = 옵션까지 합친 제안가 · 금액.
     옵션 값은 `quotation_options`가 따로 싣는다 — 한 양식에 unit_price와 옵션 줄을 같이 쓰면 옵션이 두 번 든다.
     options = 그 줄의 옵션 코드("PCU, EXP"). 원가 · 배수는 싣지 않는다.
@@ -201,6 +231,10 @@ def _quotation_line(item: SheetLine, units: Units, kinds: Mapping[str, str]) -> 
     (setting_torque, setting_pct), (setting_max, setting_max_pct) = setting("TorqueSwitchSetting"), setting("TorqueSwitchSettingMax")
     row.update({
         "duty": req.settings.duty,
+        "supply": _supply(req),
+        "selected_actuator": (m.speed.size + (f" {m.combo.flange_note}" if m.combo.flange_note else "")) if m else None,
+        "output_flange": m.output_flange if m else None,
+        "review": _review(item),
         "required_seating_torque": shown(req.required_seating_torque_nm, "torque"),
         "required_seating_thrust": shown(req.required_seating_thrust_kn, "force"),
         "item_name": item.final.name if item.final else None,
