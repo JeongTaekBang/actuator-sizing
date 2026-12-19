@@ -1390,6 +1390,20 @@ def test_without_a_stroke_time_or_a_readable_size_the_time_is_not_compared(catal
     assert req(stroke_time_s=None, valve_type="Globe", valve_size="DN300").line.computed == {}
 
 
+def test_the_computed_cells_carry_the_safety_factors_taken_from_batch_settings() -> None:
+    """줄에 적지 않은 안전율은 Batch settings 안전율 표의 값으로 사이징한다 — 그 값이 줄 칸(S–V열)의 계산한 값이다(격자 · 데이터시트).
+    쓰지 않은 값은 없다: Isolating 줄의 Modulating 안전율, 표에도 없는 값. 줄에 적은 값(0도)은 계산한 값이 아니다."""
+    table = {("Multi", "Isolating"): SafetyFactor(20, 40, 10), ("Multi", "Modulating"): SafetyFactor(None, 40)}
+    line = ValveLine(line_id="1", seating_torque_nm=100.0, number_of_turns=30.0, stroke_time_s=80.0)
+    assert Requirement(line, Settings(safety=table)).computed == {"sf_torque_pct": 20, "sf_thrust_pct": 20}
+    modulating = Requirement(line, Settings(safety=table, duty="Modulating"))
+    assert modulating.computed == {"sf_modulating_torque_pct": 40, "sf_modulating_thrust_pct": 40}
+    typed = Requirement(replace(line, sf_torque_pct=0.0), Settings(safety=table))
+    assert typed.computed == {"sf_thrust_pct": 20} and typed.required_seating_torque_nm == pytest.approx(100 / 1.1)
+    stem = replace(line, number_of_turns=None, stroke_length_mm=420.0, stem_pitch_mm=7.0, stem_starts=2)
+    assert Requirement(stem, Settings()).computed == stem.computed == {"number_of_turns": 30.0}
+
+
 def test_the_default_stroke_time_is_the_time_the_equal_ranks_are_ordered_by() -> None:
     """같은 가격(동순위) 안에서는 요구 시간에 가까운 속도가 먼저다 — 요구 시간이 크기로 낸 기본 시간이어도 같다.
     기본 시간도 없으면 가까움이 모두 같아 느린 속도가 먼저다(지금까지와 같다)."""

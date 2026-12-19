@@ -123,6 +123,7 @@ SETTINGS_HEAD = ("Setting", "Value", "Allowed values", "Default")
 SAFETY_TITLE = "Safety factors [%]"
 SAFETY_HEAD = ("Turn type", "Duty", "Seating", "Modulating", "Included")
 SAFETY_FIELDS = ("seating_pct", "modulating_pct", "included_pct")  # C · D · E열 = SafetyFactor 필드
+SETTINGS_SCAN_ROWS = 200  # 이름이 다른 Settings 시트를 찾을 때 보는 행 수 — 양식의 그 시트는 40행이 안 된다
 
 GROUPS = (  # (행, 시작, 끝, 글)
     (4, "A", "V", "Input"), (4, "W", "BC", "Output"),
@@ -303,16 +304,19 @@ def _headed_columns(ws: Any, units: Units, issues: list[str], errors: list[str],
     return found
 
 
-def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tuple[str, str], dict[str, float]], dict[str, Any], list[str]]:
+def _read_settings(ws: Any, units: Units, issues: list[str]) -> tuple[
+        dict[str, InputCell], dict[tuple[str, str], dict[str, float]], dict[str, Any], list[str]]:
     """Settings 시트 — A열 이름으로 줄을 찾는다(순서는 상관없다): 견적 머리말(Quote Number · Customer …), `Setting | Value` 줄,
     안전율 표의 줄(Turn type · Duty | Seating · Modulating · Included). 빈 칸은 넣지 않는다. 모르는 이름의 줄에 값이 있으면 오류.
     값이 말없이 빠지는 꼴도 오류다(그대로 두면 그 값 없이 기본값으로 사이징한다): 세로로 병합한 칸(첫 행 말고는 빈 칸으로 읽힌다),
     이름(A열) 없이 값만 있는 행, 안전율 표 안에서 Turn type · Duty 없이 적은 안전율, 두 번 적은 설정 이름 · 안전율 줄 · 머리말.
-    안전율 표 = 그 표의 제목 · 머리 행(Turn type | Duty) 아래의 행이다(설정 표의 머리 행을 만나면 끝난다).
-    표 밖에서도 A열이 회전 형식(Multi 등)이면 C–E열의 값을 알리고 막는다 — 표의 제목과 머리 행을 모두 지운 경우도 같다.
+    안전율 표 = 그 표의 머리 행(Turn type | Duty | …) 아래의 행이다(설정 표의 머리 행을 만나면 끝난다). 제목만 있고 머리 행이
+    없으면 표가 아니다 — 열 이름을 확인할 수 없다.
+    표 밖에서도 A열이 회전 형식(Multi 등)이면 C–E열의 값을 알리고 막는다 — 머리 행을 지운 경우도 같다.
+    머리 행이 아예 없고 그렇게 막은 값도 없으면 파일의 안전율을 읽지 않았다고 알린다(issues — 이름까지 지워진 값은 메모와 구별하지 못한다).
     안전율은 C–E열의 자리로 읽는다 — 머리 행의 그 열 이름이 Seating · Modulating · Included가 아니면(열을 끼우거나 지우거나
     순서를 바꾼 표) 그 표의 안전율을 읽지 않고 알린다. 자리대로 읽으면 Seating 값이 Modulating이 되는 식으로 다른 칸의 값이 된다.
-    돌려주는 것 = 설정 칸, 안전율, 머리말, 오류."""
+    돌려주는 것 = 설정 칸, 안전율, 머리말, 오류. 알림은 issues에 더한다."""
     by_label = {"".join(unit_label(c, units).split()).lower(): c for c, _ in SETTINGS_ROWS}
     by_label |= {"".join(c.label.split()).lower(): c for c, _ in SETTINGS_ROWS}
     head_keys = {_name(label): key for key, label in HEADER_LABELS.items()}
@@ -325,6 +329,8 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
     covered = {r for rng in merged for r in range(rng.min_row + 1, rng.max_row + 1)}  # 병합에 가려진 행 — 위에서 알렸다
     found: dict[Any, int] = {}  # 설정 · 안전율 줄 · 머리말 → 값을 읽은 행 (두 번 적은 것을 찾는다)
     in_safety = False  # 지금 행이 안전율 표 안인가
+    tabled = False     # 안전율 표의 머리 행이 있는가
+    outside = False    # 표 밖의 안전율을 알렸는가
     shifted = False    # 그 표의 머리 행에서 C–E열의 이름이 다른가 — 그러면 그 표의 안전율을 읽지 않는다
 
     def factor_at(row: int) -> str | None:
@@ -349,10 +355,9 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
             in_safety = shifted = False
             continue
         if _same(a, SAFETY_TITLE):
-            in_safety = True
             continue
         if _same(a, SAFETY_HEAD[0]) and _same(b.value, SAFETY_HEAD[1]):
-            in_safety = True
+            in_safety = tabled = True
             heads = zip((ws.cell(r, j) for j in range(3, len(SAFETY_HEAD) + 1)), SAFETY_HEAD[2:])
             wrong = next(((cell, want) for cell, want in heads if not _same(cell.value, want)), None)
             shifted = wrong is not None
@@ -382,6 +387,7 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
             if at := factor_at(r):
                 missing = f" · B{r} Duty 누락 또는 잘못된 값" if not duty else ""
                 errors.append(f"{SETTINGS_SHEET} {at}: 안전율 표 밖에 값 있음{missing} — 'Turn type | Duty' 머리 행 아래에 입력")
+                outside = True
                 continue
             if duty:  # 항목 이름만 남은 빈 줄
                 continue
@@ -419,6 +425,8 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
             errors.append(f"{SETTINGS_SHEET} A{r}: 설정 이름 '{a}' 중복 (B{found[col.key]}) — 한 행만 남기기")
         else:
             settings[col.key], found[col.key] = InputCell(value, f"{SETTINGS_SHEET} B{r} {col.label}"), r
+    if not tabled and not outside:
+        issues.append(f"{SETTINGS_SHEET}: 안전율 표의 머리 행({' | '.join(SAFETY_HEAD)}) 없음 — 파일의 안전율을 읽지 않음")
     return settings, safety, header, errors
 
 
@@ -450,6 +458,15 @@ def _sheet(wb: Any, name: str) -> Any | None:
     """그 이름의 시트 — 대소문자 · 빈칸은 가리지 않는다(`settings` · `Settings `도 Settings 시트다. 이름 하나 때문에
     배치 공통 조건이 말없이 빠지지 않게)."""
     return next((wb[n] for n in wb.sheetnames if _same(n, name)), None)
+
+
+def _renamed_settings(wb: Any, valves: Any) -> list[str]:
+    """Settings 시트가 없는 파일에서 그 꼴의 시트(A · B열에 설정 표나 안전율 표의 머리 행이 있다)의 이름 — `Settings (2)` · `설정`처럼
+    이름이 달라 읽지 않는 시트다. 말없이 두면 배치 공통 조건 · 안전율 없이 사이징한다."""
+    heads = (SETTINGS_HEAD[:2], SAFETY_HEAD[:2])
+    return [ws.title for ws in wb.worksheets if ws is not valves and any(
+        _same(a, head[0]) and _same(b, head[1])
+        for a, b in ws.iter_rows(max_row=min(ws.max_row, SETTINGS_SCAN_ROWS), max_col=2, values_only=True) for head in heads)]
 
 
 _FORMULA = re.compile(rb"<f[\s>/]")  # 시트 XML의 수식 칸
@@ -723,8 +740,11 @@ def read_batch(source: Path | bytes, base: Units | None = None) -> BatchFile:
             inputs[values["line_id"]] = given
     settings, safety, noted = {}, {}, {}
     if settings_ws is not None:
-        settings, safety, noted, more = _read_settings(settings_ws, units)
+        settings, safety, noted, more = _read_settings(settings_ws, units, issues)
         errors += more
+    else:
+        errors += [f"시트 '{name}': {SETTINGS_SHEET} 시트의 표가 있으나 시트 이름이 다름 — 읽지 않음. 시트 이름 변경 필요: '{SETTINGS_SHEET}'"
+                   for name in _renamed_settings(wb, ws)]
     header = {key: layout.header.get(key) or noted.get(key) for key in HEADER_LABELS}   # 머리말: 그 시트의 칸, 없으면 Settings 시트
     wb.close()
     ids = [ln.line_id for ln in lines]

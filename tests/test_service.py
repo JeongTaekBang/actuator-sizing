@@ -804,6 +804,28 @@ def test_the_turns_cell_shows_the_turns_computed_from_the_stem(ready: SizingSess
     assert (row["number_of_turns"], row["_computed"]) == (45.0, [])
 
 
+def test_a_safety_factor_from_batch_settings_is_shown_greyed_and_written_to_the_datasheet(ready: SizingSession) -> None:
+    """줄에 적지 않은 안전율은 Batch settings 안전율 표의 값으로 사이징한다 — 격자 · 폼은 그 값을 흐리게 보이고(_computed),
+    데이터시트 S–V열(Requested safety factors)에 그 값이 적힌다. 그 데이터시트를 다시 읽으면 같은 요구 토크가 나온다.
+    쓰지 않은 값(Isolating 줄의 Modulating 안전율)은 적지 않는다."""
+    valve = {"Valve required torque": 250, "Quantity": 1, "Turns": 12, "Stroke time": 30}
+    ready.import_batch(valves_bytes([valve, {**valve, "Safety factor torque": 0}], safety={("Multi", "Isolating"): (50, 40)}), "sf.xlsx")
+    first, second = ready.batch_rows()
+    assert (first["sf_torque_pct"], first["sf_thrust_pct"], first["sf_modulating_torque_pct"]) == (50, 50, None)
+    assert first["_computed"] == ["sf_thrust_pct", "sf_torque_pct"]
+    assert (second["sf_torque_pct"], second["_computed"]) == (0, ["sf_thrust_pct"])           # 줄에 적은 0이 표의 값보다 먼저다
+    cells = {f["field"]: f for g in ready.input_form("1") for f in g["fields"]}
+    assert (cells["sf_torque_pct"]["value"], cells["sf_torque_pct"]["computed"]) == (50, True)
+    assert ready.project.lines[0].sf_torque_pct is None                                       # 표의 값을 줄에 적은 값으로 바꾸지 않는다
+    ready.match()
+    sheet = ready.datasheet()
+    ws = load_workbook(BytesIO(sheet))["Table"]
+    assert [[ws[f"{c}{r}"].value for c in "STUV"] for r in (7, 8)] == [[50, None, 50, None], [0, None, 50, None]]
+    again = SizingSession(persist=False)
+    assert again.settings.safety == {} and again.import_batch(sheet, "datasheet.xlsx") == []
+    assert [again.requirement(i).required_seating_torque_nm for i in ("1", "2")] == [375, 250]
+
+
 def test_linear_speed_and_the_thrust_compensation_base_reach_the_card_the_warnings_and_the_datasheet(ready: SizingSession) -> None:
     """Stroke length(Lift)가 있으면 Linear speed가 카드 · 데이터시트 AR열에 나온다. 스템 속도가 gate 추천 600 mm/min 이상이면
     Thrust compensation base ⚠가 Warnings에 든다(데이터시트 Table은 SST 양식이라 판정 줄을 싣지 않는다).

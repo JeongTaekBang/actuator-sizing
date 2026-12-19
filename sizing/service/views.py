@@ -17,7 +17,7 @@ from sizing.domain.catalog import fmt
 from sizing.domain.configuration import FinalModel
 from sizing.domain.evaluation import WARNING_NAMES, CheckName, Evaluation, LineResult
 from sizing.domain.pricing import Quote
-from sizing.domain.requirement import Settings, Units, ValveLine
+from sizing.domain.requirement import Requirement, Settings, Units, ValveLine
 from sizing.domain.status import Status, worst
 from sizing.domain.values import NA
 from sizing.output.content import SheetLine, match_row, output_values, range_name
@@ -243,7 +243,7 @@ def input_form(row: dict[str, Any], settings: Settings, units: Units, choices: d
                default_ranges: tuple[str, ...]) -> list[dict[str, Any]]:
     """고른 줄의 입력 폼 — 묶음마다 칸(이름 · 편집기 · 고를 값 · 지금 값 · 덮어썼는가). 값은 격자 줄(batch_row)과 같다 —
     Batch 단위이고, 줄 설정 칸은 물려받은 값 또는 덮어쓴 값이다. 여럿 고르는 칸(list)만 목록으로 준다.
-    computed = 적은 값이 아니라 계산해 보인 값이다(Turns — 스템 값으로 계산)."""
+    computed = 적은 값이 아니라 다른 데서 온 값이다(Turns — 스템 값으로 계산, 안전율 — Batch settings 안전율 표)."""
     lists = {"actuator_ranges": list(settings.actuator_ranges or default_ranges), "gearbox_ranges": list(settings.gearbox_ranges),
              "option_cards": list(settings.option_cards)}
     groups = []
@@ -301,12 +301,12 @@ def warning_reasons(columns: list[dict[str, Any]], rows: list[dict[str, Any]]) -
 def batch_row(line: ValveLine, settings: Settings, inputs: dict[str, Any], res: LineResult | None, item: SheetLine | None,
               quote: Quote | None, status: str, alternative: bool, default_ranges: tuple[str, ...]) -> dict[str, Any]:
     """Batch 격자 한 줄 — 밸브 값 + 그 줄의 설정(물려받은 값 또는 덮어쓴 값) + 결과 + 경고 칸. `_overridden` = 덮어쓴 칸(굵게).
-    `_computed` = 적은 값이 없어 계산한 값을 보이는 칸(흐리게, ValveLine.computed) — Turns가 비고 Stroke length · Stem pitch ·
-    Stem starts가 있을 때, Stroke time이 비고 밸브 크기로 기본 시간을 냈을 때.
+    `_computed` = 적은 값이 없어 다른 데서 온 값을 보이는 칸(흐리게, Requirement.computed) — Turns가 비고 Stroke length · Stem pitch ·
+    Stem starts가 있을 때, Stroke time이 비고 밸브 크기로 기본 시간을 냈을 때, 안전율 칸이 비고 Batch settings 안전율 표에 값이 있을 때.
     경고 칸(`w_…`) = 판정 아이콘, `_why` = 그 칸의 사유 글(툴팁), `_warned` = 충족이 아닌 경고 칸(색 · 정렬 · 개수)."""
     s, u = settings, settings.units
     row: dict[str, Any] = {k: _in(u, QUANTITY[k], v, 3) if k in QUANTITY else _round(v, 3) for k, v in line.__dict__.items()}
-    computed = line.computed
+    computed = Requirement(line, settings).computed
     row.update({key: _round(value, 3) for key, value in computed.items()})
     row.update({
         "status": status, "_overridden": sorted(inputs), "_computed": sorted(computed),

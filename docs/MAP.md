@@ -127,6 +127,8 @@ flowchart TB
   화면의 Turns 칸은 계산값을 흐리게 보이고, Calculation · 데이터시트 O열 · 견적서에는 사이징에 쓴 Turns가 나온다.
 - **Stroke time**: 적은 값이 먼저다. 비면 밸브 크기 1인치(25 mm)당 5초(ISG p.60) — Size를 단위와 함께 적은 줄만(`DN100` · `4"`), 글로브 · 초크는 뺀다(ISG p.72).
   그 시간도 없으면 작동시간을 비교하지 않는다(Input missing). 화면의 Stroke time 칸은 기본 시간을 흐리게 보이고, 데이터시트 Q열 · 견적서에는 사이징에 쓴 시간이 나온다.
+- **안전율**: 줄에 적은 값이 먼저다(0도 값이다). 비면 Batch settings 안전율 표에서 그 줄의 Turn type · Duty 줄의 값이고, 그것도 비면 0 %다.
+  화면의 안전율 칸은 표에서 온 값을 흐리게 보이고, 데이터시트 S–V열에는 사이징에 쓴 안전율이 나온다(Included %는 SST 표에 칸이 없다).
 - **Linear speed** (SST Batch 표 AR열, mm/sec) = Stroke length ÷ 작동시간 — Stroke length가 있는 Multi-turn 줄만. 카드 · Calculation · 데이터시트에 나온다.
 - **완충 베이스(TCB)**: 직결 thrust 베이스 줄의 스템 속도(Linear speed × 60)가 계열의 추천 속도(`ActuatorRanges.tcb_gate_mm_min` · `tcb_globe_mm_min` — MA 600 · 300 mm/min)
   이상이면 `Thrust compensation base` Check. 떨어뜨리지 않고, 미만이면 판정 줄이 없다. 비교한 값(스템 속도 · 추천 속도)은 이상이든 미만이든 판정 없이 Coupling 카드의 `Thrust compensation base` 칸과 Calculation 한 줄에 나온다. 밸브 종류는 Type 글(gate · globe)에서 읽는다(방향은 확인필요 — DESIGN 정한 것 2026-12-07).

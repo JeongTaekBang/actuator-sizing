@@ -360,6 +360,11 @@ def with_safety_factor(value: float | None, required_pct: float, included_pct: f
     return value * (1 + required_pct / 100) / (1 + (included_pct or 0.0) / 100)
 
 
+# 줄의 안전율 칸(S–V열) → 그 칸이 비었을 때 쓰는 Batch settings 안전율 표의 칸
+SAFETY_CELLS = {"sf_torque_pct": "seating_pct", "sf_modulating_torque_pct": "modulating_pct",
+                "sf_thrust_pct": "seating_pct", "sf_modulating_thrust_pct": "modulating_pct"}
+
+
 @dataclass(frozen=True)
 class Requirement:
     """사이징에 쓰는 요구 — 밸브 줄 + 그 줄의 설정(Batch settings에 줄이 덮어쓴 값, line_settings)."""
@@ -385,25 +390,36 @@ class Requirement:
     def safety(self) -> SafetyFactor:
         return self.settings.safety_for(self.settings.turn_type, self.settings.duty)
 
+    def _safety_pct(self, cell: str) -> float | None:
+        """줄의 안전율 칸 하나에 쓰는 값(%) — 줄에 적은 값이 먼저다. 없으면 Batch settings 안전율 표의 값(SAFETY_CELLS),
+        그것도 없으면 None이다(0 %로 계산한다 — SST의 기본값)."""
+        typed = getattr(self.line, cell)
+        return typed if typed is not None else getattr(self.safety, SAFETY_CELLS[cell])
+
     @property
     def seating_safety_factor_pct(self) -> float:
-        v = self.line.sf_torque_pct if self.line.sf_torque_pct is not None else self.safety.seating_pct
-        return v or 0.0
+        return self._safety_pct("sf_torque_pct") or 0.0
 
     @property
     def thrust_safety_factor_pct(self) -> float:
-        v = self.line.sf_thrust_pct if self.line.sf_thrust_pct is not None else self.safety.seating_pct
-        return v or 0.0
+        return self._safety_pct("sf_thrust_pct") or 0.0
 
     @property
     def modulating_safety_factor_pct(self) -> float:
-        v = self.line.sf_modulating_torque_pct if self.line.sf_modulating_torque_pct is not None else self.safety.modulating_pct
-        return v or 0.0
+        return self._safety_pct("sf_modulating_torque_pct") or 0.0
 
     @property
     def modulating_thrust_safety_factor_pct(self) -> float:
-        v = self.line.sf_modulating_thrust_pct if self.line.sf_modulating_thrust_pct is not None else self.safety.modulating_pct
-        return v or 0.0
+        return self._safety_pct("sf_modulating_thrust_pct") or 0.0
+
+    @property
+    def computed(self) -> dict[str, float]:
+        """적지 않아 다른 데서 온 값으로 사이징한 줄 칸 → 그 값 — 줄이 계산한 Turns · Stroke time(ValveLine.computed)과
+        Batch settings 안전율 표에서 온 안전율(S–V열). 격자는 이 칸을 흐리게 보이고, 데이터시트 · 견적서는 이 값을 싣는다.
+        쓰지 않은 값은 없다 — Modulating 안전율은 Modulating 줄에만 쓴다. 표의 칸도 비었으면 없다(0 %로 계산했다)."""
+        used = {cell: self._safety_pct(cell) for cell, source in SAFETY_CELLS.items()
+                if getattr(self.line, cell) is None and (self.modulating_duty or source != "modulating_pct")}
+        return self.line.computed | {cell: pct for cell, pct in used.items() if pct is not None}
 
     @property
     def included_safety_factor_pct(self) -> float:

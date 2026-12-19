@@ -227,13 +227,57 @@ def test_a_factor_without_either_table_heading_blocks_match_even_if_duty_is_miss
     assert session.settings.safety_for("Multi", "Isolating") == SafetyFactor()
 
 
-@pytest.mark.parametrize("removed", [31, 32])
-def test_either_safety_heading_is_enough_to_read_the_table(session, removed) -> None:
+def test_the_safety_table_is_read_without_its_title(session) -> None:
     wb = load_workbook(BytesIO(valves_bytes([{"Valve required torque": 250, "Quantity": 1, "Turns": 12, "Stroke time": 30}],
                                            safety={("Multi", "Isolating"): ("50%",)})))
-    wb[SETTINGS_SHEET].delete_rows(removed)
-    assert session.import_batch(saved(wb), "one-heading.xlsx") == [] and valves_done(session)
+    wb[SETTINGS_SHEET].delete_rows(31)
+    assert session.import_batch(saved(wb), "no-title.xlsx") == [] and valves_done(session)
     assert session.requirement("1").required_seating_torque_nm == 375
+
+
+def test_the_safety_table_is_not_read_without_its_head_row(session) -> None:
+    """제목만 남은 표는 열 이름을 확인할 수 없다 — 자리대로 읽지 않고 그 값을 알린다."""
+    wb = load_workbook(BytesIO(valves_bytes([{"Valve required torque": 250, "Quantity": 1, "Turns": 12, "Stroke time": 30}],
+                                           safety={("Multi", "Isolating"): (50,)})))
+    wb[SETTINGS_SHEET].delete_rows(32)
+    errors = session.import_batch(saved(wb), "no-head.xlsx")
+    assert errors == session.project.batch_errors == ["Settings C32: 안전율 표 밖에 값 있음 — 'Turn type | Duty' 머리 행 아래에 입력"]
+    assert not valves_done(session) and session.requirement("1").required_seating_torque_nm == 250
+
+
+@pytest.mark.parametrize("names", [("Mult", None), (None, None)])
+def test_a_settings_sheet_without_the_safety_head_row_says_no_factor_was_read(names) -> None:
+    """머리 행이 없고 Turn type · Duty까지 지워진 값은 메모와 구별하지 못한다 — 그 값을 막지 못하는 대신 파일의 안전율을 읽지 않았다고 알린다."""
+    wb = load_workbook(BytesIO(batch_bytes([GATE], safety={("Multi", "Isolating"): (50,)})))
+    st = wb[SETTINGS_SHEET]
+    st["A33"], st["B33"] = names
+    st.delete_rows(31, 2)
+    batch = read_batch(saved(wb))
+    assert (batch.safety, batch.errors) == ({}, [])
+    assert batch.issues == ["Settings: 안전율 표의 머리 행(Turn type | Duty | Seating | Modulating | Included) 없음 — 파일의 안전율을 읽지 않음"]
+    assert read_batch(batch_bytes([GATE])).issues == []
+
+
+@pytest.mark.parametrize("title", ["Settings (2)", "설정"])
+def test_a_settings_sheet_under_another_name_blocks_match(session, title) -> None:
+    """이름이 다른 Settings 시트는 읽지 않는다 — 말없이 두면 배치 공통 조건 · 안전율 없이 사이징한다."""
+    wb = load_workbook(BytesIO(valves_bytes([{"Valve required torque": 250, "Quantity": 1, "Turns": 12, "Stroke time": 30}],
+                                           settings={"Voltage [V]": 440}, safety={("Multi", "Isolating"): (50,)})))
+    wb[SETTINGS_SHEET].title = title
+    errors = session.import_batch(saved(wb), "renamed.xlsx")
+    assert errors == session.project.batch_errors == [
+        f"시트 '{title}': Settings 시트의 표가 있으나 시트 이름이 다름 — 읽지 않음. 시트 이름 변경 필요: 'Settings'"]
+    assert not valves_done(session) and (session.settings.voltage_v, session.requirement("1").required_seating_torque_nm) == (380, 250)
+
+
+def test_other_sheets_beside_the_valves_sheet_are_not_taken_for_settings(session) -> None:
+    """Settings 시트가 없는 파일은 그대로 읽는다 — 다른 시트(메모 · 계산)는 설정 표의 머리 행이 없으면 보지 않는다."""
+    wb = load_workbook(BytesIO(valves_bytes([{"Valve required torque": 250, "Quantity": 1, "Turns": 12, "Stroke time": 30}])))
+    del wb[SETTINGS_SHEET]
+    notes = wb.create_sheet("Notes")
+    notes.append(["Turn type", "Multi"])
+    notes.append(["Setting", "see the customer's specification"])
+    assert session.import_batch(saved(wb), "no-settings.xlsx") == [] and valves_done(session)
 
 
 def _swap(st, left: str, right: str) -> None:

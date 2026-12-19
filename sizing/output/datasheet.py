@@ -1,6 +1,7 @@
 """데이터시트 렌더러 — SST Batch 표(시트 Table, A–BC: Input A–V + Output W–BC) + 내부용 `Item & price` 시트.
 
-입력 열 · 출력 열 모두 Batch 단위(단위 칸)로 바꿔 소수 셋째 자리까지 쓴다(content.to_unit) — 입력은 밸브 줄의 값,
+입력 열 · 출력 열 모두 Batch 단위(단위 칸)로 바꿔 소수 셋째 자리까지 쓴다(content.to_unit) — 입력은 밸브 줄의 값과
+적지 않아 다른 데서 온 값(Requirement.computed — 계산한 Turns · Stroke time, Batch settings 안전율 표의 안전율: 사이징에 쓴 값이다),
 출력은 content.output_values다. [Match]를 돌리지 않은 줄은 출력 칸이
 빈 채로 나간다(SST의 Capture 상태 — docs/sst.md). 글은 글로 쓴다(batch.write_cell).
 `Item & price` 시트에는 원가 · 고객 배수가 들어가므로 맨 위에 고객에게 보내지 않는다고 적는다.
@@ -27,7 +28,7 @@ def datasheet_bytes(items: list[SheetLine], units: Units, header: dict[str, Any]
     wb, ws = new_table_sheet(units, header)
     for i, item in enumerate(items):
         r = FIRST_ROW + i
-        line = vars(item.line) | item.line.computed   # O · Q열 = 사이징에 쓴 Turns · Stroke time(적은 값 또는 계산한 값)
+        line = vars(item.line) | item.req.computed   # O · Q · S–V열 = 사이징에 쓴 Turns · Stroke time · 안전율(적은 값 또는 다른 데서 온 값)
         for col in INPUT_COLUMNS:
             if col.key:
                 write_cell(ws[f"{col.letter}{r}"], to_unit(line.get(col.key), col.unit, units))
