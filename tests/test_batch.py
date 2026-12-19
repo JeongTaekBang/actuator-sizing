@@ -12,7 +12,7 @@ import pytest
 from openpyxl import load_workbook
 
 from sizing.batch import (
-    FIRST_ROW, LINE_COLUMNS, NAMED_COLUMNS, SETTINGS_HEAD, SETTINGS_ROWS, SETTINGS_SHEET, STEM_COLUMNS, TEMPLATE_COLUMNS,
+    FIRST_ROW, LINE_COLUMNS, NAMED_COLUMNS, SAFETY_HEAD, SETTINGS_HEAD, SETTINGS_ROWS, SETTINGS_SHEET, STEM_COLUMNS, TEMPLATE_COLUMNS,
     TEMPLATE_HEAD_ROW, VALVES_SHEET, new_table_sheet, read_batch, template_bytes,
 )
 from sizing.domain.requirement import InputError, number_of
@@ -234,6 +234,41 @@ def test_either_safety_heading_is_enough_to_read_the_table(session, removed) -> 
     wb[SETTINGS_SHEET].delete_rows(removed)
     assert session.import_batch(saved(wb), "one-heading.xlsx") == [] and valves_done(session)
     assert session.requirement("1").required_seating_torque_nm == 375
+
+
+def _swap(st, left: str, right: str) -> None:
+    """안전율 표(머리 행 32 · 첫 줄 33)의 두 열을 바꾼다."""
+    for r in (32, 33):
+        st[f"{left}{r}"], st[f"{right}{r}"] = st[f"{right}{r}"].value, st[f"{left}{r}"].value
+
+
+@pytest.mark.parametrize(("edit", "at", "name", "want"), [
+    (lambda st: st.insert_cols(3), "C32", "없음", "Seating"),                  # C 앞에 열을 끼웠다 — Seating 50이 D열(Modulating 자리)에 있다
+    (lambda st: st.delete_cols(4), "D32", "'Included'", "Modulating"),         # Modulating 열을 지웠다 — Included 10이 D열에 있다
+    (lambda st: _swap(st, "C", "E"), "C32", "'Included'", "Seating"),          # Seating 열과 Included 열의 자리를 바꿨다
+])
+def test_safety_factors_under_other_column_names_never_change_the_batch(session, edit, at, name, want) -> None:
+    """안전율은 C–E열의 자리로 읽는다 — 머리 행의 열 이름이 그 자리의 것이 아니면 다른 칸의 값이 되므로 읽지 않고 그 칸을 알린다."""
+    wb = load_workbook(BytesIO(valves_bytes([{"Valve required torque": 250, "Quantity": 1, "Turns": 12, "Stroke time": 30}],
+                                           safety={("Multi", "Isolating"): (50, None, 10)})))
+    st = wb[SETTINGS_SHEET]
+    assert [c.value for c in st[32][:5]] == list(SAFETY_HEAD) and [c.value for c in st[33][:5]] == ["Multi", "Isolating", 50, None, 10]
+    edit(st)
+    errors = session.import_batch(saved(wb), "columns.xlsx")
+    assert not valves_done(session) and errors == session.project.batch_errors
+    assert errors == [f"Settings {at}: 안전율 표의 열 이름 {name} — 이 열은 '{want}'. 표의 안전율을 읽지 않음 — "
+                      "C–E열을 Seating · Modulating · Included 순서로 수정 필요"]
+    assert session.settings.safety_for("Multi", "Isolating") == SafetyFactor()
+    assert session.requirement("1").required_seating_torque_nm == 250
+
+
+def test_safety_column_names_are_read_without_case_or_spaces(session) -> None:
+    wb = load_workbook(BytesIO(valves_bytes([{"Valve required torque": 250, "Quantity": 1, "Turns": 12, "Stroke time": 30}],
+                                           safety={("Multi", "Isolating"): (50, None, 10)})))
+    st = wb[SETTINGS_SHEET]
+    st["C32"], st["D32"], st["E32"] = " seating ", "MODULATING", "included"
+    assert session.import_batch(saved(wb), "names.xlsx") == [] and valves_done(session)
+    assert session.settings.safety_for("Multi", "Isolating") == SafetyFactor(50, None, 10)
 
 
 def test_a_second_customer_cannot_replace_the_first(session) -> None:

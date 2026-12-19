@@ -20,6 +20,7 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
    열 순서를 바꾸거나 안 쓰는 열을 지워도 된다(머리 이름으로 읽는다). 그 줄만 다른 조건은 설정 이름을 머리로 적은 열을 더한다(`Voltage [V]` · `Requires gearbox` …).
    `Settings` 시트 = 견적 머리말 · 배치 공통 조건 · 안전율. 빈 칸은 기본값을 쓴다. 채운 보기는 `templates/example_batch.xlsx`다.
    안전율은 `Safety factors [%]` 표 안에서 Turn type과 Duty가 맞는 줄에 입력한다. 표 제목과 `Turn type | Duty` 머리 행 중 하나는 남겨 둔다.
+   이 표의 열(Seating · Modulating · Included)은 자리로 읽는다 — 열을 더하거나 지우거나 순서를 바꾸지 않는다.
    SST Batch 표 꼴의 엑셀(SST에서 내보낸 파일)도 그대로 읽는다.
 2. 그 파일을 `run_sizing.bat`에 끌어다 놓는다(여러 파일도 된다) → 줄마다 Status · Matching result · Warnings가 찍히고, 옆에 `<이름>_datasheet.xlsx`가 생긴다.
    명령줄에서 `--quotation`을 붙이면 견적서 `<이름>_quotation.xlsx`(1쪽 견적서 + 상세)도 생긴다.

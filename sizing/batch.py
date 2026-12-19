@@ -310,6 +310,8 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
     이름(A열) 없이 값만 있는 행, 안전율 표 안에서 Turn type · Duty 없이 적은 안전율, 두 번 적은 설정 이름 · 안전율 줄 · 머리말.
     안전율 표 = 그 표의 제목 · 머리 행(Turn type | Duty) 아래의 행이다(설정 표의 머리 행을 만나면 끝난다).
     표 밖에서도 A열이 회전 형식(Multi 등)이면 C–E열의 값을 알리고 막는다 — 표의 제목과 머리 행을 모두 지운 경우도 같다.
+    안전율은 C–E열의 자리로 읽는다 — 머리 행의 그 열 이름이 Seating · Modulating · Included가 아니면(열을 끼우거나 지우거나
+    순서를 바꾼 표) 그 표의 안전율을 읽지 않고 알린다. 자리대로 읽으면 Seating 값이 Modulating이 되는 식으로 다른 칸의 값이 된다.
     돌려주는 것 = 설정 칸, 안전율, 머리말, 오류."""
     by_label = {"".join(unit_label(c, units).split()).lower(): c for c, _ in SETTINGS_ROWS}
     by_label |= {"".join(c.label.split()).lower(): c for c, _ in SETTINGS_ROWS}
@@ -323,6 +325,7 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
     covered = {r for rng in merged for r in range(rng.min_row + 1, rng.max_row + 1)}  # 병합에 가려진 행 — 위에서 알렸다
     found: dict[Any, int] = {}  # 설정 · 안전율 줄 · 머리말 → 값을 읽은 행 (두 번 적은 것을 찾는다)
     in_safety = False  # 지금 행이 안전율 표 안인가
+    shifted = False    # 그 표의 머리 행에서 C–E열의 이름이 다른가 — 그러면 그 표의 안전율을 읽지 않는다
 
     def factor_at(row: int) -> str | None:
         """C–E열 중 값이 있는 첫 칸의 주소. 일반 설정 행의 허용값 · 기본값이나 표 밖의 메모에는 쓰지 않는다."""
@@ -343,10 +346,21 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
                 errors.append(f"{SETTINGS_SHEET} A{r}:B{r}: 안전율만 있음 — Turn type과 Duty 입력")
             continue
         if _same(a, SETTINGS_HEAD[0]):
-            in_safety = False
+            in_safety = shifted = False
             continue
-        if _same(a, SAFETY_TITLE) or (_same(a, SAFETY_HEAD[0]) and _same(b.value, SAFETY_HEAD[1])):
+        if _same(a, SAFETY_TITLE):
             in_safety = True
+            continue
+        if _same(a, SAFETY_HEAD[0]) and _same(b.value, SAFETY_HEAD[1]):
+            in_safety = True
+            heads = zip((ws.cell(r, j) for j in range(3, len(SAFETY_HEAD) + 1)), SAFETY_HEAD[2:])
+            wrong = next(((cell, want) for cell, want in heads if not _same(cell.value, want)), None)
+            shifted = wrong is not None
+            if wrong:
+                cell, want = wrong
+                name = f"'{_text(cell.value)}'" if _text(cell.value) else "없음"
+                errors.append(f"{SETTINGS_SHEET} {cell.coordinate}: 안전율 표의 열 이름 {name} — 이 열은 '{want}'. 표의 안전율을 읽지 않음 — "
+                              f"C–E열을 {' · '.join(SAFETY_HEAD[2:])} 순서로 수정 필요")
             continue
         if _name(a) in head_keys:
             key = head_keys[_name(a)]
@@ -372,6 +386,8 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
             if duty:  # 항목 이름만 남은 빈 줄
                 continue
         elif turn and duty:
+            if shifted:  # 머리 행에서 알렸다
+                continue
             pair = turn, duty
             given: dict[str, float] = {}
             for i, name in enumerate(SAFETY_FIELDS):
