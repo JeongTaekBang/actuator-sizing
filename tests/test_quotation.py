@@ -177,6 +177,23 @@ def test_values_are_in_batch_units(sized: SizingSession) -> None:
     assert (d["O15"].value, d["N15"].value, d["Y15"].value) == (51.02, 10204.082, 62.857)   # 500 N·m · 100 kN · 616 N·m
 
 
+def test_edited_prices_require_reload_and_match_before_quoting(tmp_path: Path) -> None:
+    master = shutil.copytree(EXAMPLE_MASTER, tmp_path / "master")
+    s = session([GATE], master)
+    before = book(s)["Detail"]["AL15"].value
+    prices = load_workbook(master / "prices.xlsx")
+    for row in prices["Customers"].iter_rows(min_row=3):
+        if row[1].value:
+            row[1].value *= 2
+    prices.save(master / "prices.xlsx")
+    assert "prices.xlsx" in s.quotation_blocked()
+    with pytest.raises(ValueError, match="Reload"):
+        s.quotation()
+    s.reload_master()
+    assert "Match" in s.quotation_blocked()
+    assert s.match() and book(s)["Detail"]["AL15"].value == before * 2
+
+
 def test_no_quotation_before_match_or_without_the_form(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     s = SizingSession()
     s.import_batch(batch_bytes([GATE]), "gate.xlsx")
@@ -269,6 +286,12 @@ def test_a_line_id_is_written_as_it_was_typed() -> None:
     d = book(s)["Detail"]
     assert [d[f"A{15 + i}"].value for i in range(3)] == ["007", "²", 12]
     assert s.add_line() == "13"
+
+
+def test_long_line_ids_stay_distinct_past_excels_15_digits() -> None:
+    ids = ["123456789012345", "1234567890123456", "12345678901234567", "12345678901234568"]
+    detail = book(session([{**GATE, "A": i} for i in ids]))["Detail"]
+    assert [detail[f"A{15 + i}"].value for i in range(len(ids))] == [int(ids[0]), *ids[1:]]
 
 
 def edited_form(folder: Path, **cells: str) -> None:

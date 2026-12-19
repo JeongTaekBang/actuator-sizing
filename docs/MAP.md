@@ -65,11 +65,14 @@ flowchart LR
 
 | 명령 | 하는 일 |
 |---|---|
-| `run 입력.xlsx [-o 출력.xlsx] [--quotation [견적서.xlsx]] [--master 폴더] [--force]` | 읽기 → Match → 데이터시트(`--quotation`이면 견적서도 — 둘 다 쓸 수 있을 때만 쓴다. 임시 이름으로 모두 쓴 뒤에 제 이름으로 바꾼다). 줄마다 Status · Matching result · Warnings를 찍는다. 입력 파일은 고치지 않는다. 입력 · 원본 오류는 종료 코드 1 |
+| `run 입력.xlsx [-o 출력.xlsx] [--quotation [견적서.xlsx]] [--master 폴더] [--force]` | 읽기 → Match → 데이터시트(`--quotation`이면 견적서도 — 둘 다 임시 이름으로 쓴다. 견적서 교체 실패 시 데이터시트를 복구하고, 복구 실패 시 백업 위치를 알린다). 줄마다 Status · Matching result · Warnings를 찍는다. 입력 파일은 고치지 않는다. 입력 · 원본 오류는 종료 코드 1 |
 | `template [-o 경로] [--force]` | 빈 입력 양식을 쓴다(이미 있으면 `--force`가 있어야 덮는다) |
 | `check [--master 폴더]` | 원본 오류 · 경고 · 빈 칸(시트 · 열별)을 찍는다 |
 
 **화면**
+
+여러 창이 한 세션을 공유한다. 격자와 대화창은 동작 직전에 `batch_revision`을 확인해 다른 창에서 바꾼 배치나 단위에 이전 입력이 적용되지 않게 한다.
+가격표 등 원본 파일이 바뀌면 [Reload]와 [Match]를 다시 실행한 뒤 견적서를 만든다.
 
 | 화면 | 사용자가 하는 일 | 파일 (`app/`) | 서비스 (`SizingSession`) |
 |---|---|---|---|

@@ -29,9 +29,8 @@ class SessionMatch(SessionImport):
             return "사이징 마스터 데이터를 읽지 못함 — Data Admin에서 확인 필요"
         if not self.data_ready:
             return "마스터 데이터에 점검 오류 있음 — Data Admin에서 확인 필요"
-        changed = self.master.changed_files()
-        if changed:
-            return f"마스터 데이터 파일이 변경됨 ({', '.join(changed)}) — Data Admin에서 [Reload] 필요"
+        if changed := self._master_changed():
+            return changed
         if self.project.batch_errors:
             return "가져온 Batch 파일에 수정할 항목 있음 — 엑셀을 수정한 뒤 다시 가져오기"
         return None
@@ -104,7 +103,7 @@ class SessionMatch(SessionImport):
                 where = f"{m.model.size}에 없어" if m else "조건에 맞는 조합이 없어"
                 self.notices.append(f"Line {i}: 선택한 핸드휠({handwheel})은 {where} 표준 핸드휠로 되돌림")
         if changed:
-            self._changed()
+            self._changed(from_match=True)
 
     # ── 고른 조합 · 줄 상태 ──
     def _picked(self, line_id: str) -> Evaluation | None:

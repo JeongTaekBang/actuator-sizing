@@ -8,7 +8,7 @@ from openpyxl import load_workbook
 
 from sizing.domain.values import NA, known
 from sizing.master.reader import convert, read_workbook
-from sizing.master.schema import ACTUATOR_SPEEDS, FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, OPTIONS, SIZING
+from sizing.master.schema import ACTUATOR_SPEEDS, FIRST_DATA_ROW, HEADER_ROW, LABEL_ROW, OPTIONS, PRICES, SIZING
 from tools.make_master_templates import build
 
 SPEED = {"size": "MA01", "phase": "3", "motor_kw": 0.2, "frequency_hz": "60", "rpm": 19.0,
@@ -62,6 +62,19 @@ def test_rows_are_read_as_the_schema_says(tmp_path: Path) -> None:
     assert rows[1]["rated_torque_nm"] is NA and rows[1]["rpm"] == 24.5                  # N/A = 해당 없음
     rng = loaded.table("ActuatorRanges").rows[0]
     assert rng["volts_std"] == ("380", "440") and rng["volts_option"] is None           # 목록 칸은 |로 나눈다
+
+
+def test_excel_errors_are_neither_customer_names_nor_values(tmp_path: Path) -> None:
+    path = tmp_path / PRICES.filename
+    build(PRICES, path, {})
+    wb = load_workbook(path)
+    ws = wb["Customers"]
+    ws["A3"], ws["B3"] = "#REF!", "#DIV/0!"
+    wb.save(path)
+    loaded = read_workbook(path, PRICES)
+    assert [(e.sheet, e.row, e.column) for e in loaded.errors] == [("Customers", 3, "customer"), ("Customers", 3, "multiplier")]
+    assert "#REF!" in loaded.errors[0].message and "#DIV/0!" in loaded.errors[1].message
+    assert loaded.table("Customers").rows[0]["customer"] is None
 
 
 def test_duplicate_and_blank_keys_are_errors(tmp_path: Path) -> None:

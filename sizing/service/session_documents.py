@@ -43,7 +43,9 @@ class SessionDocuments(SessionProduct):
     def quotation_blocked(self) -> str | None:
         """견적서를 만들 수 없는 까닭 (없으면 None) — 양식 파일이 없다 · 사이징된 줄이 없다 · 모든 줄이 No match다 ·
         [Match]를 돌리지 않은 줄이 있다 · Quantity가 빈 줄이 있다(사용자 결정 2026-12-05). 안 돌린 줄을 "No match"로,
-        빈 수량을 0원으로 내보내지 않는다."""
+        빈 수량을 0원으로 내보내지 않는다. 원본이 바뀌면 다시 읽고 사이징할 때까지 막는다."""
+        if changed := self._master_changed():
+            return f"{changed}. 다시 읽은 뒤 [Match] 실행"
         form = default_templates_dir() / FORM_NAME
         if not form.is_file():
             return f"견적서 양식 없음: {form}"

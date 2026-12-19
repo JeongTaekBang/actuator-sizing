@@ -160,6 +160,96 @@ async def test_the_batch_page_follows_the_batch_another_window_opened(monkeypatc
         assert len(user.notify.messages) == 1                                             # 한 번만 알린다
 
 
+@pytest.mark.parametrize("action", ["timer", "grid", "input", "settings"])
+async def test_a_unit_change_in_another_window_refreshes_both_editors(action, monkeypatch: pytest.MonkeyPatch) -> None:
+    """주기적으로 다시 그리기 전이라도 N·m으로 보인 칸의 값을 kgf·m으로 저장하거나 옛 설정을 덮어쓰지 않는다."""
+    from app import batch
+    monkeypatch.setattr(batch, "FOLLOW_SECONDS", 0.05 if action == "timer" else 60)
+    s = prepared()
+    edit = {"data": {"line_id": "1"}, "colId": "seating_torque_nm", "newValue": 100}
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        await user.should_see("Seating torque (N·m)")
+        if action == "settings":
+            user.find(marker="batch-settings").click()
+        s.apply_settings(s.settings.with_(units=Units(torque="kgf.m")))
+        before = s.project.path.read_bytes()
+        if action == "grid":
+            user.find(marker="batch-grid").trigger("cellValueChanged", edit)
+        elif action == "input":
+            user.find(marker="field seating_torque_nm").trigger("blur", "100")
+        elif action == "settings":
+            user.find(marker="apply-settings").click()
+        await user.should_see("Seating torque (kgf·m)", retries=50)
+        assert s.project.path.read_bytes() == before
+        assert "Torque (kgf·m)" in headers(user.find(marker="batch-grid").elements.pop().options["columnDefs"])
+        user.find(marker="batch-grid").trigger("cellValueChanged", edit)
+        assert s.project.lines[0].seating_torque_nm == pytest.approx(980)
+
+
+@pytest.mark.parametrize("action", ["Delete", "Reset"])
+async def test_an_open_confirmation_does_not_change_another_batch(action, monkeypatch: pytest.MonkeyPatch) -> None:
+    """창을 연 뒤 세션이 바뀌었다. 타이머가 돌기 전의 확인도 같은 Line ID를 가진 새 배치를 고치지 않는다."""
+    from app import batch
+    monkeypatch.setattr(batch, "FOLLOW_SECONDS", 60)
+    s = SizingSession.shared()
+    s.new_project("B")
+    s.import_batch(batch_bytes([{**GATE, "B": "B-VALVE", "BK": 440}]), "b.xlsx")
+    other = s.project.path
+    s.new_project("A")
+    s.import_batch(batch_bytes([GATE]), "a.xlsx")
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker=action.lower()).click()
+        await user.should_see(marker=f"confirm {action}")
+        s.open_project(str(other))
+        before = other.read_bytes()
+        user.find(marker=f"confirm {action}").click()
+        await user.should_see("Batch B")
+        assert other.read_bytes() == before
+        assert s.project.lines[0].valve_tag == "B-VALVE" and s.line_inputs("1") == {"voltage_v": 440.0}
+
+
+async def test_upload_finishing_after_a_redraw_cannot_replace_the_current_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    """파일을 읽는 동안 다른 창에서 같은 배치에 새 줄을 가져왔고, 타이머가 이미 그 줄을 그렸다."""
+    from app import batch
+    monkeypatch.setattr(batch, "FOLLOW_SECONDS", 0.05)
+    s = prepared()
+    started, resume = asyncio.Event(), asyncio.Event()
+
+    class Pending(ui.upload.SmallFileUpload):
+        async def read(self) -> bytes:
+            started.set()
+            await resume.wait()
+            return await super().read()
+
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="import").click()
+        upload = user.find(ui.upload).elements.pop()
+        await upload.handle_uploads([Pending("old.xlsx", "application/octet-stream", batch_bytes([GATE]))])
+        await asyncio.wait_for(started.wait(), timeout=2)
+        s.import_batch(batch_bytes([{**GATE, "B": "NEW"}]), "new.xlsx")
+        await user.should_see("Imported: new.xlsx", retries=50)
+        resume.set()
+        await redrawn()
+        assert s.project.batch_file == "new.xlsx" and s.project.lines[0].valve_tag == "NEW"
+
+
+async def test_match_reconciling_an_old_choice_is_not_an_edit_from_another_window() -> None:
+    s = prepared()
+    s.match()
+    s.select("1", "MA03 3.7kW 43rpm")
+    s.set_input("1", "voltage_v", 415.0)
+    s.set_input("1", "frequency_hz", "50")
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="match").click()
+        await user.should_see("Output performance", retries=100)
+        assert user.notify.contains("새 결과에 없어 1순위로 되돌림")
+        assert not user.notify.contains("다른 창")
+
+
 async def test_batch_screen_is_one_toolbar_a_line_grid_and_the_line_tabs() -> None:
     prepared()
     async with user_simulation(root) as user:
@@ -578,6 +668,7 @@ async def test_expand_covers_the_window_with_the_grid_and_collapse_brings_it_bac
         assert "grid-expanded" not in area.classes
         user.find(marker="expand").click()
         s.import_batch(batch_bytes([GATE, {**GATE, "A": 2, "B": "GV-102"}]), "two.xlsx")  # 배치가 통째로 바뀌어 다시 그린다
+        await user.should_see("Lines 2", retries=50)
         user.find(marker="match").click()
         await user.should_see("Output performance", retries=100)
         await user.should_see("Collapse")
@@ -629,6 +720,7 @@ async def test_the_border_under_the_grid_is_dragged_and_the_height_is_kept() -> 
         await user.should_see("Line 5")
         assert box.style["height"] == "300px"                                             # 줄 수가 바뀌어도 그대로다
         s.import_batch(batch_bytes([GATE]), "gate.xlsx")                                  # 배치가 통째로 바뀌어 다시 그려도 그대로다
+        await user.should_see("Lines 1", retries=50)
         user.find(marker="match").click()
         await user.should_see("Output performance", retries=100)
         assert user.find(marker="grid-box").elements.pop().style["height"] == "300px"
@@ -720,11 +812,12 @@ async def test_add_duplicate_reset_and_delete_lines() -> None:
         user.find(marker="add-line").click()
         assert [ln.line_id for ln in s.project.lines] == ["1", "2"]
         await user.should_see("Line 2")                                                   # 새 줄을 본다
-        s.set_input("1", "voltage_v", 415.0)
+        user.find(marker="batch-grid").trigger("cellValueChanged", {"data": {"line_id": "1"}, "colId": "voltage_v", "newValue": 415})
+        assert s.line_inputs("1") == {"voltage_v": 415.0}
         user.find(marker="reset").click()
         user.find(marker="confirm Reset").click()                                         # 체크한 줄이 없으면 모든 줄
         assert s.line_inputs("1") == {}
-        s.set_input("1", "voltage_v", 440.0)
+        user.find(marker="batch-grid").trigger("cellValueChanged", {"data": {"line_id": "1"}, "colId": "voltage_v", "newValue": 440})
         user.find(marker="batch-grid").trigger("cellClicked", {"data": {"line_id": "1"}})  # 1번 줄을 본다
         user.find(marker="duplicate").click()                                             # 체크한 줄이 없으면 보고 있는 줄
         assert [ln.line_id for ln in s.project.lines] == ["1", "2", "3"]

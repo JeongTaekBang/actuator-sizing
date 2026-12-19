@@ -34,7 +34,7 @@ WARNED_ORDER = ("(a, b, x, y) => { const rank = (v, n) => n && n.data && n.data.
 ESCAPE = "(e) => { if (!e.target.closest('.ag-cell-inline-editing, .ag-popup')) emit(); }"
 EXPAND = {False: ("Expand", "open_in_full"), True: ("Collapse", "close_fullscreen")}   # 펼쳤는가 → 단추의 글 · 아이콘
 GRID_MIN, GRID_MAX = 120, 2000   # 끌어서 정하는 격자 높이의 범위 (px)
-FOLLOW_SECONDS = 1.0             # 다른 창에서 배치를 바꿨는지 보는 간격 (follow_session)
+FOLLOW_SECONDS = 1.0             # 다른 창에서 배치를 바꿨는지 보는 간격 (current)
 # 격자와 아래 카드 사이의 손잡이 줄을 끈다 — 끄는 동안은 브라우저에서 격자 상자(손잡이 바로 앞 요소)의 높이만 바꾸고,
 # 놓으면 그 높이를 서버에 알린다(emit). 서버가 기억해 다시 그릴 때도 그 높이로 그린다.
 DRAG = f"""(e) => {{
@@ -101,7 +101,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
     state: dict[str, Any] = {"view": VIEWS[0], "line": ids[0] if ids else None, "tab": line_panel.TABS[0], "selected": set(),
                              "hidden": set(), "rows": [], "height": 0, "dragged": None, "grid": None, "box": None, "panel": None,
                              "matching": False, "expanded": False, "area": None, "expand": None,
-                             "project": session.project, "watcher": None}  # project = 이 화면이 그린 배치 (follow_session)
+                             "revision": session.batch_revision, "watcher": None}
     crumbs("Home", "Batch")
     popup = ui.dialog()  # 이 페이지의 대화창 하나 — 열 때마다 내용을 새로 채운다(가져오기 · 설정 · 열 · 확인)
 
@@ -151,8 +151,12 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
             ui.label("Batch defaults").classes("text-weight-medium")\
                 .tooltip("Every line inherits these. A bold cell overrides them for its line; clear the cell to inherit again.")
             ui.label(session.defaults_summary()).classes("col text-body2 text-grey-8 ellipsis")
-            ui.button("Edit", icon="tune", on_click=lambda: settings_dialog.open_settings(popup, session, refresh_all))\
+            ui.button("Edit", icon="tune", on_click=edit_settings)\
                 .props("flat dense no-caps").mark("batch-settings")
+
+    def edit_settings() -> None:
+        if current():
+            settings_dialog.open_settings(popup, session, refresh_all, dialog_guard())
 
     @ui.refreshable
     def chips() -> None:
@@ -184,6 +188,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         격자 요소를 고치면(style · props · update) NiceGUI가 격자를 새로 만들어 그것들을 잃는다. 그래서 서버 쪽 옵션의 줄 값은
         갱신을 보내지 않고 바꿔 둔다(options는 바뀌면 갱신을 보내는 사전이다 — 격자를 다시 만들 때 이 값을 쓴다).
         빈 화면 ↔ 격자가 바뀔 때는 아래(격자 + 탭)를 통째로 다시 그리고 True를 돌려준다."""
+        state["revision"] = session.batch_revision
         rows = current_rows()
         if state["grid"] is None or not rows:
             state["grid"] = state["panel"] = None  # 곧 다시 그린다 — 그 사이에 옛 격자 · 탭을 건드리지 않게
@@ -222,6 +227,9 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
 
     def refresh_all() -> None:
         """배치가 통째로 바뀌었다(가져오기 · Batch defaults — 단위가 바뀌면 열 머리도 바뀐다)."""
+        state["revision"] = session.batch_revision
+        state["grid"] = state["panel"] = None  # 다시 그리기 전 옛 격자에서 온 입력을 받지 않는다
+        state["selected"].clear()
         header.refresh()
         defaults.refresh()
         refresh_notes()
@@ -238,6 +246,8 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
 
     # ── 격자 ──
     def on_edit(e: events.GenericEventArguments) -> None:
+        if e.sender is not state["grid"] or not current():
+            return
         line_id, field, value = e.args["data"]["line_id"], e.args["colId"], e.args["newValue"]
         try:
             session.edit_cell(line_id, field, value)
@@ -248,11 +258,15 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
                 state["panel"]()
 
     def on_row_selected(e: events.GenericEventArguments) -> None:
+        if e.sender is not state["grid"] or not current():
+            return
         line_id = (e.args.get("data") or {}).get("line_id")
         if line_id is not None:
             (state["selected"].add if e.args.get("selected") else state["selected"].discard)(line_id)
 
     def on_cell_clicked(e: events.GenericEventArguments) -> None:
+        if e.sender is not state["grid"] or not current():
+            return
         line_id = (e.args.get("data") or {}).get("line_id")
         if line_id is not None and line_id != state["line"]:
             state["line"] = line_id
@@ -272,7 +286,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         match_button.props(add="loading") if running else match_button.props(remove="loading")
 
     async def match() -> None:
-        if state["matching"]:  # 도는 중에 또 눌렀다(두 번 누르기) — 한 번만 돈다
+        if state["matching"] or not current():
             return
         ids = checked_lines()
         match_running(True)
@@ -285,7 +299,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
             state["matching"] = False
             if not match_button.is_deleted:
                 match_button.props(remove="loading")
-        if match_button.is_deleted:  # 도는 사이에 이 화면을 떠났다 — 결과 · 알림은 세션에 있고, 그릴 곳이 없으니 조용히 끝낸다
+        if match_button.is_deleted or not current():
             return
         if failed:
             ui.notify(str(failed), type="negative", multi_line=True)
@@ -311,35 +325,49 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
             return
         state["watcher"].cancel()
         match_running(False)
+        if not current():
+            return
         tell_notices(session)
         refresh_lines()
 
-    def follow_session() -> None:
-        """세션은 앱에 하나다 — 다른 창에서 배치를 바꾸면(Home의 Open · New batch · Delete) 이 화면의 배치는 옛것이 된다. 그대로 두면
-        여기서 고친 칸이 지금 배치의 같은 Line ID 줄에 들어가 저장된다(화면은 Line ID만 넘긴다). 지금 배치를 다시 그리고 알린다."""
-        if session.project is state["project"]:
-            return
-        state["project"] = session.project
+    def current() -> bool:
+        """타이머와 각 동작 직전에 확인한다. 다른 창에서 배치 · 단위 등을 바꿨으면 옛 화면의 입력을 버리고 다시 그린다."""
+        if state["revision"] == session.batch_revision:
+            return True
         popup.close()
+        popup.clear()
         refresh_all()
         ui.notify("다른 창에서 배치 변경됨 — 현재 배치 표시", type="warning")
         if session.matching and not state["matching"]:
             wait_for_match()
+        return False
+
+    def dialog_guard() -> Callable[[], bool]:
+        """대화창을 연 때의 배치에서만 적용한다. 대기 중에 타이머가 새 배치를 이미 그렸을 수도 있다."""
+        revision = state["revision"]
+        return lambda: current() and state["revision"] == revision
 
     def datasheet() -> None:
         """데이터시트를 내려받는다 — [Match]를 돌리지 않은 줄이 있으면 그 줄을 알린다(Output 칸이 빈 채로 나간다)."""
+        if not current():
+            return
         notify_all(session.datasheet_notes())
         ui.download.content(session.datasheet(), f"{session.project.slug}_datasheet.xlsx")
 
     def export() -> None:
         """지금 보는 격자를 엑셀로 내려받는다 — 그 열 보기의 보이는 열([Columns]에서 숨긴 열은 빼고) × 모든 줄."""
+        if not current():
+            return
         ui.download.content(session.grid_export(state["view"], state["hidden"]),
                             f"{session.project.slug}_{state['view'].lower()}.xlsx")
 
     def quotation() -> None:
         """견적서(1쪽 견적서 + 상세)를 내려받는다 — 만들 수 없으면 까닭을, 단가 없이 실리는 줄이 있으면 그 줄을 알린다."""
+        if not current():
+            return
         blocked = session.quotation_blocked()
         if blocked:
+            refresh_notes()
             ui.notify(blocked, type="warning", multi_line=True)
             return
         try:
@@ -351,15 +379,24 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         ui.download.content(content, f"{session.project.slug}_quotation.xlsx")
 
     def confirm(title: str, text: str, action) -> None:
+        valid = dialog_guard()
+
+        def accept() -> None:
+            if valid():
+                dialog.close()
+                action()
+
         with reopened(popup) as dialog, ui.card():
             ui.label(title).classes("text-h6")
             ui.label(text)
             with ui.row().classes("w-full justify-end"):
                 ui.button("Cancel", on_click=dialog.close).props("flat no-caps")
-                ui.button(title, on_click=lambda: (dialog.close(), action())).props("no-caps").mark(f"confirm {title}")
+                ui.button(title, on_click=accept).props("no-caps").mark(f"confirm {title}")
         dialog.open()
 
     def reset() -> None:
+        if not current():
+            return
         ids = checked_lines()
         n = len(ids) or len(session.project.lines)
 
@@ -371,6 +408,8 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         confirm("Reset", f"Reset all values to defaults and clear outputs — {'selected' if ids else 'all'} {n} line(s)?", do)
 
     def delete() -> None:
+        if not current():
+            return
         ids = target_lines()
         if not ids:
             ui.notify("삭제할 줄 없음", type="warning")
@@ -384,10 +423,14 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         confirm("Delete", f"Delete line(s) {', '.join(ids)}?", do)
 
     def add_line() -> None:
+        if not current():
+            return
         state["line"], state["tab"] = session.add_line(), line_panel.INPUT
         refresh_lines()
 
     def duplicate() -> None:
+        if not current():
+            return
         ids = target_lines()
         if not ids:
             ui.notify("복사할 줄 없음 — [+ Line]으로 줄 추가", type="warning")
@@ -412,6 +455,9 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
                   type="negative" if errors else "positive")
 
     def import_dialog() -> None:
+        if not current():
+            return
+        valid = dialog_guard()
         with reopened(popup) as dialog, ui.card().classes("w-[42rem]"):
             ui.label("Import Excel").classes("text-h6")
             if session.project.lines:
@@ -419,13 +465,18 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
 
             async def upload(e: events.UploadEventArguments) -> None:
                 try:
-                    issues = session.import_batch(await e.file.read(), e.file.name)
+                    content = await e.file.read()
+                    if not valid():
+                        return
+                    issues = session.import_batch(content, e.file.name)
                 except Exception as err:  # noqa: BLE001 — 잘못된 파일: 이유를 보인다
                     ui.notify(f"읽지 못함: {err}", type="negative", multi_line=True)
                     return
                 imported(issues, dialog)
 
             def from_path() -> None:
+                if not valid():
+                    return
                 try:
                     issues = session.import_batch_path(path.value or "")
                 except Exception as err:  # noqa: BLE001 — 경로가 없거나 입력 양식이 아니다
@@ -540,7 +591,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         grid.on("rowSelected", on_row_selected)
         grid.on("cellClicked", on_cell_clicked)
         state["grid"] = grid
-        state["panel"] = line_panel.build(session, state, refresh_rows)
+        state["panel"] = line_panel.build(session, state, refresh_rows, lambda: state["grid"] is grid and current())
 
     header()
     with ui.row().classes("items-center w-full q-gutter-sm"):
@@ -562,4 +613,4 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
     tell_notices(session)  # 배치를 열면서 생긴 알림(고른 대안 · 핸들을 돌렸다, 다시 계산하지 못했다)을 열자마자 보인다
     if session.matching:
         wait_for_match()
-    ui.timer(FOLLOW_SECONDS, follow_session)
+    ui.timer(FOLLOW_SECONDS, current)

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>마스터 데이터 안내 — 2026-12-18</title>
+<title>마스터 데이터 안내 — 2026-12-19</title>
 <style>
 /* 마스터 데이터 안내 페이지의 틀 — tools/make_guide.py가 {{ }} 자리에 내용을 끼워 넣는다. 파일 하나로 열린다(바깥 글꼴 · 스크립트 없음). */
 :root {
@@ -240,7 +240,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 </head>
 <body>
 <nav>
-<p class="stamp">2026-12-18</p>
+<p class="stamp">2026-12-19</p>
 <p class="nav-head">그림으로 보기</p>
 <ul><li><a href="#v-state">마스터 데이터의 현재 상태</a></li><li><a href="#v-relations">시트 간 관계</a></li><li><a href="#v-flow">결과가 나오는 과정</a></li><li><a href="#v-map">결과 ↔ 열 대응표</a></li><li><a href="#v-fill">지금 채울 항목</a></li></ul>
 <div class="nav-text">
@@ -620,7 +620,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 <li>결과의 Couplings Max dim에 최대가 표시됩니다.</li>
 <li>스템 지름을 적지 않은 thrust 줄은 비교하지 않습니다. 대신 Check "Coupling dimension 없음 — 스템 지름 비교하지 않음 (… 최대 … mm)"에 최대를 표시합니다.</li>
 </ul></li>
-<li class="nt"><strong>비어 있으면</strong> 최대가 비어 있으면 Check "최대 치수 미확인"입니다. 최대 이내인데 최소가 비어 있으면 Check "최소 치수 미확인"입니다. 스템이 들어가는지 도면으로 별도 확인해야 합니다.</li>
+<li class="nt"><strong>비어 있으면</strong> 한쪽 한도만 있어도 그 한도를 벗어나면 Fail입니다(Match torque only를 켠 줄은 Check). 한도를 벗어나지 않으면 빈 칸에 따라 Check "최대 치수 미확인" 또는 "최소 치수 미확인"입니다. 스템이 들어가는지 도면으로 별도 확인해야 합니다.</li>
 <li><strong>최대가 <code>N/A</code>이면</strong> — 그 크기에 Thrust 베이스가 없다는 뜻입니다. Coupling이 thrust인 직결 줄에서 그 모델이 Fail "… THRUST 베이스 없음"입니다(Match torque only를 켠 줄은 Check). 스템 지름을 적지 않은 줄도 같습니다.</li>
 <li class="nt"><strong>문의할 것</strong> NOAH 기술: 크기 · 플랜지별로 Thrust 베이스에 가공할 수 있는 스템 지름의 최대. 최소는 문의하지 않습니다. 스템 너트는 가공하지 않은 상태로 공급되어 스템에 맞춰 가공하므로 하한이 없습니다. 최소에는 <code>0</code>을 적습니다.</li>
 </ul>
@@ -633,7 +633,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 <li>결과의 Couplings Max dim에 최대가 표시됩니다.</li>
 <li>스템 지름을 적지 않은 thrust 줄은 비교하지 않습니다. 대신 Check "Coupling dimension 없음 — 스템 지름 비교하지 않음 (… 최대 … mm)"에 최대를 표시합니다.</li>
 </ul></li>
-<li class="nt"><strong>비어 있으면</strong> 최대가 비어 있으면 Check "최대 치수 미확인"입니다. 최대 이내인데 최소가 비어 있으면 Check "최소 치수 미확인"입니다. 스템이 들어가는지 도면으로 별도 확인해야 합니다.</li>
+<li class="nt"><strong>비어 있으면</strong> 한쪽 한도만 있어도 그 한도를 벗어나면 Fail입니다(Match torque only를 켠 줄은 Check). 한도를 벗어나지 않으면 빈 칸에 따라 Check "최대 치수 미확인" 또는 "최소 치수 미확인"입니다. 스템이 들어가는지 도면으로 별도 확인해야 합니다.</li>
 <li><strong>최대가 <code>N/A</code>이면</strong> — 그 크기에 Thrust 베이스가 없다는 뜻입니다. Coupling이 thrust인 직결 줄에서 그 모델이 Fail "… THRUST 베이스 없음"입니다(Match torque only를 켠 줄은 Check). 스템 지름을 적지 않은 줄도 같습니다.</li>
 <li class="nt"><strong>문의할 것</strong> NOAH 기술: 크기 · 플랜지별로 Thrust 베이스에 가공할 수 있는 스템 지름의 최대. 최소는 문의하지 않습니다. 스템 너트는 가공하지 않은 상태로 공급되어 스템에 맞춰 가공하므로 하한이 없습니다. 최소에는 <code>0</code>을 적습니다.</li>
 </ul>
@@ -644,7 +644,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 <li><strong>Coupling dimension (직결 non-thrust)</strong> — 추력이 없는 직결 줄에 Coupling dimension(축 지름)을 적으면 <code>최소 ≤ 축 ≤ 최대</code>인지 확인합니다. 범위를 벗어나면 Fail입니다(Match torque only를 켠 줄은 Check).</li>
 <li><strong>Adaption (기어 조합)</strong> — 기어 조합은 항상 Key 베이스로 기어 입력축을 돌립니다. 그래서 기어 입력축 최대 지름(<code>Gearboxes.input_shaft_max_mm</code>)을 이 범위와 비교합니다. 범위 이내이면 장착 가능한 조합입니다. 최소보다 작으면 후보에서 제외됩니다. 최대를 넘으면 더 가는 축으로 제작할 수 있는지 확인하라는 Check가 됩니다.</li>
 </ul></li>
-<li class="nt"><strong>비어 있으면</strong> 직결 non-thrust 줄은 Check "최대 치수 미확인" 또는 "최소 치수 미확인"입니다. 기어 조합은 하나만 비어 있어도 그 모델의 모든 기어 조합이 Check "마스터 데이터에 없는 값: 베이스 보어 …"로 남습니다. 기어 쪽 값이 모두 채워져 있어도 OK가 되지 못합니다.</li>
+<li class="nt"><strong>비어 있으면</strong> 직결 non-thrust 줄은 한쪽 한도만 있어도 그 한도를 벗어나면 Fail입니다(Match torque only를 켠 줄은 Check). 한도를 벗어나지 않으면 빈 칸에 따라 Check "최대 치수 미확인" 또는 "최소 치수 미확인"입니다. 기어 조합은 하나만 비어 있어도 그 모델의 모든 기어 조합이 Check "마스터 데이터에 없는 값: 베이스 보어 …"로 남습니다. 기어 쪽 값이 모두 채워져 있어도 OK가 되지 못합니다.</li>
 <li><strong>최대가 <code>N/A</code>이면</strong> — 그 크기에 Key 베이스가 없다는 뜻입니다. 추력이 없는 직결 줄에서 그 모델이 Fail "… NON-THRUST 베이스 없음"입니다(Match torque only를 켠 줄은 Check). 축 지름을 적지 않은 줄도 같습니다. 기어를 장착할 수 없으므로 그 모델의 기어 조합은 모두 후보에서 제외됩니다.</li>
 <li class="nt"><strong>문의할 것</strong> NOAH 기술: 크기 · 플랜지별 Key 베이스 보어의 최대. 최소는 문의하지 않습니다. 보어는 축이나 기어 입력축에 맞춰 가공하므로 하한이 없습니다. 최소에는 <code>0</code>을 적습니다.</li>
 </ul>
@@ -655,7 +655,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 <li><strong>Coupling dimension (직결 non-thrust)</strong> — 추력이 없는 직결 줄에 Coupling dimension(축 지름)을 적으면 <code>최소 ≤ 축 ≤ 최대</code>인지 확인합니다. 범위를 벗어나면 Fail입니다(Match torque only를 켠 줄은 Check).</li>
 <li><strong>Adaption (기어 조합)</strong> — 기어 조합은 항상 Key 베이스로 기어 입력축을 돌립니다. 그래서 기어 입력축 최대 지름(<code>Gearboxes.input_shaft_max_mm</code>)을 이 범위와 비교합니다. 범위 이내이면 장착 가능한 조합입니다. 최소보다 작으면 후보에서 제외됩니다. 최대를 넘으면 더 가는 축으로 제작할 수 있는지 확인하라는 Check가 됩니다.</li>
 </ul></li>
-<li class="nt"><strong>비어 있으면</strong> 직결 non-thrust 줄은 Check "최대 치수 미확인" 또는 "최소 치수 미확인"입니다. 기어 조합은 하나만 비어 있어도 그 모델의 모든 기어 조합이 Check "마스터 데이터에 없는 값: 베이스 보어 …"로 남습니다. 기어 쪽 값이 모두 채워져 있어도 OK가 되지 못합니다.</li>
+<li class="nt"><strong>비어 있으면</strong> 직결 non-thrust 줄은 한쪽 한도만 있어도 그 한도를 벗어나면 Fail입니다(Match torque only를 켠 줄은 Check). 한도를 벗어나지 않으면 빈 칸에 따라 Check "최대 치수 미확인" 또는 "최소 치수 미확인"입니다. 기어 조합은 하나만 비어 있어도 그 모델의 모든 기어 조합이 Check "마스터 데이터에 없는 값: 베이스 보어 …"로 남습니다. 기어 쪽 값이 모두 채워져 있어도 OK가 되지 못합니다.</li>
 <li><strong>최대가 <code>N/A</code>이면</strong> — 그 크기에 Key 베이스가 없다는 뜻입니다. 추력이 없는 직결 줄에서 그 모델이 Fail "… NON-THRUST 베이스 없음"입니다(Match torque only를 켠 줄은 Check). 축 지름을 적지 않은 줄도 같습니다. 기어를 장착할 수 없으므로 그 모델의 기어 조합은 모두 후보에서 제외됩니다.</li>
 <li class="nt"><strong>문의할 것</strong> NOAH 기술: 크기 · 플랜지별 Key 베이스 보어의 최대. 최소는 문의하지 않습니다. 보어는 축이나 기어 입력축에 맞춰 가공하므로 하한이 없습니다. 최소에는 <code>0</code>을 적습니다.</li>
 </ul>
@@ -904,7 +904,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 <li class="nt"><strong>의미</strong> 그 이름의 플랜지로 전달할 수 있다고 규격이 정한 최대 토크와 최대 추력입니다. 같은 이름이라도 규격마다 다릅니다. multi-turn용(ISO5210)은 토크와 추력을 정하고, part-turn용(ISO5211)은 토크만 정합니다(추력은 <code>N/A</code>).</li>
 <li class="nt"><strong>사이징에서</strong> Flange rating 판정에 씁니다. 조합의 밸브 쪽 플랜지에 대한 한도입니다.
 <ul>
-<li><strong>비교하는 값</strong> — 정격 토크를 최대 토크와 비교합니다. 추력이 있는 Multi-turn 줄은 Resultant thrust(정격 토크를 모두 사용할 때의 추력)를 최대 추력과 비교합니다.</li>
+<li><strong>비교하는 값</strong> — 정격 토크를 최대 토크와 비교합니다. 추력이 있는 Multi-turn 줄은 요구 추력과 Resultant thrust(정격 토크를 모두 사용할 때의 추력)를 최대 추력과 비교합니다. 밸브 토크가 0이면 Resultant thrust를 계산할 수 없어도 요구 추력의 한도 초과를 알립니다.</li>
 <li><strong>읽는 행</strong> — Multi-turn 줄은 ISO5210 행, Part-turn 줄은 ISO5211 행을 읽습니다.</li>
 <li><strong>대상 플랜지</strong> — 줄에 Flange를 적었으면 그 플랜지, 적지 않았으면 그 조합의 플랜지 하나입니다.</li>
 <li><strong>기어 조합의 플랜지 결정</strong> — 기어는 플랜지가 여러 개이므로 플랜지마다 한도와 비교해, 정격이 한도 이내인 플랜지 중 가장 작은 것을 조합의 플랜지로 정합니다. 그런 플랜지가 없으면 요구가 한도 이내인 가장 작은 것으로, 그것도 없으면 가장 큰 것으로 정합니다. 한도가 비어 있는 플랜지는 선택하지 않습니다.</li>
@@ -919,7 +919,7 @@ ul.tr ul > li:only-child::before, ul.tr ul > li:only-child::after { display: non
 <li class="nt"><strong>의미</strong> 그 이름의 플랜지로 전달할 수 있다고 규격이 정한 최대 토크와 최대 추력입니다. 같은 이름이라도 규격마다 다릅니다. multi-turn용(ISO5210)은 토크와 추력을 정하고, part-turn용(ISO5211)은 토크만 정합니다(추력은 <code>N/A</code>).</li>
 <li class="nt"><strong>사이징에서</strong> Flange rating 판정에 씁니다. 조합의 밸브 쪽 플랜지에 대한 한도입니다.
 <ul>
-<li><strong>비교하는 값</strong> — 정격 토크를 최대 토크와 비교합니다. 추력이 있는 Multi-turn 줄은 Resultant thrust(정격 토크를 모두 사용할 때의 추력)를 최대 추력과 비교합니다.</li>
+<li><strong>비교하는 값</strong> — 정격 토크를 최대 토크와 비교합니다. 추력이 있는 Multi-turn 줄은 요구 추력과 Resultant thrust(정격 토크를 모두 사용할 때의 추력)를 최대 추력과 비교합니다. 밸브 토크가 0이면 Resultant thrust를 계산할 수 없어도 요구 추력의 한도 초과를 알립니다.</li>
 <li><strong>읽는 행</strong> — Multi-turn 줄은 ISO5210 행, Part-turn 줄은 ISO5211 행을 읽습니다.</li>
 <li><strong>대상 플랜지</strong> — 줄에 Flange를 적었으면 그 플랜지, 적지 않았으면 그 조합의 플랜지 하나입니다.</li>
 <li><strong>기어 조합의 플랜지 결정</strong> — 기어는 플랜지가 여러 개이므로 플랜지마다 한도와 비교해, 정격이 한도 이내인 플랜지 중 가장 작은 것을 조합의 플랜지로 정합니다. 그런 플랜지가 없으면 요구가 한도 이내인 가장 작은 것으로, 그것도 없으면 가장 큰 것으로 정합니다. 한도가 비어 있는 플랜지는 선택하지 않습니다.</li>
@@ -2168,7 +2168,7 @@ applies_to → ActuatorSizes.size
 <li>결과의 Couplings Max dim에 최대가 표시됩니다.</li>
 <li>스템 지름을 적지 않은 thrust 줄은 비교하지 않습니다. 대신 Check "Coupling dimension 없음 — 스템 지름 비교하지 않음 (… 최대 … mm)"에 최대를 표시합니다.</li>
 </ul></li>
-<li class="nt"><strong>비어 있으면</strong> 최대가 비어 있으면 Check "최대 치수 미확인"입니다. 최대 이내인데 최소가 비어 있으면 Check "최소 치수 미확인"입니다. 스템이 들어가는지 도면으로 별도 확인해야 합니다.</li>
+<li class="nt"><strong>비어 있으면</strong> 한쪽 한도만 있어도 그 한도를 벗어나면 Fail입니다(Match torque only를 켠 줄은 Check). 한도를 벗어나지 않으면 빈 칸에 따라 Check "최대 치수 미확인" 또는 "최소 치수 미확인"입니다. 스템이 들어가는지 도면으로 별도 확인해야 합니다.</li>
 <li><strong>최대가 <code>N/A</code>이면</strong> — 그 크기에 Thrust 베이스가 없다는 뜻입니다. Coupling이 thrust인 직결 줄에서 그 모델이 Fail "… THRUST 베이스 없음"입니다(Match torque only를 켠 줄은 Check). 스템 지름을 적지 않은 줄도 같습니다.</li>
 <li class="nt"><strong>문의할 것</strong> NOAH 기술: 크기 · 플랜지별로 Thrust 베이스에 가공할 수 있는 스템 지름의 최대. 최소는 문의하지 않습니다. 스템 너트는 가공하지 않은 상태로 공급되어 스템에 맞춰 가공하므로 하한이 없습니다. 최소에는 <code>0</code>을 적습니다.</li>
 </ul>
@@ -2182,7 +2182,7 @@ applies_to → ActuatorSizes.size
 <li><strong>Coupling dimension (직결 non-thrust)</strong> — 추력이 없는 직결 줄에 Coupling dimension(축 지름)을 적으면 <code>최소 ≤ 축 ≤ 최대</code>인지 확인합니다. 범위를 벗어나면 Fail입니다(Match torque only를 켠 줄은 Check).</li>
 <li><strong>Adaption (기어 조합)</strong> — 기어 조합은 항상 Key 베이스로 기어 입력축을 돌립니다. 그래서 기어 입력축 최대 지름(<code>Gearboxes.input_shaft_max_mm</code>)을 이 범위와 비교합니다. 범위 이내이면 장착 가능한 조합입니다. 최소보다 작으면 후보에서 제외됩니다. 최대를 넘으면 더 가는 축으로 제작할 수 있는지 확인하라는 Check가 됩니다.</li>
 </ul></li>
-<li class="nt"><strong>비어 있으면</strong> 직결 non-thrust 줄은 Check "최대 치수 미확인" 또는 "최소 치수 미확인"입니다. 기어 조합은 하나만 비어 있어도 그 모델의 모든 기어 조합이 Check "마스터 데이터에 없는 값: 베이스 보어 …"로 남습니다. 기어 쪽 값이 모두 채워져 있어도 OK가 되지 못합니다.</li>
+<li class="nt"><strong>비어 있으면</strong> 직결 non-thrust 줄은 한쪽 한도만 있어도 그 한도를 벗어나면 Fail입니다(Match torque only를 켠 줄은 Check). 한도를 벗어나지 않으면 빈 칸에 따라 Check "최대 치수 미확인" 또는 "최소 치수 미확인"입니다. 기어 조합은 하나만 비어 있어도 그 모델의 모든 기어 조합이 Check "마스터 데이터에 없는 값: 베이스 보어 …"로 남습니다. 기어 쪽 값이 모두 채워져 있어도 OK가 되지 못합니다.</li>
 <li><strong>최대가 <code>N/A</code>이면</strong> — 그 크기에 Key 베이스가 없다는 뜻입니다. 추력이 없는 직결 줄에서 그 모델이 Fail "… NON-THRUST 베이스 없음"입니다(Match torque only를 켠 줄은 Check). 축 지름을 적지 않은 줄도 같습니다. 기어를 장착할 수 없으므로 그 모델의 기어 조합은 모두 후보에서 제외됩니다.</li>
 <li class="nt"><strong>문의할 것</strong> NOAH 기술: 크기 · 플랜지별 Key 베이스 보어의 최대. 최소는 문의하지 않습니다. 보어는 축이나 기어 입력축에 맞춰 가공하므로 하한이 없습니다. 최소에는 <code>0</code>을 적습니다.</li>
 </ul>
@@ -2696,7 +2696,7 @@ applies_to → ActuatorSizes.size
 <li class="nt"><strong>의미</strong> 그 이름의 플랜지로 전달할 수 있다고 규격이 정한 최대 토크와 최대 추력입니다. 같은 이름이라도 규격마다 다릅니다. multi-turn용(ISO5210)은 토크와 추력을 정하고, part-turn용(ISO5211)은 토크만 정합니다(추력은 <code>N/A</code>).</li>
 <li class="nt"><strong>사이징에서</strong> Flange rating 판정에 씁니다. 조합의 밸브 쪽 플랜지에 대한 한도입니다.
 <ul>
-<li><strong>비교하는 값</strong> — 정격 토크를 최대 토크와 비교합니다. 추력이 있는 Multi-turn 줄은 Resultant thrust(정격 토크를 모두 사용할 때의 추력)를 최대 추력과 비교합니다.</li>
+<li><strong>비교하는 값</strong> — 정격 토크를 최대 토크와 비교합니다. 추력이 있는 Multi-turn 줄은 요구 추력과 Resultant thrust(정격 토크를 모두 사용할 때의 추력)를 최대 추력과 비교합니다. 밸브 토크가 0이면 Resultant thrust를 계산할 수 없어도 요구 추력의 한도 초과를 알립니다.</li>
 <li><strong>읽는 행</strong> — Multi-turn 줄은 ISO5210 행, Part-turn 줄은 ISO5211 행을 읽습니다.</li>
 <li><strong>대상 플랜지</strong> — 줄에 Flange를 적었으면 그 플랜지, 적지 않았으면 그 조합의 플랜지 하나입니다.</li>
 <li><strong>기어 조합의 플랜지 결정</strong> — 기어는 플랜지가 여러 개이므로 플랜지마다 한도와 비교해, 정격이 한도 이내인 플랜지 중 가장 작은 것을 조합의 플랜지로 정합니다. 그런 플랜지가 없으면 요구가 한도 이내인 가장 작은 것으로, 그것도 없으면 가장 큰 것으로 정합니다. 한도가 비어 있는 플랜지는 선택하지 않습니다.</li>
@@ -3249,8 +3249,8 @@ applies_to → ActuatorSizes.size
 </tr>
 <tr>
   <td>⚠ File changed since it was read</td>
-  <td>읽은 뒤에 파일이 바뀌었습니다</td>
-  <td>[Reload]</td>
+  <td>읽은 뒤에 파일이 바뀌어 [Match]와 [Quotation]을 실행할 수 없습니다</td>
+  <td>[Reload] 후 [Match]</td>
 </tr>
 <tr>
   <td>✗ 와 [오류] 메시지</td>
@@ -3295,6 +3295,10 @@ applies_to → ActuatorSizes.size
 <tr>
   <td>숫자 아님</td>
   <td>숫자 칸에 문자가 있습니다 (단위 · 쉼표 …)</td>
+</tr>
+<tr>
+  <td>수식 오류 값</td>
+  <td>고객명 등 글자 열도 확인합니다. 엑셀에서 <code>#REF!</code>나 <code>#N/A</code> 등의 오류를 고쳐 저장한 뒤 [Reload]를 클릭합니다</td>
 </tr>
 <tr>
   <td>수식의 계산값이 파일에 없어 빈 칸으로 읽힘</td>
@@ -3391,7 +3395,7 @@ applies_to → ActuatorSizes.size
 </article>
 </main>
 <div id="tip" role="tooltip" hidden></div>
-<script type="application/json" id="guide-state">{"stamp": "2026-12-18", "books": [{"workbook": "sizing.xlsx", "mark": "✓", "about": "", "errors": [], "warnings": ["[경고] Gearboxes output_flanges: 'F20': Flanges.flange에 없음 — 9행: SBWG-03M, SBWG-03-1SM, SBWG-35M, SBWG-35-1SM, SBWG-04M, SBWG-04-1SM, SB-V2M, SB-V3M, SB-V2HM"], "rows": {"ActuatorRanges": 1, "ActuatorSizes": 6, "Actuators": 7, "ActuatorSpeeds": 378, "GearboxRanges": 3, "Gearboxes": 52, "Flanges": 28, "Options": 16}}, {"workbook": "prices.xlsx", "mark": "✓", "about": "Price list: NOAH 가격 BACK DATA · 2024-02-15 · KRW", "errors": [], "warnings": ["[경고] GearboxPrices: GearboxPrices 행이 없는 기어박스 14개: SBWG-04M, SBWG-05M, SBWG-55M, SBWG-06M, SBWG-07M, SBWG-75M, SBWG-08M, SBWG-09M, SB-V75M, SB-V8M, SB-V85M, SB-V6HM, SB-V75HM, SB-V85HM", "[경고] OptionPrices: OptionPrices 행이 없는 옵션 15개: EXP, HV600, SPD, SPL-STAND, SPL-WALL, MECH-IND, LITE, BASIC, MS-X, CPT, HART, MODBUS, PROFIBUS, SIL2, PAINT — 그 옵션이 추가된 줄은 단가 미확인"], "rows": {"Meta": 4, "ActuatorPrices": 22, "OptionPrices": 1, "GearboxPrices": 38, "Customers": 1}}], "blanks": {"ActuatorRanges.max_starts_per_hour": {"count": 1, "keys": ["MA"]}, "ActuatorRanges.max_turns": {"count": 1, "keys": ["MA"]}, "ActuatorRanges.stall_factor": {"count": 1, "keys": ["MA"]}, "ActuatorSizes.weight_kg": {"count": 6, "keys": ["MA01", "MA02", "MA03", "MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_side_ratio": {"count": 3, "keys": ["MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_side_diameter_mm": {"count": 6, "keys": ["MA01", "MA02", "MA03", "MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_top_diameter_mm": {"count": 2, "keys": ["MA01", "MA02"]}, "ActuatorSpeeds.rated_torque_nm": {"count": 333, "keys": ["MA01|3|0.2|50|16", "MA01|3|0.2|50|20.5", "MA01|3|0.2|50|28", "MA01|3|0.2|50|35.5", "MA01|3|0.2|50|46", "MA01|3|0.4|50|16"]}, "GearboxRanges.exp": {"count": 3, "keys": ["SBWG", "SB-V", "SB-VH"]}, "Gearboxes.max_input_rpm": {"count": 52, "keys": ["SBWG-BFM", "SBWG-0M", "SBWG-00M", "SBWG-00-1SM", "SBWG-01M", "SBWG-01-1SM"]}, "Gearboxes.input_flanges": {"count": 11, "keys": ["SB-V2HM", "SB-V3HM", "SB-V35HM", "SB-V4HM", "SB-V5HM", "SB-V55HM"]}, "Gearboxes.input_shaft_max_mm": {"count": 11, "keys": ["SB-V2HM", "SB-V3HM", "SB-V35HM", "SB-V4HM", "SB-V5HM", "SB-V55HM"]}, "Gearboxes.weight_kg": {"count": 52, "keys": ["SBWG-BFM", "SBWG-0M", "SBWG-00M", "SBWG-00-1SM", "SBWG-01M", "SBWG-01-1SM"]}, "Flanges.pcd_mm": {"count": 11, "keys": ["ISO5211|F03", "ISO5211|F04", "ISO5211|F05", "ISO5211|F25", "ISO5211|F30", "ISO5211|F35"]}, "Meta.value": {"count": 1, "keys": ["basis"]}}}</script>
+<script type="application/json" id="guide-state">{"stamp": "2026-12-19", "books": [{"workbook": "sizing.xlsx", "mark": "✓", "about": "", "errors": [], "warnings": ["[경고] Gearboxes output_flanges: 'F20': Flanges.flange에 없음 — 9행: SBWG-03M, SBWG-03-1SM, SBWG-35M, SBWG-35-1SM, SBWG-04M, SBWG-04-1SM, SB-V2M, SB-V3M, SB-V2HM"], "rows": {"ActuatorRanges": 1, "ActuatorSizes": 6, "Actuators": 7, "ActuatorSpeeds": 378, "GearboxRanges": 3, "Gearboxes": 52, "Flanges": 28, "Options": 16}}, {"workbook": "prices.xlsx", "mark": "✓", "about": "Price list: NOAH 가격 BACK DATA · 2024-02-15 · KRW", "errors": [], "warnings": ["[경고] GearboxPrices: GearboxPrices 행이 없는 기어박스 14개: SBWG-04M, SBWG-05M, SBWG-55M, SBWG-06M, SBWG-07M, SBWG-75M, SBWG-08M, SBWG-09M, SB-V75M, SB-V8M, SB-V85M, SB-V6HM, SB-V75HM, SB-V85HM", "[경고] OptionPrices: OptionPrices 행이 없는 옵션 15개: EXP, HV600, SPD, SPL-STAND, SPL-WALL, MECH-IND, LITE, BASIC, MS-X, CPT, HART, MODBUS, PROFIBUS, SIL2, PAINT — 그 옵션이 추가된 줄은 단가 미확인"], "rows": {"Meta": 4, "ActuatorPrices": 22, "OptionPrices": 1, "GearboxPrices": 38, "Customers": 1}}], "blanks": {"ActuatorRanges.max_starts_per_hour": {"count": 1, "keys": ["MA"]}, "ActuatorRanges.max_turns": {"count": 1, "keys": ["MA"]}, "ActuatorRanges.stall_factor": {"count": 1, "keys": ["MA"]}, "ActuatorSizes.weight_kg": {"count": 6, "keys": ["MA01", "MA02", "MA03", "MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_side_ratio": {"count": 3, "keys": ["MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_side_diameter_mm": {"count": 6, "keys": ["MA01", "MA02", "MA03", "MA04", "MA05", "MA06"]}, "ActuatorSizes.hw_top_diameter_mm": {"count": 2, "keys": ["MA01", "MA02"]}, "ActuatorSpeeds.rated_torque_nm": {"count": 333, "keys": ["MA01|3|0.2|50|16", "MA01|3|0.2|50|20.5", "MA01|3|0.2|50|28", "MA01|3|0.2|50|35.5", "MA01|3|0.2|50|46", "MA01|3|0.4|50|16"]}, "GearboxRanges.exp": {"count": 3, "keys": ["SBWG", "SB-V", "SB-VH"]}, "Gearboxes.max_input_rpm": {"count": 52, "keys": ["SBWG-BFM", "SBWG-0M", "SBWG-00M", "SBWG-00-1SM", "SBWG-01M", "SBWG-01-1SM"]}, "Gearboxes.input_flanges": {"count": 11, "keys": ["SB-V2HM", "SB-V3HM", "SB-V35HM", "SB-V4HM", "SB-V5HM", "SB-V55HM"]}, "Gearboxes.input_shaft_max_mm": {"count": 11, "keys": ["SB-V2HM", "SB-V3HM", "SB-V35HM", "SB-V4HM", "SB-V5HM", "SB-V55HM"]}, "Gearboxes.weight_kg": {"count": 52, "keys": ["SBWG-BFM", "SBWG-0M", "SBWG-00M", "SBWG-00-1SM", "SBWG-01M", "SBWG-01-1SM"]}, "Flanges.pcd_mm": {"count": 11, "keys": ["ISO5211|F03", "ISO5211|F04", "ISO5211|F05", "ISO5211|F25", "ISO5211|F30", "ISO5211|F35"]}, "Meta.value": {"count": 1, "keys": ["basis"]}}}</script>
 <script>
 (() => {
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];

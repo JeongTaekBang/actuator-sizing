@@ -665,6 +665,10 @@ class BaseDimension(Rule):
                 limit = f"{base.name} 최대 치수 미확인" if mx is None else f"{base.name} 최대 {d.plain(mx)} {d.name}"
                 ctx.check(self.name, Status.CHECK, f"Coupling dimension 없음 — 스템 지름 비교하지 않음 ({limit})")
             return
+        if mx is None and mn is not None and not at_least(dim, mn):
+            ctx.check(self.name, Status.CHECK if ctx.req.settings.match_torque_only else Status.FAIL,
+                      f"{d.plain(dim)} {d.name} < {base.name} 최소 {d.plain(mn)} {d.name} — 최대 치수 미확인")
+            return
         if mx is None:
             ctx.check(self.name, Status.CHECK, f"{base.name} 최대 치수 미확인")
             return
@@ -843,20 +847,23 @@ class FlangeRating(Rule):
         parts, fit = [], 0
         for q, column, rated_word, need_word, rated, digits, need in loads:
             limit = num(getattr(row, column)) if row else None
-            if limit is None or rated is None:
+            if limit is None or (rated is None and need is None):
                 continue
-            pairs = [(rated, digits, limit, EXACT)] + ([(need, 1, limit, EXACT)] if need is not None else [])
+            # 밸브 토크가 0이면 Resultant thrust는 구할 수 없어도 요구 추력의 한도 초과는 알 수 있다.
+            pairs = [(value, places, limit, EXACT) for value, places in ((rated, digits), (need, 1)) if value is not None]
             x = _more_digits(q.fixed, *pairs)
-            have, top = _beside(q.fixed(rated, digits + x), rated, limit, q.plain(limit)), f"한도 {q.plain(limit)}"
+            top = f"한도 {q.plain(limit)}"
             want = _beside(q.fixed(need, 1 + x), need, limit, q.plain(limit)) if need is not None else ""
             if need is not None and not at_most(need, limit):
                 parts.append(f"{need_word} {want} > {top} {q.name}")
                 fit = 2
-            elif not at_most(rated, limit):
-                parts.append(f"{rated_word} {have} > {top}{f' ≥ {need_word} {want}' if want else ''} {q.name}")
-                fit = max(fit, 1)
-            else:
-                parts.append(f"{rated_word} {have} ≤ {top} {q.name}")
+            elif rated is not None:
+                have = _beside(q.fixed(rated, digits + x), rated, limit, q.plain(limit))
+                if not at_most(rated, limit):
+                    parts.append(f"{rated_word} {have} > {top}{f' ≥ {need_word} {want}' if want else ''} {q.name}")
+                    fit = max(fit, 1)
+                else:
+                    parts.append(f"{rated_word} {have} ≤ {top} {q.name}")
         return (fit, f"{' · '.join(parts)} (ISO {standard[3:]})") if parts else (None, "")
 
     @staticmethod

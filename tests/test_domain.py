@@ -1002,6 +1002,18 @@ def test_a_blank_base_minimum_is_unknown() -> None:
     assert [s for s, _ in dimension(20, dim=15.0)] == [Status.FAIL]
 
 
+def test_a_blank_maximum_does_not_cancel_the_minimum_bore() -> None:
+    cat = Catalog(sizing([model("MA01", "F10", key_bore_min_mm=20, key_bore_max_mm=None)], [speed("MA01", 0.4, 19, 150)]))
+    small = req(coupling_dimension_mm=10)
+    result = Matcher(cat).match(small)
+    assert not result.matches
+    check = next(c for c in result.rejected[0].checks if c.name == "Coupling dimension")
+    assert check.status is Status.FAIL and "최소 20 mm" in check.message
+    for allowed in (req(coupling_dimension_mm=20), Requirement(small.line, small.settings.with_(match_torque_only=True))):
+        best = Matcher(cat).match(allowed).best
+        assert any(c.name == "Coupling dimension" and c.status is Status.CHECK for c in best.checks)
+
+
 def test_a_thrust_coupling_without_thrust_or_stem_is_flagged_not_dropped(catalog) -> None:
     """Coupling type이 thrust인데 추력 값(빈 칸 · 0)이나 스템 지름이 없으면 비교하지 못했다는 ⚠ 한 줄씩 — 떨어뜨리지 않는다(2026-12-13).
     밸브메이커가 추력 · 스템을 주지 않은 나사 스템 밸브다: 결과는 내고, 보지 않았다는 것을 한도와 함께 남긴다.
@@ -1303,6 +1315,13 @@ def test_a_blank_thrust_base_rating_is_not_replaced_by_the_flange_standard() -> 
     blank_row = [{"standard": "ISO5210", "flange": "F14", "max_torque_nm": 400, "max_thrust_kn": None}]           # 규격 추력이 빈 칸
     assert thrust_judged(line, tables={**THRUST_MODELS, "Flanges": blank_row}) == [
         ("Low thrust", Status.OK, "베이스 125 ≥ 60.0 kN"), ("Flange rating", Status.OK, "F14: 정격 390 ≤ 한도 400 N·m (ISO 5210)")]
+
+
+def test_a_zero_valve_torque_still_checks_the_required_thrust_against_the_flange() -> None:
+    """토크가 0이면 Resultant thrust는 없다. 안전율을 더한 요구 108 kN은 베이스 125 안이고 플랜지 100을 넘는다."""
+    assert thrust_judged(req(seating_torque_nm=0, seating_thrust_kn=90)) == [
+        ("Low thrust", Status.OK, "베이스 125 ≥ 108.0 kN"),
+        ("Flange rating", Status.CHECK, f"F14: 정격 390 ≤ 한도 400 N·m · 요구 추력 108.0 > 한도 100 kN (ISO 5210) — {ASK}")]
 
 
 def test_flange_rating_compares_the_thrust_of_a_direct_models_own_flange() -> None:

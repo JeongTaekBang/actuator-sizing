@@ -55,7 +55,8 @@ def _typed(text: Any) -> str | None:
     return str(text or "").strip() or None
 
 
-def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[[], None]) -> Callable[[], None]:
+def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[[], None],
+          current: Callable[[], bool]) -> Callable[[], None]:
     """고른 줄(state["line"])의 탭을 그린다. 돌려주는 함수는 탭 전체를 다시 그린다(줄을 바꿨거나 격자에서 고쳤을 때).
     rows_changed = 이 탭에서 줄을 고쳤을 때 격자 줄 · 개수 칩을 다시 그리는 함수."""
     widgets: dict[str, Any] = {}
@@ -91,7 +92,7 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
 
     # ── Input ──
     def commit(name: str, value: Any) -> None:
-        if parts["syncing"] or _same(value, known[name]["shown"]):
+        if parts["syncing"] or not current() or _same(value, known[name]["shown"]):
             return
         try:
             session.edit_cell(state["line"], name, value)
@@ -177,6 +178,8 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
 
     def pick(key: str, name: str) -> None:
         """대안을 고른다 — key로 고르고(조합을 가리키는 이름) 보이는 이름으로 알린다."""
+        if not current():
+            return
         try:
             session.select(state["line"], key)
         except ValueError as err:
@@ -207,10 +210,14 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
 
     # ── Configuration ──
     def set_handwheel(value: str | None) -> None:
+        if not current():
+            return
         session.set_handwheel(state["line"], value)
         changed()
 
     def set_flange(value: str | None) -> None:
+        if not current():
+            return
         try:
             session.set_flange(state["line"], value)
         except ValueError as err:
@@ -219,11 +226,15 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
         changed()
 
     def toggle_option(code: str, on: bool) -> None:
-        current = session.selected_options(state["line"])
-        session.set_options(state["line"], current | {code} if on else current - {code})
+        if not current():
+            return
+        options = session.selected_options(state["line"])
+        session.set_options(state["line"], options | {code} if on else options - {code})
         changed()
 
     def options_to_all() -> None:
+        if not current():
+            return
         session.apply_options_to_all(state["line"])
         rows_changed()
         ui.notify("The options added or removed on this line were applied to all matched lines")

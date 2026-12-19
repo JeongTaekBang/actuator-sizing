@@ -27,7 +27,7 @@ def _with(options: list[Any], stored: Any) -> list[Any]:
     return list(options) if stored in (None, "") or stored in options else [*options, stored]
 
 
-def open_settings(popup: ui.dialog, session: SizingSession, applied: Callable[[], None]) -> None:
+def open_settings(popup: ui.dialog, session: SizingSession, applied: Callable[[], None], current: Callable[[], bool]) -> None:
     """popup = 페이지의 대화창(하나) — 열 때마다 지금 설정으로 새로 채운다."""
     form, sf = session.settings_form()
     choices = session.settings_choices()
@@ -97,6 +97,8 @@ def open_settings(popup: ui.dialog, session: SizingSession, applied: Callable[[]
                         ui.number().bind_value(sf[(t, d)], key).props("dense").classes("w-24")
 
         def apply() -> None:
+            if not current():
+                return
             try:
                 session.apply_settings_form(form, sf)
             except ValueError as err:  # 틀린 칸(빈 Tol. % · 음수 …) — 대화창을 닫지 않고 그 칸을 알린다

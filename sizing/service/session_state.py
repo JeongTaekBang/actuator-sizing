@@ -49,6 +49,7 @@ class SessionState:
         self.master = MasterData(self.master_dir)
         self.results: dict[str, LineResult] = {}
         self._generation = 0  # 결과를 무효로 하는 변경마다 오른다 — 도는 중인 계산이 옛 입력의 결과를 들여놓지 않게(match)
+        self._edits = 0  # 결과를 지우지 않는 수정도 다른 창에 알려야 한다 (머리말 · 줄 추가 등)
         self.notices: list[str] = []  # 화면이 한 번 알린다 (예: 열지 못한 프로젝트 파일, 새 결과에 없는 고른 대안)
         self._variants: dict[str, tuple[Any, str, Any]] = {}  # 줄 → (고른 조합, 고른 플랜지, 그 플랜지로 다시 평가한 것) — chosen이 쓴다
         self._matching = threading.Lock()  # [Match]는 한 번에 하나만 돈다 — 화면은 스레드에서 돌리고, 떠났다 돌아와도 안다(matching)
@@ -85,10 +86,17 @@ class SessionState:
             for i in line_ids:
                 self.results.pop(i, None)
 
-    def _changed(self) -> None:
-        """프로젝트가 바뀌었다 — 저장한다(자동 저장)."""
+    def _changed(self, *, from_match: bool = False) -> None:
+        """프로젝트가 바뀌었다 — 저장한다. Match가 이전 선택을 정리한 것은 새 입력으로 세지 않는다."""
+        if not from_match:
+            self._edits += 1
         if self.persist:
             self.project.save()
+
+    @property
+    def batch_revision(self) -> tuple[int, int]:
+        """화면이 그린 배치와 지금 배치가 같은지 비교하는 값. 배치 교체 · 다시 읽기와 프로젝트 수정 모두를 본다."""
+        return self._generation, self._edits
 
     def save(self) -> Path:
         return self.project.save()
@@ -101,6 +109,13 @@ class SessionState:
 
     def master_status(self) -> list[dict[str, Any]]:
         return self.master.status()
+
+    def _master_changed(self) -> str | None:
+        """읽어 둔 값으로 사이징 · 견적을 진행할 수 없으면 바뀐 파일을 알린다."""
+        changed = self.master.changed_files()
+        if changed:
+            return f"마스터 데이터 파일이 변경됨 ({', '.join(changed)}) — Data Admin에서 [Reload] 필요"
+        return None
 
     def blank_cells(self) -> list[dict[str, Any]]:
         return self.master.blank_cells()

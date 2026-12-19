@@ -118,6 +118,11 @@ def test_formulas_follow_the_lines() -> None:
     assert q["A5"].value == "=A1*2"                                                      # 다른 시트의 제 칸 참조는 그대로
 
 
+def test_sheet_names_ignore_case_but_keep_the_formulas_spelling() -> None:
+    q = filled(**{"Quotation!A1": "=detail!D4", "Quotation!A2": "=SUM('DETAIL'!$B$3:$B$3)"})["Quotation"]
+    assert (q["A1"].value, q["A2"].value) == ("=detail!D6", "=SUM('DETAIL'!$B$3:$B$5)")
+
+
 def test_one_line_or_no_line_keeps_the_layout() -> None:
     one = filled(LINES[:1])["Detail"]
     assert (one["A3"].value, one["A4"].value, one["B4"].value) == ("V-1", "Total", "=SUM(B3:B3)")
@@ -714,6 +719,7 @@ def test_a_picture_below_the_line_row_is_refused_when_the_row_repeats() -> None:
 @pytest.mark.parametrize(("made", "refused"), [
     (lambda: form_with_chart(values="Detail!$B$3:$B$3"), "Detail!H1 차트 Detail!$B$3:$B$3"),                       # 줄 틀
     (lambda: form_with_chart(values="'Detail'!$D$4"), "Detail!H1 차트 'Detail'!$D$4"),                             # 줄 틀 아래
+    (lambda: form_with_chart(values="'detail'!$D$4"), "Detail!H1 차트 'detail'!$D$4"),
     (lambda: form_with_chart(values="Detail!$B$1:$B$4"), "Detail!H1 차트 Detail!$B$1:$B$4"),                       # 줄 틀 위에서 아래까지
     (lambda: form_with_chart(values="(Detail!$B$1:$B$2,Detail!$D$6)"), "Detail!H1 차트 Detail!$D$6"),              # 여러 범위 가운데 하나
     (lambda: form_with_chart(values="Detail!$3:$4"), "Detail!H1 차트 Detail!$3:$4"),                               # 행 전체

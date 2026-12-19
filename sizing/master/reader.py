@@ -134,18 +134,20 @@ def read_sheet(ws, sheet: Sheet) -> tuple[Table, list[Issue]]:
     table = Table(sheet)
     seen: dict[tuple[Any, ...], int] = {}
     for r in range(FIRST_DATA_ROW, ws.max_row + 1):
-        raws = [ws.cell(row=r, column=j + 1).value for j in range(len(sheet.columns))]
-        if all(v is None or (isinstance(v, str) and not v.strip()) for v in raws):
+        cells = [ws.cell(row=r, column=j + 1) for j in range(len(sheet.columns))]
+        if all(c.value is None or (isinstance(c.value, str) and not c.value.strip()) for c in cells):
             continue
         row: Row = {}
-        for col, raw in zip(sheet.columns, raws):
-            value, err = convert(col, raw)
+        for col, cell in zip(sheet.columns, cells):
+            if cell.data_type == "e":
+                value, err = None, f"수식 오류 값 ({cell.value}) — 수정한 뒤 다시 읽기"
+            else:
+                value, err = convert(col, cell.value)
             if err:
                 issues.append(Issue("오류", sheet.name, r, col.key, err))
+            elif col.key in sheet.key and (value is None or value is NA):
+                issues.append(Issue("오류", sheet.name, r, col.key, "키가 빈 칸이거나 N/A"))
             row[col.key] = value
-        for k in sheet.key:
-            if row[k] is None or row[k] is NA:
-                issues.append(Issue("오류", sheet.name, r, k, "키가 빈 칸이거나 N/A"))
         key = tuple(_key_value(row[k]) for k in sheet.key)
         if key in seen:
             issues.append(Issue("오류", sheet.name, r, None, f"키가 {seen[key]}행과 중복: {key}"))

@@ -158,7 +158,7 @@ CHECKS: tuple[Check, ...] = (  # 판정 — 경고 이름마다 한 줄
           "[ms:Actuators.thrust_stem_min_mm|베이스 스템 최소] ≤ [in:Coupling dimension] ≤ [ms:Actuators.thrust_stem_max_mm|베이스 스템 최대]  ·  "
           "기어 조합은 ≤ [ms:Gearboxes.stem_max_mm|기어 스템 최대]  ·  non-thrust는 보어 한도",
           "밸브 스템(축)의 굵기가 베이스 — 기어 조합은 기어 — 의 구멍에 맞는가를 봅니다. "
-          "한도를 벗어나면 Fail(Match torque only면 Check)이고, master에 한도가 빈 칸이면 Check입니다. "
+          "알려진 한도를 벗어나면 Fail(Match torque only면 Check)입니다. 한도를 벗어나지 않아도 마스터 데이터에 한도가 비어 있으면 Check입니다. "
           "Coupling이 thrust인데 Coupling dimension을 적지 않은 줄은 비교하지 않고 Check로 알립니다 — 사유에 스템 최대를 적습니다.",
           "Coupling dimension을 적었거나 Coupling이 thrust인 줄에만"),
     Check("Adaption",
@@ -171,11 +171,12 @@ CHECKS: tuple[Check, ...] = (  # 판정 — 경고 이름마다 한 줄
           "기어 입력축 최대가 보어 최대보다 굵으면 더 가는 축이 되는지 확인하라는 Check입니다.",
           "기어 조합 또는 Flange를 적은 줄에만"),
     Check("Flange rating",
-          "정격 ≤ [ms:Flanges.max_torque_nm|플랜지 최대 토크]  ·  Resultant thrust ≤ [ms:Flanges.max_thrust_kn|플랜지 최대 추력]",
+          "정격 ≤ [ms:Flanges.max_torque_nm|플랜지 최대 토크]  ·  요구 추력과 Resultant thrust ≤ [ms:Flanges.max_thrust_kn|플랜지 최대 추력]",
           "플랜지 이름마다 규격이 정한 토크 · 추력 한도를 조합의 출력(정격 · Resultant thrust)이 넘는가를 봅니다. "
+          "밸브 토크가 0이라 Resultant thrust를 계산할 수 없어도 요구 추력이 한도를 넘으면 알립니다. "
           "보는 플랜지는 하나입니다 — 줄에 Flange를 적었으면 그 플랜지, 아니면 그 조합의 플랜지(기어는 출력 플랜지에서 정한 것). "
           "넘어도 탈락이 아니라 Check입니다 — 설정 토크를 낮추거나 밸브메이커에 확인합니다.",
-          "플랜지와 그 한도를 알 때만", uses=("액추에이터 토크", "밸브 쪽 정격 (CbRatedTorque)", "Resultant thrust", "출력 플랜지")),
+          "플랜지와 그 한도를 알 때만", uses=("액추에이터 토크", "밸브 쪽 정격 (CbRatedTorque)", "요구 추력", "Resultant thrust", "출력 플랜지")),
     Check("Gearbox", f"기어 입력 토크 ≤ {GEAR_IN}  ·  액추에이터 토크 ≤ {GEAR_IN}",
           "기어가 받을 수 있는 입력 토크 안에서 요구 토크를 낼 수 있는가를 봅니다. 필요한 입력(요구 토크 ÷ MA)이 기어 최대 입력보다 크면 Fail입니다. "
           "액추에이터 토크가 기어 최대 입력보다 크면 Check — 토크 스위치를 최대 입력 이하로 설정합니다.",

@@ -99,6 +99,47 @@ def test_run_writes_neither_file_when_one_of_them_cannot_be_written(examples: Pa
     assert sheet.read_bytes() == b"old" and "저장 불가" in out and "저장한 파일 없음" in out
 
 
+@pytest.mark.parametrize("existing", [True, False])
+def test_a_failed_quotation_replace_undoes_the_datasheet(examples: Path, existing: bool, monkeypatch, capsys) -> None:
+    """두 파일의 쓰기 점검을 마친 뒤에 견적서가 잠겼다. 앞 파일을 원래대로 돌리고 기존 .tmp 파일도 그대로 둔다."""
+    sheet, quote = examples.with_name("examples_datasheet.xlsx"), examples.with_name("examples_quotation.xlsx")
+    if existing:
+        sheet.write_bytes(b"old sheet")
+    quote.write_bytes(b"old quote")
+    sheet.with_suffix(".xlsx.tmp").write_bytes(b"other work")
+    before = {p: p.read_bytes() for p in examples.parent.iterdir()}
+    replace = os.replace
+
+    def locked(src, dst):
+        if dst == quote:
+            assert sheet.read_bytes().startswith(b"PK")
+            raise PermissionError("locked")
+        return replace(src, dst)
+
+    monkeypatch.setattr("sizing.cli.os.replace", locked)
+    assert main(["run", str(examples), "--quotation", "--force"]) == 1
+    assert "저장한 파일 없음" in capsys.readouterr().out
+    assert {p: p.read_bytes() for p in examples.parent.iterdir()} == before
+
+
+def test_a_failed_restore_keeps_the_backup_and_reports_it(examples: Path, monkeypatch, capsys) -> None:
+    sheet, quote = examples.with_name("examples_datasheet.xlsx"), examples.with_name("examples_quotation.xlsx")
+    sheet.write_bytes(b"old sheet")
+    replace = os.replace
+
+    def locked(src, dst):
+        if dst == quote or (dst == sheet and Path(src).read_bytes() == b"old sheet"):
+            raise PermissionError("locked")
+        return replace(src, dst)
+
+    monkeypatch.setattr("sizing.cli.os.replace", locked)
+    assert main(["run", str(examples), "--quotation", "--force"]) == 1
+    out = capsys.readouterr().out
+    backup, = examples.parent.glob("*.tmp")
+    assert backup.read_bytes() == b"old sheet" and str(backup) in out
+    assert "복구 실패" in out and "저장한 파일 없음" not in out
+
+
 def test_run_leaves_no_file_when_a_new_file_cannot_be_written(examples: Path, capsys) -> None:
     """새로 쓸 견적서의 자리를 만들 수 없으면(폴더 자리에 파일이 있다) 데이터시트도 남기지 않는다 — 임시 파일도 남지 않는다."""
     before = sorted(p.name for p in examples.parent.iterdir())

@@ -172,9 +172,8 @@ def quotation_options(items: list[SheetLine], names: Mapping[str, str | None]) -
 
 
 def _line_no(line_id: str) -> int | str:
-    """견적서의 줄 번호 — 숫자 그대로인 Line ID("12")만 숫자로 싣는다. "007" · "²"처럼 숫자로 바꾸면 달라지거나 못 바꾸는
-    글은 적힌 그대로다."""
-    return int(line_id) if line_id.isdecimal() and str(int(line_id)) == line_id else line_id
+    """견적서의 줄 번호 — 엑셀의 유효 숫자 15자리를 넘거나 "007" · "²"처럼 숫자로 바꾸면 달라지는 ID는 글로 싣는다."""
+    return int(line_id) if len(line_id) <= 15 and line_id.isdecimal() and str(int(line_id)) == line_id else line_id
 
 
 def _quotation_line(item: SheetLine, units: Units, kinds: Mapping[str, str]) -> dict[str, Any]:

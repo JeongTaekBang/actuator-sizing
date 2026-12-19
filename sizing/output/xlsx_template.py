@@ -154,7 +154,7 @@ def fill(template: bytes | Path, fields: Mapping[str, Any], lists: Lists) -> byt
                 if below:
                     raise TemplateError(f"{ws.title}: 줄 틀({rows[name][0]}행) 아래에 그림 있음({below[0]}행) — 줄이 늘어도 "
                                         "그림 위치는 옮겨지지 않음. 그림을 줄 틀 위로 이동 필요")
-                stale = [where for last, where in pointed.get(ws.title, ()) if last >= rows[name][0]]
+                stale = [where for last, where in pointed.get(ws.title.casefold(), ()) if last >= rows[name][0]]
                 if stale:
                     raise TemplateError(f"{ws.title}: 줄 틀({rows[name][0]}행)이나 그 아래 칸을 가리키는 참조 있음 — 그림 · 차트 안의 참조는 "
                                         "줄이 늘어도 옮겨지지 않음. 줄 틀 위의 칸이나 열 전체($B:$B) 참조로 변경 필요: " + " · ".join(stale))
@@ -449,7 +449,7 @@ def _follow(formula: str, own: str, target: str, proto: int, extra: int, grow: b
     changed = False
     for token in tokens.items:
         ref = _reference(token)
-        if not ref or _sheet_of(ref, own) != target:
+        if not ref or _sheet_of(ref, own) != target.casefold():
             continue
         sheet, first, last = ref["sheet"], int(ref["r1"]), int(ref["r2"]) if ref["r2"] else None
         if first > proto:
@@ -469,8 +469,8 @@ def _reference(token: Token) -> re.Match[str] | None:
 
 
 def _sheet_of(ref: re.Match[str], own: str) -> str:
-    """참조가 가리키는 시트 — 시트 이름이 없으면 own(그 식이 있는 시트)."""
-    return own if ref["sheet"] is None else ref["sheet"].strip("'").replace("''", "'")
+    """참조가 가리키는 시트의 비교용 이름 — 엑셀은 대소문자를 가리지 않는다. 수식에는 원래 이름을 남긴다."""
+    return (own if ref["sheet"] is None else ref["sheet"].strip("'").replace("''", "'")).casefold()
 
 
 # ── 양식의 그림 ──

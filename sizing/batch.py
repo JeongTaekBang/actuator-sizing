@@ -307,7 +307,7 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
     """Settings 시트 — A열 이름으로 줄을 찾는다(순서는 상관없다): 견적 머리말(Quote Number · Customer …), `Setting | Value` 줄,
     안전율 표의 줄(Turn type · Duty | Seating · Modulating · Included). 빈 칸은 넣지 않는다. 모르는 이름의 줄에 값이 있으면 오류.
     값이 말없이 빠지는 꼴도 오류다(그대로 두면 그 값 없이 기본값으로 사이징한다): 세로로 병합한 칸(첫 행 말고는 빈 칸으로 읽힌다),
-    이름(A열) 없이 값만 있는 행, 두 번 적은 설정 이름 · 안전율 줄.
+    이름(A열) 없이 값만 있는 행, Duty 없는 안전율, 두 번 적은 설정 이름 · 안전율 줄 · 머리말.
     돌려주는 것 = 설정 칸, 안전율, 머리말, 오류."""
     by_label = {"".join(unit_label(c, units).split()).lower(): c for c, _ in SETTINGS_ROWS}
     by_label |= {"".join(c.label.split()).lower(): c for c, _ in SETTINGS_ROWS}
@@ -319,21 +319,37 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
                     key=lambda rng: rng.bounds)
     errors = [f"{SETTINGS_SHEET} {rng}: 병합된 칸 — 첫 칸 외에는 빈 칸으로 읽힘. 병합을 해제하고 행마다 입력" for rng in merged]
     covered = {r for rng in merged for r in range(rng.min_row + 1, rng.max_row + 1)}  # 병합에 가려진 행 — 위에서 알렸다
-    found: dict[Any, int] = {}  # 설정 · 안전율 줄 → 값을 읽은 행 (두 번 적은 것을 찾는다)
+    found: dict[Any, int] = {}  # 설정 · 안전율 줄 · 머리말 → 값을 읽은 행 (두 번 적은 것을 찾는다)
+
+    def has_factors(row: int) -> bool:
+        """안전율 표의 C–E열. 일반 설정 행에서는 허용값과 기본값이 있는 자리라 검사하지 않는다."""
+        return any(_text(ws.cell(row, j).value) is not None for j in range(3, len(SAFETY_HEAD) + 1))
+
     for r in range(1, ws.max_row + 1):
         a, b = _text(ws[f"A{r}"].value), ws[f"B{r}"]
         if a is None:
-            if _text(b.value) is not None and r not in covered:
+            if r in covered:
+                continue
+            if _text(b.value) is not None:
                 errors.append(f"{SETTINGS_SHEET} B{r}: 이름 없는 행에 값 있음 — A열에 설정 이름 입력")
+            elif has_factors(r):
+                errors.append(f"{SETTINGS_SHEET} A{r}:B{r}: 안전율만 있음 — Turn type과 Duty 입력")
             continue
         if _same(a, SAFETY_TITLE) or _same(a, SETTINGS_HEAD[0]) or (_same(a, SAFETY_HEAD[0]) and _same(b.value, SAFETY_HEAD[1])):
             continue
         if _name(a) in head_keys:
             key = head_keys[_name(a)]
             try:
-                header[key] = _typed_text(b, dated=key == DATED_HEADER)
+                value = _typed_text(b, dated=key == DATED_HEADER)
             except ValueError as err:
                 errors.append(f"{SETTINGS_SHEET} B{r} {HEADER_LABELS[key]}: {err}")
+                continue
+            if value is None:
+                continue
+            if key in found:
+                errors.append(f"{SETTINGS_SHEET} B{r}: {HEADER_LABELS[key]} 중복 (B{found[key]}) — 한 행만 남기기")
+            else:
+                header[key], found[key] = value, r
             continue
         pair = next(((t, d) for t in TURN_TYPES for d in DUTIES if _same(a, t) and _same(b.value, d)), None)
         if pair:
@@ -354,6 +370,10 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
                 safety[pair], found[pair] = given, r
             continue
         col = by_label.get("".join(a.split()).lower())
+        if col is None and r not in covered and has_factors(r):
+            at = f"B{r}: Duty" if any(_same(a, t) for t in TURN_TYPES) else f"A{r}: Turn type"
+            errors.append(f"{SETTINGS_SHEET} {at} 누락 또는 잘못된 값 — 안전율 표의 Turn type과 Duty 확인 필요")
+            continue
         value = _raw(b, percent=bool(col) and col.key in PERCENT_KEYS)
         if value is None:
             continue

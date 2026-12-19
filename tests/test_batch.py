@@ -139,6 +139,37 @@ def test_a_wrong_settings_value_or_name_is_an_error(session) -> None:
     assert session.settings.phase == "3" and not valves_done(session)
 
 
+@pytest.mark.parametrize(("turn", "duty", "at"), [
+    ("Multi", None, "B33"), (None, "Isolating", "B33"), (None, None, "A33:B33"),
+    ("Multi", "Unknown", "B33"), ("Unknown", None, "A33"),
+])
+def test_a_safety_factor_without_its_turn_and_duty_blocks_match(session, turn, duty, at) -> None:
+    wb = load_workbook(BytesIO(batch_bytes([GATE], safety={("Multi", "Isolating"): (50,)})))
+    st = wb[SETTINGS_SHEET]
+    assert st["C33"].value == 50
+    st["A33"], st["B33"] = turn, duty
+    buf = BytesIO()
+    wb.save(buf)
+    errors = session.import_batch(buf.getvalue(), "missing.xlsx")
+    assert not valves_done(session) and errors == session.project.batch_errors
+    assert len(errors) == 1 and errors[0].startswith(f"Settings {at}:")
+
+
+def test_a_second_customer_cannot_replace_the_first(session) -> None:
+    wb = load_workbook(BytesIO(batch_bytes([GATE], settings={"Customer": "Customer A"})))
+    st = wb[SETTINGS_SHEET]
+    st.append(["CUSTOMER:", None])
+    buf = BytesIO()
+    wb.save(buf)
+    assert read_batch(buf.getvalue()).header["customer"] == "Customer A"
+    st.append(["customer", "Customer B"])
+    buf = BytesIO()
+    wb.save(buf)
+    errors = session.import_batch(buf.getvalue(), "duplicate.xlsx")
+    assert session.project.customer == "Customer A" and not valves_done(session)
+    assert errors == [f"Settings B{st.max_row}: Customer 중복 (B7) — 한 행만 남기기"]
+
+
 def test_a_safety_factor_that_is_not_a_number_is_an_error() -> None:
     b = read_batch(batch_bytes([GATE], safety={("Part", "Isolating"): ("high", 10)}))
     assert any(e.startswith("Settings C") and "Safety factor Part · Isolating: 숫자 아님" in e for e in b.errors)
