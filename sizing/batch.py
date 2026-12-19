@@ -309,6 +309,7 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
     값이 말없이 빠지는 꼴도 오류다(그대로 두면 그 값 없이 기본값으로 사이징한다): 세로로 병합한 칸(첫 행 말고는 빈 칸으로 읽힌다),
     이름(A열) 없이 값만 있는 행, 안전율 표 안에서 Turn type · Duty 없이 적은 안전율, 두 번 적은 설정 이름 · 안전율 줄 · 머리말.
     안전율 표 = 그 표의 제목 · 머리 행(Turn type | Duty) 아래의 행이다(설정 표의 머리 행을 만나면 끝난다).
+    표 밖에서도 A열이 회전 형식(Multi 등)이면 C–E열의 값을 알리고 막는다 — 표의 제목과 머리 행을 모두 지운 경우도 같다.
     돌려주는 것 = 설정 칸, 안전율, 머리말, 오류."""
     by_label = {"".join(unit_label(c, units).split()).lower(): c for c, _ in SETTINGS_ROWS}
     by_label |= {"".join(c.label.split()).lower(): c for c, _ in SETTINGS_ROWS}
@@ -323,10 +324,13 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
     found: dict[Any, int] = {}  # 설정 · 안전율 줄 · 머리말 → 값을 읽은 행 (두 번 적은 것을 찾는다)
     in_safety = False  # 지금 행이 안전율 표 안인가
 
-    def has_factors(row: int) -> bool:
-        """안전율 표 안의 행에 안전율(C–E열) 값이 있다. 표 밖의 C–E열은 안전율이 아니다 — 설정 행에서는 허용값 · 기본값 글이
-        있는 자리라, 이름을 고친 설정 행 · 빈 행에 적은 메모를 Turn type이 빠진 안전율로 읽지 않는다."""
-        return in_safety and any(_text(ws.cell(row, j).value) is not None for j in range(3, len(SAFETY_HEAD) + 1))
+    def factor_at(row: int) -> str | None:
+        """C–E열 중 값이 있는 첫 칸의 주소. 일반 설정 행의 허용값 · 기본값이나 표 밖의 메모에는 쓰지 않는다."""
+        for j in range(3, len(SAFETY_HEAD) + 1):
+            cell = ws.cell(row, j)
+            if _text(cell.value) is not None:
+                return cell.coordinate
+        return None
 
     for r in range(1, ws.max_row + 1):
         a, b = _text(ws[f"A{r}"].value), ws[f"B{r}"]
@@ -335,7 +339,7 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
                 continue
             if _text(b.value) is not None:
                 errors.append(f"{SETTINGS_SHEET} B{r}: 이름 없는 행에 값 있음 — A열에 설정 이름 입력")
-            elif has_factors(r):
+            elif in_safety and factor_at(r):
                 errors.append(f"{SETTINGS_SHEET} A{r}:B{r}: 안전율만 있음 — Turn type과 Duty 입력")
             continue
         if _same(a, SETTINGS_HEAD[0]):
@@ -358,8 +362,17 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
             else:
                 header[key], found[key] = value, r
             continue
-        pair = next(((t, d) for t in TURN_TYPES for d in DUTIES if _same(a, t) and _same(b.value, d)), None)
-        if pair:
+        turn = next((t for t in TURN_TYPES if _same(a, t)), None)
+        duty = next((d for d in DUTIES if _same(b.value, d)), None)
+        if turn and not in_safety:
+            if at := factor_at(r):
+                missing = f" · B{r} Duty 누락 또는 잘못된 값" if not duty else ""
+                errors.append(f"{SETTINGS_SHEET} {at}: 안전율 표 밖에 값 있음{missing} — 'Turn type | Duty' 머리 행 아래에 입력")
+                continue
+            if duty:  # 항목 이름만 남은 빈 줄
+                continue
+        elif turn and duty:
+            pair = turn, duty
             given: dict[str, float] = {}
             for i, name in enumerate(SAFETY_FIELDS):
                 cell = ws.cell(row=r, column=3 + i)
@@ -377,8 +390,8 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
                 safety[pair], found[pair] = given, r
             continue
         col = by_label.get("".join(a.split()).lower())
-        if col is None and r not in covered and has_factors(r):
-            at = f"B{r}: Duty" if any(_same(a, t) for t in TURN_TYPES) else f"A{r}: Turn type"
+        if in_safety and col is None and r not in covered and factor_at(r):
+            at = f"B{r}: Duty" if turn else f"A{r}: Turn type"
             errors.append(f"{SETTINGS_SHEET} {at} 누락 또는 잘못된 값 — 안전율 표의 Turn type과 Duty 확인 필요")
             continue
         value = _raw(b, percent=bool(col) and col.key in PERCENT_KEYS)

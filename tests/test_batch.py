@@ -189,6 +189,53 @@ def test_the_safety_table_ends_where_the_settings_table_begins() -> None:
         f"Settings A{below + 1}: 알 수 없는 설정 이름 'Voltage (V)' — 양식의 이름을 그대로 입력"]
 
 
+@pytest.mark.parametrize(("turn", "duty", "column", "value"), [
+    ("Multi", "Isolating", "C", 50), ("Part", "Modulating", "D", "15%"), ("Linear", "Isolating", "E", 0),
+])
+def test_a_factor_outside_the_table_never_changes_the_batch(session, turn, duty, column, value) -> None:
+    """Turn type과 Duty가 맞아도 안전율 표 밖에 적은 값은 적용하지 않고 그 칸을 알린다."""
+    wb = load_workbook(BytesIO(valves_bytes([{"Valve required torque": 250, "Quantity": 1, "Turns": 12, "Stroke time": 30}])))
+    st = wb[SETTINGS_SHEET]
+    st["A30"], st["B30"], st[f"{column}30"] = turn, duty, value
+    errors = session.import_batch(saved(wb), "outside.xlsx")
+    assert not valves_done(session) and errors == session.project.batch_errors
+    assert len(errors) == 1 and f"Settings {column}30" in errors[0] and "안전율 표" in errors[0]
+    assert session.settings.safety_for(turn, duty) == SafetyFactor()
+    assert session.requirement("1").required_seating_torque_nm == 250
+
+
+def test_a_factor_after_the_settings_header_cannot_replace_a_valid_factor() -> None:
+    wb = load_workbook(BytesIO(batch_bytes([GATE], safety={("Multi", "Isolating"): (20,)})))
+    st = wb[SETTINGS_SHEET]
+    st.append(SETTINGS_HEAD)
+    st.append([" multi ", "ISOLATING", 50])
+    batch = read_batch(saved(wb))
+    assert batch.safety == {("Multi", "Isolating"): {"seating_pct": 20}}
+    assert len(batch.errors) == 1 and f"Settings C{st.max_row}" in batch.errors[0] and "안전율 표" in batch.errors[0]
+
+
+@pytest.mark.parametrize("duty", [None, "Isolating"])
+def test_a_factor_without_either_table_heading_blocks_match_even_if_duty_is_missing(session, duty) -> None:
+    wb = load_workbook(BytesIO(batch_bytes([GATE], safety={("Multi", "Isolating"): (50,)})))
+    st = wb[SETTINGS_SHEET]
+    st["B33"] = duty
+    st.delete_rows(31, 2)  # 안전율 제목과 머리 행을 모두 지웠다. 값 없는 나머지 다섯 줄은 오류가 아니다.
+    errors = session.import_batch(saved(wb), "missing-headings.xlsx")
+    assert not valves_done(session) and errors == session.project.batch_errors
+    assert len(errors) == 1 and "Settings C31" in errors[0] and "Turn type | Duty" in errors[0]
+    assert ("B31 Duty" in errors[0]) == (duty is None)
+    assert session.settings.safety_for("Multi", "Isolating") == SafetyFactor()
+
+
+@pytest.mark.parametrize("removed", [31, 32])
+def test_either_safety_heading_is_enough_to_read_the_table(session, removed) -> None:
+    wb = load_workbook(BytesIO(valves_bytes([{"Valve required torque": 250, "Quantity": 1, "Turns": 12, "Stroke time": 30}],
+                                           safety={("Multi", "Isolating"): ("50%",)})))
+    wb[SETTINGS_SHEET].delete_rows(removed)
+    assert session.import_batch(saved(wb), "one-heading.xlsx") == [] and valves_done(session)
+    assert session.requirement("1").required_seating_torque_nm == 375
+
+
 def test_a_second_customer_cannot_replace_the_first(session) -> None:
     wb = load_workbook(BytesIO(batch_bytes([GATE], settings={"Customer": "Customer A"})))
     st = wb[SETTINGS_SHEET]
