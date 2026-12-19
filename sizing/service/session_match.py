@@ -84,6 +84,7 @@ class SessionMatch(SessionImport):
         줄의 Flange로 정해졌으면 지운다(기본 플랜지가 된다)."""
         changed = False
         for i in line_ids:
+            self._selection_undo.pop(i, None)
             label = self.project.choices.get(i)
             if label and not any(m.label == label for m in self.results[i].matches):
                 self.project.forget([i], keep=("inputs",))
@@ -129,17 +130,25 @@ class SessionMatch(SessionImport):
         self._variants[line_id] = (m, flange, again)
         return again
 
+    def _candidate(self, line_id: str, label: str) -> Evaluation:
+        """화면이 보낸 키는 현재 줄의 Matched 목록에서 다시 찾는다."""
+        res = self.results.get(line_id)
+        if res:
+            for m in res.matches:
+                if m.label == label:
+                    return m
+        raise ValueError(f"Line {line_id}: {label} — 이 줄의 Matched 결과에 없음. [Match] 먼저 실행")
+
     def select(self, line_id: str, label: str) -> None:
         """Matched에서 대안을 고른다 — 그 줄의 Matching result가 된다(1순위가 아니면 Alt.). 그 줄의 Matched에 없는 이름은
         ValueError. 조합이 바뀌면 그 줄의 Product options · 핸들 · 플랜지는 기본으로 돌아간다."""
-        res = self.results.get(line_id)
-        if not res or not any(m.label == label for m in res.matches):
-            raise ValueError(f"Line {line_id}: {label} — 이 줄의 Matched 결과에 없음. [Match] 먼저 실행")
+        self._candidate(line_id, label)
         current = self.chosen(line_id)
         if current is not None and current.label == label:
             return
         self.project.forget([line_id], keep=("inputs",))
         self.project.choices[line_id] = label
+        self._selection_undo.pop(line_id, None)
         self._changed()
 
     def is_alternative(self, line_id: str) -> bool:

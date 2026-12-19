@@ -48,6 +48,7 @@ class SessionState:
         self.persist = persist
         self.master = MasterData(self.master_dir)
         self.results: dict[str, LineResult] = {}
+        self._selection_undo: dict[str, list[dict[str, Any]]] = {}  # 줄별 선정 변경 기록 — 같은 계산 결과를 보는 동안만
         self._generation = 0  # 결과를 무효로 하는 변경마다 오른다 — 도는 중인 계산이 옛 입력의 결과를 들여놓지 않게(match)
         self._edits = 0  # 결과를 지우지 않는 수정도 다른 창에 알려야 한다 (머리말 · 줄 추가 등)
         self.notices: list[str] = []  # 화면이 한 번 알린다 (예: 열지 못한 프로젝트 파일, 새 결과에 없는 고른 대안)
@@ -82,9 +83,11 @@ class SessionState:
         self._generation += 1
         if line_ids is None:
             self.results = {}
+            self._selection_undo.clear()
         else:
             for i in line_ids:
                 self.results.pop(i, None)
+                self._selection_undo.pop(i, None)
 
     def _changed(self, *, from_match: bool = False) -> None:
         """프로젝트가 바뀌었다 — 저장한다. Match가 이전 선택을 정리한 것은 새 입력으로 세지 않는다."""

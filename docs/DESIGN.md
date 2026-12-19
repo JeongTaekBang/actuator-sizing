@@ -86,6 +86,7 @@
 | 2026-12-18 | 규칙이 읽는 한도 칸의 `N/A`는 "없음"으로 판정한다(사용자 결정) — 빈 칸(미확인 → Check)과 섞지 않는다. 베이스의 최대 칸(`thrust_stem_max_mm` · `key_bore_max_mm`)이 `N/A`면 그 크기에 그 베이스가 없다: 그 베이스를 쓰는 직결 줄은 Fail "… 베이스 없음", key 베이스가 없는 크기의 기어 조합은 평가 전에 제외. 기어의 `stem_max_mm` · `bore_max_mm`이 `N/A`면 그 출력이 없다: thrust 줄 Fail "… 나사 스템 출력 없음" · non-thrust 줄 Fail "… 키 보어 없음"(치수를 적지 않아도 같다 · Match torque only면 Check). `modulating_torque_pct`가 `N/A`면 Modulating 줄 Fail "… 모듈레이팅 정격 없음". 방폭 `exp`는 Y · N으로 다 적히므로 `N/A`를 마스터 오류로 막는다(`Column.na`). 지금 마스터에는 규칙이 읽는 자리에 `N/A`가 없어 결과는 같다 |
 | 2026-12-19 | 줄에 적지 않은 안전율(Batch settings 안전율 표의 값)을 격자 · Input에 흐리게 보이고 데이터시트 S–V열에 적는다 — 계산한 Turns · Stroke time과 같은 규칙이다(사이징에 쓴 값을 적는다 · `Requirement.computed`). 전에는 줄에 적은 값만 나와 데이터시트에 적용한 안전율이 남지 않았고, 그 데이터시트를 다시 읽으면 0 %로 사이징했다. 쓰지 않은 값은 적지 않는다(Isolating 줄의 Modulating 안전율 · 표에도 없는 값). |
 | 2026-12-19 | Included %를 쓴 데이터시트를 다시 가져와도 요구 토크 · 추력이 같아야 한다. SST 표는 55열을 유지하고, 안전율과 그 값을 고르는 Turn type · Duty를 `Settings` 시트에 적는다. |
+| 2026-12-19 | 선정 검토 1차. 후보를 먼저 비교하고 확인한 뒤 적용한다. 엔진 순위와 판정은 유지한다. 줄마다 직전 구성과 선택 사유를 현재 세션에 두어 되돌릴 수 있게 한다. |
 
 ## 3. 데이터 — 평범한 표 (`master/`, 정의는 `sizing/master/schema.py` 한 곳)
 **규칙**
@@ -232,7 +233,7 @@
   떨어진 조합(Rejected)은 가까운 차례다: 떨어진 항목 수 → 토크 모자람 → 토크 여유.
 - **판정**: OK · Check · Input missing(통과, 고를 수 있다) · Not evaluable · Fail(고를 수 없다). 라벨은 `Status.text` 한 곳이다.
 - **NOAH 관행은 고르기로 넣는다**(사용자 결정 2026-12-06): 엔진의 1순위는 ISG · SST 규칙이 낸 답이다. NOAH가 다르게 고르는 줄은 사용자가
-  Alternatives의 Matched에서 그 조합을 고른다(`SizingSession.select` — 배치 파일에 남고 데이터시트 · 견적서가 그 조합으로 나간다).
+  Alternatives의 Matched에서 그 조합을 비교한 뒤 [선정 적용]을 누른다(`SizingSession.apply_selection`). 배치 파일에 남고 데이터시트 · 견적서가 그 조합으로 나간다.
   고를 수 있는 것은 Matched뿐이다. 엔진이 떨어뜨린 조합(Rejected)을 쓰려면 그 줄의 입력(작동시간 허용 % · 안전율)을 고쳐 다시 Match한다 —
   규칙을 건너뛰는 단추는 없다. 고르기는 화면에만 있다: 명령줄 `run`과 입력 엑셀에는 대안을 고르는 칸이 없어 늘 1순위가 나간다.
 - **구성 · 가격** (`configuration.py` · `pricing.py`): 기본 옵션 = 그 줄의 Control type 카드 + `added_when`으로 붙는 옵션. Item name = 크기/플랜지/kW/RPM/제어 표기/옵션/기어/출력 플랜지(플랜지를 모르면 그 자리는 적지 않는다).
@@ -328,6 +329,7 @@
   | `session_product.py` · `SessionProduct` | Product options · 최종 모델 · 가격 |
   | `session_documents.py` · `SessionDocuments` | 데이터시트 · 견적서 |
   | `session_screen.py` · `SessionScreen` | 화면이 그리는 내용(Batch 격자 · 아래 패널) |
+  | `session_review.py` · `SessionReview` | 줄별 확인 항목 · 후보 검색과 비교 · 구성 변경 미리보기 · 적용과 실행 취소 |
   | `session.py` · `SizingSession` | 창구 — 세션 열기(`shared` · `resume`) · 배치 파일 |
 
   위 조각은 아래 조각을 부르고, **아래 조각은 위 조각을 부르지 않는다**. 상태는 `SessionState.__init__`에서만 만들고, 같은 이름을 두 조각이
@@ -371,7 +373,14 @@
   자동 옵션을 뺀 구성은 Problems에 적힌다("PCU: 이 줄의 요구(Duty Modulating)로 추가되는 옵션이 빠져 있음").
   배치에 저장된 Control type 카드가 원본 Options에서 사라졌으면 그것도 Problems에 적힌다(말없이 빠지지 않는다).
   Item name에는 표기(`item_name_token`)가 있는 옵션을 모두 적는다.
-  대안을 바꾸면(`select`) 그 줄의 더한 것 · 뺀 것 · 핸들 · 플랜지를 지운다(SST도 고른 제품을 바꾸면 Product options를 처음으로 돌린다).
+  `select`를 직접 부르면 그 줄의 수동 옵션 · 핸들 · 플랜지를 지운다. 화면에서는 아래의 검토 절차를 거친다.
+- 선정 검토(`session_review.py`)는 현재 고른 플랜지로 재평가한 조합과 Matched의 대안을 같은 단위로 비교한다. 대안은 기본 플랜지 기준이다.
+  `review_line`은 현재 선정과 대안 두 개까지 보여 준다. 동순위 OK가 있으면 먼저 비교할 후보로 표시한다. 검색 · 필터 · 시간순 정렬은 원래 순위를 바꾸지 않는다.
+  `selection_preview`는 변경 후 조합에서 자동 옵션을 다시 구한다. 수동으로 추가한 것 중 새 모델에서 허용된 것(Y)과 자동 옵션에서 수동으로 뺀 것을 유지할 수 있다.
+  사용 불가 · 미확인 옵션, 기본으로 돌아갈 핸드휠 · 출력 플랜지, 최종 구성 문제와 가격 누락을 적용 전에 보여 준다.
+  `apply_selection`은 배치 변경 여부 · Match 실행 여부 · 마스터 데이터 상태 · 현재 줄의 후보를 다시 확인하고 구성까지 함께 저장한다.
+  `undo_selection`은 해당 줄의 이전 선택과 수동 구성을 복원하며 입력은 유지한다. 사유와 취소 기록은 세션 안에만 둔다.
+  재계산 · 입력 변경 · 구성 변경 때는 해당 줄의 기록을, 배치 교체나 원본 다시 읽기 때는 전체 기록을 지운다.
 - 화면 내용(`views.py`): `grid_columns(view)`(보기 `Input` · `Result` · `Warnings` · `All` — 열의 종류 valve · input · result · warning이 정한다, 열 머리에 Batch 단위) ·
   `batch_rows()`(경고 칸 `w_…` = 판정 아이콘, `_why` = 그 칸의 사유 글, `_warned` = 충족이 아닌 칸) ·
   `grid_export(view, hidden)`(지금 보는 격자를 엑셀로 — 보이는 열 × 모든 줄, 경고 열이 실리면 사유 줄 `warning_reasons`. 쓰는 것은 `output/grid_sheet.py`) · `status_counts()` · `warning_counts()`(경고 이름별 줄 수) · `defaults_summary()` · `input_form(line)`(묶음별 칸: 지금 값 · 물려받았는가 · Batch 기본값) ·
@@ -427,7 +436,7 @@
   Delete는 한 번 확인하고 지운다 — 파일은 없애지 않고 프로젝트 폴더의 `_deleted`로 옮긴다(탐색기에서 되돌릴 수 있다). 열 수 없는 파일도 지울 수 있다.
 - `batch.py` — 위에서 아래로:
   1. 머리(Batch 이름 · reference · Customer · Assignee · 가져온 파일).
-  2. 도구 줄 하나: 왼쪽 = 입력([Import Excel] [+ Line] [Duplicate] [Delete] [Reset]), 오른쪽 = 결과([Match] 주 단추 · [Datasheet] · [Quotation]).
+  2. 도구 줄 왼쪽에는 입력([Import Excel] [+ Line] [Duplicate] [Delete] [Reset]), 오른쪽에는 결과([Match] 주 단추 · [선정 검토] · [Datasheet] · [Quotation])가 있다.
      막혀 있으면 이유를 한 줄 띠로 보인다. Delete · Duplicate는 체크한 줄에, 없으면 보고 있는 줄에 한다. Match · Reset은 체크한 줄에, 없으면 모든 줄에 한다.
      [Match]는 도는 중에 또 눌러도 한 번만 돈다. 도는 중에 다른 화면으로 가면 조용히 끝나고(결과는 세션에 남는다), 아직 도는 중에
      돌아오면 단추가 도는 모양으로 기다렸다가 끝나면 결과를 그린다. 막힌 까닭 띠와 앱바의 Data 칩은 늘 같이 다시 그린다(같은 원본 상태다).
@@ -447,6 +456,10 @@
      화면은 서비스가 준 아이콘 · `_why` · `_warned`를 그리기만 한다 — 어느 칸이 경고인지는 화면이 정하지 않는다.
   6. 고른 줄의 탭(`line_panel.py`) — 격자에서 줄을 누르면 바뀐다.
   - 빈 배치: 카드 둘 — "Import Excel"(올리기 + 양식 받기) · "Enter lines here"([+ Line] → 첫 줄의 Input 탭).
+- `review.py` · `review.css` — [선정 검토]는 입력 격자 위에 열리는 전체 화면이다. 왼쪽은 밸브 목록과 필터, 오른쪽은 요구값 · 경고 · 후보 비교와 적용이다.
+  상태 칩이나 경고 개수를 누르면 해당하는 줄만 모은다. [확인 필요]는 기술 판정, 미계산, 구성 문제, 단가 · 수량 누락이 겹쳐도 한 줄로 센다.
+  [다음 확인 ↓]은 현재 목록 안에서 순환한다. [견적 전 점검]은 배치 전체에 적용된 선정의 확인 항목을 보여 주고 해당 줄로 이동한다. 발행 조건은 그대로다.
+  [입력] · [구성]은 그 줄의 탭으로 돌아간다. [판정 근거]는 후보별 판정과 사유를 보여 준다.
 - `line_panel.py` 탭 다섯:
   - **Input** — 그 줄의 입력 폼. 묶음: Valve · Torque & thrust · Stroke · Duty & power supply · Selection · Safety factors. 물려받는 칸은 Batch defaults 값을 흐리게,
     값을 넣으면 굵게, 지우면(여러 개 고르기는 모두 지우면) 다시 물려받는다. 격자와 같은 `edit_cell`을 부른다(검증이 한 곳).
@@ -454,7 +467,7 @@
     빈 칸으로 넘겨 저장된 값이 알림 없이 지워진다. 읽을 수 없는 글자("1,5")는 알리고 값은 그대로다.
   - **Result** — 성능 패널 넷(Output · Coupling · Actuator · Gearbox — Output에 Torque switch setting (min) · (max) 두 줄, Coupling에 Thrust compensation base 한 줄: `508 < 600 mm/min` · `⚠ Check — 717 ≥ 600 mm/min` · N/A · —) + Warnings(Warning · Status · Reason) + Calculation(What · Expression · Result — 펼친 채로 그린다, 접을 수 있다). Output의 Flange는 기어가 내는 플랜지가 둘 이상이면 다른 것도 적는다(`F40 — 다른 플랜지: F35 · F30`).
     Match를 누르면 이 탭으로 온다.
-  - **Alternatives (n)** — Matched 격자(누르면 그 대안이 Matching result, Alt. 표시) + Rejected와 이유.
+  - **Alternatives (n)** — Matched 격자(누르면 선정 검토에서 해당 후보 비교) + Rejected와 이유. [선정 적용] 뒤 1순위와 다른 조합이면 Alt. 표시.
   - **Configuration** — 무엇을 만드는가. 맨 위에 Item name(+ 구성 문제: 쓸 수 없는 옵션 · 빠진 기본 옵션 …), 그 아래 카드 둘:
     `Product options`(Actuator handwheel · Flange · Coupling · Power supply)와 `Options`(원본의 옵션 — 묶음 머리 Control · Signal · Fieldbus · … 아래 체크,
     조건 글, [Apply options to all lines]).

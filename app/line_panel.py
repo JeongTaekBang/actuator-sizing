@@ -56,7 +56,7 @@ def _typed(text: Any) -> str | None:
 
 
 def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[[], None],
-          current: Callable[[], bool]) -> Callable[[], None]:
+          current: Callable[[], bool], review: Callable[[str], None]) -> Callable[[], None]:
     """고른 줄(state["line"])의 탭을 그린다. 돌려주는 함수는 탭 전체를 다시 그린다(줄을 바꿨거나 격자에서 고쳤을 때).
     rows_changed = 이 탭에서 줄을 고쳤을 때 격자 줄 · 개수 칩을 다시 그리는 함수."""
     widgets: dict[str, Any] = {}
@@ -176,18 +176,6 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
     def alternatives_label(d: dict[str, Any]) -> str:
         return f"{ALTERNATIVES} ({len(d['matched'])})" if d["sized"] else ALTERNATIVES
 
-    def pick(key: str, name: str) -> None:
-        """대안을 고른다 — key로 고르고(조합을 가리키는 이름) 보이는 이름으로 알린다."""
-        if not current():
-            return
-        try:
-            session.select(state["line"], key)
-        except ValueError as err:
-            ui.notify(str(err), type="negative")
-            return
-        changed()
-        ui.notify(f"Line {state['line']}: {name}")
-
     @ui.refreshable
     def alternatives(d: dict[str, Any]) -> None:
         if not d["sized"]:
@@ -195,6 +183,7 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
             return
         ui.label(f"Matched — {len(d['matched'])}").classes("panel-title")
         if d["matched"]:
+            ui.label("후보 클릭 → 비교 · 선정 적용 전까지 현재 조합 유지").classes("text-caption text-grey-8")
             matched = ui.aggrid({
                 "columnDefs": [{"field": k, "headerName": h, "resizable": True} for k, h in session.matched_columns()],
                 "rowData": d["matched"], "autoSizeStrategy": {"type": "fitCellContents"},
@@ -202,8 +191,8 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
                 "defaultColDef": {"suppressHeaderMenuButton": True}, "rowHeight": 28,
             }, theme="balham", auto_size_columns=False).classes("w-full")\
                 .style(f"height: {min(330, 64 + 28 * len(d['matched']))}px").mark("matched-grid")
-            matched.on("cellClicked", lambda e: pick(e.args["data"]["key"], e.args["data"]["matching_result"]))
-            matched.tooltip("Click a row to make it the Matching result of this line")
+            matched.on("cellClicked", lambda e: review(e.args["data"]["key"]) if current() and not matched.is_deleted else None)
+            matched.tooltip("Click a row to compare it before changing the selection")
         if d["rejected"]:
             ui.label(f"Rejected — first {len(d['rejected'])}").classes("panel-title q-mt-md")
             table((("matching_result", "Matching result"), ("status", "Status"), ("reasons", "Reasons")), d["rejected"])

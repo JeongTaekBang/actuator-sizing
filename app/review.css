@@ -1,0 +1,83 @@
+/* 선정 검토는 입력 격자를 유지한 채로 연다. 색상과 표 스타일은 검토 창에 한정한다. */
+.q-dialog__inner > .review-screen {
+    padding: 0;
+    --ink: #153238;
+    --line: #d9e3e5;
+    --muted: #526b71;
+    background: #f0f4f5;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    display: block;
+    overflow: auto;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.review-screen .nicegui-refreshable { display: contents }
+.review-bar { padding: 8px 24px; min-height: 52px; background: #103c41; color: white }
+.review-bar .ellipsis { max-width: 46vw }
+.review-body { width: min(100%, 1440px); padding: 16px 26px; margin: auto; gap: 14px }
+.review-layout { width: 100%; display: grid; grid-template-columns: minmax(258px, 25fr) minmax(0, 75fr); gap: 16px; align-items: start }
+.review-side, .review-detail {
+    min-width: 0;
+    border-radius: 12px;
+    background: white;
+    border: 1px solid var(--line);
+    box-shadow: 0 2px 3px #09232d04;
+    overflow: hidden;
+}
+.review-side { position: sticky; top: 10px; gap: 0; max-height: max(410px, 100dvh - 170px); flex-wrap: nowrap }
+.review-list { width: 100%; overflow: auto; flex-wrap: nowrap; gap: 0 }
+.review-row {
+    width: 100%;
+    border: none;
+    border-top: 1px solid var(--line);
+    padding: 13px 16px;
+    background: white;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    text-align: left;
+    color: var(--ink);
+    cursor: pointer;
+    font-size: 14px;
+}
+.review-row:hover { background: #f1f6f7 }
+.review-row.active { background: #edf8f5; box-shadow: inset 4px 0 #007565 }
+.review-model { font-size: 12px; color: #0b554f }
+.review-filter.active { background: #e0efed }
+.review-screen .review-filter { padding: 3px 9px; font-size: 13px }
+.review-status { font-size: 12px; font-weight: 600; white-space: nowrap; border-radius: 5px }
+.review-detail { padding: 14px 20px; gap: 10px }
+.review-requirement { gap: 8px 18px; font-size: 13px; margin-top: -6px; font-weight: 500 }
+.review-warning { width: 100%; color: #733a0d; background: #fff4df; border-radius: 6px; padding: 9px 12px; font-size: 13px; white-space: pre-line }
+.review-scroll { width: 100%; border: 1px solid var(--line); border-radius: 8px; overflow: auto }
+.review-table { width: 100%; border-spacing: 0; table-layout: fixed; text-align: center; font-size: 13px }
+.review-table th, .review-table td { border-bottom: 1px solid var(--line); padding: 5px 7px; vertical-align: middle }
+.review-table th:first-child { width: 18%; text-align: left; padding-left: 14px; font-size: 12px; color: var(--muted); font-weight: 500 }
+.review-table th:not(:first-child), .review-table td { border-left: 1px solid var(--line) }
+.review-table thead { background: #f8fafb; font-size: 15px }
+.review-table tbody tr:last-child > * { border-bottom: 0 }
+.review-table tbody tr:first-child td { font-size: 12px; color: var(--muted) }
+.review-value { font-weight: 600 }
+.review-table .review-status + div { display: inline-block; margin-left: 6px }
+.review-table thead .text-caption { font-weight: 600; font-size: 11px }
+.review-table thead .preview .text-caption { color: #175cb2 }
+.review-screen .q-btn { border-radius: 7px }
+.review-screen .q-btn--dense { padding-left: 8px; padding-right: 8px }
+.review-table .applied { background: #edf8f5 }
+.review-table .preview { background: #edf4ff; color: #174e95 }
+.review-table .q-btn { font-size: 12px; padding: 3px 12px }
+.review-history { border-left: 3px solid #5282bf; background: #f4f8fc; padding: 6px 12px }
+.q-dialog__inner > .review-popup { width: min(92vw, 760px); max-width: none; word-break: keep-all; overflow-wrap: anywhere }
+@media (max-width: 980px) {
+    .review-layout { grid-template-columns: minmax(0, 1fr); gap: 10px }
+    .review-body { padding: 10px 12px }
+    .review-detail { padding: 12px 10px }
+    .review-side { position: static; max-height: none }
+    .review-list { flex-direction: row }
+    .review-row { min-width: 210px; padding: 8px 10px; border-right: 1px solid var(--line); flex: 1 }
+    .review-row.active { box-shadow: inset 0 3px #007565 }
+    .review-row .review-model { display: none }
+    .review-table { min-width: 500px }
+    .review-bar { padding: 7px 14px }
+}

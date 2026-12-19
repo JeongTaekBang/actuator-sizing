@@ -286,7 +286,7 @@ async def test_an_empty_batch_offers_two_ways_to_start() -> None:
 
 
 async def test_match_fills_the_grid_and_the_line_tabs() -> None:
-    prepared()
+    s = prepared()
     async with user_simulation(root) as user:
         await user.open("/batch")
         user.find(marker="match").click()
@@ -305,9 +305,109 @@ async def test_match_fills_the_grid_and_the_line_tabs() -> None:
         row = next(r for r in user.find(marker="matched-grid").elements.pop().options["rowData"] if r["key"] == "MA03 3.7kW 43rpm")
         assert row["matching_result"] == "MA03 F16 3.7kW 43rpm"                           # 보이는 이름에는 플랜지가 붙고, 고를 때는 key를 넘긴다
         user.find(marker="matched-grid").trigger("cellClicked", {"data": row})
+        await user.should_see("밸브 선정 검토")
+        assert s.project.choices == {}
+        user.find(marker="review-confirm").click()
+        await user.should_see("→ MA03 F16 3.7kW 43rpm")
+        user.find(marker="review-cancel").click()
+        assert s.project.choices == {} and grid.options["rowData"][0]["alt"] != "✓"
+        user.find(marker="review-confirm").click()
+        user.find(marker="review-reason").type("납기")
+        user.find(marker="review-apply").click()
+        await redrawn()
+        assert s.project.choices == {"1": row["key"]}
+        await user.should_see("납기")
         await user.should_see("MA03 F16 3.7kW 43rpm  (Alt.)")                           # 대안을 고르면 Alt.
         assert grid.options["rowData"][0]["alt"] == "✓"
         await user.should_not_see(marker="flange-select")                                # 직결 — 고를 플랜지가 없다
+        user.find(marker="review-undo").click()
+        await redrawn()
+        assert s.project.choices == {}
+        assert grid.options["rowData"][0]["matching_result"] == "MA03 F16 2.2kW 43rpm"
+        await user.should_not_see(marker="review-undo")
+
+
+async def test_review_filters_lines_and_returns_to_the_right_configuration() -> None:
+    s = prepared([GATE, {**GATE, "A": 2, "B": "GV-102", "I": 300}])
+    s.match()
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="views").elements.pop().value = "Warnings"
+        await redrawn()
+        user.find(marker="warning-Flange rating").trigger("click", {})
+        await user.should_see("밸브 선정 검토")
+        assert user.find(marker="review-filter").elements.pop().value == "Flange rating"
+        await user.should_see(marker="review-row-2")
+        await user.should_not_see(marker="review-row-1")
+        user.find(marker="review-확인 필요").click()
+        await redrawn()
+        await user.should_see(marker="review-row-1")
+        user.find(marker="review-next").click()
+        await redrawn()
+        assert "active" in user.find(marker="review-row-1").elements.pop().classes
+        user.find(marker="review-checklist").click()
+        await user.should_see("기술 · 입력 확인 2줄")
+        user.find(marker="check-2").click()
+        await redrawn()
+        user.find(marker="review-config").click()
+        await redrawn()
+        assert user.find(marker="line-tabs").elements.pop().value == "Configuration"
+        grid = user.find(marker="batch-grid").elements.pop()
+        assert [r["line_id"] for r in grid.options["rowData"] if r["_current"]] == ["2"]
+        assert not s.project.choices
+
+
+async def test_review_search_preview_and_compatible_option_switch() -> None:
+    s = prepared()
+    s.match()
+    s.set_options("1", {"EXP"})
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="status-⚠ Check").trigger("click", {})
+        await user.should_see(marker="review-search")
+        user.find(marker="review-search").click()
+        user.find(marker="review-query").type("MA03 56rpm")
+        grid = user.find(marker="review-results").elements.pop()
+        assert grid.options["rowData"] and all("56rpm" in r["name"] for r in grid.options["rowData"])
+        candidate = grid.options["rowData"][-1]
+        user.find(marker="review-results").trigger("cellClicked", {"data": candidate})
+        await redrawn()
+        user.find(marker="review-confirm").click()
+        await user.should_see("→ " + candidate["name"])
+        await user.should_see("옵션　EXP → EXP")
+        user.find(marker="review-keep").click()
+        await user.should_see("옵션　EXP → 없음")
+        assert not s.project.choices and s.selected_options("1") == {"EXP"}
+        user.find(marker="review-apply").click()
+        await redrawn()
+        assert s.project.choices == {"1": candidate["key"]} and not s.selected_options("1")
+        user.find(marker="review-undo").click()
+        await redrawn()
+        assert not s.project.choices and s.selected_options("1") == {"EXP"}
+
+
+async def test_review_cannot_overwrite_another_windows_changes() -> None:
+    s = prepared()
+    s.match()
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="review").click()
+        user.find(marker="review-confirm").click()
+        s.set_options("1", {"EXP"})
+        user.find(marker="review-apply").click()
+        assert not s.project.choices and s.selected_options("1") == {"EXP"}
+        assert any("배치 변경" in note for note in user.notify.messages)
+
+
+async def test_review_of_unsized_lines_shows_the_input_and_the_existing_quotation_block() -> None:
+    prepared()
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="review").click()
+        await user.should_see("선정할 후보 없음")
+        await user.should_not_see(marker="review-confirm")
+        user.find(marker="review-checklist").click()
+        await user.should_see("견적서 생성 불가")
 
 
 async def test_match_pressed_twice_runs_once(monkeypatch: pytest.MonkeyPatch) -> None:

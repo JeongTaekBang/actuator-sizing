@@ -43,6 +43,7 @@ class SessionProduct(SessionMatch):
         self._changed()
 
     def _store_options(self, line_id: str, add: set[str], remove: set[str]) -> None:
+        self._selection_undo.pop(line_id, None)
         if add or remove:
             self.project.options[line_id] = {"add": sorted(add), "remove": sorted(remove)}
         else:
@@ -62,6 +63,7 @@ class SessionProduct(SessionMatch):
         """Actuator handwheel — 표준 핸들을 고르면 기록하지 않는다(기본이 표준이다)."""
         m = self.chosen(line_id)
         standard = next((h.hw_type for h in m.model.handwheels if h.standard), None) if m else None
+        self._selection_undo.pop(line_id, None)
         if hw_type and hw_type != standard:
             self.project.handwheels[line_id] = hw_type
         else:
@@ -75,6 +77,7 @@ class SessionProduct(SessionMatch):
         choices = {o.name: o for o in m.flange_choices} if m else {}
         if flange and flange not in choices:
             raise ValueError(f"Line {line_id}: 이 조합에서 선택할 수 있는 플랜지가 아님 — {flange}")
+        self._selection_undo.pop(line_id, None)
         if flange and not choices[flange].default:
             self.project.flanges[line_id] = flange
         else:

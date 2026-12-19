@@ -27,7 +27,7 @@ flowchart LR
     IN["입력 엑셀<br/>Valves 시트(밸브 값 16칸 · 머리 이름으로 읽는다)<br/>Settings 시트"] --> B["batch.py"] --> S
     MASTER --> R --> D --> S
     ISG["Inside Sales Guide · docs/sst.md"] -.->|"규칙의 근거 (docstring 쪽수)"| D
-    S --> APP["app/ 화면: 줄 격자 + 탭"]
+    S --> APP["app/ 화면 · 줄 격자 + 탭 + 선정 검토"]
     S --> CLI["cli.py: run · template · check"]
     S --> O --> OUT["SST Table A–BC + Item & price 시트"]
     FORM["templates/quotation.xlsx<br/>견적서 양식 (엑셀에서 고친다)"] --> O --> QUOTE["견적서<br/>Quotation 1쪽 + Detail"]
@@ -57,6 +57,8 @@ flowchart LR
     E -->|"+ Line"| G["줄 격자 + Input 탭<br/>(Batch 단위로 넣는다)"]
     G --> MT["Match<br/>(체크한 줄 · 없으면 모두)"]
     MT --> L["줄을 누른다<br/>Result · Alternatives · Configuration · Price"]
+    MT --> V["선정 검토<br/>경고별 줄 찾기 · 대안 비교"]
+    V -->|"선정 적용 · 실행 취소"| L
     L --> DS
     AD["Data Admin<br/>Reload"] -.->|"원본 오류 · 파일이 바뀜"| MT
 ```
@@ -78,7 +80,8 @@ flowchart LR
 |---|---|---|---|
 | 앱바 | "Sizing & Selection", Data ✓ · ⚠ · ✗ 칩 → Data Admin | `layout.py` | `data_state` |
 | Home | 배치 목록 · New batch · Open · Delete(확인 뒤 파일을 `_deleted`로 옮긴다) | `home.py` | `batches` · `new_project` · `open_project` · `delete_batch` |
-| 도구 줄 | 왼쪽 [Import Excel] [+ Line] [Duplicate] [Delete] [Reset] · 오른쪽 [Match] [Datasheet] [Quotation]. 막힌 이유는 한 줄 띠(앱바 Data 칩과 같이 바뀐다). 세션 알림은 열자마자 보인다 | `batch.py` | `import_batch(_path)` · `add_line` · `duplicate_line` · `delete_lines` · `reset` · `match`(스레드, 한 번에 하나) · `matching` · `match_blocked` · `datasheet` · `quotation_blocked` · `quotation` · `quotation_notes` |
+| 도구 줄 | 왼쪽 [Import Excel] [+ Line] [Duplicate] [Delete] [Reset] · 오른쪽 [Match] [선정 검토] [Datasheet] [Quotation]. 막힌 이유는 한 줄 띠(앱바 Data 칩과 같이 바뀐다). 세션 알림은 열자마자 보인다 | `batch.py` | `import_batch(_path)` · `add_line` · `duplicate_line` · `delete_lines` · `reset` · `match`(스레드, 한 번에 하나) · `matching` · `match_blocked` · `datasheet` · `quotation_blocked` · `quotation` · `quotation_notes` |
+| 선정 검토 | 상태 · 경고별로 줄 찾기, 전체 후보 검색, 적용 전 옵션 확인, 변경과 취소, 견적 전 점검 | `review.py` · `review.css` | `session_review.py`의 `review_lines` · `review_line` · `review_candidates` · `selection_preview` · `apply_selection` · `undo_selection` |
 | Batch defaults | 한 줄 요약 + [Edit] → Batch settings(RQM General 기본값 · 안전율 표 · 단위 · 머리말) | `batch.py` · `settings_dialog.py` | `defaults_summary` · `settings_choices` · `settings_form` · `apply_settings_form` |
 | 상태 칩 · 열 보기 | Lines · OK · Check · No match · Not sized, 보기 Input · Result · Warnings · All, [Columns] [Export] [Expand]. Warnings · All 보기에서는 경고 이름별 줄 수("Lines with  MAST 2") | `batch.py` | `status_counts` · `grid_columns` · `warning_counts` |
 | 줄 격자 | 칸을 한 번 눌러 바로 고친다(밸브 값 · 줄 입력, Batch 단위). 덮어쓴 칸 굵게. 격자 아래 경계를 끌어 높이를 바꾼다(끌기 전에는 줄 수로 정한다) | `batch.py` | `batch_rows` · `edit_cell` |
@@ -87,7 +90,7 @@ flowchart LR
 | 줄 격자 — Export | [Export] → 지금 보는 표를 엑셀로 받는다(`<배치>_<보기>.xlsx`): 보이는 열 × 모든 줄. 경고 열이 실리면 사유 글이 시트 `Warning reasons`에 | `batch.py` | `grid_export(view, hidden)` → `output/grid_sheet.py` |
 | 고른 줄 — Input | 묶음별 입력 폼. 물려받은 값은 흐리게, 지우면 다시 물려받는다. 숫자 칸도 글자 칸(친 글자를 서비스가 읽는다) | `line_panel.py` | `input_form` · `edit_cell` |
 | 고른 줄 — Result | 성능 패널 넷 · Warnings · Calculation(펼친 채 — 접을 수 있다) | `line_panel.py` | `line_detail` |
-| 고른 줄 — Alternatives | Matched(누르면 Alt.) · Rejected와 이유 | `line_panel.py` | `line_detail` · `select` |
+| 고른 줄 — Alternatives | Matched를 누르면 후보 비교, [선정 적용] 뒤 결과 반영 · Rejected와 이유 | `line_panel.py` · `review.py` | `line_detail` · `review_line` · `apply_selection` |
 | 고른 줄 — Configuration | 무엇을 만드는가: Item name(+ 구성 문제) · Product options(핸들 · 기어의 출력 플랜지 · 커플링 · 전원) · Options(원본의 옵션 — 묶음 머리 아래 체크) | `line_panel.py` | `set_options` · `set_handwheel` · `set_flange` · `apply_options_to_all` |
 | 고른 줄 — Price | 얼마인가(내부용): 원가 줄 표 · Cost · Missing prices · Multiplier · Price · Quantity · Amount | `line_panel.py` | `line_detail`의 `item`(`proposal`) |
 | Data Admin | 원본 둘의 시트 · 행 수 · 오류 · 경고 · 빈 칸, [Reload] | `admin.py` | `master_status` · `reload_master` · `blank_cells` |

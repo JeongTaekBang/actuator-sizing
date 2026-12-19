@@ -18,7 +18,7 @@ from typing import Any
 
 from nicegui import events, run, ui
 
-from app import line_panel, settings_dialog
+from app import line_panel, review, settings_dialog
 from app.parts import chip, crumbs, notify_all, reopened, tell_notices
 from sizing.service import VIEWS, SizingSession
 
@@ -103,7 +103,12 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
                              "matching": False, "expanded": False, "area": None, "expand": None,
                              "revision": session.batch_revision, "watcher": None}
     crumbs("Home", "Batch")
-    popup = ui.dialog()  # 이 페이지의 대화창 하나 — 열 때마다 내용을 새로 채운다(가져오기 · 설정 · 열 · 확인)
+    ui.add_css(review.CSS)
+    review_dialog = ui.dialog().props("maximized").mark("selection-review")
+    # 처음 열 때는 대화창이 화면에 그려진 뒤에야 목록을 스크롤할 수 있다.
+    review_dialog.on("show", js_handler="""() => document.querySelector('.review-row.active')
+        ?.scrollIntoView({block: 'nearest', inline: 'nearest'})""")
+    popup = ui.dialog()  # 검토 중에도 상세 · 확인 대화창은 한 곳을 다시 쓴다
 
     def line_ids() -> list[str]:
         return [ln.line_id for ln in session.project.lines]
@@ -161,9 +166,10 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
     @ui.refreshable
     def chips() -> None:
         with ui.row().classes("items-center q-gutter-x-xs"):
-            chip(f"Lines {len(session.project.lines)}")
+            chip(f"Lines {len(session.project.lines)}").classes("cursor-pointer").on("click", lambda: open_review())
             for c in session.status_counts():
-                chip(f"{c['status']} {c['count']}", c["tone"])
+                chip(f"{c['status']} {c['count']}", c["tone"]).classes("cursor-pointer")\
+                    .on("click", lambda _, status=c["status"]: open_review(scope=status)).mark(f"status-{c['status']}")
 
     @ui.refreshable
     def warning_chips() -> None:
@@ -175,7 +181,8 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
             with ui.row().classes("items-center q-gutter-x-xs q-ml-md").mark("warning-counts"):
                 ui.label("Lines with").classes("text-caption text-grey-7")
                 for w in counts:
-                    chip(f"{w['name']} {w['count']}", "warning")
+                    chip(f"{w['name']} {w['count']}", "warning").classes("cursor-pointer")\
+                        .on("click", lambda _, name=w["name"]: open_review(scope=name)).mark(f"warning-{w['name']}")
 
     # ── 다시 그리기 (NiceGUI의 refresh는 바로 그리지 않고 이벤트 루프의 다음 차례에 그린다) ──
     def refresh_notes() -> None:
@@ -336,6 +343,8 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
             return True
         popup.close()
         popup.clear()
+        review_dialog.close()
+        review_dialog.clear()
         refresh_all()
         ui.notify("다른 창에서 배치 변경됨 — 현재 배치 표시", type="warning")
         if session.matching and not state["matching"]:
@@ -346,6 +355,26 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         """대화창을 연 때의 배치에서만 적용한다. 대기 중에 타이머가 새 배치를 이미 그렸을 수도 있다."""
         revision = state["revision"]
         return lambda: current() and state["revision"] == revision
+
+    def return_to_line(line_id: str, tab: str) -> None:
+        if tab:
+            state["tab"] = tab
+            set_expanded(False)
+        state["line"] = line_id
+        refresh_lines()
+        if tab:
+            ui.run_javascript("requestAnimationFrame(() => document.querySelector('.grid-handle')?.scrollIntoView())")
+
+    def open_review(key: str | None = None, scope: str = review.ALL) -> None:
+        if not current() or review_dialog.value:
+            return
+        if not session.project.lines:
+            ui.notify("검토할 줄 없음 — 밸브 입력 필요", type="info")
+            return
+        if session.matching:
+            ui.notify("Match 실행 중 — 완료 후 다시 클릭", type="info")
+            return
+        review.Review(session, review_dialog, popup, refresh_lines, return_to_line).open(state["line"], key, scope)
 
     def datasheet() -> None:
         """데이터시트를 내려받는다 — [Match]를 돌리지 않은 줄이 있으면 그 줄을 알린다(Output 칸이 빈 채로 나간다)."""
@@ -591,7 +620,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         grid.on("rowSelected", on_row_selected)
         grid.on("cellClicked", on_cell_clicked)
         state["grid"] = grid
-        state["panel"] = line_panel.build(session, state, refresh_rows, lambda: state["grid"] is grid and current())
+        state["panel"] = line_panel.build(session, state, refresh_rows, lambda: state["grid"] is grid and current(), open_review)
 
     header()
     with ui.row().classes("items-center w-full q-gutter-sm"):
@@ -604,6 +633,7 @@ def page(session: SizingSession, data_changed: Callable[[], None]) -> None:
         ui.space()
         match_button = ui.button("Match", icon="play_arrow", on_click=match).props(PRIMARY).mark("match")\
             .tooltip("Find a match for the given requirements")
+        ui.button("선정 검토", icon="compare_arrows", on_click=lambda: open_review()).props("outline no-caps color=teal-9").mark("review")
         ui.button("Datasheet", icon="download", on_click=datasheet).props("outline no-caps").mark("datasheet")
         ui.button("Quotation", icon="request_quote", on_click=quotation).props("outline no-caps").mark("quotation")\
             .tooltip("1-page quotation + detail sheet, from templates/quotation.xlsx")

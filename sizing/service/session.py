@@ -4,7 +4,7 @@ SST 배치(docs/sst.md)를 따른다. 배치(프로젝트) 하나 = Batch settin
 - 입력도 상속이다: 줄은 Batch settings를 물려받고, 덮어쓴 칸(줄 입력 — SST `a_*` 줄 속성, `LINE_INPUTS`)만 다르다.
 - [Match]는 고른 줄을(없으면 모든 줄을) 사이징하고, [Reset]은 고른 줄의 덮어쓴 칸 · 결과 · 고른 대안을 지운다.
   줄을 고치면 그 줄의 결과만 지운다(Not sized). Batch settings · 원본이 바뀌면 모든 줄의 결과를 지운다.
-- 줄을 고르면 Matched(대안)에서 고르고(select) Product options를 정한다. 1순위가 아니면 Alt.가 켜진다.
+- 화면에서 Matched의 후보를 비교한 뒤 선정과 Product options를 함께 적용한다(apply_selection). 1순위가 아니면 Alt.가 켜진다.
 - 일은 맡은 것에 넘긴다: 원본(MasterData) · 엔진(Matcher) · 구성(Configurator) · 가격(PriceBook) · Batch settings 폼(forms) ·
   결과 줄(views).
 - 프로젝트가 바뀌면 창구가 저장한다(자동 저장 — 화면은 저장을 부르지 않는다). 결과는 저장하지 않고 다시 계산한다.
@@ -21,6 +21,7 @@ SST 배치(docs/sst.md)를 따른다. 배치(프로젝트) 하나 = Batch settin
     session_product.py    SessionProduct    Product options · 최종 모델 · 가격
     session_documents.py  SessionDocuments  데이터시트 · 견적서
     session_screen.py     SessionScreen     화면이 그리는 내용 (Batch 격자 · 아래 패널)
+    session_review.py     SessionReview     선정 검토 · 대안 미리보기 · 변경과 실행 취소
     session.py            SizingSession     창구 — 세션 열기 · 배치 파일 (이 파일)
 
 조각 안에서는 늘 `self.이름(...)`으로 부른다 — 시험이 세션 하나의 동작을 바꿔 끼울 수 있게.
@@ -33,10 +34,10 @@ from pathlib import Path
 from typing import Any
 
 from sizing.project import DEFAULT_NAME, Project, delete_project, home, modified, recent_projects
-from sizing.service.session_screen import SessionScreen
+from sizing.service.session_review import SessionReview
 
 
-class SizingSession(SessionScreen):
+class SizingSession(SessionReview):
     """사이징 한 건(배치 · 프로젝트)의 상태와 동작. 화면은 이 객체만 부른다."""
 
     _shared: dict[Path, SizingSession] = {}
