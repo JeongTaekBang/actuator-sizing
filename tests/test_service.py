@@ -324,6 +324,24 @@ def test_the_flange_of_a_gear_combination_is_changed_in_product_options(ready: S
         s.set_flange("1", "F99")
 
 
+def test_a_flange_whose_limit_is_not_known_is_marked_and_warns_when_picked(ready: SizingSession) -> None:
+    """규격 한도를 모르는 플랜지(F20 — `Flanges`에 행이 없다)는 고를 수 있지만 선택지에 ⚠가 붙고, 고르면 Flange rating이 ⚠다 —
+    비교하지 못한 플랜지가 경고 없이 나가지 않는다(2026-12-19). 기본으로는 고르지 않는다."""
+    s = geared(ready)
+    s.update_line("1", "seating_torque_nm", 500)                                          # 1순위가 SB-V2HM이 된다 — F25 · F20
+    s.match()
+    assert s.chosen("1").name == "MA01 F10 0.75kW 56rpm / SB-V2HM F25"
+    o = s.product_options("1")
+    assert o["flanges"] == {"F25": "F25 (default) ⚠", "F20": "F20 ⚠"}
+    assert o["flange_notes"][1] == {"text": "F20: 규격 한도 미확인 (ISO 5210)", "warn": True}
+    s.set_flange("1", "F20")
+    m, d = s.chosen("1"), s.line_detail("1")
+    assert (m.name, m.status.english) == ("MA01 F10 0.75kW 56rpm / SB-V2HM F20", "Check")
+    assert [(c["status"], c["message"]) for c in d["checks"] if c["name"] == "Flange rating"] == [
+        ("⚠ Check", "F20: 규격 한도 미확인 (ISO 5210) — 플랜지 한도 확인 필요")]
+    assert "Flange rating" in [c.name for c in m.warnings] and s.batch_rows()[0]["flange_name"] == "F20"
+
+
 def test_the_picked_flange_goes_back_to_the_default_with_another_combination_or_a_new_result(ready: SizingSession) -> None:
     """고른 플랜지는 고른 조합의 것이다(SST Product options처럼) — 다른 대안을 고르면 기본으로 돌아간다. 다시 Match해 그 조합이 그 플랜지를
     내지 않게 되거나 줄의 Flange가 플랜지를 정하면 지우고 알린다. 같은 조합으로 다시 나오면 그대로다. 배치 파일에 남아 다시 열어도 그대로다."""

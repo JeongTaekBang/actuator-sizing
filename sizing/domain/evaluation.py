@@ -74,7 +74,8 @@ class TraceLine:
 @dataclass(frozen=True)
 class FlangeOption:
     """조합이 낼 수 있는 출력 플랜지 하나. fit = 규격 한도와 비교한 결과: 0 정격이 한도 안 · 1 정격이 넘는다(요구는 안) ·
-    2 요구가 넘는다 · None 비교할 한도가 없다. reason = 비교한 글(비교하지 못했으면 빈 글). default = 구성에서 고르지 않았을 때의 플랜지."""
+    2 요구가 넘는다 · None 한도를 모른다(그 규격에 그 이름의 행이 없다 · 한도가 빈 칸이다) — 고르면 Flange rating이 ⚠다.
+    reason = 비교한 글(비교할 값이 없었으면 빈 글). default = 구성에서 고르지 않았을 때의 플랜지."""
 
     name: str
     fit: int | None

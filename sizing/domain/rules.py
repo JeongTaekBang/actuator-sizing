@@ -802,13 +802,16 @@ class FlangeRating(Rule):
       제품이 있다(원본의 토크표가 그렇다). 요구가 한도 안이면 토크 스위치 설정을 낮추거나 정격 토크 · 추력을 밸브메이커에 알리고
       (ISG p.14: 더 작은 밸브 플랜지에 맞출 때는 정격을 밸브메이커에 알려야 한다), 요구부터 넘으면 밸브의 플랜지가 그 힘에 맞는지
       밸브메이커에 묻는다(ISG p.14: 플랜지가 어긋나면 경보로 본다 — 밸브메이커가 안전율을 셈에 넣지 않았을 수 있다).
-    - 비교할 한도가 없으면(그 규격의 그 이름이 원본에 없다 · 한도가 빈 칸이다 · 조합의 플랜지를 모른다) 판정을 내지 않는다.
+    - 한도를 모르면(그 규격에 그 이름의 행이 없다 — F20 · 비교할 값이 있는데 그 한도가 빈 칸이다) ⚠다 — 비교하지 못한 것을
+      통과로 보이지 않는다(2026-12-19. 그 전에는 판정을 내지 않았다). `N/A`는 해당 없음이라 비교하지 않는다(ISO 5211의 추력).
+      조합의 플랜지를 모르면(기어의 출력 플랜지가 빈 칸이고 줄에 Flange가 없다) 판정을 내지 않는다 — 어느 플랜지인지 모른다.
     - 직결 모델의 제 플랜지도 같이 본다: 추력 한도(Thrust)는 제조사의 베이스 정격이고, 그 플랜지의 규격 추력은 여기서만 비교한다."""
 
     name = CheckName.FLANGE_RATING
     LOWER: ClassVar[str] = "설정 토크를 낮추거나 밸브메이커에 정격 전달 필요"
     ASK: ClassVar[str] = "밸브메이커에 밸브 플랜지 확인 필요"
-    ADVICE: ClassVar[dict[int, str]] = {1: LOWER, 2: ASK}
+    UNKNOWN: ClassVar[str] = "플랜지 한도 확인 필요"
+    ADVICE: ClassVar[dict[int | None, str]] = {1: LOWER, 2: ASK, None: UNKNOWN}
 
     def apply(self, ctx: Evaluating) -> None:
         req, combo = ctx.req, ctx.combo
@@ -828,26 +831,43 @@ class FlangeRating(Rule):
             why = "줄의 Flange" if fixed else "선택한 플랜지" if picked else "기본"
             for f in offered:
                 fit, compared = judged[f]
-                ctx.explain("출력 플랜지", compared or "비교할 한도 없음",
+                ctx.explain("출력 플랜지", compared or "비교할 값 없음",
                             f"{f}: {FlangeOption.WORDS[fit]}" + (f" — {why}" if f == own else ""))
         flange = wanted or own
         fit, compared = judged.get(flange, (None, ""))
+        if not flange:                                     # 내는 플랜지의 한도를 하나도 몰라 기본을 정하지 못했다
+            unknown = [f for f in offered if judged[f][1]]
+            flange, compared = " · ".join(unknown), self._unknown(standard) if unknown else ""
         if compared:
-            ctx.check(self.name, Status.CHECK if fit else Status.OK,
-                      f"{flange}: {compared}" + (f" — {self.ADVICE[fit]}" if fit else ""))
+            ctx.check(self.name, Status.OK if fit == 0 else Status.CHECK,
+                      f"{flange}: {compared}" + (f" — {self.ADVICE[fit]}" if fit != 0 else ""))
+
+    @staticmethod
+    def _unknown(standard: str) -> str:
+        return f"규격 한도 미확인 (ISO {standard[3:]})"
 
     @staticmethod
     def _judge(ctx: Evaluating, standard: str, flange: str) -> tuple[int | None, str]:
-        """그 플랜지의 규격 한도와 조합의 출력을 비교한 것 — (FlangeOption.fit, 비교한 글). 비교할 한도가 없으면 (None, "")."""
+        """그 플랜지의 규격 한도와 조합의 출력을 비교한 것 — (FlangeOption.fit, 비교한 글). 비교할 값(토크 · 추력)이 있는데
+        그 한도를 모르면(그 규격에 그 이름의 행이 없다 · 빈 칸이다) fit은 None이고 글에 '한도 미확인'이 남는다.
+        비교할 값이 없으면 (None, "")."""
         req = ctx.req
         row = ctx.catalog.flanges.get((standard, flange))
-        loads = ((ctx.torque, "max_torque_nm", "정격", "요구", ctx.rated, 0, req.required_seating_torque_nm),
-                 (ctx.force, "max_thrust_kn", "Resultant thrust", "요구 추력", ctx.perf.get("resultant_thrust"), 1,
+        loads = ((ctx.torque, "max_torque_nm", "토크", "정격", "요구", ctx.rated, 0, req.required_seating_torque_nm),
+                 (ctx.force, "max_thrust_kn", "추력", "Resultant thrust", "요구 추력", ctx.perf.get("resultant_thrust"), 1,
                   req.required_seating_thrust_kn))
-        parts, fit = [], 0
-        for q, column, rated_word, need_word, rated, digits, need in loads:
-            limit = num(getattr(row, column)) if row else None
-            if limit is None or (rated is None and need is None):
+        if row is None:                                    # 그 규격에 없는 이름이다 (F20)
+            has_torque = ctx.rated is not None or req.required_seating_torque_nm is not None
+            return None, FlangeRating._unknown(standard) if has_torque else ""
+        parts, fit, blank = [], 0, False
+        for q, column, limit_word, rated_word, need_word, rated, digits, need in loads:
+            cell = getattr(row, column)
+            if cell is NA or (rated is None and need is None):   # 해당 없음(ISO 5211의 추력) · 그 힘이 없는 줄
+                continue
+            limit = num(cell)
+            if limit is None:                              # 빈 칸 — 미확인. 0이나 다른 값으로 바꾸지 않는다
+                parts.append(f"{limit_word} 한도 미확인")
+                blank = True
                 continue
             # 밸브 토크가 0이면 Resultant thrust는 구할 수 없어도 요구 추력의 한도 초과는 알 수 있다.
             pairs = [(value, places, limit, EXACT) for value, places in ((rated, digits), (need, 1)) if value is not None]
@@ -864,12 +884,12 @@ class FlangeRating(Rule):
                     fit = max(fit, 1)
                 else:
                     parts.append(f"{rated_word} {have} ≤ {top} {q.name}")
-        return (fit, f"{' · '.join(parts)} (ISO {standard[3:]})") if parts else (None, "")
+        return (None if blank else fit, f"{' · '.join(parts)} (ISO {standard[3:]})") if parts else (None, "")
 
     @staticmethod
     def _default(offered: tuple[str, ...], judged: dict[str, tuple[int | None, str]]) -> str | None:
         """기본 플랜지 — 한도 안의 가장 작은 것, 없으면 요구가 한도 안인 가장 작은 것, 그것도 없으면 가장 큰 것.
-        비교할 한도가 없는 플랜지는 고르지 않는다(하나도 비교하지 못하면 None)."""
+        한도를 모르는 플랜지는 고르지 않는다(하나도 비교하지 못하면 None)."""
         comparable = [f for f in offered if judged[f][0] is not None]
         for level in (0, 1):
             fits = [f for f in comparable if judged[f][0] == level]

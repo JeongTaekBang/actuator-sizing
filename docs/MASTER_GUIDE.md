@@ -165,7 +165,7 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | Coupling type | 줄의 Coupling type이 프로그램이 인식하는 이름인지 확인합니다 | 마스터를 읽지 않습니다 (입력만 확인) | — |
 | Coupling dimension | 밸브 스템 · 축 치수가 베이스(직결) 또는 기어의 한도 이내인지 확인합니다. Coupling type이 thrust인데 스템 지름이 없는 줄은 비교하지 않고 Check로 알립니다 | 직결 thrust: `Actuators.thrust_stem_max_mm` · `thrust_stem_min_mm`. 직결 non-thrust: `key_bore_max_mm` · `key_bore_min_mm`. 베벨 thrust: `Gearboxes.stem_max_mm`. 웜 · 베벨 non-thrust: `Gearboxes.bore_max_mm` | 치수를 적은 줄에서 Check "최대 치수 미확인" · "최소 치수 미확인" · "… 미확인" |
 | Adaption | ① 액추에이터를 기어 입력 쪽에 장착할 수 있는지(플랜지 · 입력축). ② 줄의 Flange가 조합의 출력 플랜지와 같은지 | ① `Gearboxes.input_flanges` · `input_shaft_max_mm` · `Actuators.flange` · `key_bore_max_mm` · `key_bore_min_mm`. ② `Actuators.flange` · `Gearboxes.output_flanges` | ① 하나라도 비어 있으면 그 조합이 Check "마스터 데이터에 없는 값: …". ② Flange를 적은 줄에서 Check "출력 플랜지 미확인" |
-| Flange rating | 조합의 정격 토크가 밸브 쪽 플랜지의 규격 한도 이내인지 확인합니다. 추력이 있는 Multi-turn 줄은 Resultant thrust도 확인합니다. 넘으면 Check이며 후보에서 제외하지 않습니다 | `Flanges.max_torque_nm` · `max_thrust_kn` · `Actuators.flange` · `Gearboxes.output_flanges` | 한도가 비어 있거나 그 규격에 그 이름의 행이 없으면 그 플랜지는 비교하지 않습니다. 기어의 출력 플랜지가 비어 있으면 Flange를 적은 줄에서만 비교합니다 |
+| Flange rating | 조합의 정격 토크가 밸브 쪽 플랜지의 규격 한도 이내인지 확인합니다. 추력이 있는 Multi-turn 줄은 Resultant thrust도 확인합니다. 넘으면 Check이며 후보에서 제외하지 않습니다 | `Flanges.max_torque_nm` · `max_thrust_kn` · `Actuators.flange` · `Gearboxes.output_flanges` | 한도가 비어 있거나 그 규격에 그 이름의 행이 없으면 그 플랜지는 Check입니다. 기어의 출력 플랜지가 비어 있으면 Flange를 적은 줄에서만 비교합니다 |
 | Gearbox | 기어에 필요한 입력 토크 ≤ 기어 최대 입력. 액추에이터 최대 토크가 기어 최대 입력보다 크면 Check (토크 스위치 설정) | `Gearboxes.max_input_torque_nm` · `mech_advantage` | Check "최대 입력 토크 미확인" |
 | Gearbox RPM | 액추에이터 rpm이 기어의 최대 입력 회전수를 넘으면 Check | `Gearboxes.max_input_rpm` | 비교하지 않습니다 |
 | Power supply | 줄의 전원(전압-상-Hz)이 계열의 전원 사양에 있는지 확인합니다. 목록이 모두 채워져 있는데 줄의 전원이 목록에 없으면 Fail "전원 사양에 없음" | `ActuatorRanges.phases` · `frequencies` · `volts_std` · `volts_option` | 상 · Hz 목록: Check "가능 여부 미확인". 전압 목록: 다른 목록에도 없는 전압은 Check |
@@ -680,8 +680,8 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 |---|---|---|---|
 | **`standard`** | 규격 (ISO5210 · ISO5211) | 키 | 키. 비울 수 없습니다 |
 | **`flange`** | 플랜지 이름 (예: F10) | `Actuators.flange` · `Gearboxes.input_flanges` · `output_flanges`가 참조하는 이름 | 키. 비울 수 없습니다 |
-| `max_torque_nm` | 규격이 정한 최대 토크 (N·m) | Flange rating. 조합의 정격 토크와 비교합니다 | 그 플랜지는 토크를 비교하지 않습니다 (경고가 나오지 않습니다) |
-| `max_thrust_kn` | 규격이 정한 최대 추력 (kN). ISO 5211은 `N/A` | Flange rating. 추력이 있는 Multi-turn 줄의 Resultant thrust와 비교합니다 | 그 플랜지는 추력을 비교하지 않습니다 (경고가 나오지 않습니다) |
+| `max_torque_nm` | 규격이 정한 최대 토크 (N·m) | Flange rating. 조합의 정격 토크와 비교합니다 | 그 플랜지는 Flange rating이 Check입니다 ("토크 한도 미확인") |
+| `max_thrust_kn` | 규격이 정한 최대 추력 (kN). ISO 5211은 `N/A` | Flange rating. 추력이 있는 Multi-turn 줄의 Resultant thrust와 비교합니다 | 추력이 있는 Multi-turn 줄에서 그 플랜지는 Flange rating이 Check입니다 ("추력 한도 미확인") |
 | `pcd_mm` | P.C.D (mm) | 현재 판정에 쓰지 않습니다 | 결과는 달라지지 않습니다. Blank cells의 `Not read`로 집계됩니다 |
 | `bolts` | 볼트 (예: 4-M10) | 참고용 | 집계하지 않습니다 |
 
@@ -693,10 +693,11 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
     - **읽는 행** — Multi-turn 줄은 ISO5210 행, Part-turn 줄은 ISO5211 행을 읽습니다.
     - **대상 플랜지** — 줄에 Flange를 적었으면 그 플랜지, 적지 않았으면 그 조합의 플랜지 하나입니다.
     - **기어 조합의 플랜지 결정** — 기어는 플랜지가 여러 개이므로 플랜지마다 한도와 비교해, 정격이 한도 이내인 플랜지 중 가장 작은 것을 조합의 플랜지로 정합니다. 그런 플랜지가 없으면 요구가 한도 이내인 가장 작은 것으로, 그것도 없으면 가장 큰 것으로 정합니다. 한도가 비어 있는 플랜지는 선택하지 않습니다.
-    - **다른 플랜지** — Product options의 Flange에서 선택합니다. 플랜지별 비교 결과는 그 목록 아래와 Result 탭의 Calculation(출력 플랜지)에 표시됩니다.
-    - **판정** — 한도 이내이면 OK, 넘으면 Check입니다. 요구는 한도 이내이고 정격만 넘으면 "설정 토크를 낮추거나 밸브메이커에 정격 전달 필요"입니다. 요구 자체가 한도를 넘으면 "밸브메이커에 밸브 플랜지 확인 필요"입니다.
+    - **다른 플랜지** — Product options의 Flange에서 선택합니다. 규격을 넘거나 한도를 모르는 플랜지에는 ⚠가 표시됩니다. 플랜지별 비교 결과는 그 목록 아래와 Result 탭의 Calculation(출력 플랜지)에 표시됩니다.
+    - **판정** — 한도 이내이면 OK, 넘으면 Check입니다. 한도를 모르는 플랜지도 Check입니다. 요구는 한도 이내이고 정격만 넘으면 "설정 토크를 낮추거나 밸브메이커에 정격 전달 필요"입니다. 요구 자체가 한도를 넘으면 "밸브메이커에 밸브 플랜지 확인 필요"입니다.
     - **제외하지 않는 이유** — 넘어도 조합을 제외하지 않습니다. 제조사 정격이 그 플랜지의 규격 값보다 큰 모델과 기어가 많기 때문입니다. 직결의 추력 한도는 제조사의 Thrust 베이스 최대 추력(`Actuators.thrust_max_kn`)입니다.
-- **비어 있으면** — 그 플랜지는 비교하지 않습니다(경고가 나오지 않습니다). 그 규격에 그 이름의 행이 없을 때(현재는 F20)도 마찬가지입니다.
+- **비어 있으면** — 그 플랜지는 Check입니다. 비교하지 못한 한도가 사유에 표시됩니다("F14: 정격 390 ≤ 한도 400 N·m · 추력 한도 미확인 (ISO 5210) — 플랜지 한도 확인 필요"). 추력이 없는 줄은 추력 한도를 확인하지 않습니다. `N/A`(ISO5211의 추력)는 해당 없음이므로 비교하지 않습니다.
+- **행이 없으면** — 그 규격에 그 이름의 행이 없는 플랜지(현재는 F20)도 Check입니다("F20: 규격 한도 미확인 (ISO 5210) — 플랜지 한도 확인 필요"). 줄에 그 플랜지를 적었거나 Product options에서 선택했을 때 나옵니다. 조합의 기본 플랜지로는 선택하지 않습니다.
 - **문의할 것** — 없음. 규격의 표에 있는 값입니다. 두 규격에 없는 이름(F20)만 그 이름을 쓴 제조사(삼보)에 한도와 치수를 문의합니다.
 
 ### Options
@@ -891,7 +892,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 | 2 | 가격: 기어 14종의 `GearboxPrices` 행, 옵션 15개(PCU를 제외한 전부. EXP · HV600과 2026-12-15에 받은 13개)의 `OptionPrices` 행, `Meta.value`의 basis 행 | 그 기어가 포함된 조합은 Rank price가 비어 순위가 뒤로 밀리고, 그 옵션이 추가된 줄은 단가가 미확인입니다 | 순위와 단가가 나옵니다 | NOAH 영업 |
 | 3 | 계열 값: `ActuatorRanges.max_starts_per_hour` · `stall_factor` · `max_turns`, `GearboxRanges.exp` (3행), `Gearboxes.max_input_rpm` (52종) | Starts · Enclosure(기어)는 Check입니다. MAST는 1.5–2배 범위로 판정하고, Limited turns · Gearbox RPM은 비교하지 않습니다 | 판정이 OK 또는 Fail로 확정됩니다 | NOAH 기술 · 삼보 |
 | 4 | 무게 · 핸드휠: `ActuatorSizes.weight_kg` (6행) · `hw_side_ratio` (MA04–06), `Gearboxes.weight_kg` (52종) | 결과와 데이터시트의 Weight · Handwheel ratio가 빈 칸으로 표시됩니다. 두 카탈로그에 없는 값입니다 | 그 칸이 채워집니다 | NOAH 기술 · 삼보 |
-| 5 | `Flanges`의 F20 행. F20은 ISO 5210 · ISO 5211의 표에 없는 이름이라 규격으로는 채울 수 없습니다 | 베벨 3종(SB-V2M · SB-V3M · SB-V2HM)과 웜 6종(SBWG-03M · 03-1SM · 35M · 35-1SM · 04M · 04-1SM)의 출력 플랜지 F20이 `Flanges`에 없다는 경고가 나옵니다. F20은 Flange rating도 비교하지 않고, 조합의 기본 플랜지로도 선택하지 않습니다 | F20이 어떤 플랜지인지(볼트 원 · 볼트 · 한도) 확인되면 행을 추가합니다. 그러면 경고가 사라집니다 | 삼보 |
+| 5 | `Flanges`의 F20 행. F20은 ISO 5210 · ISO 5211의 표에 없는 이름이라 규격으로는 채울 수 없습니다 | 베벨 3종(SB-V2M · SB-V3M · SB-V2HM)과 웜 6종(SBWG-03M · 03-1SM · 35M · 35-1SM · 04M · 04-1SM)의 출력 플랜지 F20이 `Flanges`에 없다는 경고가 나옵니다. 줄에 F20을 적거나 Product options에서 F20을 선택하면 Flange rating이 Check입니다("F20: 규격 한도 미확인 (ISO 5210) — 플랜지 한도 확인 필요"). 조합의 기본 플랜지로는 선택하지 않습니다 | F20이 어떤 플랜지인지(볼트 원 · 볼트 · 한도) 확인되면 행을 추가합니다. 그러면 경고가 사라지고 한도를 비교합니다 | 삼보 |
 | 6 | 판정에 쓰지 않는 값: `ActuatorSpeeds.rated_torque_nm` (333칸), 핸드휠 지름 `ActuatorSizes.hw_side_diameter_mm` · `hw_top_diameter_mm`, `Flanges.pcd_mm` (ISO 5211의 11행) | Blank cells의 `Not read`로 별도 집계됩니다 | 결과는 달라지지 않습니다. 급하지 않습니다 | NOAH 기술 · ISO 5211의 치수 표 |
 
 Blank cells(와 `python -m sizing check`)는 빈 칸을 이 표의 순서에 맞춰 3개 그룹으로 나눠 표시합니다. 현재 빈 칸은 494칸입니다.

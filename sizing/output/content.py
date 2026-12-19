@@ -14,7 +14,6 @@ from typing import Any
 
 from sizing.domain.catalog import fmt
 from sizing.domain.configuration import FinalModel, option_title
-from sizing.domain.evaluation import CheckName
 from sizing.domain.matching import Evaluation
 from sizing.domain.pricing import Quote
 from sizing.domain.requirement import Requirement, Units, ValveLine
@@ -131,9 +130,6 @@ def _review(item: SheetLine) -> str:
     if not m:
         return NO_MATCH
     issues = list(dict.fromkeys(c.name for c in m.warnings))
-    # 한도가 없으면 엔진은 Flange rating을 생략한다. 고객용 표에서 이를 확인 완료로 표시하지 않는다.
-    if not any(c.name == CheckName.FLANGE_RATING for c in m.checks):
-        issues.insert(0, "Flange data")
     if item.final and item.final.problems:
         issues.append("Configuration")
     if not issues:

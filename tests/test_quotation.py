@@ -103,17 +103,26 @@ def test_print_layout_and_references_follow_the_actual_number_of_lines() -> None
     assert not any("2 of 2" in str(v) for v in values(wb))
 
 
-def test_missing_flange_check_is_not_a_technical_clearance(sized: SizingSession) -> None:
+def test_the_technical_review_is_the_verdict_of_the_engine(sized: SizingSession) -> None:
+    """Technical review는 엔진의 판정 그대로다 — 견적서만의 판정을 따로 두지 않는다(화면 · 데이터시트 · 견적서가 같은 말을 한다).
+    한도를 모르는 플랜지(F20)는 엔진이 Flange rating ⚠로 알리므로 견적서에도 Review로 나온다(2026-12-19)."""
     matches = sized.results["1"].matches
     first = matches[0]
-    matches[0] = replace(first, checks=tuple(c for c in first.checks
-                                            if c.status.english == "OK" and c.name != CheckName.FLANGE_RATING))
+    matches[0] = replace(first, checks=tuple(c for c in first.checks if c.status.english == "OK"))
     assert sized.chosen("1").status.english == "OK"
     wb = book(sized)
-    assert wb["Detail"]["AQ15"].value == "Review\nFlange data"
+    assert wb["Detail"]["AQ15"].value == "OK"                                              # 경고가 없는 줄 — 덧붙이는 말이 없다
     assert wb["Detail"]["AQ17"].value == "No match"
-    assert wb["Quotation"]["U23"].value == 3
-    assert sized.chosen("1").status.english == "OK"
+    assert wb["Quotation"]["U23"].value == 2
+
+    f20 = session([{**GATE, "Q": 120, "BP": "F20", "BU": "Yes"}])                         # 밸브 플랜지 F20 — `Flanges`에 행이 없다
+    m = f20.chosen("1")
+    assert m.name.endswith("SB-V2M F20") and m.status.english == "Check"
+    assert [c.message for c in m.checks if c.name == CheckName.FLANGE_RATING] == [
+        "F20: 규격 한도 미확인 (ISO 5210) — 플랜지 한도 확인 필요"]
+    issues = list(dict.fromkeys(c.name for c in m.warnings))
+    assert CheckName.FLANGE_RATING in issues
+    assert book(f20)["Detail"]["AQ15"].value == f"Review\n{issues[0]} +{len(issues) - 1}"
 
 
 def test_review_flags_configuration_and_distinguishes_the_actuator_mount(sized: SizingSession) -> None:

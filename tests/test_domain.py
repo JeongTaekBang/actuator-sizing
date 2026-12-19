@@ -36,9 +36,14 @@ PRICES = {
 }
 
 
+# 플랜지 한도 — 넉넉한 시험 값이다. 한도를 모르는 플랜지는 Flange rating이 ⚠라(2026-12-19), 다른 규칙을 보는 시험의 조합이
+# 그 ⚠에 가리지 않게 둔다. 규격의 값으로 보는 시험은 FLANGE_LIMITS를 쓴다.
+ROOMY = [{"standard": "ISO5210", "flange": f, "max_torque_nm": 10000, "max_thrust_kn": 1000} for f in ("F10", "F14", "F25", "F30")]
+
+
 @pytest.fixture
 def catalog() -> Catalog:
-    return Catalog(SIZING)
+    return Catalog({**SIZING, "Flanges": ROOMY})
 
 
 def configurator(conf: dict = CONFIGURATION) -> Configurator:
@@ -320,7 +325,8 @@ def test_two_models_of_one_size_share_the_torque_table() -> None:
          model("MA04", "F30", key_bore_max_mm=95)],                                       # 보어 최소가 빈 칸 → Coupling dimension ⚠
         [speed("MA04", 7.5, 34, 3000), speed("MA04", 7.5, 19, 3000)],
     )
-    res = Matcher(Catalog(twins), lambda m: 7000000).match(req(seating_torque_nm=2000.0, coupling_dimension_mm=50.0))   # 요구 2400 N·m
+    res = Matcher(Catalog({**twins, "Flanges": ROOMY}), lambda m: 7000000).match(
+        req(seating_torque_nm=2000.0, coupling_dimension_mm=50.0))                         # 요구 2400 N·m
     assert [(m.label, m.rank, m.performance.rated_torque, m.status) for m in res.matches] == [
         ("MA04(F25) 7.5kW 19rpm", "=1", 3000, Status.OK), ("MA04(F30) 7.5kW 19rpm", "=1", 3000, Status.CHECK),   # 80 s 요구 — 19 rpm 94.7 s가 먼저
         ("MA04(F25) 7.5kW 34rpm", "=1", 3000, Status.OK), ("MA04(F30) 7.5kW 34rpm", "=1", 3000, Status.CHECK)]   # 34 rpm 52.9 s
@@ -413,7 +419,8 @@ def test_torque_switch_setting_is_shown_not_judged(catalog: Catalog) -> None:
     trace = {t.label: (t.expr, t.result) for t in worm.trace}
     assert trace["토크 스위치 설정 (필요)"] == ("1000.0 ÷ MA 27.8 ÷ 모터 최대 150", "36.0 N·m (24.0%)")
     assert trace["토크 스위치 설정 (상한)"] == ("정격 1996 ÷ MA 27.8 ÷ 모터 최대 150", "71.8 N·m (47.9%)")
-    assert [c.name for c in worm.checks] == ["Low torque", "Gearbox", "Stroke time", "Adaption", "Coupling dimension", "Power supply"]
+    assert [c.name for c in worm.checks] == ["Low torque", "Gearbox", "Stroke time", "Adaption", "Coupling dimension", "Flange rating",
+                                             "Power supply"]                           # 토크 스위치 설정이라는 판정은 없다
     direct = by_label(Matcher(catalog).match(req()), "MA01 0.4kW 19rpm")                 # 직결: 요구 120, 모터 최대 150 — 상한은 100 %다
     assert {t.label: (t.expr, t.result) for t in direct.trace if "설정" in t.label} == {
         "토크 스위치 설정 (필요)": ("120.0 ÷ 모터 최대 150", "120.0 N·m (80.0%)"),
@@ -785,7 +792,7 @@ def test_match_torque_only_turns_flange_and_bore_into_warnings() -> None:
 
 def test_a_model_reads_the_values_of_its_size_and_range() -> None:
     """값은 그 값이 달린 행에 한 번 있다 — 모델은 무게 · 핸들을 크기 행에서, 전원 · 외함을 계열 행에서 읽는다."""
-    tables = {**SIZING, "ActuatorRanges": [actuator_range(ip="IP68"), actuator_range("MB", volts_std=("400",))],
+    tables = {**SIZING, "Flanges": ROOMY, "ActuatorRanges": [actuator_range(ip="IP68"), actuator_range("MB", volts_std=("400",))],
               "ActuatorSizes": [size("MA01", weight_kg=21.0, hw_side_ratio=14.3), size("MA02", "MB")]}
     cat = Catalog(tables)
     ma01, ma02 = cat.models_of("MA01")[0], cat.models_of("MA02")[0]
@@ -1110,6 +1117,7 @@ FLANGE_LIMITS = [  # 규격의 값 그대로 — 같은 이름이라도 규격�
 ]
 LOWER = "설정 토크를 낮추거나 밸브메이커에 정격 전달 필요"
 ASK = "밸브메이커에 밸브 플랜지 확인 필요"
+UNKNOWN = "플랜지 한도 확인 필요"
 
 
 def flange_rating(evaluation) -> list[tuple[Status, str]]:
@@ -1134,16 +1142,31 @@ def test_flange_rating_compares_the_rated_torque_with_the_limit_of_the_standard(
         assert [m.label for m in result.matches] == [m.label for m in plain.matches], "Matched에 드는 조합은 그대로다"
 
 
-def test_flange_rating_says_nothing_when_the_limit_is_not_known() -> None:
-    """비교할 한도가 없으면 판정을 내지 않는다 — 플랜지 행이 없거나, 그 규격의 그 이름이 없거나, 한도가 빈 칸이거나, 조합의 플랜지를 모르거나."""
-    def lines(flanges: list[dict]) -> list:
-        return flange_rating(by_label(Matcher(Catalog({**SIZING, "Flanges": flanges})).match(req()), "MA01 0.4kW 19rpm"))
-    assert lines([]) == []
-    assert lines([{"standard": "ISO5210", "flange": "F14", "max_torque_nm": 400}]) == []
-    assert lines([{"standard": "ISO5211", "flange": "F10", "max_torque_nm": 500}]) == [], "multi-turn 줄은 part-turn 규격의 행을 읽지 않는다"
-    assert lines([{"standard": "ISO5210", "flange": "F10", "max_torque_nm": None, "max_thrust_kn": None}]) == []
-    unknown = {**BEVEL, "Flanges": FLANGE_LIMITS, "Gearboxes": [{**g, "output_flanges": None} for g in BEVEL["Gearboxes"]]}
-    assert flange_rating(by_label(Matcher(Catalog(unknown)).match(multi()), "MA01 0.4kW 43rpm / SB-V1M")) == []
+def test_flange_rating_warns_when_the_limit_is_not_known() -> None:
+    """한도를 모르는 플랜지는 ⚠다 — 비교하지 못한 것을 통과로 보이지 않는다(2026-12-19). 그 규격에 그 이름의 행이 없을 때(F20)와
+    비교할 값이 있는데 그 한도가 빈 칸일 때다. `N/A`는 해당 없음이라 묻지 않는다. 조합의 플랜지를 모르면 판정을 내지 않는다."""
+    def lines(flanges: list[dict], line: Requirement | None = None) -> list:
+        return flange_rating(by_label(Matcher(Catalog({**SIZING, "Flanges": flanges})).match(line or req()), "MA01 0.4kW 19rpm"))
+
+    def check(compared: str) -> list:
+        return [(Status.CHECK, f"F10: {compared} (ISO 5210) — {UNKNOWN}")]
+
+    assert lines([]) == check("규격 한도 미확인")                                            # 그 이름의 행이 없다
+    assert lines([{"standard": "ISO5210", "flange": "F14", "max_torque_nm": 400}]) == check("규격 한도 미확인")
+    assert lines([{"standard": "ISO5211", "flange": "F10", "max_torque_nm": 500}]) == check("규격 한도 미확인"), \
+        "multi-turn 줄은 part-turn 규격의 행을 읽지 않는다"
+    blank = {"standard": "ISO5210", "flange": "F10", "max_torque_nm": None, "max_thrust_kn": None}
+    thrust = req(seating_thrust_kn=20.0)                                                   # 정격 150 N·m · Resultant thrust 30 kN
+    assert lines([blank]) == check("토크 한도 미확인"), "추력이 없는 줄은 추력 한도를 묻지 않는다"
+    assert lines([blank], thrust) == check("토크 한도 미확인 · 추력 한도 미확인")
+    assert lines([{**blank, "max_torque_nm": 500}], thrust) == check("정격 150 ≤ 한도 500 N·m · 추력 한도 미확인")
+    assert lines([{**blank, "max_thrust_kn": 40}], thrust) == check("토크 한도 미확인 · Resultant thrust 30.0 ≤ 한도 40 kN")
+    assert lines([{**blank, "max_torque_nm": 500, "max_thrust_kn": NA}], thrust) == [
+        (Status.OK, "F10: 정격 150 ≤ 한도 500 N·m (ISO 5210)")], "N/A는 해당 없음이다 — 빈 칸(미확인)과 다르다"
+    no_limits = by_label(Matcher(Catalog(BEVEL)).match(multi()), "MA01 0.4kW 43rpm / SB-V1M")   # 내는 플랜지 둘 다 한도를 모른다
+    assert flange_rating(no_limits) == [(Status.CHECK, f"F16 · F14: 규격 한도 미확인 (ISO 5210) — {UNKNOWN}")]
+    no_flange = {**BEVEL, "Flanges": FLANGE_LIMITS, "Gearboxes": [{**g, "output_flanges": None} for g in BEVEL["Gearboxes"]]}
+    assert flange_rating(by_label(Matcher(Catalog(no_flange)).match(multi()), "MA01 0.4kW 43rpm / SB-V1M")) == []
 
 
 def test_flange_rating_looks_at_the_flange_of_the_line_or_at_the_one_flange_of_the_combination() -> None:
@@ -1160,9 +1183,12 @@ def test_flange_rating_looks_at_the_flange_of_the_line_or_at_the_one_flange_of_t
     other = Requirement(multi().line, multi().settings.with_(output_flange="F10", allow_adaption=True))   # 밸브가 F10이다 — 어댑터
     assert flange_rating(by_label(Matcher(cat).match(other), "MA01 0.4kW 43rpm / SB-V1M")) == [
         (Status.CHECK, f"F10: 요구 300.0 > 한도 100 N·m · 요구 추력 100.0 > 한도 40 kN (ISO 5210) — {ASK}")]
-    partly = by_label(Matcher(cat).match(multi(requires_gearbox="Yes", seating_torque_nm=1000.0, stroke_time_s=120.0)),
-                      "MA02 0.75kW 19rpm / SB-V2HM")                                   # 출력 플랜지 F25 · F20
-    assert [m.partition(":")[0] for _, m in flange_rating(partly)] == ["F25"], "한도를 모르는 F20은 말이 없다"
+    big = multi(requires_gearbox="Yes", seating_torque_nm=1000.0, stroke_time_s=120.0)
+    partly = by_label(Matcher(cat).match(big), "MA02 0.75kW 19rpm / SB-V2HM")             # 출력 플랜지 F25 · F20
+    assert [m.partition(":")[0] for _, m in flange_rating(partly)] == ["F25"], "한도를 모르는 F20은 기본으로 고르지 않는다"
+    f20 = by_label(Matcher(cat).match(Requirement(big.line, big.settings.with_(output_flange="F20"))), "MA02 0.75kW 19rpm / SB-V2HM")
+    assert (f20.name, f20.status) == ("MA02 F14 0.75kW 19rpm / SB-V2HM F20", Status.CHECK)  # 줄이 F20이다 — 비교하지 못했다는 ⚠
+    assert flange_rating(f20) == [(Status.CHECK, f"F20: 규격 한도 미확인 (ISO 5210) — {UNKNOWN}")]
 
 
 def test_the_flange_of_a_gear_combination_is_the_smallest_one_within_the_limits() -> None:
@@ -1199,10 +1225,11 @@ def test_the_flange_of_a_gear_combination_is_the_smallest_one_within_the_limits(
     half_known = one(multi(), [limit("F14", 100)])                                         # F16의 한도를 모른다 — 모르는 것은 고르지 않는다
     assert half_known.performance.flange == "F14" and options(half_known) == [("F16", None, False), ("F14", 2, True)]
     assert [(t.expr, t.result) for t in half_known.trace if t.label == "출력 플랜지"] == [
-        ("비교할 한도 없음", "F16: 규격 한도 미확인"),
+        ("규격 한도 미확인 (ISO 5210)", "F16: 규격 한도 미확인"),
         ("요구 300.0 > 한도 100 N·m · Resultant thrust 111.1 ≤ 한도 500 kN (ISO 5210)", "F14: 요구가 한도 초과 — 기본")]
     unknown = one(multi(), [])                                                             # 비교할 한도가 하나도 없다 — 정하지 못한다
-    assert unknown.performance.flange == "F16, F14" and unknown.output_flange is None and flange_rating(unknown) == []
+    assert unknown.performance.flange == "F16, F14" and unknown.output_flange is None
+    assert flange_rating(unknown) == [(Status.CHECK, f"F16 · F14: 규격 한도 미확인 (ISO 5210) — {UNKNOWN}")]
     assert options(unknown) == [("F16", None, False), ("F14", None, False)] and unknown.name == "MA01 F10 0.4kW 43rpm / SB-V1M"
     direct = by_label(Matcher(Catalog({**SIZING, "Flanges": FLANGE_LIMITS})).match(req()), "MA02 0.75kW 19rpm")
     assert direct.flange_options == () and direct.performance.flange == "F14"              # 직결은 모델의 플랜지 하나다
@@ -1304,17 +1331,19 @@ def test_the_direct_thrust_limit_is_the_thrust_base_rating() -> None:
 
 def test_a_blank_thrust_base_rating_is_not_replaced_by_the_flange_standard() -> None:
     """베이스 최대 추력이 빈 칸이면 평가하지 못한다 — 플랜지의 규격 추력을 대신 쓰지 않는다(빈 칸을 추정값으로 바꾸지 않는다).
-    플랜지 표가 없거나 규격 추력이 빈 칸이어도 추력 판정은 베이스 값으로 그대로 난다(Flange rating의 추력 줄만 없다)."""
+    플랜지 표가 없거나 규격 추력이 빈 칸이어도 추력 판정은 베이스 값으로 그대로 난다(Flange rating이 한도 미확인 ⚠를 낸다)."""
     line = req(seating_torque_nm=300.0, seating_thrust_kn=50.0)
     no_base = sizing([model("MA02", "F14", thrust_stem_max_mm=58, key_bore_max_mm=46)], [speed("MA02", 0.75, 19, 390)])
     blank = by_label(Matcher(Catalog({**no_base, "Flanges": FLANGE_LIMITS})).match(line), SMALL)
     assert blank.status is Status.NOT_EVALUABLE and blank.values.get("CbRatedThrust") is None
     assert thrust_judged(line, tables={**no_base, "Flanges": FLANGE_LIMITS})[0] == (
         "Low thrust", Status.NOT_EVALUABLE, "MA02 베이스 최대 추력 빈 칸")
-    assert thrust_judged(line, tables=THRUST_MODELS) == [("Low thrust", Status.OK, "베이스 125 ≥ 60.0 kN")]          # 플랜지 표가 없다
+    assert thrust_judged(line, tables=THRUST_MODELS) == [                                                       # 플랜지 표가 없다
+        ("Low thrust", Status.OK, "베이스 125 ≥ 60.0 kN"), ("Flange rating", Status.CHECK, f"F14: 규격 한도 미확인 (ISO 5210) — {UNKNOWN}")]
     blank_row = [{"standard": "ISO5210", "flange": "F14", "max_torque_nm": 400, "max_thrust_kn": None}]           # 규격 추력이 빈 칸
     assert thrust_judged(line, tables={**THRUST_MODELS, "Flanges": blank_row}) == [
-        ("Low thrust", Status.OK, "베이스 125 ≥ 60.0 kN"), ("Flange rating", Status.OK, "F14: 정격 390 ≤ 한도 400 N·m (ISO 5210)")]
+        ("Low thrust", Status.OK, "베이스 125 ≥ 60.0 kN"),
+        ("Flange rating", Status.CHECK, f"F14: 정격 390 ≤ 한도 400 N·m · 추력 한도 미확인 (ISO 5210) — {UNKNOWN}")]
 
 
 def test_a_zero_valve_torque_still_checks_the_required_thrust_against_the_flange() -> None:
