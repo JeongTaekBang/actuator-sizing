@@ -78,6 +78,8 @@ $py = "$env:LOCALAPPDATA\miniconda3\envs\actuator-sizing\python.exe"
 열마다 어느 결과 · 경고에 쓰이는지, 사이징에 어떻게 들어가고 왜 필요한지(4절의 열 설명), 비어 있으면 어떻게 되는지, 지금 무엇을 채우면 되는지는 [docs/MASTER_GUIDE.md](docs/MASTER_GUIDE.md)에 있다.
 그림으로 보려면 `docs/MASTER_GUIDE.html`을 브라우저로 연다 — 숫자는 만든 날의 원본이고, `python -X utf8 tools/make_guide.py`로 다시 만든다.
 
+MA와 삼보 기어의 적용 범위, 발주 전 확인할 한도, 현재 마스터를 검산하는 방법은 [사이징 검토 보고서](docs/reports/2026-12-19_sizing_review.md)에 있다.
+
 ## 견적서 양식을 고칠 때
 견적서는 `templates/quotation.xlsx`에 값을 채워 만든다. 프로그램을 업데이트할 때 양식도 같은 버전으로 가져온다.
 - `Quotation`은 A4 세로 1쪽이다. 개정번호 · 항목 수 · 총수량 · 기술 확인이 필요한 항목 수와 금액을 요약한다.
