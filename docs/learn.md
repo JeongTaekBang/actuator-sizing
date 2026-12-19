@@ -676,7 +676,8 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **S는 통과 선을 올린다.** % of Seating = 정격 ÷ I열(안전율을 넣기 전 값) × 100이라, S를 올려도 같은 조합이면 이 숫자는 그대로다. 달라지는 것은 Matched에 남는 조합이다 — S = 25면 % of Seating이 125 이상인 조합만 남는다(Included가 0일 때).
 - **실견적 양식의 "Torque X1"과 같은 것이다**([V3](#v3-torque와-torque-x1은-무엇이-다른가)). ×1 = S열 0, ×1.5 = S열 50이다.
 - **조심**: S열에 토크 값을 적으면 그대로 %로 읽는다. 1000을 적으면 1,000 %가 되어 800 × 11 = 8,800 N·m로 사이징하고, 알림은 없다. 음수와 글자는 칸 주소와 함께 [Match]를 막는다("7행 S열 Torque: 0 이상이어야 함" — 새 양식에서는 "3행 O열 Safety factor torque: 0 이상이어야 함"처럼 그 열의 자리와 이름으로 나온다).
-- **데이터시트의 S열**에는 그 줄에 적은 값만 나간다. 빈 칸으로 두고 `Settings` 표에서 물려받은 줄은 데이터시트에서도 빈 칸이다.
+- **다시 가져올 때**는 데이터시트의 S–V열과 `Settings` 시트를 함께 읽는다. 밸브 토크 250 N·m에 Seating 50 %, Included 10 %를 적용하면
+  요구 토크는 250 × 1.5 ÷ 1.1 ≈ 340.91 N·m다. Included가 빠진 예전 파일을 새 배치에서 열면 375 N·m이 되므로 원래 설정을 확인한다.
 - 근거: ISG p.97–98(RQM General의 Safety factors 표: Seating % · Modulating % · Included %) · [sst.md](sst.md)(사용 안내서 7번의 식, Batch 939) · [sizing/batch.py](../sizing/batch.py)의 `INPUT_COLUMNS` · `_percent` · [sizing/domain/requirement.py](../sizing/domain/requirement.py)의 `with_safety_factor` · 엔진 실행(2026-12-07)
 
 ### X2. 입력 양식에 왜 Output 열까지 들어 있나
@@ -702,7 +703,8 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 옛 양식에서는 X–BF를 접어(숨긴 묶음) 줄 설정 열이 밸브 값 옆에 보이게 했다. 그 양식은 2026-12-07에 없앴다.
 - **돌려 본 것**: 입력 파일의 W · AL · AT 칸에 아무 값을 적어도 결과와 알림이 같았다.
 - **결과는 입력 파일에 되쓰지 않는다.** 입력 엑셀은 읽기만 하고, 결과는 새 파일인 데이터시트(같은 표 A–BC + 시트 `Item & price`)로 나간다.
-- **데이터시트는 입력 양식을 대신하지 못한다.** 데이터시트에는 줄 설정 열 · 스템 열과 `Settings` 시트가 없다(SST 양식 A–BC뿐 — Turns는 사이징에 쓴 값이 O열에 적혀 나가 그대로 읽힌다). 다시 가져오면 밸브 값은 읽히지만 Turn type 같은 줄 설정이 Batch settings 기본값으로 돌아간다 — Part로 사이징한 줄이 Multi로 읽혔다. 다시 돌릴 때는 입력 양식 파일을 쓴다.
+- **다시 돌릴 때는 입력 양식 파일을 보관해 둔다.** 데이터시트의 O열에는 계산에 쓴 Turns가 남는다. Included %를 지정했다면
+  `Settings` 시트에 안전율과 Turn type · Duty도 남는다. Stem pitch · Stem starts나 줄별 전압 등 다른 조건을 확인하려면 원래 입력 파일이 필요하다.
 - 근거: [sst.md](sst.md)(Batch Table 양식 · Match 전의 줄은 출력이 없다) · [DESIGN.md](DESIGN.md) · [sizing/batch.py](../sizing/batch.py)의 `read_batch` · `_table_layout` · 엔진 실행(2026-12-07)
 
 ### X3. 입력 양식에 밸브 값만 적게 할 수 없나 — 데이터시트에는 SST 값이 다 나가나

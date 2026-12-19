@@ -21,7 +21,9 @@ NOAH multi-turn 전동 액추에이터(MA·MS)와 삼보 기어박스(베벨 SB-
    `Settings` 시트 = 견적 머리말 · 배치 공통 조건 · 안전율. 빈 칸은 기본값을 쓴다. 채운 보기는 `templates/example_batch.xlsx`다.
    안전율은 `Safety factors [%]` 표 안에서 Turn type과 Duty가 맞는 줄에 입력한다. `Turn type | Duty | Seating | Modulating | Included` 머리 행은 지우지 않는다.
    이 표의 열은 자리로 읽는다 — 열을 더하거나 지우거나 순서를 바꾸지 않는다. 시트 이름 `Settings`도 바꾸지 않는다(다른 이름의 시트는 읽지 않는다).
-   줄에 적지 않은 안전율은 이 표의 값으로 사이징한다 — 그 값이 화면의 안전율 칸에 흐리게 보이고 데이터시트 S–V열에 적힌다.
+   줄에 적지 않은 Seating · Modulating 안전율은 이 표에서 가져온다. 화면에는 흐리게 보이고 데이터시트 S–V열에 적힌다.
+   `Included`를 지정한 줄이 있으면(0 % 포함) 데이터시트에도 `Settings` 시트가 생긴다. 다시 가져올 때 같은 요구 토크와 추력을 계산하려면
+   이 시트와 `Table`의 Line ID를 유지한다. 이전 버전에서 `Included`가 빠진 파일은 원래 입력 파일에서 값을 확인해야 한다.
    SST Batch 표 꼴의 엑셀(SST에서 내보낸 파일)도 그대로 읽는다.
 2. 그 파일을 `run_sizing.bat`에 끌어다 놓는다(여러 파일도 된다) → 줄마다 Status · Matching result · Warnings가 찍히고, 옆에 `<이름>_datasheet.xlsx`가 생긴다.
    명령줄에서 `--quotation`을 붙이면 견적서 `<이름>_quotation.xlsx`(1쪽 견적서 + 상세)도 생긴다.

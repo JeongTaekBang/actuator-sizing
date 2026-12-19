@@ -20,7 +20,7 @@
   SST 파일은 BF까지만 쓰므로 겹치지 않는다. 6행 머리 글이 맞는 열만 읽는다.
 
 시트 `Settings` — 견적 머리말(Quote Number · Customer …), 배치 공통 조건(`Setting | Value`)과 안전율 표. Value가 빈 칸이면
-건드리지 않는다.
+건드리지 않는다. Included가 있는 데이터시트에서는 안전율 표의 어느 줄을 썼는지도 읽는다(G–I열, Line ID로 찾는다).
 
 입력 엑셀은 읽기만 한다. 두 꼴은 "어느 열이 어디 있는가"(`_Layout`)만 다르고 줄은 같은 코드가 읽는다. 밸브 값은 그 파일의 단위(머리 글 ·
 SST 표의 단위 칸)를 읽어 안쪽 단위(N·m · kN · mm)로 바꾼다. 줄 설정 · Settings 칸은 여기서 꼴만 읽고(값 + 칸 자리), 고를 수 있는 값인지는 서비스가
@@ -123,6 +123,7 @@ SETTINGS_HEAD = ("Setting", "Value", "Allowed values", "Default")
 SAFETY_TITLE = "Safety factors [%]"
 SAFETY_HEAD = ("Turn type", "Duty", "Seating", "Modulating", "Included")
 SAFETY_FIELDS = ("seating_pct", "modulating_pct", "included_pct")  # C · D · E열 = SafetyFactor 필드
+SAFETY_LINE_HEAD = ("Line ID", *SAFETY_HEAD[:2])  # 데이터시트 Settings G–I열 — 배치와 다른 Turn type · Duty
 SETTINGS_SCAN_ROWS = 200  # 이름이 다른 Settings 시트를 찾을 때 보는 행 수 — 양식의 그 시트는 40행이 안 된다
 
 GROUPS = (  # (행, 시작, 끝, 글)
@@ -428,6 +429,42 @@ def _read_settings(ws: Any, units: Units, issues: list[str]) -> tuple[
     if not tabled and not outside:
         issues.append(f"{SETTINGS_SHEET}: 안전율 표의 머리 행({' | '.join(SAFETY_HEAD)}) 없음 — 파일의 안전율을 읽지 않음")
     return settings, safety, header, errors
+
+
+def _read_safety_lines(ws: Any, lines: list[ValveLine], inputs: dict[str, dict[str, InputCell]]) -> list[str]:
+    """데이터시트 Settings의 줄별 Turn type · Duty. Table을 정렬해도 같은 안전율을 쓰도록 Line ID로 잇는다."""
+    if ws.max_column < 7:
+        return []
+    if not all(_same(ws.cell(1, j).value, label) for j, label in enumerate(SAFETY_LINE_HEAD, 7)):
+        # 열을 끼웠거나 머리 글을 지운 표도 놓치지 않는다. 안전율 표 오른쪽의 다른 메모는 읽지 않는다.
+        heads = {_name(c.value) for c in ws[1][5:]}
+        shifted = sum(_name(label) in heads for label in SAFETY_LINE_HEAD) >= 2
+        pairs = ws.iter_rows(min_row=2, min_col=8, max_col=9, values_only=True)
+        if shifted or any(turn in TURN_TYPES and duty in DUTIES for turn, duty in pairs):
+            return [f"{SETTINGS_SHEET} G1:I1 — 줄별 조건 표의 열 이름 확인 필요 ({' | '.join(SAFETY_LINE_HEAD)})"]
+        return []
+    ids = {line.line_id for line in lines}
+    seen: set[str] = set()
+    errors = []
+    for key, turn, duty in ws.iter_rows(min_row=2, min_col=7, max_col=9):
+        if all(_text(c.value) is None for c in (key, turn, duty)):
+            continue
+        line_id = _text(key.value)
+        if line_id not in ids or line_id in seen:
+            reason = "중복" if line_id in seen else "Table에 없음"
+            errors.append(f"{SETTINGS_SHEET} {key.coordinate} Line ID '{line_id or ''}' {reason} — 확인 필요")
+            continue
+        seen.add(line_id)
+        given = inputs.setdefault(line_id, {})
+        for cell, col in zip((turn, duty), LINE_COLUMNS[:2]):
+            where = f"{SETTINGS_SHEET} {cell.coordinate} {col.label}"
+            if col.key in given:
+                errors.append(f"{where} 중복 ({given[col.key].where}) — 한 곳에만 입력")
+            elif (value := _raw(cell)) is None:
+                errors.append(f"{where} 빈 칸 — 입력 필요")
+            else:
+                given[col.key] = InputCell(value, where)
+    return errors
 
 
 def _text(v: Any) -> str | None:
@@ -742,6 +779,8 @@ def read_batch(source: Path | bytes, base: Units | None = None) -> BatchFile:
     if settings_ws is not None:
         settings, safety, noted, more = _read_settings(settings_ws, units, issues)
         errors += more
+        if _is_table(ws):
+            errors += _read_safety_lines(settings_ws, lines, inputs)
     else:
         errors += [f"시트 '{name}': {SETTINGS_SHEET} 시트의 표가 있으나 시트 이름이 다름 — 읽지 않음. 시트 이름 변경 필요: '{SETTINGS_SHEET}'"
                    for name in _renamed_settings(wb, ws)]
@@ -831,6 +870,37 @@ def _shown_default(key: str) -> Any:
     if isinstance(v, tuple):
         return ", ".join(v) or ("All" if key.endswith("_ranges") else None)
     return v
+
+
+def add_safety_sheet(wb: Workbook, settings: Settings, pairs: dict[str, tuple[str, str]]) -> None:
+    """데이터시트용 Settings — SST 표에는 Included와 안전율 표를 고르는 Turn type · Duty 칸이 없다.
+    공통 조건과 쓴 안전율은 입력 양식과 같은 표로 적고, 배치와 다른 줄만 Line ID와 함께 따로 적는다."""
+    ws = wb.create_sheet(SETTINGS_SHEET)
+    ws.append(SETTINGS_HEAD[:2])
+    ws.append((SAFETY_HEAD[0], settings.turn_type))
+    ws.append((SAFETY_HEAD[1], settings.duty))
+    ws["A5"] = SAFETY_TITLE
+    ws["A5"].font = Font(bold=True)
+    ws.append(SAFETY_HEAD)
+    for turn, duty in dict.fromkeys(pairs.values()):
+        sf = settings.safety_for(turn, duty)
+        # 빈 칸은 가져올 배치의 값을 물려받는다. 0으로 계산한 칸도 0을 적어 다른 배치의 안전율이 남지 않게 한다.
+        modulating = (sf.modulating_pct or 0) if duty == "Modulating" else None
+        ws.append((turn, duty, sf.seating_pct or 0, modulating, sf.included_pct or 0))
+    for row in (1, 6):
+        for cell in ws[row]:
+            if cell.value:
+                cell.font, cell.fill = WHITE, HEAD_FILL
+    overrides = [(i, *pair) for i, pair in pairs.items() if pair != (settings.turn_type, settings.duty)]
+    if overrides:
+        for j, label in enumerate(SAFETY_LINE_HEAD, 7):
+            cell = ws.cell(1, j, label)
+            cell.font, cell.fill = WHITE, HEAD_FILL
+        for r, values in enumerate(overrides, 2):
+            for j, value in enumerate(values, 7):
+                write_cell(ws.cell(r, j), value)
+    for letter in "ABCDEGHI":
+        ws.column_dimensions[letter].width = 22 if letter in "AG" else 16
 
 
 def add_settings_sheet(wb: Workbook, units: Units) -> None:

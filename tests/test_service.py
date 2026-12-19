@@ -819,11 +819,91 @@ def test_a_safety_factor_from_batch_settings_is_shown_greyed_and_written_to_the_
     assert ready.project.lines[0].sf_torque_pct is None                                       # 표의 값을 줄에 적은 값으로 바꾸지 않는다
     ready.match()
     sheet = ready.datasheet()
-    ws = load_workbook(BytesIO(sheet))["Table"]
+    wb = load_workbook(BytesIO(sheet))
+    assert wb.sheetnames == ["Table", "Item & price"]   # Included를 쓰지 않은 기존 양식
+    ws = wb["Table"]
     assert [[ws[f"{c}{r}"].value for c in "STUV"] for r in (7, 8)] == [[50, None, 50, None], [0, None, 50, None]]
     again = SizingSession(persist=False)
     assert again.settings.safety == {} and again.import_batch(sheet, "datasheet.xlsx") == []
     assert [again.requirement(i).required_seating_torque_nm for i in ("1", "2")] == [375, 250]
+
+
+def test_the_datasheet_preserves_included_without_changing_the_sst_columns(ready: SizingSession) -> None:
+    valve = {"Valve required torque": 250, "Quantity": 1, "Turns": 12, "Stroke time": 30}
+    assert ready.import_batch(valves_bytes([valve], safety={("Multi", "Isolating"): (50, None, "10%")}), "sf.xlsx") == []
+    assert ready.match()
+    torque = ready.requirement("1").required_seating_torque_nm
+    assert torque == pytest.approx(250 * 1.5 / 1.1)
+    sheet = ready.datasheet()
+    ws = load_workbook(BytesIO(sheet))["Table"]
+    assert (ws.max_column, ws["I7"].value, ws["S7"].value) == (55, 250, 50)
+
+    for _ in range(2):   # 매번 새 배치에서 다시 계산한다 — Included를 잃거나 두 번 빼지 않는다
+        again = SizingSession(persist=False)
+        assert again.import_batch(sheet, "datasheet.xlsx") == []
+        assert again.settings.safety_for("Multi", "Isolating").included_pct == 10
+        assert again.match()
+        assert again.requirement("1").required_seating_torque_nm == torque
+        assert again.chosen("1").label == ready.chosen("1").label
+        sheet = again.datasheet()
+
+
+@pytest.mark.parametrize("included", [0, 10])
+def test_included_alone_does_not_pick_up_safety_factors_from_another_batch(ready: SizingSession, included: int) -> None:
+    pair = ("Multi", "Modulating")
+    valve = {**GATE, "J": 160, "L": 50, "S": None, "U": None}
+    content = batch_bytes([valve], settings={"Duty": "Modulating"}, safety={pair: (None, None, included)})
+    assert ready.import_batch(content, "only-included.xlsx") == []
+    sheet = ready.datasheet()
+    assert ready.import_batch(batch_bytes([GATE], safety={pair: (50, 20, 30)}), "other.xlsx") == []
+    assert ready.import_batch(sheet, "datasheet.xlsx") == []
+    req = ready.requirement("1")
+    assert req.included_safety_factor_pct == included
+    assert req.required_seating_torque_nm == pytest.approx(500 / (1 + included / 100))
+    assert req.required_modulating_torque_nm == pytest.approx(160 / (1 + included / 100))
+
+
+def test_included_keeps_the_precision_of_the_valve_values_and_safety_factors(ready: SizingSession) -> None:
+    """단위를 바꾸거나 네 자리 이상 소수를 쓴 경우에도 재계산에는 표시용으로 반올림한 값이 들어가지 않는다."""
+    valve = {**GATE, "S": 34.12345, "K": 152.02349}
+    assert ready.import_batch(batch_bytes([valve], safety={("Multi", "Isolating"): (25, None, 10.56789)}), "sf.xlsx") == []
+    ready.apply_settings(ready.settings.with_(units=Units(torque="kgf.m")))
+    again = SizingSession(persist=False)
+    assert again.import_batch(ready.datasheet(), "datasheet.xlsx") == []
+    before, after = ready.requirement("1"), again.requirement("1")
+    assert after.required_seating_torque_nm == pytest.approx(before.required_seating_torque_nm, rel=1e-12)
+    assert after.required_seating_thrust_kn == pytest.approx(before.required_seating_thrust_kn, rel=1e-12)
+
+
+def test_included_follows_the_line_id_and_its_turn_type_and_duty(ready: SizingSession) -> None:
+    """다른 Turn type · Duty와 줄에 적은 0이 섞여 있다. Match 전에도, Table의 줄 순서를 바꿔도 같은 값을 쓴다."""
+    valve = {**GATE, "S": None, "U": None, "J": 160, "L": 50}
+    rows = [{**valve, "A": "A"}, {**valve, "A": "007", "BH": "Part", "BI": "Isolating", "S": 0},
+            {**valve, "A": "M", "BI": "Isolating"}]
+    safety = {("Multi", "Modulating"): (35, 15, 12.34567), ("Part", "Isolating"): (40, None, 20),
+              ("Multi", "Isolating"): (50, None, 0)}
+    assert ready.import_batch(batch_bytes(rows, settings={"Duty": "Modulating"}, safety=safety), "mixed.xlsx") == []
+    wb = load_workbook(BytesIO(ready.datasheet()))
+    ws = wb["Table"]
+    assert ws.max_column == 55
+    for a, b in zip(ws[7], ws[8]):
+        a.value, b.value = b.value, a.value
+    buf = BytesIO()
+    wb.save(buf)
+
+    again = SizingSession(persist=False)
+    assert again.import_batch(batch_bytes([GATE], safety={("Multi", "Isolating"): (10, None, 25)}), "other.xlsx") == []
+    assert again.import_batch(buf.getvalue(), "sorted.xlsx") == []
+    assert again.settings.duty == "Modulating"
+    for line_id, included in (("A", 12.34567), ("007", 20), ("M", 0)):
+        first, second = ready.requirement(line_id), again.requirement(line_id)
+        assert again.line_inputs(line_id) == ready.line_inputs(line_id)
+        assert second.included_safety_factor_pct == included
+        assert second.required_seating_torque_nm == first.required_seating_torque_nm
+        assert second.required_seating_thrust_kn == first.required_seating_thrust_kn
+        if first.modulating_duty:
+            assert second.required_modulating_torque_nm == first.required_modulating_torque_nm
+            assert second.required_modulating_thrust_kn == first.required_modulating_thrust_kn
 
 
 def test_linear_speed_and_the_thrust_compensation_base_reach_the_card_the_warnings_and_the_datasheet(ready: SizingSession) -> None:

@@ -37,7 +37,7 @@ class SessionDocuments(SessionProduct):
 
     def datasheet(self) -> bytes:
         items = [self.sheet_line(ln.line_id) for ln in self.project.lines]
-        return datasheet_bytes(items, self.project.settings.units, self.project.header)
+        return datasheet_bytes(items, self.project.settings, self.project.header)
 
     # ── 견적서 (1쪽 견적서 + 상세) ──
     def quotation_blocked(self) -> str | None:

@@ -315,6 +315,34 @@ def test_safety_column_names_are_read_without_case_or_spaces(session) -> None:
     assert session.settings.safety_for("Multi", "Isolating") == SafetyFactor(50, None, 10)
 
 
+@pytest.mark.parametrize(("ref", "value"), [("G1", "ID"), ("G2", "unknown"), ("H2", "wrong"), ("I2", None), ("G3", "007")])
+def test_invalid_line_references_for_included_block_match(session, ref, value) -> None:
+    rows = [{**GATE, "A": "007", "BH": "Part"}, {**GATE, "A": "008", "BI": "Modulating"}]
+    assert session.import_batch(batch_bytes(rows, safety={("Part", "Isolating"): (50, None, 10)}), "mixed.xlsx") == []
+    wb = load_workbook(BytesIO(session.datasheet()))
+    wb[SETTINGS_SHEET][ref] = value
+    errors = session.import_batch(saved(wb), "edited.xlsx")
+    assert not valves_done(session) and errors == session.project.batch_errors
+    assert any(f"Settings {ref}" in e for e in errors)
+
+
+def test_shifted_or_erased_line_headers_do_not_silently_change_included(session) -> None:
+    rows = [GATE, {**GATE, "A": "007", "BH": "Part"}]
+    safety = {("Multi", "Isolating"): (20, None, 0), ("Part", "Isolating"): (20, None, 25)}
+    assert session.import_batch(batch_bytes(rows, safety=safety), "mixed.xlsx") == []
+    assert session.requirement("007").required_seating_torque_nm == 480
+    sheet = session.datasheet()
+    for shifted in (True, False):
+        wb = load_workbook(BytesIO(sheet))
+        st = wb[SETTINGS_SHEET]
+        if shifted:
+            st.insert_cols(6)
+        else:
+            st["G1"] = st["H1"] = st["I1"] = None
+        errors = session.import_batch(saved(wb), "edited.xlsx")
+        assert not valves_done(session) and any("Settings G1:I1" in e for e in errors)
+
+
 def test_a_second_customer_cannot_replace_the_first(session) -> None:
     wb = load_workbook(BytesIO(batch_bytes([GATE], settings={"Customer": "Customer A"})))
     st = wb[SETTINGS_SHEET]
