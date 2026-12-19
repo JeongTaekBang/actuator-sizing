@@ -307,7 +307,8 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
     """Settings 시트 — A열 이름으로 줄을 찾는다(순서는 상관없다): 견적 머리말(Quote Number · Customer …), `Setting | Value` 줄,
     안전율 표의 줄(Turn type · Duty | Seating · Modulating · Included). 빈 칸은 넣지 않는다. 모르는 이름의 줄에 값이 있으면 오류.
     값이 말없이 빠지는 꼴도 오류다(그대로 두면 그 값 없이 기본값으로 사이징한다): 세로로 병합한 칸(첫 행 말고는 빈 칸으로 읽힌다),
-    이름(A열) 없이 값만 있는 행, Duty 없는 안전율, 두 번 적은 설정 이름 · 안전율 줄 · 머리말.
+    이름(A열) 없이 값만 있는 행, 안전율 표 안에서 Turn type · Duty 없이 적은 안전율, 두 번 적은 설정 이름 · 안전율 줄 · 머리말.
+    안전율 표 = 그 표의 제목 · 머리 행(Turn type | Duty) 아래의 행이다(설정 표의 머리 행을 만나면 끝난다).
     돌려주는 것 = 설정 칸, 안전율, 머리말, 오류."""
     by_label = {"".join(unit_label(c, units).split()).lower(): c for c, _ in SETTINGS_ROWS}
     by_label |= {"".join(c.label.split()).lower(): c for c, _ in SETTINGS_ROWS}
@@ -320,10 +321,12 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
     errors = [f"{SETTINGS_SHEET} {rng}: 병합된 칸 — 첫 칸 외에는 빈 칸으로 읽힘. 병합을 해제하고 행마다 입력" for rng in merged]
     covered = {r for rng in merged for r in range(rng.min_row + 1, rng.max_row + 1)}  # 병합에 가려진 행 — 위에서 알렸다
     found: dict[Any, int] = {}  # 설정 · 안전율 줄 · 머리말 → 값을 읽은 행 (두 번 적은 것을 찾는다)
+    in_safety = False  # 지금 행이 안전율 표 안인가
 
     def has_factors(row: int) -> bool:
-        """안전율 표의 C–E열. 일반 설정 행에서는 허용값과 기본값이 있는 자리라 검사하지 않는다."""
-        return any(_text(ws.cell(row, j).value) is not None for j in range(3, len(SAFETY_HEAD) + 1))
+        """안전율 표 안의 행에 안전율(C–E열) 값이 있다. 표 밖의 C–E열은 안전율이 아니다 — 설정 행에서는 허용값 · 기본값 글이
+        있는 자리라, 이름을 고친 설정 행 · 빈 행에 적은 메모를 Turn type이 빠진 안전율로 읽지 않는다."""
+        return in_safety and any(_text(ws.cell(row, j).value) is not None for j in range(3, len(SAFETY_HEAD) + 1))
 
     for r in range(1, ws.max_row + 1):
         a, b = _text(ws[f"A{r}"].value), ws[f"B{r}"]
@@ -335,7 +338,11 @@ def _read_settings(ws: Any, units: Units) -> tuple[dict[str, InputCell], dict[tu
             elif has_factors(r):
                 errors.append(f"{SETTINGS_SHEET} A{r}:B{r}: 안전율만 있음 — Turn type과 Duty 입력")
             continue
-        if _same(a, SAFETY_TITLE) or _same(a, SETTINGS_HEAD[0]) or (_same(a, SAFETY_HEAD[0]) and _same(b.value, SAFETY_HEAD[1])):
+        if _same(a, SETTINGS_HEAD[0]):
+            in_safety = False
+            continue
+        if _same(a, SAFETY_TITLE) or (_same(a, SAFETY_HEAD[0]) and _same(b.value, SAFETY_HEAD[1])):
+            in_safety = True
             continue
         if _name(a) in head_keys:
             key = head_keys[_name(a)]

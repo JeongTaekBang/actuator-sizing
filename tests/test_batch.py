@@ -155,6 +155,40 @@ def test_a_safety_factor_without_its_turn_and_duty_blocks_match(session, turn, d
     assert len(errors) == 1 and errors[0].startswith(f"Settings {at}:")
 
 
+@pytest.mark.parametrize(("cells", "errors"), [
+    ({"A16": "Voltage (V)", "B16": 440}, ["Settings A16: 알 수 없는 설정 이름 'Voltage (V)' — 양식의 이름을 그대로 입력"]),
+    ({"A16": "Voltage (V)"}, []),                                           # 값이 없는 행은 버려지는 것이 없다
+    ({"C30": "memo"}, []),                                                  # 두 표 사이 빈 행의 메모
+])
+def test_rows_outside_the_safety_table_are_not_read_as_safety_factors(cells, errors) -> None:
+    """설정 표의 행은 C · D열에 허용값 · 기본값 글이 있다 — 이름을 고친 설정 행은 모르는 설정 이름이지 Turn type이 빠진 안전율이 아니다.
+    안전율은 안전율 표의 머리 행 아래에서만 찾는다."""
+    wb = load_workbook(BytesIO(batch_bytes([GATE])))
+    st = wb[SETTINGS_SHEET]
+    assert (st["A16"].value, st["D16"].value) == ("Voltage [V]", 380) and st["C16"].value and st["A30"].value is None
+    for at, value in cells.items():
+        st[at] = value
+    buf = BytesIO()
+    wb.save(buf)
+    assert read_batch(buf.getvalue()).errors == errors
+
+
+def test_the_safety_table_ends_where_the_settings_table_begins() -> None:
+    """표의 순서를 바꿔도 같다 — 안전율 표 아래로 옮긴 설정 표의 행은 설정 행이다."""
+    wb = load_workbook(BytesIO(batch_bytes([GATE])))
+    st = wb[SETTINGS_SHEET]
+    below = st.max_row + 2
+    for j, text in enumerate(SETTINGS_HEAD, start=1):
+        st.cell(row=below, column=j, value=text)
+    for j, value in enumerate(("Voltage (V)", 440, "a voltage", 380), start=1):
+        st.cell(row=below + 1, column=j, value=value)
+    st.cell(row=below + 2, column=3, value=50)                              # 설정 표 안의 이름 없는 숫자 — 안전율이 아니다
+    buf = BytesIO()
+    wb.save(buf)
+    assert read_batch(buf.getvalue()).errors == [
+        f"Settings A{below + 1}: 알 수 없는 설정 이름 'Voltage (V)' — 양식의 이름을 그대로 입력"]
+
+
 def test_a_second_customer_cannot_replace_the_first(session) -> None:
     wb = load_workbook(BytesIO(batch_bytes([GATE], settings={"Customer": "Customer A"})))
     st = wb[SETTINGS_SHEET]
