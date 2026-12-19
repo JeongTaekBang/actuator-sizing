@@ -139,7 +139,8 @@ class SessionReview(SessionScreen):
             raise ValueError(blocked)
 
     def _save_selection(self, line_id: str, selection: dict[str, Any]) -> dict[str, Any]:
-        """줄 입력과 다른 줄은 손대지 않는다. 중간에 초기화된 상태를 자동 저장하지 않는다."""
+        """줄 입력과 다른 줄은 손대지 않는다. 중간에 초기화된 상태를 자동 저장하지 않는다.
+        저장에 실패하면 값과 변경 번호(batch_revision)를 모두 되돌린다."""
         p = self.project
         before = {name: deepcopy(getattr(p, name)[line_id]) for name in PER_LINE
                   if name != "inputs" and line_id in getattr(p, name)}
@@ -150,10 +151,12 @@ class SessionReview(SessionScreen):
                 getattr(p, name)[line_id] = value
 
         put(selection)
+        edits = self._edits
         try:
             self._changed()
         except Exception:
             put(before)
+            self._edits = edits   # 되돌렸으니 바뀐 것이 없다 — 화면이 다른 창의 변경으로 읽지 않고, 같은 창에서 다시 적용할 수 있다
             raise
         return before
 

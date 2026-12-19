@@ -307,8 +307,15 @@ async def test_match_fills_the_grid_and_the_line_tabs() -> None:
         user.find(marker="matched-grid").trigger("cellClicked", {"data": row})
         await user.should_see("밸브 선정 검토")
         assert s.project.choices == {}
+        compared = user.find(marker="review-compare").elements.pop()                       # 비교표의 값 이름은 격자 · Result 탭과 같다
+        names = {e.text for e in compared.descendants() if isinstance(e, ui.label)}
+        assert {"Matching result", "Rated torque", "Rated thrust", "Resultant thrust", "Stroke time"} <= names
+        assert not {"조합", "정격 토크", "정격 추력", "결과 추력", "작동시간"} & names
+        await user.should_see("Rated torque +")                                           # 현재 선정과의 차이
         user.find(marker="review-confirm").click()
         await user.should_see("→ MA03 F16 3.7kW 43rpm")
+        await user.should_see("Rated torque 616 →")                                       # 변경 확인창
+        await user.should_see("Stroke time 41.9 → 41.9 s")
         user.find(marker="review-cancel").click()
         assert s.project.choices == {} and grid.options["rowData"][0]["alt"] != "✓"
         user.find(marker="review-confirm").click()
@@ -368,6 +375,7 @@ async def test_review_search_preview_and_compatible_option_switch() -> None:
         user.find(marker="review-search").click()
         user.find(marker="review-query").type("MA03 56rpm")
         grid = user.find(marker="review-results").elements.pop()
+        assert [c["headerName"] for c in grid.options["columnDefs"]] == ["순위", "Matching result", "Stroke time (s)", "판정"]
         assert grid.options["rowData"] and all("56rpm" in r["name"] for r in grid.options["rowData"])
         candidate = grid.options["rowData"][-1]
         user.find(marker="review-results").trigger("cellClicked", {"data": candidate})
@@ -397,6 +405,32 @@ async def test_review_cannot_overwrite_another_windows_changes() -> None:
         user.find(marker="review-apply").click()
         assert not s.project.choices and s.selected_options("1") == {"EXP"}
         assert any("배치 변경" in note for note in user.notify.messages)
+
+
+async def test_review_keeps_the_confirmation_after_a_failed_save_and_applies_on_the_next_try(monkeypatch: pytest.MonkeyPatch) -> None:
+    """저장에 실패하면 변경 전 그대로다 — 다른 창의 변경으로 알리지 않고, 열어 둔 확인창에서 다시 적용할 수 있다
+    (전에는 변경 번호만 올라가 "다른 창에서 배치 변경됨"이 뒤따랐고 검토를 다시 열어야 했다)."""
+    from app import batch
+    monkeypatch.setattr(batch, "FOLLOW_SECONDS", 0.05)
+    s = prepared()
+    s.match()
+
+    def fail() -> None:
+        raise PermissionError("배치 파일이 열려 있음")
+
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        user.find(marker="review").click()
+        user.find(marker="review-confirm").click()
+        with monkeypatch.context() as broken:
+            broken.setattr(s.project, "save", fail)
+            user.find(marker="review-apply").click()
+            await asyncio.sleep(0.3)                                                      # 다른 창의 변경을 보는 타이머가 여러 번 돈다
+        assert not s.project.choices
+        assert user.notify.messages == ["배치 저장 실패 — 변경 전 상태 유지 · 배치 파일이 열려 있음"]
+        user.find(marker="review-apply").click()
+        await redrawn()
+        assert s.project.choices and len(user.notify.messages) == 1
 
 
 async def test_review_of_unsized_lines_shows_the_input_and_the_existing_quotation_block() -> None:

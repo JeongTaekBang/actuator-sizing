@@ -182,14 +182,26 @@ def test_save_failure_does_not_discard_previous_choices_or_leave_a_false_undo(ba
     s.set_flange("2", "F30")
     s.set_options("2", {"EXP"})
     before = saved_values(s)
+    revision, key = s.batch_revision, s.review_line("2")["preview"]
 
     def fail() -> None:
         raise PermissionError("배치 파일이 열려 있음")
 
-    monkeypatch.setattr(s.project, "save", fail)
-    with pytest.raises(PermissionError):
-        s.apply_selection("2", s.review_line("2")["preview"], s.batch_revision)
+    with monkeypatch.context() as broken:
+        broken.setattr(s.project, "save", fail)
+        with pytest.raises(PermissionError):
+            s.apply_selection("2", key, revision)
     assert saved_values(s) == before and not s.review_line("2")["change"]
+    assert s.batch_revision == revision           # 되돌렸으니 변경 번호도 그대로다 — 화면이 다른 창의 변경으로 읽지 않는다
+    s.apply_selection("2", key, revision)         # 저장이 다시 되면 열어 둔 검토 창에서 그대로 적용된다
+    assert s.chosen("2").label == key and s.batch_revision != revision
+    with monkeypatch.context() as broken:
+        broken.setattr(s.project, "save", fail)
+        with pytest.raises(PermissionError):
+            s.undo_selection("2", s.batch_revision)
+    assert s.chosen("2").label == key and s.review_line("2")["change"]   # 취소도 같다 — 실패하면 취소 전 그대로
+    s.undo_selection("2", s.batch_revision)
+    assert saved_values(s) == before
 
 
 @pytest.mark.parametrize("edit", ["options", "match", "input"])

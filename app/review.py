@@ -237,11 +237,11 @@ class Review:
                             ui.label("적용 중" if not i else "비교 중" if row is other else f"후보 {i + 1}").classes("text-caption")
                             ui.label(number(row["actuator_rpm"], "rpm")).classes("text-weight-bold")
                 with ui.element("tbody"):
-                    measures = [("조합", "matching_result", ""), ("선정 순위", "rank", ""),
-                                ("정격 토크", "torque", d["torque_unit"]), ("토크 여유", "margin", d["torque_unit"])]
+                    measures = [("Matching result", "matching_result", ""), ("선정 순위", "rank", ""),
+                                ("Rated torque", "torque", d["torque_unit"]), ("토크 여유", "margin", d["torque_unit"])]
                     if d["thrust"] is not None:
-                        measures += [("정격 추력", "thrust", d["force_unit"]), ("결과 추력", "resultant_thrust", d["force_unit"])]
-                    measures += [("작동시간", "stroke_time", "s")]
+                        measures += [("Rated thrust", "thrust", d["force_unit"]), ("Resultant thrust", "resultant_thrust", d["force_unit"])]
+                    measures += [("Stroke time", "stroke_time", "s")]
                     for label, key, unit in measures:
                         with ui.element("tr"):
                             with ui.element("th"):
@@ -280,8 +280,8 @@ class Review:
         with ui.row().classes(ROW):
             with ui.column().classes("gap-0 col"):
                 ui.label(f"{number(rows[0]['actuator_rpm'])} → {number(other['actuator_rpm'], 'rpm')}　"
-                         f"정격 토크 {number(other['torque_delta'], d['torque_unit'], signed=True)}　"
-                         f"작동시간 {number(other['time_delta'], 's', signed=True)}").classes("text-weight-bold text-blue-9")
+                         f"Rated torque {number(other['torque_delta'], d['torque_unit'], signed=True)}　"
+                         f"Stroke time {number(other['time_delta'], 's', signed=True)}").classes("text-weight-bold text-blue-9")
                 ui.label(f"{rows[0]['status']} → {other['status']}　·　순위 가격은 본체와 기어 기준").classes(SUB)
             ui.button("변경 내용 확인 →", on_click=self.confirm).props(PRIMARY).mark("review-confirm")
 
@@ -326,8 +326,8 @@ class Review:
             count = ui.label().classes(SUB)
             grid = ui.aggrid({
                 "columnDefs": [{"field": k, "headerName": h, "flex": width, "minWidth": 80}
-                               for k, h, width in (("rank", "순위", 1), ("name", "조합", 5),
-                                                   ("time", "시간 (s)", 1), ("status", "판정", 2))],
+                               for k, h, width in (("rank", "순위", 1), ("name", "Matching result", 5),
+                                                   ("time", "Stroke time (s)", 2), ("status", "판정", 2))],
                 "rowData": [], "rowHeight": 32,
             }, theme="balham", auto_size_columns=False).classes("w-full h-80").mark("review-results")
             grid.on("cellClicked", preview)
@@ -377,8 +377,8 @@ class Review:
             ui.label("→ " + plan["new"]).classes("text-weight-bold text-teal-9")
             old = self.data["candidates"][0]
             new = next(r for r in self.data["candidates"] if r["key"] == key)
-            ui.label(f"정격 토크 {number(old['torque'])} → {number(new['torque'], self.data['torque_unit'])}　"
-                     f"작동시간 {number(old['stroke_time'])} → {number(new['stroke_time'], 's')}")
+            ui.label(f"Rated torque {number(old['torque'])} → {number(new['torque'], self.data['torque_unit'])}　"
+                     f"Stroke time {number(old['stroke_time'])} → {number(new['stroke_time'], 's')}")
             for warning in plan["warnings"]:
                 ui.label(warning).classes("review-warning")
             resets = [f"{name} {value} → 기본" for name, value in (("핸드휠", plan["handwheel"]), ("출력 플랜지", plan["flange"])) if value]
