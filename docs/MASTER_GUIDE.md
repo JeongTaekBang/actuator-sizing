@@ -165,7 +165,7 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | Coupling type | 줄의 Coupling type이 프로그램이 인식하는 이름인지 확인합니다 | 마스터를 읽지 않습니다 (입력만 확인) | — |
 | Coupling dimension | 밸브 스템 · 축 치수가 베이스(직결) 또는 기어의 한도 이내인지 확인합니다. Coupling type이 thrust인데 스템 지름이 없는 줄은 비교하지 않고 Check로 알립니다 | 직결 thrust: `Actuators.thrust_stem_max_mm` · `thrust_stem_min_mm`. 직결 non-thrust: `key_bore_max_mm` · `key_bore_min_mm`. 베벨 thrust: `Gearboxes.stem_max_mm`. 웜 · 베벨 non-thrust: `Gearboxes.bore_max_mm` | 치수를 적은 줄에서 Check "최대 치수 미확인" · "최소 치수 미확인" · "… 미확인" |
 | Adaption | ① 액추에이터를 기어 입력 쪽에 장착할 수 있는지(플랜지 · 입력축). ② 줄의 Flange가 조합의 출력 플랜지와 같은지 | ① `Gearboxes.input_flanges` · `input_shaft_max_mm` · `Actuators.flange` · `key_bore_max_mm` · `key_bore_min_mm`. ② `Actuators.flange` · `Gearboxes.output_flanges` | ① 하나라도 비어 있으면 그 조합이 Check "마스터 데이터에 없는 값: …". ② Flange를 적은 줄에서 Check "출력 플랜지 미확인" |
-| Flange rating | 조합의 정격 토크가 밸브 쪽 플랜지의 규격 한도 이내인지 확인합니다. 추력이 있는 Multi-turn 줄은 Resultant thrust도 확인합니다. 넘으면 Check이며 후보에서 제외하지 않습니다 | `Flanges.max_torque_nm` · `max_thrust_kn` · `Actuators.flange` · `Gearboxes.output_flanges` | 한도가 비어 있거나 그 규격에 그 이름의 행이 없으면 그 플랜지는 Check입니다. 기어의 출력 플랜지가 비어 있으면 Flange를 적은 줄에서만 비교합니다 |
+| Flange rating | 조합의 정격 토크가 밸브 쪽 플랜지의 규격 한도 이내인지 확인합니다. 추력이 있는 Multi-turn 줄은 Resultant thrust도 확인합니다. 넘으면 Check이며 후보에서 제외하지 않습니다 | `Flanges.max_torque_nm` · `max_thrust_kn` · `Actuators.flange` · `Gearboxes.output_flanges` | 한도 미확인은 Check입니다. 기어 출력 플랜지 이름이 비면 줄의 Flange 입력 여부에 따라 Adaption 또는 Flange rating에서 Check로 알립니다 |
 | Gearbox | 기어에 필요한 입력 토크 ≤ 기어 최대 입력. 액추에이터 최대 토크가 기어 최대 입력보다 크면 Check (토크 스위치 설정) | `Gearboxes.max_input_torque_nm` · `mech_advantage` | Check "최대 입력 토크 미확인" |
 | Gearbox RPM | 액추에이터 rpm이 기어의 최대 입력 회전수를 넘으면 Check | `Gearboxes.max_input_rpm` | 비교하지 않습니다 |
 | Power supply | 줄의 전원(전압-상-Hz)이 계열의 전원 사양에 있는지 확인합니다. 목록이 모두 채워져 있는데 줄의 전원이 목록에 없으면 Fail "전원 사양에 없음" | `ActuatorRanges.phases` · `frequencies` · `volts_std` · `volts_option` | 상 · Hz 목록: Check "가능 여부 미확인". 전압 목록: 다른 목록에도 없는 전압은 Check |
@@ -415,7 +415,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
     - **Adaption (직결)** — 직결 줄에 Flange를 적었으면 이 값과 같은지 확인합니다. 다르면 Fail입니다. Adaption allowed나 Match torque only를 켠 줄은 Check입니다.
     - **Adaption (기어 조합)** — 이 값이 기어의 입력 플랜지 목록(`Gearboxes.input_flanges`)에 있어야 장착 가능한 조합입니다. 없으면 후보에서 제외됩니다.
     - **Flange name** — 직결 결과의 Flange name에 표시됩니다.
-    - **Flange rating** — 직결 줄에서 이 플랜지의 규격 한도(`Flanges.max_torque_nm` · `max_thrust_kn`)를 조합의 정격 토크 · Resultant thrust와 비교합니다. 줄에 Flange를 적었으면 그 플랜지의 한도와 비교합니다.
+    - **Flange rating** — 직결 줄에서 이 플랜지의 규격 한도(`Flanges.max_torque_nm` · `max_thrust_kn`)를 조합의 정격 토크 · Resultant thrust와 비교합니다. 줄에 다른 Flange를 적었으면 밸브 쪽 한도도 비교합니다.
     - **이름** — Matching result와 Item name에서 크기 뒤에 표시됩니다(`MA03 F16 3.7kW 56rpm` · `MA03/F16/3.7kW/56RPM/ON-OFF`).
 - **비어 있으면** — 키이므로 비울 수 없습니다. 모델 행이 없는 크기는 토크표와 가격이 있어도 후보가 되지 않습니다.
 - **문의할 것** — NOAH 기술: 크기별 출력 플랜지(2종 이상이면 모두).
@@ -548,7 +548,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 | `max_input_rpm` | 최대 입력 회전수 (rpm) | Gearbox RPM | 비교하지 않습니다 |
 | `input_flanges` | 입력 플랜지 (ISO 5210). 장착 가능한 것 모두. 여러 개면 세로줄로 구분 | Adaption. 액추에이터 모델의 출력 플랜지가 이 목록에 있어야 장착됩니다 | 그 기어의 조합이 Check |
 | `input_shaft_max_mm` | 입력축 최대 지름 (mm). 카탈로그의 Max. ΦD | Adaption. Key 베이스 보어의 최소–최대와 비교합니다 | 그 기어의 조합이 Check |
-| `output_flanges` | 출력 플랜지. 여러 개면 세로줄로 구분 | Adaption(줄의 Flange와 비교) · Flange name · 조합의 플랜지 결정(Flange rating · Product options의 Flange) · Matching result와 Item name(기어 뒤) | Flange를 적은 줄이 Check "출력 플랜지 미확인" |
+| `output_flanges` | 출력 플랜지. 여러 개면 세로줄로 구분 | Adaption(줄의 Flange와 비교) · Flange name · 조합의 플랜지 결정(Flange rating · Product options의 Flange) · Matching result와 Item name(기어 뒤) | 출력 플랜지 미확인은 Check입니다. 줄에 Flange를 적었으면 Adaption, 비웠으면 Flange rating에서 알립니다 |
 | `bore_max_mm` | 키 보어 최대 (mm). 웜기어의 보어, 베벨기어의 KEY 형. 키 보어가 없는 기어는 `N/A` | Coupling dimension (웜 · 베벨 non-thrust) · Couplings Max dim | 치수를 적은 줄이 Check |
 | `stem_max_mm` | TW 나사 스템 최대 (mm). 베벨기어의 값이며 웜기어와 나사 스템 출력이 없는 베벨기어는 `N/A` | Coupling dimension (베벨 thrust) · Couplings Max dim | 치수를 적은 줄이 Check |
 | `weight_kg` | 무게 (kg) | Weight (Gearbox · Total) | Weight가 빈 칸으로 표시됩니다 |
@@ -644,8 +644,8 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 - **사이징에서** — 줄에 Flange를 적었는지에 따라 다르게 씁니다.
     - **Flange를 적은 줄 (Adaption)** — 그 플랜지가 이 목록에 있는지 확인합니다. 없으면 Fail입니다. Adaption allowed를 켠 줄은 Check "어댑터 필요"이고, Match torque only를 켠 줄도 Check입니다.
     - **Flange를 적지 않은 줄** — 이 목록의 플랜지마다 규격 한도를 조합의 정격 토크 · Resultant thrust와 비교해 조합의 플랜지 하나를 정합니다. 정격이 한도 이내인 플랜지 중 가장 작은 것이 기본입니다. Product options의 Flange에서 이 목록의 다른 플랜지로 바꿀 수 있습니다.
-    - **결과 표시** — 그렇게 정한 플랜지가 기어 조합 결과의 Flange name입니다. Flange rating은 그 플랜지 하나에 대해 표시합니다. Matching result와 Item name에서는 기어 뒤에 표시됩니다(`… / SB-V55M F40`).
-- **비어 있으면** — Flange를 적은 줄에서는 그 기어의 조합이 Check "출력 플랜지 미확인"입니다. Flange를 적지 않은 줄에서는 그 기어의 Flange rating을 비교하지 않습니다(경고가 나오지 않습니다). 이름에도 기어 뒤의 플랜지가 표시되지 않습니다.
+    - **결과 표시** — 선택된 기어 출력 플랜지는 Flange name에 표시됩니다. 밸브와 기어의 플랜지가 다르면 두 한도를 Flange rating 한 줄에 표시합니다. Matching result와 Item name에서는 기어 뒤에 표시됩니다(`… / SB-V55M F40`).
+- **비어 있으면** — 기어 출력 플랜지 이름이 없으면 Check "출력 플랜지 미확인"입니다. 줄에 Flange를 적었으면 Adaption에서 알리고, Flange rating은 밸브 쪽 한도를 비교합니다. 줄의 Flange도 비었으면 Flange rating에서 알립니다. 품명에 출력 플랜지 이름을 임의로 붙이지 않습니다. `N/A`는 출력 플랜지가 없는 경우입니다.
 - **문의할 것** — 삼보: 품명별 밸브 쪽 플랜지(선택할 수 있는 것 모두).
 
 #### `bore_max_mm` · `stem_max_mm` — 기어에 맞는 밸브 축 · 스템 (mm)
@@ -691,8 +691,8 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 - **사이징에서** — Flange rating 판정에 씁니다. 조합의 밸브 쪽 플랜지에 대한 한도입니다.
     - **비교하는 값** — 정격 토크를 최대 토크와 비교합니다. 추력이 있는 Multi-turn 줄은 요구 추력과 Resultant thrust(정격 토크를 모두 사용할 때의 추력)를 최대 추력과 비교합니다. 밸브 토크가 0이면 Resultant thrust를 계산할 수 없어도 요구 추력의 한도 초과를 알립니다.
     - **읽는 행** — Multi-turn 줄은 ISO5210 행, Part-turn 줄은 ISO5211 행을 읽습니다.
-    - **대상 플랜지** — 줄에 Flange를 적었으면 그 플랜지, 적지 않았으면 그 조합의 플랜지 하나입니다.
-    - **기어 조합의 플랜지 결정** — 기어는 플랜지가 여러 개이므로 플랜지마다 한도와 비교해, 정격이 한도 이내인 플랜지 중 가장 작은 것을 조합의 플랜지로 정합니다. 그런 플랜지가 없으면 요구가 한도 이내인 가장 작은 것으로, 그것도 없으면 가장 큰 것으로 정합니다. 한도가 비어 있는 플랜지는 선택하지 않습니다.
+    - **대상 플랜지** — 실제로 사용하는 출력 플랜지를 확인합니다. 어댑터로 다른 밸브 플랜지에 연결하면 양쪽을 비교합니다. 하나라도 한도를 넘거나 한도를 모르면 Flange rating 한 건으로 알립니다. 선택하지 않은 후보는 판정에 포함하지 않습니다.
+    - **기어 조합의 플랜지 결정** — 기어는 플랜지가 여러 개이므로 플랜지마다 한도와 비교해, 정격이 한도 이내인 플랜지 중 가장 작은 것을 조합의 플랜지로 정합니다. 그런 플랜지가 없으면 요구가 한도 이내인 가장 작은 것으로, 그것도 없으면 가장 큰 것으로 정합니다. 한도를 모르는 플랜지는 기본값으로 정하지 않습니다. 후보가 여러 개이고 모두 한도를 확인할 수 없으면 Product options에서 직접 선택합니다. 선택해도 한도 미확인 경고는 남습니다.
     - **다른 플랜지** — Product options의 Flange에서 선택합니다. 규격을 넘거나 한도를 모르는 플랜지에는 ⚠가 표시됩니다. 플랜지별 비교 결과는 그 목록 아래와 Result 탭의 Calculation(출력 플랜지)에 표시됩니다.
     - **판정** — 한도 이내이면 OK, 넘으면 Check입니다. 한도를 모르는 플랜지도 Check입니다. 요구는 한도 이내이고 정격만 넘으면 "설정 토크를 낮추거나 밸브메이커에 정격 전달 필요"입니다. 요구 자체가 한도를 넘으면 "밸브메이커에 밸브 플랜지 확인 필요"입니다.
     - **제외하지 않는 이유** — 넘어도 조합을 제외하지 않습니다. 제조사 정격이 그 플랜지의 규격 값보다 큰 모델과 기어가 많기 때문입니다. 직결의 추력 한도는 제조사의 Thrust 베이스 최대 추력(`Actuators.thrust_max_kn`)입니다.

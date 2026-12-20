@@ -120,9 +120,44 @@ def test_the_technical_review_is_the_verdict_of_the_engine(sized: SizingSession)
     assert m.name.endswith("SB-V2M F20") and m.status.english == "Check"
     assert [c.message for c in m.checks if c.name == CheckName.FLANGE_RATING] == [
         "F20: 규격 한도 미확인 (ISO 5210) — 플랜지 한도 확인 필요"]
-    issues = list(dict.fromkeys(c.name for c in m.warnings))
-    assert CheckName.FLANGE_RATING in issues
-    assert book(f20)["Detail"]["AQ15"].value == f"Review\n{issues[0]} +{len(issues) - 1}"
+    detail = book(f20)["Detail"]
+    assert detail["AQ15"].value == "Review\nAdaption\nFlange rating"
+    assert "Flange rating = limit exceeded or flange data missing" in detail["A10"].value
+    assert "Flange data =" not in detail["A10"].value
+
+
+def test_adapter_keeps_the_valve_check_and_shows_the_selected_gear_warning() -> None:
+    s = session([{**GATE, "Q": 120, "BP": "F25", "BU": "Yes"}])
+    s.set_input("1", "allow_adaption", True)
+    assert s.match()
+    s.select("1", "MA01 0.75kW 56rpm / SB-V2M")
+    assert s.chosen("1").output_flange == "F16"
+    assert not any(c.name == CheckName.FLANGE_RATING for c in s.chosen("1").warnings)
+    s.set_flange("1", "F20")
+    [rating] = [c for c in s.chosen("1").warnings if c.name == CheckName.FLANGE_RATING]
+    assert "밸브 F25" in rating.message and "출력 F20: 규격 한도 미확인" in rating.message
+    assert "F16" not in rating.message
+    wb = book(s)
+    assert wb["Detail"]["AN15"].value == "F20"
+    assert wb["Detail"]["AQ15"].value == "Review\nAdaption\nFlange rating"
+    assert wb["Quotation"]["U23"].value == 1
+    s.set_flange("1", None)
+    assert "Flange rating" not in book(s)["Detail"]["AQ15"].value
+
+
+def test_blank_gear_output_name_is_reported_even_without_a_requested_flange(tmp_path: Path) -> None:
+    folder = shutil.copytree(EXAMPLE_MASTER, tmp_path / "master")
+    wb = load_workbook(folder / "sizing.xlsx")
+    gear = wb["Gearboxes"]
+    row = next(r for r in gear.iter_rows(min_row=3) if r[0].value == "SBWG-0M")
+    row[[c.value for c in gear[1]].index("output_flanges")].value = None
+    wb.save(folder / "sizing.xlsx")
+    s = session([{**WORM, "A": 1}], folder)
+    s.select("1", "MA01 0.2kW 19rpm / SBWG-0M")
+    assert any(c.message == "SBWG-0M 출력 플랜지 미확인" for c in s.chosen("1").warnings)
+    detail = book(s)["Detail"]
+    assert detail["AN15"].value is None
+    assert detail["AQ15"].value == "Review\nGearbox\nFlange rating +1"
 
 
 def test_review_flags_configuration_and_distinguishes_the_actuator_mount(sized: SizingSession) -> None:

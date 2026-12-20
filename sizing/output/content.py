@@ -14,6 +14,7 @@ from typing import Any
 
 from sizing.domain.catalog import fmt
 from sizing.domain.configuration import FinalModel, option_title
+from sizing.domain.evaluation import CheckName
 from sizing.domain.matching import Evaluation
 from sizing.domain.pricing import Quote
 from sizing.domain.requirement import Requirement, Units, ValveLine
@@ -134,8 +135,13 @@ def _review(item: SheetLine) -> str:
         issues.append("Configuration")
     if not issues:
         return m.status.english
-    more = f" +{len(issues) - 1}" if len(issues) > 1 else ""
-    return f"{'Input missing' if m.status is Status.CLARIFY else 'Review'}\n{issues[0]}{more}"
+    # 어댑터 필요와 플랜지 한도 확인이 함께 있어도 한도 경고를 추가 건수에 숨기지 않는다.
+    shown = [issues[0]]
+    if CheckName.FLANGE_RATING in issues[1:]:
+        shown.append(CheckName.FLANGE_RATING)
+    extra = len(issues) - len(shown)
+    title = "Input missing" if m.status is Status.CLARIFY else "Review"
+    return "\n".join([title, *shown]) + (f" +{extra}" if extra else "")
 
 
 def _supply(req: Requirement) -> str:

@@ -955,7 +955,7 @@ def test_a_blank_gear_output_flange_is_unknown_not_a_mismatch() -> None:
     assert adaption(("F14",)) == ([(Status.FAIL, "F10 ≠ F14")], "F14")
     assert adaption(("F10", "F14"))[0] == [(Status.OK, "F10 = SBWG-01-1SM 플랜지")]
     blank = Catalog({**WORM, "Gearboxes": [{**WORM["Gearboxes"][0], "output_flanges": None}]})
-    assert Matcher(blank).match(part()).matches, "플랜지 요구가 없으면 빈 칸을 묻지 않는다"
+    assert Matcher(blank).match(part()).matches, "출력 플랜지 미확인은 후보에서 제외하지 않는다"
 
 
 def test_a_requirement_exactly_met_is_met() -> None:
@@ -1144,7 +1144,7 @@ def test_flange_rating_compares_the_rated_torque_with_the_limit_of_the_standard(
 
 def test_flange_rating_warns_when_the_limit_is_not_known() -> None:
     """한도를 모르는 플랜지는 ⚠다 — 비교하지 못한 것을 통과로 보이지 않는다(2026-12-19). 그 규격에 그 이름의 행이 없을 때(F20)와
-    비교할 값이 있는데 그 한도가 빈 칸일 때다. `N/A`는 해당 없음이라 묻지 않는다. 조합의 플랜지를 모르면 판정을 내지 않는다."""
+    비교할 값이 있는데 그 한도가 빈 칸일 때다. `N/A`는 해당 없음이라 묻지 않는다. 출력 이름이 비어도 ⚠다."""
     def lines(flanges: list[dict], line: Requirement | None = None) -> list:
         return flange_rating(by_label(Matcher(Catalog({**SIZING, "Flanges": flanges})).match(line or req()), "MA01 0.4kW 19rpm"))
 
@@ -1165,12 +1165,20 @@ def test_flange_rating_warns_when_the_limit_is_not_known() -> None:
         (Status.OK, "F10: 정격 150 ≤ 한도 500 N·m (ISO 5210)")], "N/A는 해당 없음이다 — 빈 칸(미확인)과 다르다"
     no_limits = by_label(Matcher(Catalog(BEVEL)).match(multi()), "MA01 0.4kW 43rpm / SB-V1M")   # 내는 플랜지 둘 다 한도를 모른다
     assert flange_rating(no_limits) == [(Status.CHECK, f"F16 · F14: 규격 한도 미확인 (ISO 5210) — {UNKNOWN}")]
-    no_flange = {**BEVEL, "Flanges": FLANGE_LIMITS, "Gearboxes": [{**g, "output_flanges": None} for g in BEVEL["Gearboxes"]]}
-    assert flange_rating(by_label(Matcher(Catalog(no_flange)).match(multi()), "MA01 0.4kW 43rpm / SB-V1M")) == []
 
 
-def test_flange_rating_looks_at_the_flange_of_the_line_or_at_the_one_flange_of_the_combination() -> None:
-    """줄에 Flange를 적었으면 그 플랜지(밸브의 플랜지), 적지 않았으면 그 조합의 플랜지 하나 — 판정은 한 줄이다(사용자 결정 2026-12-15:
+def test_missing_output_name_warns_but_not_applicable_does_not() -> None:
+    def rating(output):
+        tables = {**BEVEL, "Flanges": FLANGE_LIMITS, "Gearboxes": [{**g, "output_flanges": output} for g in BEVEL["Gearboxes"]]}
+        match = by_label(Matcher(Catalog(tables)).match(multi()), "MA01 0.4kW 43rpm / SB-V1M")
+        return flange_rating(match)
+
+    assert rating(None) == [(Status.CHECK, "SB-V1M 출력 플랜지 미확인")]
+    assert rating(NA) == []
+
+
+def test_flange_rating_checks_both_sides_of_an_adapter_but_only_the_selected_output() -> None:
+    """밸브와 출력 플랜지가 다르면 양쪽을 비교해도 판정은 한 줄이다(사용자 결정 2026-12-15:
     쓰지 않을 플랜지의 줄이 Warnings에 나오지 않는다). 추력이 있는 줄은 Resultant thrust(정격 토크를 다 쓸 때의 추력)도 같은 줄에서 비교한다."""
     cat = Catalog({**BEVEL, "Flanges": FLANGE_LIMITS})
     offered = by_label(Matcher(cat).match(multi()), "MA01 0.4kW 43rpm / SB-V1M")           # 정격 333.3 N·m, 추력 100 × 333.3 ÷ 300 = 111.1 kN
@@ -1182,7 +1190,8 @@ def test_flange_rating_looks_at_the_flange_of_the_line_or_at_the_one_flange_of_t
         (Status.OK, "F16: 정격 333 ≤ 한도 700 N·m · Resultant thrust 111.1 ≤ 한도 150 kN (ISO 5210)")]
     other = Requirement(multi().line, multi().settings.with_(output_flange="F10", allow_adaption=True))   # 밸브가 F10이다 — 어댑터
     assert flange_rating(by_label(Matcher(cat).match(other), "MA01 0.4kW 43rpm / SB-V1M")) == [
-        (Status.CHECK, f"F10: 요구 300.0 > 한도 100 N·m · 요구 추력 100.0 > 한도 40 kN (ISO 5210) — {ASK}")]
+        (Status.CHECK, f"밸브 F10: 요구 300.0 > 한도 100 N·m · 요구 추력 100.0 > 한도 40 kN (ISO 5210) — {ASK}"
+                       " / 출력 F16: 정격 333 ≤ 한도 700 N·m · Resultant thrust 111.1 ≤ 한도 150 kN (ISO 5210)")]
     big = multi(requires_gearbox="Yes", seating_torque_nm=1000.0, stroke_time_s=120.0)
     partly = by_label(Matcher(cat).match(big), "MA02 0.75kW 19rpm / SB-V2HM")             # 출력 플랜지 F25 · F20
     assert [m.partition(":")[0] for _, m in flange_rating(partly)] == ["F25"], "한도를 모르는 F20은 기본으로 고르지 않는다"
@@ -1255,7 +1264,13 @@ def test_a_flange_picked_in_the_configuration_replaces_the_default_and_the_flang
     assert [t.result for t in fixed.trace if t.label == "출력 플랜지"] == ["F16: 규격 이내 — 줄의 Flange", "F14: 정격이 한도 초과"]
     adapted = Requirement(multi().line, multi().settings.with_(output_flange="F10", allow_adaption=True))   # 밸브는 F10 — 어댑터
     apart = matcher.evaluate(m.combo, adapted)
-    assert apart.performance.flange == "F16" and not apart.flange_fixed and flange_rating(apart)[0][1].startswith("F10: ")
+    assert apart.performance.flange == "F16" and not apart.flange_fixed
+    [(status, message)] = flange_rating(apart)
+    assert status is Status.CHECK and "밸브 F10" in message and "출력 F16" in message and "F14" not in message
+    changed = matcher.evaluate(replace(m.combo, output_flange="F14"), adapted)
+    [(status, message)] = flange_rating(changed)
+    assert status is Status.CHECK and "밸브 F10" in message and "출력 F14" in message and "F16" not in message
+    assert ASK in message and LOWER in message
     assert matcher.evaluate(replace(m.combo, output_flange="F99"), multi()).performance.flange == "F16"
 
 
@@ -1355,7 +1370,7 @@ def test_a_zero_valve_torque_still_checks_the_required_thrust_against_the_flange
 
 def test_flange_rating_compares_the_thrust_of_a_direct_models_own_flange() -> None:
     """직결 모델의 제 플랜지도 규격 추력을 Flange rating이 본다 — Resultant thrust가 넘으면 설정을 낮추라는 ⚠, 요구 추력부터 넘으면
-    밸브메이커 확인 ⚠다(ISG p.14 · p.66–67). 떨어뜨리지 않는다. 줄에 적은 플랜지가 다른 이름이면 그 플랜지와 비교한다."""
+    밸브메이커 확인 ⚠다(ISG p.14 · p.66–67). 떨어뜨리지 않는다. 어댑터로 더 큰 밸브 플랜지에 맞춰도 액추에이터 쪽 초과를 알린다."""
     line = req(seating_torque_nm=300.0, seating_thrust_kn=70.0)                              # 요구 84 kN · Resultant thrust 70 × 390 ÷ 300 = 91 kN
     assert thrust_judged(line)[-1] == (
         "Flange rating", Status.OK, "F14: 정격 390 ≤ 한도 400 N·m · Resultant thrust 91.0 ≤ 한도 100 kN (ISO 5210)")
@@ -1366,7 +1381,8 @@ def test_flange_rating_compares_the_thrust_of_a_direct_models_own_flange() -> No
          f"F14: 정격 390 ≤ 한도 400 N·m · Resultant thrust 104.0 > 한도 100 ≥ 요구 추력 96.0 kN (ISO 5210) — {LOWER}")]
     other = Requirement(more.line, more.settings.with_(output_flange="F16", allow_adaption=True))
     assert thrust_judged(other)[-1] == (
-        "Flange rating", Status.OK, "F16: 정격 390 ≤ 한도 700 N·m · Resultant thrust 104.0 ≤ 한도 150 kN (ISO 5210)")
+        "Flange rating", Status.CHECK, "밸브 F16: 정격 390 ≤ 한도 700 N·m · Resultant thrust 104.0 ≤ 한도 150 kN (ISO 5210)"
+        f" / 출력 F14: 정격 390 ≤ 한도 400 N·m · Resultant thrust 104.0 > 한도 100 ≥ 요구 추력 96.0 kN (ISO 5210) — {LOWER}")
 
 
 def test_a_valve_size_is_read_only_when_it_carries_its_unit() -> None:

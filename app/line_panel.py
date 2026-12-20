@@ -246,7 +246,7 @@ def build(session: SizingSession, state: dict[str, Any], rows_changed: Callable[
             else:
                 ui.input("Actuator handwheel", value="—").props("dense readonly").classes("w-full")
             if o["flanges"]:   # 기어가 내는 출력 플랜지가 둘 이상이다 — 다른 것으로 바꿀 수 있다
-                ui.select(o["flanges"], value=o["flange"], label="Flange",
+                ui.select(o["flanges"], value=o["flange"], label="Flange" if o["flange"] else "Flange (선택 필요)",
                           on_change=lambda e: set_flange(e.value)).props("dense").classes("w-full").mark("flange-select")
             else:
                 ui.input("Flange", value=o["flange"] or "—").props("dense readonly").classes("w-full")

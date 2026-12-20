@@ -4,6 +4,7 @@
 
 import asyncio
 import runpy
+import shutil
 import sys
 import time
 from io import BytesIO
@@ -19,8 +20,8 @@ from app.layout import root
 from app.line_panel import TABS
 from sizing.domain.requirement import Units
 from sizing.project import projects_dir
-from sizing.service import VIEWS, SizingSession
-from tests.conftest import GATE, batch_bytes
+from sizing.service import ENV_MASTER, VIEWS, SizingSession
+from tests.conftest import EXAMPLE_MASTER, GATE, batch_bytes
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -864,6 +865,29 @@ async def test_the_border_under_the_grid_is_dragged_and_the_height_is_kept() -> 
         assert user.find(marker="grid-box").elements.pop().style["height"] == f"{GRID_MAX}px"
         user.find(marker="grid-handle").trigger("pointerdown", {})                        # 높이가 없는 알림은 흘려보낸다
         assert user.find(marker="grid-box").elements.pop().style["height"] == f"{GRID_MAX}px"
+
+
+async def test_configuration_opens_with_no_default_when_every_thrust_limit_is_blank(tmp_path, monkeypatch) -> None:
+    """모든 후보의 추력 한도가 비면 드롭다운은 미선택이다. 후보 목록 전체를 선택값으로 넘기지 않는다."""
+    folder = shutil.copytree(EXAMPLE_MASTER, tmp_path / "master")
+    book = load_workbook(folder / "sizing.xlsx")
+    for row in book["Flanges"].iter_rows(min_row=3):
+        if row[0].value == "ISO5210" and row[1].value in ("F35", "F30", "F25"):
+            row[3].value = None
+    book.save(folder / "sizing.xlsx")
+    monkeypatch.setenv(ENV_MASTER, str(folder))
+    s = prepared([{**GATE, "I": 2000, "K": 300, "Q": 120, "BU": "Yes"}])
+    assert s.match()
+    async with user_simulation(root) as user:
+        await user.open("/batch")
+        await user.should_see(marker="flange-select")
+        select = user.find(marker="flange-select").elements.pop()
+        assert select.value is None and select.options == {f: f"{f} ⚠" for f in ("F35", "F30", "F25")}
+        await user.should_see("미선택 — 후보: F35 · F30 · F25")
+        select.set_value("F30")
+        await user.should_see("F30 — 다른 플랜지: F35 · F25")
+        assert s.chosen("1").output_flange == "F30"
+        assert any("추력 한도 미확인" in c.message for c in s.chosen("1").warnings)
 
 
 async def test_the_flange_of_a_gear_combination_is_picked_in_configuration() -> None:

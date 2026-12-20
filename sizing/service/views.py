@@ -383,8 +383,10 @@ def _tcb(m: Evaluation) -> str:
 
 def _flange(m: Evaluation) -> str:
     """Result의 Flange 칸 — 그 조합의 출력 플랜지, 낼 수 있는 다른 플랜지가 있으면 함께 적는다(구성의 Flange에서 바꾼다)."""
-    own = m.values.get("Flange")
+    own = m.output_flange
     others = [o.name for o in m.flange_options if o.name != own]
+    if not own and others:
+        return f"미선택 — 후보: {' · '.join(others)}"
     return _shown(own) + (f" — 다른 플랜지: {' · '.join(others)}" if others else "")
 
 

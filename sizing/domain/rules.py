@@ -791,8 +791,8 @@ class FlangeRating(Rule):
     "it must be checked". 그 손 확인을 판정으로 옮긴 것이다. SST에는 없는 판정이다.
 
     - 비교하는 값: 정격 토크(CbRatedTorque)와 Resultant thrust(Thrust 규칙이 앞에서 낸 값 — 추력이 있는 줄만).
-    - 어느 플랜지: 줄에 Flange가 있으면 그 플랜지(밸브의 플랜지 — 어댑터로 붙일 때도 견딜 것은 그쪽이다, ISG p.14),
-      없으면 그 조합의 플랜지 하나다 — 판정은 한 줄이다(사용자 결정 2026-12-15. 그 전에는 조합이 내는 플랜지마다 한 줄이었다).
+    - 줄의 Flange(밸브 쪽, ISG p.14)와 조합의 출력 플랜지(ISG p.66–67)를 본다. 어댑터로 두 플랜지를 연결하면 양쪽의
+      한도를 확인하되 한 줄로 판정한다. 이름이 같으면 한 번만 비교하고 쓰지 않는 대안은 판정에 넣지 않는다.
     - 조합의 플랜지(기어는 낼 수 있는 플랜지가 둘 이상이다): 구성(Product options)에서 고른 것(GearedDrive.output_flange)이 있으면
       그것, 없으면 기본이다 — 위 ISG의 손 확인대로 ① 정격 토크 · Resultant thrust가 한도 안인 것 가운데 가장 작은 것,
       ② 없으면 요구 값이 한도 안인 가장 작은 것, ③ 그것도 없으면 가장 큰 것. 한도를 모르는 플랜지는 기본으로 고르지 않는다.
@@ -804,7 +804,7 @@ class FlangeRating(Rule):
       밸브메이커에 묻는다(ISG p.14: 플랜지가 어긋나면 경보로 본다 — 밸브메이커가 안전율을 셈에 넣지 않았을 수 있다).
     - 한도를 모르면(그 규격에 그 이름의 행이 없다 — F20 · 비교할 값이 있는데 그 한도가 빈 칸이다) ⚠다 — 비교하지 못한 것을
       통과로 보이지 않는다(2026-12-19. 그 전에는 판정을 내지 않았다). `N/A`는 해당 없음이라 비교하지 않는다(ISO 5211의 추력).
-      조합의 플랜지를 모르면(기어의 출력 플랜지가 빈 칸이고 줄에 Flange가 없다) 판정을 내지 않는다 — 어느 플랜지인지 모른다.
+      출력 플랜지 이름 자체가 빈 칸이면 줄에 Flange가 있을 때는 Adaption, 없을 때는 여기서 미확인을 알린다.
     - 직결 모델의 제 플랜지도 같이 본다: 추력 한도(Thrust)는 제조사의 베이스 정격이고, 그 플랜지의 규격 추력은 여기서만 비교한다."""
 
     name = CheckName.FLANGE_RATING
@@ -817,7 +817,11 @@ class FlangeRating(Rule):
         req, combo = ctx.req, ctx.combo
         standard = "ISO5211" if req.required_turn_type == "Part" else "ISO5210"
         wanted = req.settings.output_flange
-        offered = tuple(combo.offered_flanges or ())
+        offered = combo.offered_flanges
+        if offered is None and not wanted:  # 빈 칸은 미확인. N/A(빈 튜플)는 해당 없음이다.
+            ctx.check(self.name, Status.CHECK, f"{combo.flange_owner} 출력 플랜지 미확인")
+            return
+        offered = offered or ()
         judged = {f: self._judge(ctx, standard, f) for f in dict.fromkeys(((wanted,) if wanted else ()) + offered)}
         fixed = wanted in offered
         default = wanted if fixed else offered[0] if len(offered) == 1 else self._default(offered, judged)
@@ -833,14 +837,27 @@ class FlangeRating(Rule):
                 fit, compared = judged[f]
                 ctx.explain("출력 플랜지", compared or "비교할 값 없음",
                             f"{f}: {FlangeOption.WORDS[fit]}" + (f" — {why}" if f == own else ""))
-        flange = wanted or own
-        fit, compared = judged.get(flange, (None, ""))
-        if not flange:                                     # 내는 플랜지의 한도를 하나도 몰라 기본을 정하지 못했다
-            unknown = [f for f in offered if judged[f][1]]
-            flange, compared = " · ".join(unknown), self._unknown(standard) if unknown else ""
-        if compared:
-            ctx.check(self.name, Status.OK if fit == 0 else Status.CHECK,
-                      f"{flange}: {compared}" + (f" — {self.ADVICE[fit]}" if fit != 0 else ""))
+        # 어댑터가 있으면 밸브와 출력 양쪽이 하중을 받는다. 경고 수와 순위에는 한 번만 반영한다.
+        parts = []
+        status = Status.OK
+        sides = (("밸브 ", wanted), ("출력 ", own)) if wanted and own and wanted != own else (("", wanted or own),)
+        for side, flange in sides:
+            if not flange:
+                continue
+            fit, compared = judged[flange]
+            if not compared:
+                continue
+            if fit != 0:
+                status = Status.CHECK
+                compared += f" — {self.ADVICE[fit]}"
+            parts.append(f"{side}{flange}: {compared}")
+        if not own:  # 어느 출력 플랜지도 한도를 다 알지 못해 기본을 정하지 못했다.
+            unknown = " · ".join(f for f in offered if judged[f][1])
+            if unknown:
+                status = Status.CHECK
+                parts.append(f"{unknown}: {self._unknown(standard)} — {self.UNKNOWN}")
+        if parts:
+            ctx.check(self.name, status, " / ".join(parts))
 
     @staticmethod
     def _unknown(standard: str) -> str:

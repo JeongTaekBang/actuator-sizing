@@ -146,8 +146,8 @@ flowchart TB
   (속도 · 한 단계 큰 모터 · 기어의 크기와 형)은 사용자가 Alternatives의 Matched에서 고른다(Alt.). 떨어진 조합(Rejected)은 고를 수 없다 —
   그 줄의 입력(작동시간 허용 % · 안전율)을 고쳐 다시 Match한다. 고르기는 화면에만 있고, 명령줄은 늘 1순위를 낸다.
 - **출력 플랜지는 조합마다 하나:** 기어는 낼 수 있는 출력 플랜지가 둘 이상이다. 엔진이 기본을 하나 정하고(규격 한도 안의 가장 작은 것 → 요구가 한도 안인
-  가장 작은 것 → 가장 큰 것, ISG p.66–67), 다른 플랜지는 Configuration의 Flange에서 고른다(`set_flange` — 배치 파일의 `flanges`). `Flange rating`은 그 플랜지
-  한 줄이다. 줄에 Flange를 적었으면 그 플랜지다. 보이는 이름(`Evaluation.name`)과 품명에는 플랜지가 붙고(`MA03 F16 3.7kW 56rpm / SB-V55M F40`),
+  가장 작은 것 → 가장 큰 것, ISG p.66–67), 다른 플랜지는 Configuration의 Flange에서 고른다(`set_flange` — 배치 파일의 `flanges`). 기본을 정하지 못하면 미선택 상태에서 직접 고른다.
+  `Flange rating`은 실제 출력과 밸브 쪽 한도를 한 줄로 비교한다. 줄과 기어 출력에 이름이 모두 없으면 Check다. 보이는 이름(`Evaluation.name`)과 품명에는 플랜지가 붙고(`MA03 F16 3.7kW 56rpm / SB-V55M F40`),
   고른 대안을 찾는 키(`Combination.label`)에는 붙지 않는다.
 - **사유 글:** 무엇이 비었는지 · 무엇이 모자란지만 말한다. 출처 · 문서 이름 · 제조사 꼬리표가 없고, 숫자는 그 줄의 Batch 단위다.
 - **제품 사실은 데이터다:** 모듈레이팅 % · stall 배수 · max starts/h · 기어 방폭 · 외부 이름 · 기본 계열 · 제어 표기 · 모듈레이팅 정격 점검 · 옵션이 붙는 조건. 비면 Check.
