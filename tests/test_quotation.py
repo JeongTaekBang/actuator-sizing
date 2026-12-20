@@ -139,16 +139,17 @@ def test_review_flags_configuration_and_distinguishes_the_actuator_mount(sized: 
 def test_each_line_carries_the_chosen_combination_and_the_proposal_price(sized: SizingSession) -> None:
     d = book(sized)["Detail"]
     direct, worm = sized.quote("1"), sized.quote("2")
-    # 직결도 밸브 쪽 출력 열(AE · AJ)에 작동시간과 토크를 표시한다.
+    # 직결도 밸브 쪽 출력 열(AE · AJ)에 작동시간과 토크를 표시한다. 작동시간은 화면과 같은 자리(소수 첫째): 30 ÷ 43 × 60 = 41.860 → 41.9
     assert [d[f"{c}15"].value for c in ("A", "B", "C", "O", "S", "T", "U", "V", "W", "X", "Y")] == \
-        [1, "GV-101", "Gate", 500, "Isolating", "MA03", 2.2, 43, 30, 41.86, 616]
+        [1, "GV-101", "Gate", 500, "Isolating", "MA03", 2.2, 43, 30, 41.9, 616]
     assert [d[f"{c}15"].value for c in ("AB", "AC", "AD", "AS")] == [None] * 4
-    assert [d[f"{c}15"].value for c in ("AE", "AF", "AJ", "AN")] == [41.86, 160, 616, "F16"]
+    assert [d[f"{c}15"].value for c in ("AE", "AF", "AJ", "AN")] == [41.9, 160, 616, "F16"]
     assert [d[f"{c}15"].value for c in ("P", "Q", "R", "AO")] == [600, 120, 60, "380 V\n3 ph / 60 Hz"]
     assert (d["AK15"].value, d["AL15"].value) == (2, direct.base_price)
     assert direct.base_price == direct.unit_price == round(3147000 * 1.25)                # 물건 값 = 원가 × 고객 배수 (옵션이 없으면 제안가와 같다)
-    # 웜 기어: 작동시간 · 최종 토크는 기어박스 쪽 칸. Turns to close(비 36 ÷ 4 = 9) ÷ 19 rpm × 60 = 28.421 s
-    assert [d[f"{c}16"].value for c in ("T", "X", "AB", "AC", "AD", "AE", "AG")] == ["MA01", None, "Worm", "SBWG-0M", 36, 28.421, 9]
+    # 웜 기어: 작동시간 · 최종 토크는 기어박스 쪽 칸. Turns to close(비 36 ÷ 4 = 9) ÷ 19 rpm × 60 = 28.421 → 28.4 s
+    assert [d[f"{c}16"].value for c in ("T", "X", "AB", "AC", "AD", "AE", "AG")] == ["MA01", None, "Worm", "SBWG-0M", 36, 28.4, 9]
+    assert load_workbook(BytesIO(sized.datasheet()))["Table"][f"AS{FIRST_ROW + 1}"].value == 28.421   # 데이터시트는 다른 값처럼 소수 셋째 자리까지
     assert d["AJ16"].value == pytest.approx(sized.chosen("2").values["CbRatedTorque"], abs=0.001)
     assert (d["AL16"].value, d["AS16"].value) == (worm.base_price, sized.chosen("2").gearbox.ma)
     assert d["AR15"].value is None and d["AR16"].value is None

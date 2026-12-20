@@ -160,6 +160,7 @@ def quotation_lines(items: list[SheetLine], units: Units, kinds: Mapping[str, st
     kinds = 입력 · 출력 열 키 → 값의 종류(torque · force · length · mass …). 이름은 그 키 그대로이고, 밸브 값은 단위 꼬리를 뗀다
     (seating_torque_nm → seating_torque). 밸브 쪽 작동시간과 토크는 직결 · 기어 모두 StrokeTimeResult · CbRatedTorque다.
     따로 나눈 양식의 actuator_stroke_time(직결), gearbox_stroke_time · gearbox_output_torque(기어)도 유지한다.
+    계산한 작동시간(이 세 이름)은 화면과 같이 소수 첫째 자리까지다 — 요구 시간(stroke_time_s)은 입력 값 그대로다.
     값은 Quote 그대로다: base_price = 물건 값(액추에이터 + 기어, 양식의 Base Unit Price), unit_price · amount = 옵션까지 합친 제안가 · 금액.
     옵션 값은 `quotation_options`가 따로 싣는다 — 한 양식에 unit_price와 옵션 줄을 같이 쓰면 옵션이 두 번 든다.
     options = 그 줄의 옵션 코드("PCU, EXP"). 원가 · 배수는 싣지 않는다.
@@ -221,6 +222,8 @@ def _quotation_line(item: SheetLine, units: Units, kinds: Mapping[str, str]) -> 
     row["line_id"] = _line_no(line.line_id)
     out = output_values(item)
     row.update({key: shown(out.get(key), kind) for key, kind in kinds.items() if key not in inputs})
+    stroke_time = _float(out.get("StrokeTimeResult"))   # 작동시간은 화면(결과 격자)과 같은 자리로 적는다 — 소수 첫째
+    row["StrokeTimeResult"] = None if stroke_time is None else round(stroke_time, 1)
 
     gear = m.gearbox if m else None
     values = m.values if m else {}

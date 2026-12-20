@@ -541,6 +541,8 @@
     `gearbox_output_torque` · `setting_torque` · `setting_torque_pct` · `setting_torque_max` · `setting_torque_max_pct`(토크 스위치 설정 — 필요와 상한,
     토크와 %) · `options`(그 줄의 옵션 코드) · `base_price`(물건 값) · `unit_price` · `amount`(옵션까지 합친 제안가 · 금액 —
     옵션 줄과 같이 쓰면 옵션이 두 번 든다) · `remark`). 값은 Batch 단위다.
+    계산한 작동시간(`StrokeTimeResult` · `actuator_stroke_time` · `gearbox_stroke_time`)은 화면과 같이 소수 첫째 자리까지 적는다(28.421 → 28.4) —
+    요구 시간(`stroke_time_s`)은 입력 값 그대로이고, 데이터시트의 작동시간은 다른 값처럼 소수 셋째 자리까지다.
     옵션 값 `option.…`: `no` · `code` · `name` · `description` · `lines`(그 옵션이 붙은 줄 번호) · `quantity` · `unit_price` · `remark`.
     모르는 이름은 칸 주소와 비슷한 이름을 알리고 멈춘다.
   - 목록 이름(`{{line.…}}` · `{{option.…}}`)을 한 시트에서 한 행(줄 틀)에만 적으면 그 행을 항목 수만큼 되풀이한다 — 서식 · 가로 병합 · 행 높이 · 수식을 같이.
