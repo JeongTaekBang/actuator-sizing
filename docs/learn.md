@@ -5,7 +5,7 @@ tags:
   - 배움
   - 확인필요
 created: 2026-12-07
-updated: 2026-12-20
+updated: 2026-12-22
 source:
   - "Inside Sales Guide PUB000-120-00 (ISG) p.11, 15–16, 56–57, 60, 69–72, 79–80, 84, 86, 90–91, 97–98, 102–103 — 볼트 3_Resources/제품/Inside Sales Guide (Electric Powered Actuators).md"
   - "원본 master/sizing.xlsx — ActuatorRanges · Actuators · ActuatorSpeeds · Gearboxes (2026-12-07 읽음)"
@@ -21,6 +21,7 @@ source:
   - "Inside Sales Guide p.60 · 71 · 72 · 77 · 엔진 실행 (2026-12-15, 원본 master/ — Size는 있고 Stroke time은 빈 지어낸 줄 29개를 고치기 전 · 후로) — V7"
   - "Inside Sales Guide p.66–67 · 엔진 실행 (2026-12-15, 원본 master/ — 지어낸 줄 617개와 게이트 줄 둘을 고치기 전 · 후로) — T11"
   - "master/ · tests/audit_master.py · 2026-12-19 사이징 검토 — M19"
+  - "Inside Sales Guide p.14 · 66–67 · 엔진 실행 (2026-12-22, 원본 master/ — 화면에서 본 게이트 줄) — T13"
 ---
 
 # 배움 노트 — 사이징을 이해하려고 묻고 답한 것
@@ -86,6 +87,7 @@ source:
 | [T10](#t10-게이트-밸브인데-업체가-추력과-스템-지름을-주지-않으면-결과가-나오고-check가-뜨나) | 게이트 밸브인데 업체가 추력과 스템 지름을 주지 않으면 결과가 나오고 Check가 뜨나 | 결과는 나오지만 지금은 그 때문에 Check가 뜨지 않는다. 나온다 — Batch settings의 Coupling type을 thrust로 두면 추력이 빈 칸 · 0이어도 Thrust 베이스로 고르고, 2026-12-13부터 추력 · 스템 지름을 비교하지 못했다는 Check가 한 줄씩 뜬다(사유에 한도가 적힌다). 자동이면 추력이 빈 줄을 Non-thrust로 보고 말이 없다 |
 | [T11](#t11-warnings에-flange-문구가-왜-여러-개-나왔나--플랜지는-어떻게-정해지고-어디서-바꾸나) | Warnings에 Flange 문구가 왜 여러 개 나왔나 | 줄에 Flange를 적지 않으면 기어가 내는 플랜지마다 한 줄씩 냈기 때문이다. 2026-12-15부터 조합의 플랜지는 하나다 — 규격 한도 안의 가장 작은 것이 기본이고, 다른 플랜지는 Configuration의 Flange에서 고른다 |
 | [T12](#t12-옵션은-사이징인가-구성인가--configuration과-price는-왜-탭이-다른가) | 옵션은 사이징인가 구성인가 · Configuration과 Price는 왜 탭이 다른가 | 옵션은 구성이다. 사이징은 액추에이터와 기어박스만 고르고, 옵션은 고른 조합에 붙여 Item name을 만든다. 가격은 그다음 단계라 탭을 나눴다 |
+| [T13](#t13-줄에-flange를-적지-않았는데-flange-rating-check가-떴다--액추에이터-플랜지의-규격-한도를-넘어서인가) | 줄에 Flange를 적지 않았는데 Flange rating Check가 떴다 | Flange가 빈 칸이면 조합의 출력 플랜지를 본다. 직결 MA03은 F16이고, 요구 토크 117.6 kgf·m가 F16의 ISO 5210 한도 71.429 kgf·m(700 N·m)를 넘어서다. 떨어뜨리지 않는다 — 밸브의 플랜지가 그 토크에 맞는지 밸브메이커에 확인한다 |
 | [M1](#m1-한-칸에-값이-여럿이면-세로줄로-적나--듀티-정격-s2--s4-ip67--ip68) | 한 칸에 값이 여럿이면 세로줄(`\|`)로 적나 — 듀티 정격 · IP | 아니다. 세로줄로 나누는 열은 일곱뿐이다. 듀티 정격 · 외함 등급은 글 칸이라 글로 같이 적고, 지금 판정에 쓰이지 않는다 |
 | [M2](#m2-표준-핸들-열이-있는데-다른-핸들이-옵션이면-어디에-적나) | 표준 핸들 열이 있는데 다른 핸들이 옵션이면 | 표준은 계열 행에 하나만. 옵션인 핸들은 크기 행의 핸들 비가 `N/A`가 아니면 Product options에서 고른다. 골라도 Item name · 원가는 그대로다 |
 | [M3](#m3-기본-제어-표기가-on-off뿐인데-modulating은-어디에-적나) | 기본 제어 표기가 ON-OFF뿐인데 MODULATING은 | 계열 행에 적지 않는다. 옵션 PCU의 표기(`Options.item_name_token`)에 있고, Duty가 Modulating인 줄에 PCU가 붙으면서 바뀐다 |
@@ -1109,6 +1111,42 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **데이터시트는 그대로다** — 내부 시트 `Item & price`는 한 줄에 품명 · 옵션 · 원가 · 가격을 싣는 표라 이름도 열도 그대로다.
 - 근거: [docs/sst.md](sst.md)의 "구성 (Product options)" · [sizing/domain/configuration.py](../sizing/domain/configuration.py) · [app/line_panel.py](../app/line_panel.py) · [tests/test_app.py](../tests/test_app.py) · [tests/test_service.py](../tests/test_service.py) · 원본 `master/sizing.xlsx`의 `Options` 16줄 · 엔진 실행(2026-12-15, 원본 `master/`)
 
+### T13. 줄에 Flange를 적지 않았는데 Flange rating Check가 떴다 — 액추에이터 플랜지의 규격 한도를 넘어서인가
+> **짧은 답** — 맞다. 줄의 Flange가 빈 칸이면 `Flange rating`은 조합의 출력 플랜지를 본다. 직결 MA03의 출력 플랜지는 F16 하나다. ISO 5210에서 F16의 토크 한도는 700 N·m(71.429 kgf·m)이고, 이 줄의 요구 토크 117.6 kgf·m(1,152.5 N·m)가 그 한도를 넘는다. 넘는 것은 플랜지의 크기가 아니라 토크다. 조합은 떨어지지 않는다 — 밸브의 플랜지가 그 토크에 맞는지 밸브메이커에 확인하라는 Check다.
+
+- **화면에서 본 줄** — GATE 300 · Seating torque 117.6 kgf·m · Stroke length 294 mm · Stem pitch 7 mm × Starts 1(Turns 42) · Stroke time 120 s · 460-3-60 · 안전율 0 % · Flange 빈 칸(원본 `master/`, 2026-12-22 엔진 실행). 1순위는 `MA03 F16 3.7kW 19rpm`이고 줄 판정은 Check다.
+
+  | Warning | 판정 | 사유 글 |
+  |---|---|---|
+  | Low torque | OK | `119.9 ≥ 117.60 kgf·m` |
+  | Stroke time | OK | `132.6 s, 허용 60.0–180.0 s` |
+  | Flange rating | Check | `F16: 요구 117.60 > 한도 71.429 kgf·m (ISO 5210) — 밸브메이커에 밸브 플랜지 확인 필요` |
+  | Power supply | OK | `460-3-60 표준` |
+
+- **밸브의 플랜지를 모르는데 왜 판정하나** — 직결은 액추에이터의 플랜지가 밸브에 붙는 면이다. 어댑터 없이 이 액추에이터를 붙이면 밸브 쪽도 F16이고, 그 플랜지에 요구 토크가 걸린다. 그래서 줄에 Flange가 없어도 조합의 플랜지(직결은 모델의 플랜지 · 기어는 기본 출력 플랜지)를 규격 표와 비교한다([M8](#m8-플랜지-이름만-비교한다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나) · [T11](#t11-warnings에-flange-문구가-왜-여러-개-나왔나--플랜지는-어떻게-정해지고-어디서-바꾸나)).
+- **사유의 끝 글이 할 일을 알린다** — 요구를 먼저 보고, 요구가 한도 안이면 정격을 본다.
+
+  | 경우 | 사유 글의 꼴 | 할 일 |
+  |---|---|---|
+  | 요구가 한도를 넘는다 (이 줄) | `요구 … > 한도 … — 밸브메이커에 밸브 플랜지 확인 필요` | 토크 스위치를 낮춰도 요구 토크는 걸린다. 밸브의 플랜지가 그 토크에 맞는지 밸브메이커에 묻는다 |
+  | 요구는 한도 안이고 정격만 넘는다 | `정격 … > 한도 … ≥ 요구 … — 설정 토크를 낮추거나 밸브메이커에 정격 전달 필요` | 토크 스위치 설정을 한도 아래로 낮추거나, 액추에이터의 정격을 밸브메이커에 알린다 |
+  | 정격이 한도 안 | `정격 … ≤ 한도 …` | 없다 (OK) |
+
+- **왜 떨어뜨리지 않나** — 제조사 정격이 제 플랜지의 규격 값보다 큰 일이 흔하다. 이 줄의 MA03 3.7 kW 19 rpm도 정격이 1,175 N·m로 F16의 700 N·m보다 크다. 규격의 표는 플랜지를 고르는 길잡이다(→ [M8](#m8-플랜지-이름만-비교한다는데-볼트-원의-mm와-플랜지의-토크와-추력-한도도-봐야-하지-않나)의 "왜 Fail이 아닌가").
+- **이 줄의 대안** — Matched 1,448줄 가운데 Flange rating이 OK인 것은 692줄, Check는 756줄이다. 직결은 54줄이다.
+
+  | 순위 | Matching result | Flange rating |
+  |---|---|---|
+  | =1 | `MA03 F16 3.7kW` 19 · 24.5 · 34rpm | Check — 요구 1152.5 > 한도 700 N·m |
+  | =4 | `MA03 F16 5.5kW` 19 · 24.5 · 34rpm | Check — 같다 |
+  | =7 | `MA04 F30 5.5kW 19rpm` | OK — 정격 2450 ≤ 한도 2500 N·m. 모든 판정이 OK인 첫 줄이다 |
+  | =7 | `MA04 F25 5.5kW 19rpm` | Check — 정격 2450 > 한도 1200 ≥ 요구 1152.5 N·m |
+
+  순위는 순위 가격 차례이고 Check는 순위를 바꾸지 않는다. 그래서 가격이 가장 낮은 MA03이 1순위다. 규격 한도 안의 조합을 원하면 Alternatives에서 고른다.
+- **밸브의 플랜지를 알면** — Input 탭 Selection의 `Flange`에 적는다. 그 뒤로는 그 플랜지의 한도를 비교한다. 액추에이터의 플랜지와 이름이 다른 조합은 Adaption이 Fail로 떨어뜨린다(Adaption allowed면 Check → [M7](#m7-기어박스와-밸브를-붙일-때-pcd를-본다던데-도구는-그것을-보나) · [B1](#b1-batch-settings의-adaption-allowed는-무엇인가)).
+- **SST와는** — SST에는 이 판정이 없다. Inside Sales Guide가 손으로 하라는 확인(조합의 출력 토크를 규격의 표와 비교)을 판정으로 옮긴 것이다.
+- 근거: ISG p.14 · p.66–67 · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `FlangeRating` · 원본 `master/sizing.xlsx`의 `Flanges`(ISO5210 · F16) · 엔진 실행(2026-12-22, 원본 `master/`)
+
 ## M. 원본 (master 엑셀)
 원본을 채우다가 생긴 물음이다. 열마다의 뜻 · 쓰이는 곳 · 비었을 때의 동작은 [MASTER_GUIDE.md](MASTER_GUIDE.md)에 있다.
 
@@ -1827,3 +1865,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-19 — M8 · M19 · T11을 고쳤다: 한도를 모르는 플랜지(F20 · 한도 칸이 빈 칸)는 Flange rating이 Check다 — 그 전에는 판정 줄이 없어 F20을 적은 줄이 경고 없이 OK로 나왔다. 견적서에만 나오던 Flange data는 없앴다(엔진 판정 그대로). 물음 63개.
 - 2026-12-19 — M19의 "예산 견적이 가능하다"를 고쳤다: 1차 선정을 검토할 수 있고, 견적에는 아직 쓰지 않는다(지금은 사이징 데이터와 판단 규칙을 검증하는 단계 — 가격 · 옵션은 다음 단계). 물음 63개.
 - 2026-12-20 — T11 · M8에 기본 출력 플랜지가 없을 때의 선택 방법과 어댑터 양쪽 한도 확인을 반영했다.
+- 2026-12-22 — T13(줄에 Flange를 적지 않았는데 Flange rating Check가 뜬 까닭 — 직결 MA03의 F16을 보고, 요구 토크 117.6 kgf·m가 ISO 5210 한도 71.429 kgf·m를 넘는다 · 사유의 끝 글 둘 · 이 줄의 대안)을 적었다. 물음 64개.
