@@ -21,7 +21,7 @@ source:
   - "Inside Sales Guide p.60 · 71 · 72 · 77 · 엔진 실행 (2026-12-15, 원본 master/ — Size는 있고 Stroke time은 빈 지어낸 줄 29개를 고치기 전 · 후로) — V7"
   - "Inside Sales Guide p.66–67 · 엔진 실행 (2026-12-15, 원본 master/ — 지어낸 줄 617개와 게이트 줄 둘을 고치기 전 · 후로) — T11"
   - "master/ · tests/audit_master.py · 2026-12-19 사이징 검토 — M19"
-  - "Inside Sales Guide p.14 · 66–67 · 엔진 실행 (2026-12-22, 원본 master/ — 화면에서 본 게이트 줄) — T13"
+  - "Inside Sales Guide p.14 · 66–67 · 97–100 · 엔진 실행 (2026-12-22, 원본 master/ — 화면에서 본 게이트 줄, Flange 빈 칸 · F16 · F30) — T13"
 ---
 
 # 배움 노트 — 사이징을 이해하려고 묻고 답한 것
@@ -1143,9 +1143,29 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
   | =7 | `MA04 F25 5.5kW 19rpm` | Check — 정격 2450 > 한도 1200 ≥ 요구 1152.5 N·m |
 
   순위는 순위 가격 차례이고 Check는 순위를 바꾸지 않는다. 그래서 가격이 가장 낮은 MA03이 1순위다. 규격 한도 안의 조합을 원하면 Alternatives에서 고른다.
-- **밸브의 플랜지를 알면** — Input 탭 Selection의 `Flange`에 적는다. 그 뒤로는 그 플랜지의 한도를 비교한다. 액추에이터의 플랜지와 이름이 다른 조합은 Adaption이 Fail로 떨어뜨린다(Adaption allowed면 Check → [M7](#m7-기어박스와-밸브를-붙일-때-pcd를-본다던데-도구는-그것을-보나) · [B1](#b1-batch-settings의-adaption-allowed는-무엇인가)).
+- **Flange는 적지 않아도 되나** (다시 물은 것) — 된다. Flange는 밸브 값이 아니라 고르는 조건이다. 토크 · 추력 · 작동시간의 사이징은 Flange 없이 끝난다.
+  - AX(RQM)도 같다. Valve input 탭의 열에 플랜지가 없다. Output flange는 General 탭의 기본값이고 `All`이다. 줄마다 바꿀 때는 Actuator details 탭에서 바꾼다([rqm.md](rqm.md)).
+  - 우리 도구도 같다. 입력 양식 `Valves`의 16칸에 Flange가 없다. 밸브의 플랜지를 알 때만 `Flange` 열을 더하거나 Input 탭 Selection의 `Flange`에 적는다.
+  - 비우면 "붙는지"를 보지 않는다. "견디는지"는 조합의 플랜지로 본다.
+
+  | | Flange 빈 칸 | Flange를 적음 |
+  |---|---|---|
+  | 붙는지 — Adaption(플랜지 이름) | 보지 않는다 | 이름이 다른 조합은 Fail이다(Adaption allowed면 Check → [M7](#m7-기어박스와-밸브를-붙일-때-pcd를-본다던데-도구는-그것을-보나) · [B1](#b1-batch-settings의-adaption-allowed는-무엇인가)) |
+  | 견디는지 — Flange rating(규격 한도) | 조합의 플랜지로 본다 | 적은 플랜지로 본다. 어댑터로 붙이면 양쪽을 본다 |
+  | 기어 조합의 출력 플랜지 | 엔진이 기본을 정한다 | 기어가 그 플랜지를 내면 그것으로 정해진다 |
+
+  - 비운 줄에서 사람이 할 일: 결과의 Flange(이 줄은 F16)를 밸브 자료의 플랜지와 비교한다. 도구는 맞는 플랜지를 가리키지 않는다.
+  - 이 줄에 Flange를 적어 본 것(같은 엔진 실행):
+
+  | 줄의 Flange | Matched (직결) | 1순위 | Flange rating |
+  |---|---|---|---|
+  | 빈 칸 | 1,448 (54) | `MA03 F16 3.7kW 19rpm` | Check — 요구 1152.5 > 한도 700 N·m |
+  | F16 | 185 (6) | `MA03 F16 3.7kW 19rpm` | Check — 같다. MA04 · MA05 · MA06 직결은 `F16 ≠ F25`처럼 Adaption Fail이다 |
+  | F30 | 626 (12) | `MA04 F30 5.5kW 19rpm` | OK — 정격 2450 ≤ 한도 2500 N·m. MA03은 `F30 ≠ F16`으로 Fail이다 |
+
+  Flange를 적는다고 이 Check가 없어지지는 않는다. 밸브가 F16이면 F16의 한도와 비교하는 것은 같다.
 - **SST와는** — SST에는 이 판정이 없다. Inside Sales Guide가 손으로 하라는 확인(조합의 출력 토크를 규격의 표와 비교)을 판정으로 옮긴 것이다.
-- 근거: ISG p.14 · p.66–67 · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `FlangeRating` · 원본 `master/sizing.xlsx`의 `Flanges`(ISO5210 · F16) · 엔진 실행(2026-12-22, 원본 `master/`)
+- 근거: ISG p.14 · p.66–67 · p.97–100(RQM의 General · Valve input · Actuator details 탭) · [sizing/domain/rules.py](../sizing/domain/rules.py)의 `OutputFlange` · `FlangeRating` · 원본 `master/sizing.xlsx`의 `Flanges`(ISO5210 · F16) · 엔진 실행(2026-12-22, 원본 `master/` — Flange 빈 칸 · F16 · F30)
 
 ## M. 원본 (master 엑셀)
 원본을 채우다가 생긴 물음이다. 열마다의 뜻 · 쓰이는 곳 · 비었을 때의 동작은 [MASTER_GUIDE.md](MASTER_GUIDE.md)에 있다.
@@ -1866,3 +1886,4 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - 2026-12-19 — M19의 "예산 견적이 가능하다"를 고쳤다: 1차 선정을 검토할 수 있고, 견적에는 아직 쓰지 않는다(지금은 사이징 데이터와 판단 규칙을 검증하는 단계 — 가격 · 옵션은 다음 단계). 물음 63개.
 - 2026-12-20 — T11 · M8에 기본 출력 플랜지가 없을 때의 선택 방법과 어댑터 양쪽 한도 확인을 반영했다.
 - 2026-12-22 — T13(줄에 Flange를 적지 않았는데 Flange rating Check가 뜬 까닭 — 직결 MA03의 F16을 보고, 요구 토크 117.6 kgf·m가 ISO 5210 한도 71.429 kgf·m를 넘는다 · 사유의 끝 글 둘 · 이 줄의 대안)을 적었다. 물음 64개.
+- 2026-12-22 — T13에 다시 물은 답을 더했다: Flange는 적지 않아도 된다 — AX(RQM)도 Valve input 탭에 플랜지 열이 없고 Output flange 기본값이 `All`이다 · 비우면 Adaption은 보지 않고 Flange rating은 조합의 플랜지로 본다 · 같은 줄에 F16 · F30을 적어 본 표. 물음 64개.
