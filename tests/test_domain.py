@@ -366,7 +366,7 @@ WORM = {
     "Gearboxes": [  # 시험 값: SBWG-01-1SM 입력 플랜지 F10만 · 축 최대 25 → MA01(F10, 보어 20–30)에 맞고 MA02(F14)에는 안 맞는다.
                     # SBWG-0M 입력은 미확인
         gearbox("SBWG-01-1SM", "SBWG", ratio=88, mech_advantage=27.8, max_input_torque_nm=71.8, max_output_torque_nm=2000,
-                output_flanges=("F14", "F16"), bore_max_mm=60, weight_kg=40, input_flanges=("F10",),
+                output_flanges=("F14", "F16"), bore_max_mm=60, bore_extended_max_mm=50, weight_kg=40, input_flanges=("F10",),
                 input_shaft_max_mm=25),
         gearbox("SBWG-0M", "SBWG", ratio=36, mech_advantage=13.4, max_input_torque_nm=58.1, max_output_torque_nm=780,
                 output_flanges=("F10",), bore_max_mm=None),
@@ -558,7 +558,7 @@ def test_adaption_reason_carries_the_compared_values() -> None:
 
 
 def test_mating_rules() -> None:
-    """기어 입력은 삼보 카탈로그 p.20의 꼴이다 — 붙는 플랜지 여럿, 입력축 최대 지름(Max ΦD). 보어는 축에 맞춰 가공한다."""
+    """기어 입력은 삼보 카탈로그 2026 p.36의 꼴이다 — 붙는 플랜지 여럿, 입력축 최대 지름(Max ΦD). 보어는 축에 맞춰 가공한다."""
     cat = Catalog(WORM)
     ma01 = cat.models_of("MA01")[0]
     gear = cat.gearboxes["SBWG-01-1SM"]
@@ -583,6 +583,7 @@ def test_gearbox_kinds_own_their_rules() -> None:
     assert worm.input_turns(10.0) == 22 and bevel.input_turns(10.0) == pytest.approx(35)    # 비 ÷ 4 · turns × 비
     assert (worm.takes_thrust, worm.thrust_capacity(), bevel.thrust_capacity()) == (False, None, 141)
     assert worm.stem_limit("thrust") == (60, "보어 최대", "non-thrust")
+    assert (worm.extended_bush_limit(), bevel.extended_bush_limit()) == (50, NA)            # 연장형 부시는 웜에만 있다
     assert bevel.stem_limit("thrust") == (55, "나사 스템 최대(TW)", "thrust") and bevel.stem_limit("non-thrust")[2] == "non-thrust"
     assert (worm.min_stroke_s, bevel.min_stroke_s) == (5.0, None)
     assert (worm.output_rpm(19.0), bevel.output_rpm(35.0)) == (None, 10.0)
@@ -626,6 +627,37 @@ def test_worm_bore_and_flange() -> None:
     assert any(c.name == "Adaption" and c.status is Status.FAIL for c in m.checks)     # F10 ∉ F14·F16
     big = by_label(Matcher(Catalog(WORM)).match(part(coupling_dimension_mm=70.0)), "MA01 0.4kW 19rpm / SBWG-01-1SM")
     assert any(c.name == "Coupling dimension" and c.status is Status.FAIL for c in big.checks)
+
+
+def test_worm_shaft_between_the_two_bush_limits_is_a_check() -> None:
+    """부시를 BLANK로 발주하면 연장형 부시(최대 50)가 나온다(삼보 공지 2026-12-23). 축이 연장형 한도를 넘고 일반 부시의 한도(최대 60)
+    안이면 그 기어로 되므로 떨어뜨리지 않고, 일반 부시로 발주해야 한다는 ⚠를 낸다. 연장형 한도가 빈 칸이면 ⚠ 미확인,
+    N/A(연장형이 기본이 아닌 크기)면 일반 부시의 한도만 본다. 축 지름을 적지 않은 줄에는 판정이 없다."""
+    gear, label = "SBWG-01-1SM", "MA01 0.4kW 19rpm / SBWG-01-1SM"
+
+    def judged(dim, extended=50, torque_only=False, units=Units()):
+        rows = [{**WORM["Gearboxes"][0], "bore_extended_max_mm": extended}]
+        r = part(coupling_dimension_mm=dim)
+        r = Requirement(r.line, r.settings.with_(match_torque_only=torque_only, units=units))
+        res = Matcher(Catalog({**WORM, "Gearboxes": rows})).match(r)
+        m = by_label(res, label)
+        assert (m in res.matches) == (m.status is not Status.FAIL)                              # ⚠는 고를 수 있는 채로 남는다
+        return [(c.status, c.message) for c in m.checks if c.name == "Coupling dimension"]
+
+    normal = f"60 mm > {gear} 연장형 부시 보어 최대 50 mm — 일반 부시로 발주 필요 (보어 최대 60 mm)"
+    assert judged(40.0) == [(Status.OK, f"40 mm ≤ {gear} 연장형 부시 보어 최대 50 mm")]
+    assert judged(50.0)[0][0] is Status.OK                                                      # 같으면 된다
+    assert judged(50.5) == [(Status.CHECK, normal.replace("60 mm >", "50.5 mm >"))] and judged(60.0) == [(Status.CHECK, normal)]
+    assert judged(61.0) == [(Status.FAIL, f"61 mm > {gear} 보어 최대 60 mm")]                    # 일반 부시로도 안 된다
+    assert judged(61.0, torque_only=True)[0][0] is Status.CHECK and judged(55.0, torque_only=True)[0][0] is Status.CHECK
+    assert judged(40.0, extended=None) == [(Status.CHECK, f"40 mm ≤ {gear} 보어 최대 60 mm — 연장형 부시 보어 최대 미확인")]
+    assert judged(61.0, extended=None)[0][0] is Status.FAIL
+    assert judged(55.0, extended=NA) == [(Status.OK, f"55 mm ≤ {gear} 보어 최대 60 mm")]
+    assert judged(None) == judged(None, extended=None) == []
+    assert judged(55.0, units=Units(length="in")) == [
+        (Status.CHECK, f"2.165 in > {gear} 연장형 부시 보어 최대 1.969 in — 일반 부시로 발주 필요 (보어 최대 2.362 in)")]   # Batch 단위
+    m = by_label(Matcher(Catalog(WORM)).match(part(coupling_dimension_mm=55.0)), label)
+    assert m.values["CouplingMaxDimension"] == 60                                               # 결과에 보이는 최대는 일반 부시의 것이다
 
 
 # ── Multi-turn: MA + 삼보 베벨기어 (ISG p.81, p.84–85) ──

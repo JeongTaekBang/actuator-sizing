@@ -91,7 +91,7 @@ def test_a_child_row_whose_parent_cell_is_blank_is_an_error(sheet, column, blank
     ("ActuatorRanges", "stall_factor", 0.0), ("ActuatorRanges", "max_starts_per_hour", 0.0), ("ActuatorRanges", "max_turns", -1.0),
     ("ActuatorSizes", "weight_kg", 0.0), ("ActuatorSizes", "hw_side_ratio", 0.0),
     ("Actuators", "thrust_max_kn", 0.0), ("Actuators", "key_bore_max_mm", -5.0), ("Actuators", "thrust_stem_max_mm", 0.0),
-    ("Gearboxes", "bore_max_mm", 0.0), ("Gearboxes", "max_thrust_kn", 0.0), ("Gearboxes", "weight_kg", -1.0),
+    ("Gearboxes", "bore_max_mm", 0.0), ("Gearboxes", "bore_extended_max_mm", 0.0), ("Gearboxes", "max_thrust_kn", 0.0), ("Gearboxes", "weight_kg", -1.0),
     ("Flanges", "max_torque_nm", 0.0), ("Flanges", "pcd_mm", 0.0),
 ])
 def test_a_value_that_must_be_positive_is_an_error_when_it_is_not(sheet, column, value) -> None:
@@ -203,9 +203,10 @@ def test_price_row_must_match_a_speed_row() -> None:
 
 def test_value_rules_are_warnings() -> None:
     bad_speed = {**SIZING["ActuatorSpeeds"][1], "max_torque_nm": 70.0, "rated_torque_nm": 80.0}       # 0.4 kW < 0.2 kW, 정격 > 최대
-    bad_worm = {**SIZING["Gearboxes"][0], "max_input_torque_nm": 70.0}                                 # 70 × 13.4 ≠ 780
+    bad_worm = {**SIZING["Gearboxes"][0], "max_input_torque_nm": 70.0,                                 # 70 × 13.4 ≠ 780
+                "bore_max_mm": 28.0, "bore_extended_max_mm": 38.0}                                      # 연장형 부시 > 일반 부시
     bevel = {"gearbox": "SB-V1M", "series": "SB-V", "ratio": 3.5, "mech_advantage": 3.6, "max_input_torque_nm": 272.2,
-             "max_output_torque_nm": 980.0, "bore_max_mm": 45.0, "stem_max_mm": 40.0}
+             "max_output_torque_nm": 980.0, "bore_max_mm": 45.0, "bore_extended_max_mm": NA, "stem_max_mm": 40.0}
     out = issues(sizing={"ActuatorSpeeds": [SIZING["ActuatorSpeeds"][0], bad_speed], "Gearboxes": [bad_worm, bevel],
                          "GearboxRanges": SIZING["GearboxRanges"] + [{"series": "SB-V", "gear_type": "bevel"}]},
                  prices={"ActuatorPrices": [PRICES["ActuatorPrices"][0], {**PRICES["ActuatorPrices"][1], "price_krw": 1500000}],
@@ -215,13 +216,15 @@ def test_value_rules_are_warnings() -> None:
     assert all(i.level == WARN for i in found)
     assert sorted((i.sheet, i.column) for i in found) == sorted([
         ("ActuatorSpeeds", "rated_torque_nm"), ("ActuatorSpeeds", "max_torque_nm"),
-        ("Gearboxes", "max_input_torque_nm"), ("Gearboxes", "mech_advantage"), ("Gearboxes", "stem_max_mm"),
+        ("Gearboxes", "max_input_torque_nm"), ("Gearboxes", "bore_extended_max_mm"), ("Gearboxes", "mech_advantage"),
+        ("Gearboxes", "stem_max_mm"),
         ("ActuatorPrices", "price_krw"), ("GearboxPrices", "markup")])
 
 
 def test_a_value_the_gear_type_does_not_have_is_written_na() -> None:
-    """기어 종류는 계열이 정한다. 그 종류에 없는 값(웜의 추력 · 스템)을 빈 칸으로 두면 알린다. 베벨에만 없는 열은 없다 —
-    웜의 입력 회전(Turns to close)은 열이 아니라 비 ÷ 4로 계산한다. 종류가 빈 계열도 알린다 — 그 계열의 기어는 후보가 되지 않는다."""
+    """기어 종류는 계열이 정한다. 그 종류에 없는 값(웜의 추력 · 스템, 베벨의 연장형 부시 보어)을 빈 칸으로 두면 알린다.
+    웜의 입력 회전(Turns to close)은 열이 아니라 비 ÷ 4로 계산한다. 종류가 빈 계열도 알린다 — 그 계열의 기어는 후보가 되지 않는다.
+    웜의 연장형 부시 보어가 빈 칸인 것은 미확인이라 여기서 알리지 않는다(빈 칸으로 센다)."""
     worm = {**SIZING["Gearboxes"][0], "max_thrust_kn": None}
     bevel = {"gearbox": "SB-V1M", "series": "SB-V", "max_thrust_kn": 141.0, "stem_max_mm": 55.0}
     out = issues(sizing={"Gearboxes": [worm, bevel, {"gearbox": "NEW-1", "series": "NEW"}],
@@ -229,8 +232,9 @@ def test_a_value_the_gear_type_does_not_have_is_written_na() -> None:
                  prices={"GearboxPrices": [{"gearbox": g, "cost_krw": 1, "markup": 1.2} for g in ("SBWG-0M", "SB-V1M", "NEW-1")]})
     assert [(i.level, i.sheet, i.row, i.column) for i in out["sizing"]] == [
         (WARN, "GearboxRanges", FIRST_DATA_ROW + 2, "gear_type"),
-        (WARN, "Gearboxes", FIRST_DATA_ROW, "max_thrust_kn")]
-    assert "N/A로 입력" in out["sizing"][1].message
+        (WARN, "Gearboxes", FIRST_DATA_ROW, "max_thrust_kn"),
+        (WARN, "Gearboxes", FIRST_DATA_ROW + 1, "bore_extended_max_mm")]
+    assert all("N/A로 입력" in i.message for i in out["sizing"][1:])
 
 
 def test_optional_volts_need_an_option_that_is_added_for_them() -> None:

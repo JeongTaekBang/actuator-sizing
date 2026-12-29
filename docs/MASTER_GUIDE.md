@@ -163,7 +163,7 @@ Multi-turn 밸브는 직결과 베벨기어 조합이, Part-turn 밸브는 웜�
 | Stroke time | 작동시간이 요구 시간의 허용 범위 이내인지 확인합니다. 요구 시간은 입력의 Stroke time이며, 비어 있으면 밸브 크기 1인치당 5초입니다. 웜기어 조합은 5초 이상인지도 확인합니다 | `ActuatorSpeeds.rpm` · `Gearboxes.ratio` | rpm은 키이므로 비울 수 없습니다. 기어비: Not evaluable |
 | Limited turns | 액추에이터의 회전수가 계열의 최대 출력 회전수를 넘으면 Check | `ActuatorRanges.max_turns` | 비교하지 않습니다 (경고가 나오지 않습니다) |
 | Coupling type | 줄의 Coupling type이 프로그램이 인식하는 이름인지 확인합니다 | 마스터를 읽지 않습니다 (입력만 확인) | — |
-| Coupling dimension | 밸브 스템 · 축 치수가 베이스(직결) 또는 기어의 한도 이내인지 확인합니다. Coupling type이 thrust인데 스템 지름이 없는 줄은 비교하지 않고 Check로 알립니다 | 직결 thrust: `Actuators.thrust_stem_max_mm` · `thrust_stem_min_mm`. 직결 non-thrust: `key_bore_max_mm` · `key_bore_min_mm`. 베벨 thrust: `Gearboxes.stem_max_mm`. 웜 · 베벨 non-thrust: `Gearboxes.bore_max_mm` | 치수를 적은 줄에서 Check "최대 치수 미확인" · "최소 치수 미확인" · "… 미확인" |
+| Coupling dimension | 밸브 스템 · 축 치수가 베이스(직결) 또는 기어의 한도 이내인지 확인합니다. 웜기어는 연장형 부시의 한도도 확인합니다. Coupling type이 thrust인데 스템 지름이 없는 줄은 비교하지 않고 Check로 알립니다 | 직결 thrust: `Actuators.thrust_stem_max_mm` · `thrust_stem_min_mm`. 직결 non-thrust: `key_bore_max_mm` · `key_bore_min_mm`. 베벨 thrust: `Gearboxes.stem_max_mm`. 웜 · 베벨 non-thrust: `Gearboxes.bore_max_mm`. 웜의 연장형 부시: `Gearboxes.bore_extended_max_mm` | 치수를 적은 줄에서 Check "최대 치수 미확인" · "최소 치수 미확인" · "… 미확인" |
 | Adaption | ① 액추에이터를 기어 입력 쪽에 장착할 수 있는지(플랜지 · 입력축). ② 줄의 Flange가 조합의 출력 플랜지와 같은지 | ① `Gearboxes.input_flanges` · `input_shaft_max_mm` · `Actuators.flange` · `key_bore_max_mm` · `key_bore_min_mm`. ② `Actuators.flange` · `Gearboxes.output_flanges` | ① 하나라도 비어 있으면 그 조합이 Check "마스터 데이터에 없는 값: …". ② Flange를 적은 줄에서 Check "출력 플랜지 미확인" |
 | Flange rating | 조합의 정격 토크가 밸브 쪽 플랜지의 규격 한도 이내인지 확인합니다. 추력이 있는 Multi-turn 줄은 Resultant thrust도 확인합니다. 넘으면 Check이며 후보에서 제외하지 않습니다 | `Flanges.max_torque_nm` · `max_thrust_kn` · `Actuators.flange` · `Gearboxes.output_flanges` | 한도 미확인은 Check입니다. 기어 출력 플랜지 이름이 비면 줄의 Flange 입력 여부에 따라 Adaption 또는 Flange rating에서 Check로 알립니다 |
 | Gearbox | 기어에 필요한 입력 토크 ≤ 기어 최대 입력. 액추에이터 최대 토크가 기어 최대 입력보다 크면 Check (토크 스위치 설정) | `Gearboxes.max_input_torque_nm` · `mech_advantage` | Check "최대 입력 토크 미확인" |
@@ -534,7 +534,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 
 ### Gearboxes
 
-기어 한 종이 한 행입니다. 그 종류에 없는 값은 `N/A`로 적습니다(웜기어의 `max_thrust_kn` · `stem_max_mm`).
+기어 한 종이 한 행입니다. 그 종류에 없는 값은 `N/A`로 적습니다(웜기어의 `max_thrust_kn` · `stem_max_mm`, 베벨기어의 `bore_extended_max_mm`).
 
 | 열 | 의미 (단위) | 쓰이는 곳 | 비어 있으면 |
 |---|---|---|---|
@@ -549,7 +549,8 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 | `input_flanges` | 입력 플랜지 (ISO 5210). 장착 가능한 것 모두. 여러 개면 세로줄로 구분 | Adaption. 액추에이터 모델의 출력 플랜지가 이 목록에 있어야 장착됩니다 | 그 기어의 조합이 Check |
 | `input_shaft_max_mm` | 입력축 최대 지름 (mm). 카탈로그의 Max. ΦD | Adaption. Key 베이스 보어의 최소–최대와 비교합니다 | 그 기어의 조합이 Check |
 | `output_flanges` | 출력 플랜지. 여러 개면 세로줄로 구분 | Adaption(줄의 Flange와 비교) · Flange name · 조합의 플랜지 결정(Flange rating · Product options의 Flange) · Matching result와 Item name(기어 뒤) | 출력 플랜지 미확인은 Check입니다. 줄에 Flange를 적었으면 Adaption, 비웠으면 Flange rating에서 알립니다 |
-| `bore_max_mm` | 키 보어 최대 (mm). 웜기어의 보어, 베벨기어의 KEY 형. 키 보어가 없는 기어는 `N/A` | Coupling dimension (웜 · 베벨 non-thrust) · Couplings Max dim | 치수를 적은 줄이 Check |
+| `bore_max_mm` | 키 보어 최대 (mm). 웜기어는 일반 부시의 보어, 베벨기어는 KEY 형. 키 보어가 없는 기어는 `N/A` | Coupling dimension (웜 · 베벨 non-thrust) · Couplings Max dim | 치수를 적은 줄이 Check |
+| `bore_extended_max_mm` | 연장형 부시의 키 보어 최대 (mm). 웜기어의 값이며, 연장형이 기본이 아닌 웜기어와 베벨기어는 `N/A` | Coupling dimension (웜) | 치수를 적은 줄이 Check |
 | `stem_max_mm` | TW 나사 스템 최대 (mm). 베벨기어의 값이며 웜기어와 나사 스템 출력이 없는 베벨기어는 `N/A` | Coupling dimension (베벨 thrust) · Couplings Max dim | 치수를 적은 줄이 Check |
 | `weight_kg` | 무게 (kg) | Weight (Gearbox · Total) | Weight가 빈 칸으로 표시됩니다 |
 
@@ -629,14 +630,14 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 - **의미** — 두 열의 의미는 다음과 같습니다.
     - `input_flanges`에는 액추에이터를 장착할 수 있는 기어 입력 플랜지(ISO 5210)의 이름을 모두 적습니다. F10 · F14 · F16 · F25 · F30 · F35 · F40 중 장착 가능한 것을 적습니다(Support Type은 F30까지).
     - `input_shaft_max_mm`은 기어 입력축으로 제작할 수 있는 가장 굵은 지름입니다(카탈로그의 Max. ΦD).
-    - 삼보 카탈로그 p.20(M·O·V Type Selection Chart)이 이 형식으로 적혀 있으므로 그대로 옮겨 적습니다(예: `F10|F14|F16|F25|F30|F35|F40`, `35`).
+    - 삼보 카탈로그의 M·O·V Type Selection Chart(2026년판 p.36, 2020년판 p.20)가 이 형식으로 적혀 있으므로 그대로 옮겨 적습니다(예: `F10|F14|F16|F25|F30|F35|F40`, `35`).
 - **사이징에서** — 그 기어에 그 액추에이터를 장착할 수 있는지 확인합니다(Adaption).
     - **플랜지** — 액추에이터 모델의 출력 플랜지(`Actuators.flange`)가 이 목록에 없으면 그 조합은 후보에서 제외됩니다.
     - **입력축** — 입력축 최대 지름을 Key 베이스 보어(`Actuators.key_bore_min_mm` · `key_bore_max_mm`)와 비교합니다. 보어는 축에 맞춰 가공하므로, 최대 지름이 보어 최대 이내이면 장착 가능한 조합(OK)입니다.
     - **보어 최대보다 굵은 경우** — 기어가 더 가는 축으로 제작되어야 장착됩니다. 카탈로그에는 최대만 있으므로 Check "축을 … 이하로 제작할 수 있는지 확인 필요"로 남기고, 후보에서 제외하지 않습니다.
     - **보어 최소보다 가는 경우** — 가장 굵은 축도 보어 최소에 미치지 못하면 후보에서 제외됩니다.
 - **비어 있으면** — 하나라도 비어 있으면 그 기어의 모든 조합이 Check "마스터 데이터에 없는 값: 기어 입력 플랜지 · 입력축"으로 남습니다. 장착할 수 없는 조합이 제외되지 않아 Matched와 Alternatives가 길어지고, 장착 여부를 사람이 도면으로 확인해야 합니다.
-- **문의할 것** — 삼보: 카탈로그 p.20에 없는 기어의 입력 플랜지와 입력축 최대 지름. 입력축을 Max. ΦD보다 가늘게 제작해 주는지도 확인합니다. 가늘게 제작할 수 있다면 보어가 작은 액추에이터에도 장착할 수 있어 위의 Check가 해소됩니다.
+- **문의할 것** — 삼보: 카탈로그의 이 표에 없는 기어의 입력 플랜지와 입력축 최대 지름. 입력축을 Max. ΦD보다 가늘게 제작해 주는지도 확인합니다. 가늘게 제작할 수 있다면 보어가 작은 액추에이터에도 장착할 수 있어 위의 Check가 해소됩니다.
 
 #### `output_flanges` — 기어 출력 플랜지
 
@@ -650,7 +651,7 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 
 #### `bore_max_mm` · `stem_max_mm` — 기어에 맞는 밸브 축 · 스템 (mm)
 
-- **의미** — `bore_max_mm`은 키로 돌리는 축 구멍의 최대 지름입니다(웜기어의 보어, 베벨기어의 KEY 형). `stem_max_mm`은 베벨기어가 받는 나사 스템(TW 형)의 최대 지름이며, 웜기어는 `N/A`입니다.
+- **의미** — `bore_max_mm`은 키로 돌리는 축 구멍의 최대 지름입니다(웜기어는 일반 부시의 보어, 베벨기어는 KEY 형). `stem_max_mm`은 베벨기어가 받는 나사 스템(TW 형)의 최대 지름이며, 웜기어는 `N/A`입니다.
 - **사이징에서** — Coupling dimension 판정(기어 조합)에 씁니다.
     - 줄에 Coupling dimension을 적으면 `밸브 치수 ≤ 이 값`인지 확인합니다. 넘으면 Fail입니다(Match torque only를 켠 줄은 Check).
     - 추력이 있는 줄의 베벨기어는 `stem_max_mm`과 비교합니다. 웜기어와, 추력이 없는 줄의 베벨기어는 `bore_max_mm`과 비교합니다.
@@ -659,6 +660,23 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 - **비어 있으면** — 치수를 적은 줄에서 그 기어의 조합이 Check "… 미확인"입니다. 밸브 축 · 스템이 들어가는지 도면으로 별도 확인해야 합니다.
 - **`N/A`이면** — 그 기어에 그 출력이 없다는 뜻입니다. `stem_max_mm`이 `N/A`인 베벨기어는 Coupling이 thrust인 줄에서 Fail "… 나사 스템 출력 없음"입니다. `bore_max_mm`이 `N/A`인 기어는 추력이 없는 줄에서 Fail "… 키 보어 없음"입니다. 치수를 적지 않은 줄도 같습니다(Match torque only를 켠 줄은 Check). 웜기어의 `stem_max_mm`은 판정에 쓰지 않으므로 `N/A`로 두면 됩니다.
 - **문의할 것** — 삼보: 품명별 최대 보어(키)와, 베벨기어는 나사 스템(TW)의 최대 지름.
+
+#### `bore_extended_max_mm` — 웜기어의 연장형 부시에 맞는 밸브 축 (mm)
+
+- **의미** — 연장형 부시는 기어 바닥까지 길게 만든 부시입니다. 이 열에는 그 부시에 맞는 가장 굵은 밸브 축 지름(키)을 적습니다.
+    - 부시를 BLANK로 발주하면 삼보는 연장형 부시를 넣어 출하합니다(삼보 공지 2026-12-23, 2027년부터 본격 적용). SBWG-BF와 SBWG-0은 제외됩니다.
+    - 연장형 부시에 맞는 축은 일반 부시보다 가늡니다. 그래서 일반 부시의 한도(`bore_max_mm`)와 따로 적습니다.
+- **사이징에서** — Coupling dimension 판정(웜기어 조합)에 씁니다. 줄에 Coupling dimension을 적으면 밸브 축을 두 한도와 비교합니다.
+    - 밸브 축이 이 값 이내이면 OK입니다.
+    - 이 값보다 굵고 `bore_max_mm` 이내이면 Check "… 일반 부시로 발주 필요"입니다. 조합은 선택할 수 있습니다. 기어를 발주할 때 일반 부시로 주문해야 합니다.
+    - `bore_max_mm`보다 굵으면 Fail입니다(Match torque only를 켠 줄은 Check).
+    - 예: 일반 부시 75 mm, 연장형 부시 65 mm인 기어에 70 mm 축을 연결하는 줄은 Check입니다.
+    - Coupling dimension을 적지 않은 줄은 비교하지 않습니다. 경고도 나오지 않습니다.
+    - 두 한도는 키 축의 값입니다. 사각 축에 맞는 치수는 더 작으므로 삼보 자료에서 별도로 확인해야 합니다.
+    - 결과의 Couplings Max dim에는 일반 부시의 한도(`bore_max_mm`)가 표시됩니다.
+- **비어 있으면** — 치수를 적은 줄에서 그 기어의 조합이 Check "… 연장형 부시 보어 최대 미확인"입니다. 축이 연장형 부시에 맞는지 삼보에 확인해야 합니다.
+- **`N/A`이면** — 연장형 부시가 기본이 아닌 기어라는 뜻입니다. 이 한도는 비교하지 않고 `bore_max_mm`만 비교합니다.
+- **문의할 것** — 삼보: 품명별 연장형 부시의 최대 축 지름(키).
 
 #### `weight_kg` — 기어 무게 (kg)
 
@@ -859,12 +877,12 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 
 ## 5. 지금 채울 항목
 
-아래 내용은 **2026-12-15의 마스터** 기준입니다. 최신 목록은 Data Admin의 경고와 Blank cells에서 항상 확인할 수 있습니다. 배포판에 들어 있는 이 문서의 끝에는 그 배포판을 만들 때의 점검 결과가 첨부되어 있습니다.
+아래 내용은 **2026-12-29의 마스터** 기준입니다. 최신 목록은 Data Admin의 경고와 Blank cells에서 항상 확인할 수 있습니다. 배포판에 들어 있는 이 문서의 끝에는 그 배포판을 만들 때의 점검 결과가 첨부되어 있습니다.
 
 **현재 들어 있는 것**
 
 - 액추에이터: MA 계열 1개, 크기 MA01–MA06, 모델 7개(MA01–03 · MA04 F25 · MA04 F30 · MA05 F35 · MA06 F40), 토크표 378칸
-- 기어박스: 삼보 52종(웜 SBWG, 베벨 SB-V · SB-VH). 출력 플랜지 · 보어 · 스템까지 들어 있고, H형 11종을 제외하면 입력 플랜지와 입력축 최대 지름도 들어 있습니다
+- 기어박스: 삼보 52종(웜 SBWG, 베벨 SB-V · SB-VH). 출력 플랜지 · 보어 · 스템까지 들어 있고, H형 11종을 제외하면 입력 플랜지와 입력축 최대 지름도 들어 있습니다. 베벨기어의 값은 삼보 카탈로그 2026년판의 값입니다
 - 플랜지: 28행(ISO 5210 F05–F60 12행, ISO 5211 F03–F100 16행)
 - 옵션: 16개(줄의 요구에 따라 추가되는 PCU · EXP · HV600과, 2026-12-15에 받은 13개)
 
@@ -877,6 +895,13 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
     - 가격은 아직 확인되지 않아 `OptionPrices`에 행이 없습니다. 선택할 수 있고 Item name에도 표시되지만, 그 옵션을 선택한 줄은 Price 탭의 Cost · Price가 비어 있고 Missing prices에 그 옵션이 표시됩니다.
     - 모두 MA 전 크기에 적용할 수 있는 것으로 적었습니다. 설명 칸은 NOAH MA 카탈로그에 있는 내용만 적었습니다.
     - 함께 쓸 수 없는 옵션(스탠드형과 벽부착형, LITE와 BASIC)을 동시에 선택하지 못하게 하는 규칙은 없습니다.
+- **2026-12-29** — 웜기어에 연장형 부시의 한도(`Gearboxes.bore_extended_max_mm`) 열을 추가했습니다. 삼보가 BLANK로 발주한 부시를 연장형으로 출하하기로 했기 때문입니다.
+    - 공지에서 연장형으로 바뀌는 웜 가운데 값이 적힌 20종을 넣었습니다. 일반 부시의 한도(`bore_max_mm`)는 그대로입니다.
+    - 밸브 축이 두 한도 사이인 줄은 Coupling dimension이 Check "일반 부시로 발주 필요"로 나옵니다. 전에는 OK였습니다.
+- **2026-12-29** — 베벨기어 23종의 값을 삼보 카탈로그 2026년판으로 바꿨습니다. 옮긴 값과 확인하지 못한 값은 `docs/reports/2026-12-29_sambo_2026_catalog.md`에 있습니다.
+    - 최대 추력은 17종이 22–70 % 작아졌습니다. 전에 선택한 조합이 추력 부족으로 후보에서 제외될 수 있습니다.
+    - 밸브 스템 · 축의 한도(TW · KEY)는 17종이 2–25 mm 작아졌습니다.
+    - MA와 최대 입력 토크는 10종이 5 % 이내로 바뀌었습니다.
 
 **예시 배치로 본 현재 상태**
 
@@ -888,16 +913,16 @@ Blank cells는 이 열들의 빈 칸을 `Not read`로 별도 집계합니다. �
 
 | 순서 | 채울 것 (시트.열) | 현재 | 채우면 | 문의처 |
 |---|---|---|---|---|
-| 1 | 기어의 입력 쪽: `Gearboxes.input_flanges` · `input_shaft_max_mm` (베벨 H형 11종. 카탈로그 p.20에 없습니다) | 그 기어 조합의 Adaption이 Check | 장착 가능한 조합은 OK가 되고, 장착할 수 없는 조합은 후보에서 제외되어 Matched 수가 줄어듭니다 | 삼보 |
+| 1 | 기어의 입력 쪽: `Gearboxes.input_flanges` · `input_shaft_max_mm` (베벨 H형 11종. 카탈로그의 M·O·V Type Selection Chart에 없습니다) | 그 기어 조합의 Adaption이 Check | 장착 가능한 조합은 OK가 되고, 장착할 수 없는 조합은 후보에서 제외되어 Matched 수가 줄어듭니다 | 삼보 |
 | 2 | 가격: 기어 14종의 `GearboxPrices` 행, 옵션 15개(PCU를 제외한 전부. EXP · HV600과 2026-12-15에 받은 13개)의 `OptionPrices` 행, `Meta.value`의 basis 행 | 그 기어가 포함된 조합은 Rank price가 비어 순위가 뒤로 밀리고, 그 옵션이 추가된 줄은 단가가 미확인입니다 | 순위와 단가가 나옵니다 | NOAH 영업 |
-| 3 | 계열 값: `ActuatorRanges.max_starts_per_hour` · `stall_factor` · `max_turns`, `GearboxRanges.exp` (3행), `Gearboxes.max_input_rpm` (52종) | Starts · Enclosure(기어)는 Check입니다. MAST는 1.5–2배 범위로 판정하고, Limited turns · Gearbox RPM은 비교하지 않습니다 | 판정이 OK 또는 Fail로 확정됩니다 | NOAH 기술 · 삼보 |
+| 3 | 계열 값: `ActuatorRanges.max_starts_per_hour` · `stall_factor` · `max_turns`, `GearboxRanges.exp` (3행), `Gearboxes.max_input_rpm` (52종) · `bore_extended_max_mm` (웜 7종: SBWG-75 · 08 · 09는 기본형과 -1SM형, SBWG-10은 -1SM형) | Starts · Enclosure(기어)는 Check입니다. MAST는 1.5–2배 범위로 판정하고, Limited turns · Gearbox RPM은 비교하지 않습니다. 웜 7종의 Coupling dimension은 치수를 적은 줄에서 Check입니다 | 판정이 OK 또는 Fail로 확정됩니다 | NOAH 기술 · 삼보 |
 | 4 | 무게 · 핸드휠: `ActuatorSizes.weight_kg` (6행) · `hw_side_ratio` (MA04–06), `Gearboxes.weight_kg` (52종) | 결과와 데이터시트의 Weight · Handwheel ratio가 빈 칸으로 표시됩니다. 두 카탈로그에 없는 값입니다 | 그 칸이 채워집니다 | NOAH 기술 · 삼보 |
 | 5 | `Flanges`의 F20 행. F20은 ISO 5210 · ISO 5211의 표에 없는 이름이라 규격으로는 채울 수 없습니다 | 베벨 3종(SB-V2M · SB-V3M · SB-V2HM)과 웜 6종(SBWG-03M · 03-1SM · 35M · 35-1SM · 04M · 04-1SM)의 출력 플랜지 F20이 `Flanges`에 없다는 경고가 나옵니다. 줄에 F20을 적거나 Product options에서 F20을 선택하면 Flange rating이 Check입니다("F20: 규격 한도 미확인 (ISO 5210) — 플랜지 한도 확인 필요"). 조합의 기본 플랜지로는 선택하지 않습니다 | F20이 어떤 플랜지인지(볼트 원 · 볼트 · 한도) 확인되면 행을 추가합니다. 그러면 경고가 사라지고 한도를 비교합니다 | 삼보 |
 | 6 | 판정에 쓰지 않는 값: `ActuatorSpeeds.rated_torque_nm` (333칸), 핸드휠 지름 `ActuatorSizes.hw_side_diameter_mm` · `hw_top_diameter_mm`, `Flanges.pcd_mm` (ISO 5211의 11행) | Blank cells의 `Not read`로 별도 집계됩니다 | 결과는 달라지지 않습니다. 급하지 않습니다 | NOAH 기술 · ISO 5211의 치수 표 |
 
-Blank cells(와 `python -m sizing check`)는 빈 칸을 이 표의 순서에 맞춰 3개 그룹으로 나눠 표시합니다. 현재 빈 칸은 494칸입니다.
+Blank cells(와 `python -m sizing check`)는 빈 칸을 이 표의 순서에 맞춰 3개 그룹으로 나눠 표시합니다. 현재 빈 칸은 501칸입니다.
 
-- `Sizing` — 판정에 쓰는 열(순서 1 · 3). 80칸
+- `Sizing` — 판정에 쓰는 열(순서 1 · 3). 87칸
 - `Display only` — 결과에 표시만 하는 열(순서 4와 가격표의 basis 행). 62칸
 - `Not read` — 현재 읽지 않는 열(순서 6). 352칸
 
@@ -929,7 +954,7 @@ Blank cells(와 `python -m sizing check`)는 빈 칸을 이 표의 순서에 맞
 **기어 추가**
 
 1. `Gearboxes`에 1행. `series`는 `GearboxRanges`에 있는 이름이어야 합니다(새 계열이면 `GearboxRanges`에 먼저 1행을 추가합니다. `gear_type`은 필수입니다).
-2. 웜기어이면 `max_thrust_kn` · `stem_max_mm`에 `N/A`.
+2. 웜기어이면 `max_thrust_kn` · `stem_max_mm`에 `N/A`. 베벨기어이면 `bore_extended_max_mm`에 `N/A`.
 3. `GearboxPrices`에 1행 — 원가와 배율.
 
 **옵션 추가**
@@ -984,8 +1009,8 @@ Blank cells(와 `python -m sizing check`)는 빈 칸을 이 표의 순서에 맞
 | 회전 형식 … — 이 계열의 액추에이터는 후보에서 제외 | `ActuatorRanges.turn_type`이 `Multi-turn`이 아니거나 비어 있습니다. 프로그램은 Multi-turn 액추에이터만 다룹니다 |
 | …Prices 행이 없는 액추에이터 · 기어박스 · 옵션 | 해당 항목이 포함된 조합의 Rank price와 단가가 미확인입니다 |
 | '…': Flanges.flange에 없음 | 플랜지 이름이 기준표에 없습니다. 오타이거나 `Flanges`에 행이 없습니다 |
-| … 기어에는 없는 값 — N/A로 입력 | 웜기어의 추력 · 스템 칸이 빈 칸입니다 |
-| MA … ≥ 비 · 최대 입력 × MA ≠ 최대 출력 · TW < KEY · 정격 > 최대 · kW가 큰데 토크 · 가격이 작다 | 값끼리 서로 맞지 않습니다. 옮겨 적다가 틀렸을 수 있으므로 원문서와 다시 비교합니다 |
+| … 기어에는 없는 값 — N/A로 입력 | 웜기어의 추력 · 스템 칸 또는 베벨기어의 연장형 부시 칸이 빈 칸입니다 |
+| MA … ≥ 비 · 최대 입력 × MA ≠ 최대 출력 · TW < KEY · 연장형 부시 > 일반 부시 · 정격 > 최대 · kW가 큰데 토크 · 가격이 작다 | 값끼리 서로 맞지 않습니다. 옮겨 적다가 틀렸을 수 있으므로 원문서와 다시 비교합니다 |
 | 기본 배수(*) 행 없음 | `Customers`에 이름이 없는 고객의 단가가 미확인이 됩니다 |
 
 **결과로 확인하기**

@@ -609,7 +609,7 @@ MA01 · 3상 · 60 Hz의 최대 토크(N·m) — 원본 `ActuatorSpeeds`:
 - **글 읽는 법**: "기어 이름 + 플랜지 쪽 · 축 쪽 (— 맺음말)"이다. 플랜지 쪽은 `=`(기어의 목록에 액추에이터 플랜지가 있다) · `≠`(없다 — 기어의 목록을 적는다), 축 쪽은 "허용 최소–최대"(안이다) · `>` 최대(더 가는 축이 되는지 확인필요) · `<` 최소로 적는다. 치수는 그 줄의 Batch 단위다(in이면 in으로).
 - **Fail은 화면에 거의 나오지 않는다.** 붙일 수 없는 조합은 평가하기 전에 제외되어 Matched · Rejected에 들지 않고 제외된 수로만 센다. 값을 채운 뒤 조합이 줄면 이 제외 때문이다.
 - **지금 원본**: 기어 41종(웜 기본 15 · 웜 -1S 14 · 베벨 기본 12)에 삼보 카탈로그 p.20의 입력 플랜지 목록 · 입력축 최대 지름을 적었다(2026-12-13). 그 기어의 조합은 OK이거나, 제외되거나(-1S형은 플랜지가 F30까지라 MA05 F35 · MA06 F40이 빠진다), 축이 보어 최대보다 굵다는 Check다. 베벨 H형 11종은 p.20에 없어 빈 칸이고 그 조합에는 미확인 Check가 남는다. 모델 7 × 기어 52 = 364짝으로는 OK 206 · 굵은 축 Check 53 · 빈 칸 Check 77 · 제외 28이다 → [M11](#m11-기어박스의-입력플랜지--축이-비어-있는데-삼보-카탈로그에도-없나).
-- **밸브 쪽은 다른 판정이다.** Flange 요구가 있을 때의 출력 플랜지([B1](#b1-batch-settings의-adaption-allowed는-무엇인가) — 경고 이름이 같은 "Adaption"이다)와, Coupling dimension을 기어 보어 최대와 비교하는 판정이다. SBWG-35-1SM은 `output_flanges` · `bore_max_mm`도 빈 칸이라 Coupling 카드의 Max dim이 —로 보였다 — 2026-12-13에 삼보 카탈로그로 채웠다(F25 · F20 · F16, 보어 80 mm).
+- **밸브 쪽은 다른 판정이다.** Flange 요구가 있을 때의 출력 플랜지([B1](#b1-batch-settings의-adaption-allowed는-무엇인가) — 경고 이름이 같은 "Adaption"이다)와, Coupling dimension을 기어 보어 최대와 비교하는 판정이다. SBWG-35-1SM은 `output_flanges` · `bore_max_mm`도 빈 칸이라 Coupling 카드의 Max dim이 —로 보였다 — 2026-12-13에 삼보 카탈로그로 채웠다(F25 · F20 · F16, 보어 80 mm). (2026-12-29) 웜은 연장형 부시의 한도(SBWG-35-1SM은 70 mm)도 본다 — 축이 70 mm보다 굵고 80 mm 안이면 Check "일반 부시로 발주 필요"다.
 - 근거: [sizing/domain/rules.py](../sizing/domain/rules.py)의 `Pairing` · [sizing/domain/catalog.py](../sizing/domain/catalog.py)의 `ActuatorModel.mates` · [tests/test_domain.py](../tests/test_domain.py)의 `test_adaption_reason_carries_the_compared_values` · 원본 `Gearboxes` · `Actuators`(2026-12-07 읽음)
 
 볼트에서 더 읽기: [[기어박스]]

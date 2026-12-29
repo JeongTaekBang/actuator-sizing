@@ -573,7 +573,7 @@ class Pairing(Rule):
     맞는지는 ActuatorModel.mates가 정하고, 사유에는 비교한 값을 적는다: 기어 입력 플랜지(여럿) ↔ 모델 플랜지, 기어 입력축 최대
     지름 ↔ key 베이스 보어 최소 – 최대. 값이 비면 ⚠ 미확인이고 원본에 없는 값을 알린다. key 베이스가 없는 크기(보어 최대 N/A)는
     맞지 않는 것이다 — "베이스 없음"을 적는다. 입력축 최대가 보어 최대를 넘으면
-    더 가는 축이 되는지를 ⚠ 확인필요로 묻는다(삼보 카탈로그 p.20은 최대만 적는다). 맞으면 값을 적은 OK 줄을 낸다.
+    더 가는 축이 되는지를 ⚠ 확인필요로 묻는다(삼보 카탈로그 2026 p.36은 최대만 적는다). 맞으면 값을 적은 OK 줄을 낸다.
     맞지 않는 조합은 평가 전에 제외된다(GearedDrive.screen) — 여기의 ❌는 그 제외를 거치지 않은 평가에서만 난다."""
 
     name = CheckName.ADAPTION
@@ -722,7 +722,11 @@ class ThrustCompensationBase(Rule):
 
 class StemDimension(Rule):
     """밸브 스템 ≤ 기어 출력 — 기어 종류가 정한다: 베벨 rising stem = TW(나사 스템 최대), 그 밖 = 키 보어
-    (삼보 카탈로그 2020 p.184–191 · 194–202).
+    (삼보 카탈로그 2026 p.49 · 69 · 119).
+
+    웜기어는 부시마다 한도가 다르다(삼보 공지 2026-12-23): 부시를 BLANK로 발주하면 연장형이 나오고 그 보어 한도가 일반 부시보다
+    작다. 연장형 한도를 넘어도 일반 부시 안이면 떨어뜨리지 않고 ⚠로 알린다 — 일반 부시로 발주하면 된다. 연장형 한도가 빈 칸이면
+    ⚠(미확인), N/A(연장형이 기본이 아닌 크기 · 베벨)면 보지 않는다.
 
     나사 스템을 받는 조합(베벨기어 · Coupling type thrust)인데 스템 지름이 빈 칸이면 비교하지 못한다 — 떨어뜨리지 않고
     ⚠ 확인필요로 알리고 기어가 받는 최대를 적는다(BaseDimension과 같다 — 사용자 결정 2026-12-13).
@@ -751,9 +755,19 @@ class StemDimension(Rule):
         if limit is None:
             ctx.check(self.name, Status.CHECK, f"{g.name} {what} 미확인")
             return
-        ok = at_most(dim, limit)
-        status = Status.OK if ok else (Status.CHECK if ctx.req.settings.match_torque_only else Status.FAIL)
-        ctx.check(self.name, status, f"{d.plain(dim)} {d.name} {'≤' if ok else '>'} {g.name} {what} {d.plain(limit)} {d.name}")
+        size, own = f"{d.plain(dim)} {d.name}", f"{what} {d.plain(limit)} {d.name}"
+        extended = g.extended_bush_limit()
+        if not at_most(dim, limit):
+            ctx.check(self.name, Status.CHECK if ctx.req.settings.match_torque_only else Status.FAIL, f"{size} > {g.name} {own}")
+        elif extended is NA:
+            ctx.check(self.name, Status.OK, f"{size} ≤ {g.name} {own}")
+        elif extended is None:
+            ctx.check(self.name, Status.CHECK, f"{size} ≤ {g.name} {own} — 연장형 부시 보어 최대 미확인")
+        elif at_most(dim, extended):
+            ctx.check(self.name, Status.OK, f"{size} ≤ {g.name} 연장형 부시 보어 최대 {d.plain(extended)} {d.name}")
+        else:
+            ctx.check(self.name, Status.CHECK,
+                      f"{size} > {g.name} 연장형 부시 보어 최대 {d.plain(extended)} {d.name} — 일반 부시로 발주 필요 ({own})")
 
 
 class OutputFlange(Rule):

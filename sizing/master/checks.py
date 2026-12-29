@@ -13,9 +13,9 @@
 - **모델 행**: 크기마다 모델 행(Actuators)이 있어야 한다 — 없으면 그 크기는 후보가 되지 않는다. 경고.
 - **가격 행**: 토크표의 (크기, kW)마다 · 기어마다 · 옵션마다 가격 행이 있어야 하고, 가격 행의 (크기, kW)는 토크표에 있어야 한다 — 경고.
   고객 배수 표에 기본(`*`) 행이 없어도 경고다(이름이 없는 고객의 단가가 미확인이 된다).
-- **기어 종류**: 그 종류에 없는 값(웜의 추력 · 스템)은 `N/A`로 적는다 — 빈 칸이면 경고.
+- **기어 종류**: 그 종류에 없는 값(웜의 추력 · 스템, 베벨의 연장형 부시 보어)은 `N/A`로 적는다 — 빈 칸이면 경고.
 - **값 규칙**: 정격 ≤ 최대 토크, kW가 크면 토크 · 가격도 크거나 같다, 기어 MA < 비, 최대 입력 × MA ≈ 최대 출력,
-  베벨 TW ≥ KEY, 기어 배율 ≥ 1, 가격 > 0 — 경고.
+  베벨 TW ≥ KEY, 웜 연장형 부시 ≤ 일반 부시, 기어 배율 ≥ 1, 가격 > 0 — 경고.
 - **옵션 전압**: 옵션 전압이 있는 계열이 있으면 그 전압에 붙는 옵션(Options.added_when = supply=option)이 있어야 한다 — 경고.
 - **빈 칸** = 미확인. 시트 · 열별로 세고, 그 열을 어디에 쓰는지(열 정의의 `use` — 판정 · 표시만 · 읽지 않음)를 같이 낸다.
   키 열 · 설명 열과 N/A는 세지 않는다.
@@ -268,9 +268,11 @@ def _values(m: _Master) -> None:
         if g_in and ma and g_out and abs(g_in * ma / g_out - 1) > IO_TOL:
             m.add(WARN, "Gearboxes", n, "max_input_torque_nm",
                   f"{name}: 최대 입력 {g_in:g} × MA {ma:g} = {g_in * ma:.0f} ≠ 최대 출력 {g_out:g} N·m (±{IO_TOL:.0%} 밖)")
-        tw, bore = _num(g.get("stem_max_mm")), _num(g.get("bore_max_mm"))
+        tw, bore, extended = _num(g.get("stem_max_mm")), _num(g.get("bore_max_mm")), _num(g.get("bore_extended_max_mm"))
         if tw is not None and bore is not None and tw < bore:
             m.add(WARN, "Gearboxes", n, "stem_max_mm", f"{name}: TW {tw:g} < KEY {bore:g} mm")
+        if extended is not None and bore is not None and extended > bore:
+            m.add(WARN, "Gearboxes", n, "bore_extended_max_mm", f"{name}: 연장형 부시 {extended:g} > 일반 부시 {bore:g} mm")
     by_size: dict[str, list[tuple[float, float, int]]] = defaultdict(list)
     for n, r in m.rows("ActuatorPrices"):
         p = _num(r.get("price_krw"))

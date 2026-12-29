@@ -5,7 +5,7 @@
   값은 그 값이 달린 대상의 행에 한 번 있다 — 전원 · 듀티 · 외함은 계열 행에, 무게 · 핸들은 크기 행에, 베이스는 모델 행에.
   모델은 제 행에 없는 값을 크기 · 계열 객체에서 그대로 읽는다(model.weight_kg · model.ip).
 - 기어: 계열(GearboxRange: 제조사 · 종류 · IP · 방폭) → 기어 한 종(Gearboxes 한 행). 웜 · 베벨 하위 클래스는 계열의 종류(gear_type)가
-  정하고, 종류마다 입력 회전수 · 추력 · 스템 · 최소 작동시간을 저마다 정한다(삼보 카탈로그 2020, ISG p.61 · 80–81 · 84–85).
+  정하고, 종류마다 입력 회전수 · 추력 · 스템 · 최소 작동시간을 저마다 정한다(삼보 카탈로그 2026, ISG p.61 · 80–81 · 84–85).
 - 옵션은 엔진이 모른다 — 모델을 고른 뒤 Product options(configuration.py)가 붙인다(사용자 결정 2026-12-02).
 - 행을 객체로 옮기는 길은 하나다(from_columns): 클래스의 칸 이름 = 원본의 열 이름. 새 열은 스키마 한 줄 + 칸 한 줄이다.
 - 계산에 쓰는 수(빈 칸 · N/A = None)는 객체마다 한 번만 바꿔 둔다(cached_property) — 조합을 미리 제외하는 일이 한 줄에 수천 번 돈다.
@@ -289,7 +289,7 @@ class ActuatorModel:
         return self.thrust_base if coupling_type == "thrust" else self.key_base
 
     def mates(self, gearbox: Gearbox) -> str:
-        """기어 입력(M·O·V)이 이 모델의 key 베이스에 맞는가. 기어 쪽 값은 삼보 카탈로그 p.20(M·O·V Type Selection Chart)의
+        """기어 입력(M·O·V)이 이 모델의 key 베이스에 맞는가. 기어 쪽 값은 삼보 카탈로그 2026 p.36(M·O·V Type Selection Chart)의
         꼴이다 — 붙일 수 있는 입력 플랜지 여럿과 입력축 최대 지름(Max ΦD). 액추에이터의 보어는 축에 맞춰 가공한다(최소 – 최대,
         ISG p.90–91: 기어 입력축 지름에 맞춰 가공해 낸다).
         - key 베이스가 없는 크기(보어 최대가 N/A)에는 붙지 않는다(MATE_NO).
@@ -361,7 +361,7 @@ GEARBOX_RANGE_VALUES = frozenset(f.name for f in fields(GearboxRange)) - {"serie
 @dataclass(frozen=True)
 class Gearbox(ABC):
     """기어박스 한 종 (sizing.xlsx Gearboxes 한 행). 종류(웜 · 베벨)마다 하위 클래스가 회전수 · 추력 · 스템 ·
-    최소 작동시간을 정한다. bore_max_mm = 키 보어 최대(웜 보어 · 베벨 KEY). 제조사 · 종류 · IP · 방폭은 계열 행에서 읽는다."""
+    최소 작동시간을 정한다. bore_max_mm = 키 보어 최대(웜 일반 부시 · 베벨 KEY). 제조사 · 종류 · IP · 방폭은 계열 행에서 읽는다."""
 
     name: str
     series: Any
@@ -440,6 +440,11 @@ class Gearbox(ABC):
     def stem_limit(self, coupling_type: str) -> tuple[Any, str, str]:
         """밸브 스템 한도 (값, 이름, 조합의 커플링 형식)."""
 
+    def extended_bush_limit(self) -> Any:
+        """부시를 BLANK로 발주하면 연장형 부시가 나오는 기어의 그 부시 키 보어 최대 — 일반 부시의 한도(stem_limit)보다 작다.
+        N/A = 연장형이 기본이 아닌 기어, None = 미확인."""
+        return NA
+
     def output_rpm(self, input_rpm: float) -> float | None:
         """밸브 쪽 회전수 — multi-turn 기어만 있다."""
         return None
@@ -448,7 +453,11 @@ class Gearbox(ABC):
 @dataclass(frozen=True)
 class WormGearbox(Gearbox):
     """웜기어(SBWG, part-turn): 입력 회전(Turns to close) = 비 × 회전각 ÷ 360 — 90°면 비 ÷ 4 (ISG p.80 · 86).
-    표에 따로 적지 않고 계산한다. 조합은 최소 5초 (ISG p.61)."""
+    표에 따로 적지 않고 계산한다. 조합은 최소 5초 (ISG p.61).
+    보어 한도는 부시마다 다르다: bore_max_mm = 일반 부시(삼보 카탈로그 2026 p.119), bore_extended_max_mm = 기어 바닥까지 연장한 부시.
+    부시를 BLANK로 발주하면 연장형이 나온다 — SBWG-BF · 0은 빼고(삼보 공지 2026-12-23)."""
+
+    bore_extended_max_mm: Any = None
 
     gear_type: ClassVar[str] = "worm"
     valve_turn_type: ClassVar[str] = "Part"
@@ -464,11 +473,14 @@ class WormGearbox(Gearbox):
     def stem_limit(self, coupling_type: str) -> tuple[Any, str, str]:
         return self.bore_max_mm, "보어 최대", "non-thrust"
 
+    def extended_bush_limit(self) -> Any:
+        return self.bore_extended_max_mm
+
 
 @dataclass(frozen=True)
 class BevelGearbox(Gearbox):
     """베벨기어(SB-V · SB-VH, multi-turn): 입력 회전 = 밸브 turns × 비. 밸브 추력을 기어가 받는다. 스템은 rising stem이면
-    TW(나사 스템 최대), 아니면 KEY 보어 (ISG p.81 · 84–85, 삼보 카탈로그 2020 p.184–191)."""
+    TW(나사 스템 최대), 아니면 KEY 보어 (ISG p.81 · 84–85, 삼보 카탈로그 2026 p.49 · 69 · 186–192)."""
 
     max_thrust_kn: Any = None
     stem_max_mm: Any = None
